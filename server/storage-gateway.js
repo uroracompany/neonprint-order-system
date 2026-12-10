@@ -6,6 +6,14 @@ import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "./auth-middleware.js";
 import { getEnvValue, getSupabaseAdminEnv, internalError, jsonResponse } from "./admin-user-utils.js";
 import { isAllowedImageFile, validateUploadPolicy } from "../src/utils/fileValidation.js";
+import {
+  createDesignerPreviewBuffer,
+  getDesignerPreviewObjectPath,
+  isCanonicalOrderAssetObjectKey,
+  isDesignerBrowserPdf,
+  isDesignerPreviewObjectPath,
+  isDesignerPreviewableRaster,
+} from "./order-asset-preview.js";
 
 const MB = 1024 * 1024;
 const DEFAULT_R2_THRESHOLD_MB = 25;
@@ -158,10 +166,10 @@ const getOrderIdFromPath = (path = "") => {
   return parts[0] === "orders" ? parts[1] : parts[0];
 };
 
-const isOrderScopedPath = ({ orderId, path }) => (
-  Boolean(orderId) &&
-  String(path || "").split("/").filter(Boolean).slice(0, 2).join("/") === `orders/${orderId}`
-);
+const isOrderScopedPath = ({ orderId, path }) => isCanonicalOrderAssetObjectKey({
+  orderId,
+  objectKey: path,
+});
 
 const inferCategory = ({ bucket, path, category }) => {
   if (category) return category;
@@ -209,18 +217,26 @@ export const getR2Config = (env = process.env) => {
   };
 };
 
-export const shouldUseR2 = ({ bucket, sizeBytes, env = process.env }) => {
+export const getOrderAssetUploadProvider = ({ bucket, sizeBytes, env = process.env }) => {
   const provider = String(getEnvValue(env, "STORAGE_PROVIDER") || "supabase").toLowerCase();
-  if (provider === "supabase") return false;
-  if (bucket !== "order-docs") return false;
-
-  const r2Config = getR2Config(env);
-  if (!r2Config.configured) return false;
-  if (provider === "r2") return true;
-
+  if (provider === "supabase" || bucket !== "order-docs") {
+    return { provider: "supabase", configured: true, reason: null };
+  }
   const thresholdMb = Number(getEnvValue(env, "R2_UPLOAD_THRESHOLD_MB")) || DEFAULT_R2_THRESHOLD_MB;
-  return Number(sizeBytes || 0) >= thresholdMb * MB;
+  const requiresR2 = provider === "r2" || (provider === "hybrid" && Number(sizeBytes || 0) >= thresholdMb * MB);
+  if (!requiresR2) return { provider: "supabase", configured: true, reason: null };
+  if (!getR2Config(env).configured) {
+    return { provider: null, configured: false, reason: "r2_required_but_unconfigured" };
+  }
+  return { provider: "r2", configured: true, reason: null };
 };
+
+export const shouldUseR2 = (options) => getOrderAssetUploadProvider(options).provider === "r2";
+
+const r2ConfigurationError = () => jsonResponse(503, {
+  code: "R2_UPLOAD_NOT_CONFIGURED",
+  error: "R2 es necesario para este archivo, pero su configuración de almacenamiento no está completa. Contacta al administrador.",
+});
 
 const getStoragePathFromSupabaseUrl = ({ bucket, url }) => {
   if (!bucket || !url) return null;
@@ -290,6 +306,7 @@ export const presignR2Url = ({
   expiresIn = DEFAULT_SIGNED_URL_TTL,
   downloadName = "archivo",
   contentType = "",
+  inline = false,
   env = process.env,
 }) => {
   const r2 = getR2Config(env);
@@ -304,6 +321,15 @@ export const presignR2Url = ({
   const credential = `${r2.accessKeyId}/${credentialScope}`;
   const canonicalUri = `/${normalizePath(targetBucket)}/${normalizePath(key)}`;
   const normalizedContentType = String(contentType || "").trim().toLowerCase();
+  const inlinePreviewTypes = new Set([
+    "application/pdf",
+    "image/avif",
+    "image/gif",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ]);
+  const serveInline = inline === true && inlinePreviewTypes.has(normalizedContentType);
   const params = {
     "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
     "X-Amz-Content-Sha256": "UNSIGNED-PAYLOAD",
@@ -314,8 +340,10 @@ export const presignR2Url = ({
   };
 
   if (method.toUpperCase() === "GET") {
-    params["response-content-disposition"] = `attachment; filename="${safeFileName(downloadName)}"`;
-    params["response-content-type"] = "application/octet-stream";
+    params["response-content-disposition"] = serveInline
+      ? "inline"
+      : `attachment; filename="${safeFileName(downloadName)}"`;
+    params["response-content-type"] = serveInline ? normalizedContentType : "application/octet-stream";
   }
 
   const canonicalQueryString = Object.entries(params)
@@ -425,6 +453,137 @@ const signedR2Fetch = async ({ method, key = "", bucket, query = {}, env = proce
   }
 
   return response;
+};
+
+const designerPreviewGeneration = new Map();
+
+const isDesignerPreviewObjectStored = async ({ supabaseAdmin, provider, bucket, objectKey, env }) => {
+  if (provider === "supabase") {
+    const slashIndex = objectKey.lastIndexOf("/");
+    const directory = objectKey.slice(0, slashIndex);
+    const fileName = objectKey.slice(slashIndex + 1);
+    const { data, error } = await supabaseAdmin.storage.from(bucket).list(directory, {
+      limit: 10,
+      search: fileName,
+    });
+    if (error) throw error;
+    return (data || []).some((entry) => entry?.name === fileName);
+  }
+
+  if (provider === "r2") {
+    const response = await signedR2Fetch({ method: "HEAD", bucket, key: objectKey, env });
+    return response.status !== 404;
+  }
+
+  throw new Error("El proveedor del archivo no es válido.");
+};
+
+const getDesignerPreviewSourceUrl = async ({ supabaseAdmin, fileRecord, env }) => {
+  if (fileRecord.provider === "supabase") {
+    const { data, error } = await supabaseAdmin.storage
+      .from(fileRecord.bucket)
+      .createSignedUrl(fileRecord.object_key, DEFAULT_SIGNED_URL_TTL, { download: false });
+    if (error || !data?.signedUrl) throw new Error("No se pudo preparar la lectura del archivo de origen.");
+    return data.signedUrl;
+  }
+
+  if (fileRecord.provider === "r2") {
+    return presignR2Url({
+      method: "GET",
+      bucket: fileRecord.bucket,
+      key: fileRecord.object_key,
+      expiresIn: DEFAULT_SIGNED_URL_TTL,
+      env,
+    });
+  }
+
+  throw new Error("El proveedor del archivo no es válido.");
+};
+
+const storeDesignerPreview = async ({ supabaseAdmin, fileRecord, objectKey, bytes, env, signal }) => {
+  if (fileRecord.provider === "supabase") {
+    const { error } = await supabaseAdmin.storage.from(fileRecord.bucket).upload(objectKey, bytes, {
+      cacheControl: "31536000",
+      contentType: "image/webp",
+      upsert: true,
+    });
+    if (error) throw error;
+    return;
+  }
+
+  if (fileRecord.provider === "r2") {
+    const url = presignR2Url({
+      method: "PUT",
+      bucket: fileRecord.bucket,
+      key: objectKey,
+      expiresIn: DEFAULT_SIGNED_URL_TTL,
+      contentType: "image/webp",
+      env,
+    });
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "image/webp" },
+      body: bytes,
+      signal,
+    });
+    if (!response.ok) {
+      const error = new Error("No se pudo guardar la variante de vista previa.");
+      error.code = "PREVIEW_STORAGE_WRITE_FAILED";
+      throw error;
+    }
+    return;
+  }
+
+  throw new Error("El proveedor del archivo no es válido.");
+};
+
+const ensureDesignerPreviewStored = async ({ supabaseAdmin, fileRecord, env = process.env }) => {
+  if (!isDesignerPreviewableRaster(fileRecord)) {
+    throw new Error("El formato no admite una vista previa rasterizada.");
+  }
+
+  const objectKey = getDesignerPreviewObjectPath({
+    orderId: fileRecord.order_id,
+    provider: fileRecord.provider,
+    bucket: fileRecord.bucket,
+    objectKey: fileRecord.object_key,
+  });
+  if (!objectKey) throw new Error("No se pudo determinar la ruta de la vista previa.");
+
+  const workKey = `${fileRecord.provider}:${fileRecord.bucket}:${objectKey}`;
+  if (designerPreviewGeneration.has(workKey)) return designerPreviewGeneration.get(workKey);
+
+  const work = (async () => {
+    if (await isDesignerPreviewObjectStored({
+      supabaseAdmin,
+      provider: fileRecord.provider,
+      bucket: fileRecord.bucket,
+      objectKey,
+      env,
+    })) {
+      return { objectKey, reused: true };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 50_000);
+    try {
+      const sourceUrl = await getDesignerPreviewSourceUrl({ supabaseAdmin, fileRecord, env });
+      const response = await fetch(sourceUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error("No se pudo leer el archivo de origen.");
+      const bytes = await createDesignerPreviewBuffer(response, { signal: controller.signal });
+      await storeDesignerPreview({ supabaseAdmin, fileRecord, objectKey, bytes, env, signal: controller.signal });
+      return { objectKey, reused: false };
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+
+  designerPreviewGeneration.set(workKey, work);
+  try {
+    return await work;
+  } finally {
+    if (designerPreviewGeneration.get(workKey) === work) designerPreviewGeneration.delete(workKey);
+  }
 };
 
 export const listR2OrderObjects = async ({
@@ -686,6 +845,20 @@ const collectLegacyR2Targets = (order) => {
   return urls.map(parseR2Url).filter(Boolean);
 };
 
+const getPreviewCleanupPath = ({ provider, bucket, objectKey }) => {
+  const orderId = getOrderIdFromPath(objectKey);
+  if (
+    (provider === "supabase" && bucket !== "order-docs")
+    || !orderId
+    || !String(objectKey || "").startsWith(`orders/${orderId}/`)
+    || isDesignerPreviewObjectPath({ orderId, objectKey })
+  ) {
+    return null;
+  }
+
+  return getDesignerPreviewObjectPath({ orderId, provider, bucket, objectKey });
+};
+
 export const removeSupabaseTargets = async ({ supabaseAdmin, targets }) => {
   let removed = 0;
   const errors = [];
@@ -695,6 +868,12 @@ export const removeSupabaseTargets = async ({ supabaseAdmin, targets }) => {
     if (!target?.bucket || !target?.path) return;
     if (!grouped.has(target.bucket)) grouped.set(target.bucket, new Set());
     grouped.get(target.bucket).add(target.path);
+    const previewPath = getPreviewCleanupPath({
+      provider: "supabase",
+      bucket: target.bucket,
+      objectKey: target.path,
+    });
+    if (previewPath) grouped.get(target.bucket).add(previewPath);
   });
 
   for (const [bucket, pathSet] of grouped) {
@@ -781,6 +960,8 @@ export const removeR2Targets = async ({ targets, env = process.env }) => {
     if (!key) return;
     const bucket = target?.bucket || r2.bucket;
     deduped.set(`${bucket}:${key}`, { bucket, key });
+    const previewPath = getPreviewCleanupPath({ provider: "r2", bucket, objectKey: key });
+    if (previewPath) deduped.set(`${bucket}:${previewPath}`, { bucket, key: previewPath });
   });
 
   if (!deduped.size) return { removed, errors };
@@ -956,8 +1137,10 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
     return jsonResponse(400, { error: "La ruta del comprobante de pago no es canónica." });
   }
 
+  const uploadSelection = getOrderAssetUploadProvider({ bucket, sizeBytes, env });
+
   const limit = ORDER_FILE_BUCKET_LIMITS[bucket];
-  if (limit && sizeBytes > limit && !shouldUseR2({ bucket, sizeBytes, env })) {
+  if (limit && sizeBytes > limit && uploadSelection.provider !== "r2") {
     return jsonResponse(413, { error: `El archivo supera el limite permitido de ${Math.round(limit / MB)} MB.` });
   }
 
@@ -977,7 +1160,9 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
         idempotencyKey === orderId &&
         isOrderScopedPath({ orderId, path })
       ) {
-        const provider = shouldUseR2({ bucket, sizeBytes, env }) ? "r2" : "supabase";
+        if (uploadSelection.reason === "r2_required_but_unconfigured") return r2ConfigurationError();
+        const provider = getOrderAssetUploadProvider({ bucket, sizeBytes, env }).provider;
+        if (!provider) return r2ConfigurationError();
         const r2 = getR2Config(env);
         const targetBucket = provider === "r2" ? r2.bucket : bucket;
         const reservation = await reservePreorderAsset({
@@ -995,7 +1180,7 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
         });
         if (reservation.conflict) return jsonResponse(409, { error: "La ruta de este archivo previo ya está reservada." });
         if (reservation.error || !reservation.reservation) return internalError("No se pudo reservar el archivo previo.", "PREORDER_RESERVATION_FAILED");
-        if (shouldUseR2({ bucket, sizeBytes, env })) {
+        if (provider === "r2") {
           return jsonResponse(200, buildR2UploadResponse({
             bucket: r2.bucket,
             key: path,
@@ -1047,8 +1232,9 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
 
   const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category, action: "initiate" });
   if (writeAccessError) return writeAccessError;
+  if (uploadSelection.reason === "r2_required_but_unconfigured") return r2ConfigurationError();
 
-  if (!shouldUseR2({ bucket, sizeBytes, env })) {
+  if (uploadSelection.provider !== "r2") {
     const reservation = await reserveOrderAsset({
       supabaseAdmin,
       orderId,
@@ -1204,6 +1390,21 @@ export const finalizeOrderFileCompletion = async ({ supabaseAdmin, fileRecord, f
   }
 };
 
+const createPreviewAfterUpload = async ({ supabaseAdmin, fileRecord, env }) => {
+  if (!isDesignerPreviewableRaster(fileRecord)) return "not_applicable";
+  try {
+    await ensureDesignerPreviewStored({ supabaseAdmin, fileRecord, env });
+    return "ready";
+  } catch (error) {
+    console.error("[designer-preview] No se pudo generar la variante", {
+      fileId: fileRecord.id,
+      provider: fileRecord.provider,
+      code: error?.code || "PREVIEW_GENERATION_FAILED",
+    });
+    return "deferred";
+  }
+};
+
 export async function handleBindPreorderFileUpload(payload = {}, env = process.env) {
   const auth = await requireAuthenticated(env.authHeader, env);
   if (!auth.authorized) return auth.response;
@@ -1259,10 +1460,12 @@ export async function handleBindPreorderFileUpload(payload = {}, env = process.e
   if (completed.error || !completed.data) return internalError("No se pudo completar el archivo previo.", "PREORDER_FILE_BIND_FAILED");
   if (completed.validationError) return jsonResponse(422, { error: "El comprobante no contiene una imagen compatible verificada." });
   const fileRecord = completed.data;
+  const previewStatus = await createPreviewAfterUpload({ supabaseAdmin, fileRecord, env });
 
   return jsonResponse(200, {
     file: fileRecord,
     storedUrl: buildAssetReference({ provider: fileRecord.provider, bucket: fileRecord.bucket, objectKey: fileRecord.object_key }),
+    previewStatus,
   });
 }
 
@@ -1308,8 +1511,9 @@ export async function handleCompleteFileUpload(payload = {}, env = process.env) 
   if (completed.error || !completed.data) return internalError("No se pudo registrar el archivo.", "FILE_RECORD_CREATE_FAILED");
   if (completed.validationError) return jsonResponse(422, { error: "El comprobante no contiene una imagen compatible verificada." });
   if (completed.data.status === "failed") return jsonResponse(200, { file: completed.data });
+  const previewStatus = await createPreviewAfterUpload({ supabaseAdmin, fileRecord: completed.data, env });
   const storedUrl = buildAssetReference({ provider: completed.data.provider, bucket: completed.data.bucket, objectKey: completed.data.object_key });
-  return jsonResponse(200, { file: completed.data, storedUrl });
+  return jsonResponse(200, { file: completed.data, storedUrl, previewStatus });
 }
 
 export async function handleImportRemoteFile(payload = {}, env = process.env) {
@@ -1409,11 +1613,54 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
   const readAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category: fileRecord.category, action: "read" });
   if (readAccessError) return readAccessError;
 
+  const variant = String(payload?.variant || "original");
+  if (!["original", "preview"].includes(variant)) {
+    return jsonResponse(400, { error: "La variante solicitada no es válida." });
+  }
+  if (!isCanonicalOrderAssetObjectKey({
+    orderId: fileRecord.order_id,
+    objectKey: fileRecord.object_key,
+  })) {
+    return jsonResponse(400, {
+      error: "La ruta del archivo no pertenece de forma segura a la orden.",
+      code: "INVALID_ASSET_PATH",
+    });
+  }
+  if (variant === "preview" && payload?.download === true) {
+    return jsonResponse(400, { error: "La vista previa no admite descarga." });
+  }
+
   const expiresIn = Math.max(60, Math.min(Number(payload?.expiresIn) || DEFAULT_SIGNED_URL_TTL, DEFAULT_SIGNED_URL_TTL));
+  let objectKey = fileRecord.object_key;
+  let contentType = fileRecord.content_type || fileRecord.mime_type || "";
+  let downloadName = fileRecord.original_filename || fileRecord.object_key.split("/").pop() || "archivo";
+
+  if (variant === "preview") {
+    if (isDesignerPreviewableRaster(fileRecord)) {
+      try {
+        const preview = await ensureDesignerPreviewStored({ supabaseAdmin, fileRecord, env });
+        objectKey = preview.objectKey;
+        contentType = "image/webp";
+        downloadName = `${downloadName}.webp`;
+      } catch (previewError) {
+        const tooLarge = ["PREVIEW_SOURCE_TOO_LARGE", "PREVIEW_OUTPUT_TOO_LARGE"].includes(previewError?.code);
+        return jsonResponse(tooLarge ? 413 : 422, {
+          error: "No se pudo preparar la vista previa. Inténtalo nuevamente o abre el archivo original.",
+          code: previewError?.code || "DESIGNER_PREVIEW_FAILED",
+        });
+      }
+    } else if (!isDesignerBrowserPdf(fileRecord)) {
+      return jsonResponse(415, {
+        error: "Este formato no tiene vista previa integrada. Abre o descarga el archivo original.",
+        code: "DESIGNER_PREVIEW_UNSUPPORTED",
+      });
+    }
+  }
+
   if (fileRecord.provider === "supabase") {
     const { data: signed, error: signedError } = await supabaseAdmin.storage
       .from(fileRecord.bucket)
-      .createSignedUrl(fileRecord.object_key, expiresIn, { download: payload?.download === true });
+      .createSignedUrl(objectKey, expiresIn, { download: payload?.download === true });
     if (signedError || !signed?.signedUrl) return internalError("No se pudo generar el enlace temporal.", "SIGNED_DOWNLOAD_CREATE_FAILED");
     return jsonResponse(200, { url: signed.signedUrl, expiresIn, assetRef: buildSupabaseAssetRef({ bucket: fileRecord.bucket, key: fileRecord.object_key }) });
   }
@@ -1422,9 +1669,11 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
     url: presignR2Url({
       method: "GET",
       bucket: fileRecord.bucket,
-      key: fileRecord.object_key,
+      key: objectKey,
       expiresIn,
-      downloadName: fileRecord.original_filename || fileRecord.object_key.split("/").pop() || "archivo",
+      downloadName,
+      contentType,
+      inline: payload?.download !== true,
       env,
     }),
     expiresIn,

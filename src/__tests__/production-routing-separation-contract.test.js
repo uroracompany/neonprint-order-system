@@ -7,6 +7,7 @@ const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 
 describe("separación de Caja y Producción", () => {
   const migration = read("supabase/migrations/20260925120000_separate_caja_production_routing.sql");
+  const metadataMigration = read("supabase/migrations/20261210181337_production_file_metadata_optional.sql");
   const quote = read("src/pages/page-quote.jsx");
   const designer = read("src/pages/page-designer.jsx");
   const seller = read("src/pages/pages-seller.jsx");
@@ -15,13 +16,17 @@ describe("separación de Caja y Producción", () => {
   const detailStyles = read("src/components/orders/OrderDetailModal.css");
   const assignmentAction = read("src/components/orders/OrderAssignmentAction.jsx");
 
-  it("centraliza la autorización y excluye quote/Caja", () => {
-    expect(migration).toContain("can_send_order_to_production");
-    expect(migration).toContain("v_role = 'designer'");
-    expect(migration).toContain("v_role = 'seller'");
-    expect(migration).toContain("v_role = 'semi_admin'");
-    expect(migration).toContain("cardinality(opf.material_names)");
-    expect(migration).toContain("opf.termination_name");
+  it("mantiene centralizada la autorización sin gatear por metadata histórica", () => {
+    const canSend = metadataMigration.slice(
+      metadataMigration.indexOf("create or replace function public.can_send_order_to_production"),
+      metadataMigration.indexOf("revoke all on function public.can_send_order_to_production"),
+    );
+    expect(canSend).toContain("can_send_order_to_production");
+    expect(canSend).toContain("v_role = 'designer'");
+    expect(canSend).toContain("v_role = 'seller'");
+    expect(canSend).toContain("v_role = 'semi_admin'");
+    expect(canSend).not.toMatch(/material_names|termination_name/);
+    expect(canSend).toContain("production_areas");
     expect(migration).toContain("-- In particular, quote/Caja is deliberately not authorized here.");
     expect(migration).toContain("Este rol no puede enviar ordenes a produccion.");
   });
@@ -36,8 +41,8 @@ describe("separación de Caja y Producción", () => {
 
   it("expone Producción para Diseñador interno y Ventas externo", () => {
     expect(designer).toContain("onOpenProductionAssignment");
-    expect(designer).toContain('order.order_design_type === "INTERNAL_DESING"');
-    expect(designer).toContain("isPaymentProductionEligible(order.payment_status)");
+    expect(designer).toContain('order?.order_design_type === "INTERNAL_DESING"');
+    expect(designer).toContain("isPaymentProductionEligible(order?.payment_status)");
     expect(designer).toContain('"payment_status"');
     expect(designer).toContain('"operational_status"');
     expect(seller).toContain("handleOpenSellerProductionAssignment");
@@ -76,6 +81,12 @@ describe("separación de Caja y Producción", () => {
     expect(adminActions).toContain("disabled: isOperationalBusy");
     expect(adminActions).toContain("aria-busy={disabled ? true : undefined}");
     expect(adminActions).toContain('label: "Enviar a producción"');
+  });
+
+  it("usa en el detalle el mismo permiso de Producción que en la bandeja de Diseño", () => {
+    expect(designer).toMatch(/const canRouteToProduction = Boolean\(\s*onOpenProductionAssignment\s*&& canDesignerRouteInternalOrderToProduction\(order, currentUserId\)\s*\);/);
+    expect(designer).toContain('order?.order_design_type === "EXTERNAL_DESING" && order?.created_by === actorId');
+    expect(designer).toContain('order?.order_design_type === "INTERNAL_DESING"');
   });
 
   it("reutiliza el contrato visual primario en acciones de detalle", () => {

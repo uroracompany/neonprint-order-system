@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildR2Url,
   getR2Config,
+  getOrderAssetUploadProvider,
   parseR2Url,
   parseSupabaseAssetRef,
   presignR2Url,
@@ -29,6 +30,14 @@ const r2Env = {
 };
 
 describe("Cloudflare R2 hybrid storage", () => {
+  it("preserves the upload failure cause instead of replacing it with a size/network guess", () => {
+    const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
+    expect(createOrderModal).toContain("error?.message || \"No se pudieron subir los archivos de diseño. Inténtalo nuevamente.\"");
+    expect(createOrderModal).not.toContain("Verifica que no sean demasiado grandes y que tu conexión esté estable.");
+    expect(createOrderModal).toContain("stage: error?.stage || \"unknown\"");
+    expect(createOrderModal).not.toMatch(/console\.error\([^\n]*error\s*\)/);
+  });
+
   it("selects R2 only for eligible large order-docs uploads in hybrid mode", () => {
     expect(shouldUseR2({ bucket: "order-docs", sizeBytes: 24 * MB, env: r2Env })).toBe(false);
     expect(shouldUseR2({ bucket: "order-docs", sizeBytes: 25 * MB, env: r2Env })).toBe(true);
@@ -48,6 +57,26 @@ describe("Cloudflare R2 hybrid storage", () => {
       sizeBytes: 1,
       env: { ...r2Env, STORAGE_PROVIDER: "r2" },
     })).toBe(true);
+  });
+
+  it("selects R2 for a 71 MiB hybrid design file and reports missing R2 configuration", () => {
+    expect(getOrderAssetUploadProvider({ bucket: "order-docs", sizeBytes: 71 * MB, env: r2Env }))
+      .toEqual({ provider: "r2", configured: true, reason: null });
+    expect(getOrderAssetUploadProvider({
+      bucket: "order-docs",
+      sizeBytes: 71 * MB,
+      env: { STORAGE_PROVIDER: "hybrid", R2_UPLOAD_THRESHOLD_MB: "25" },
+    })).toEqual({ provider: null, configured: false, reason: "r2_required_but_unconfigured" });
+    expect(getOrderAssetUploadProvider({
+      bucket: "order-docs",
+      sizeBytes: 5 * MB,
+      env: { ...r2Env, STORAGE_PROVIDER: "hybrid" },
+    })).toEqual({ provider: "supabase", configured: true, reason: null });
+    expect(getOrderAssetUploadProvider({
+      bucket: "order-docs",
+      sizeBytes: 71 * MB,
+      env: { ...r2Env, STORAGE_PROVIDER: "supabase" },
+    })).toEqual({ provider: "supabase", configured: true, reason: null });
   });
 
   it("builds R2 config and stable r2 URLs without exposing signed URLs", () => {
@@ -129,11 +158,58 @@ describe("Cloudflare R2 hybrid storage", () => {
     expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
   });
 
+  it("signs allowlisted R2 preview types inline and keeps unknown types as attachments", () => {
+    const inline = new URL(presignR2Url({
+      method: "GET",
+      bucket: r2Env.R2_BUCKET,
+      key: "orders/order-1/files/design.pdf",
+      contentType: "Application/PDF",
+      inline: true,
+      env: r2Env,
+    }));
+    const svg = new URL(presignR2Url({
+      method: "GET",
+      bucket: r2Env.R2_BUCKET,
+      key: "orders/order-1/files/graphic.svg",
+      contentType: "image/svg+xml",
+      inline: true,
+      env: r2Env,
+    }));
+
+    expect(inline.searchParams.get("response-content-disposition")).toBe("inline");
+    expect(inline.searchParams.get("response-content-type")).toBe("application/pdf");
+    expect(svg.searchParams.get("response-content-disposition")).toMatch(/^attachment;/);
+    expect(svg.searchParams.get("response-content-type")).toBe("application/octet-stream");
+  });
+
+  it("keeps R2 preview URLs as attachments when download is explicit or omitted", () => {
+    const defaultUrl = new URL(presignR2Url({
+      method: "GET",
+      bucket: r2Env.R2_BUCKET,
+      key: "orders/order-1/files/design.pdf",
+      env: r2Env,
+    }));
+    const downloadUrl = new URL(presignR2Url({
+      method: "GET",
+      bucket: r2Env.R2_BUCKET,
+      key: "orders/order-1/files/design.pdf",
+      contentType: "application/pdf",
+      inline: false,
+      downloadName: "design.pdf",
+      env: r2Env,
+    }));
+
+    expect(defaultUrl.searchParams.get("response-content-disposition")).toMatch(/^attachment;/);
+    expect(downloadUrl.searchParams.get("response-content-disposition")).toBe('attachment; filename="design.pdf"');
+    expect(downloadUrl.searchParams.get("response-content-type")).toBe("application/octet-stream");
+  });
+
   it("forces signed R2 downloads to be attachments instead of browser-rendered content", () => {
     const gateway = readProjectFile("server/storage-gateway.js");
 
-    expect(gateway).toContain('params["response-content-disposition"] = `attachment; filename="${safeFileName(downloadName)}"`');
-    expect(gateway).toContain('params["response-content-type"] = "application/octet-stream"');
+    expect(gateway).toContain('params["response-content-disposition"] = serveInline');
+    expect(gateway).toContain('`attachment; filename="${safeFileName(downloadName)}"`');
+    expect(gateway).toContain('params["response-content-type"] = serveInline ? normalizedContentType : "application/octet-stream"');
   });
 
   it("keeps frontend upload completion and failure paths compatible with pre-order R2 uploads", () => {
@@ -161,7 +237,7 @@ describe("Cloudflare R2 hybrid storage", () => {
 
     expect(designer).toContain("const getDesignerFilesFromOrder = (order) =>");
     expect(designer).toContain("getOrderFiles(order).forEach");
-    expect(designer).toContain("const seenUrls = new Set()");
+    expect(designer).toContain("const seenUrls = new Map()");
     expect(designer).toContain("const preview = getPreviewImage(order)");
     expect(designer).not.toContain("fetchOrderFiles");
     expect(designer).not.toContain("fetchOrderPreview");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  FILE_UPLOAD_ACCEPT,
   getUploadPolicyForBucket,
   isAllowedAttachmentFile,
   isAllowedImageFile,
@@ -49,6 +50,17 @@ describe("file validation policies", () => {
 
   it("no acepta octet-stream si la extension no esta permitida", () => {
     expect(isAllowedAttachmentFile(makeFile("malware.exe", "application/octet-stream"))).toBe(false);
+  });
+
+  it("acepta PDT como adjunto con MIME genérico y lo rechaza para imágenes y comprobantes", () => {
+    expect(FILE_UPLOAD_ACCEPT.attachment).toContain(".pdt");
+    expect(isAllowedAttachmentFile(makeFile("design.pdt", "application/octet-stream"))).toBe(true);
+    expect(isAllowedImageFile(makeFile("design.pdt", "application/octet-stream"))).toBe(false);
+    expect(validateUploadPolicy({ bucket: "order-docs", category: "design", fileName: "design.pdt", contentType: "application/octet-stream" }).valid).toBe(true);
+    expect(validateUploadPolicy({ bucket: "order-docs", fileName: "design.pdf", contentType: "application/octet-stream" }).valid).toBe(false);
+    expect(validateUploadPolicy({ bucket: "order-previews", fileName: "design.pdt", contentType: "application/octet-stream" }).valid).toBe(false);
+    expect(validateUploadPolicy({ bucket: "payment-invoice", category: "payment", fileName: "design.pdt", contentType: "application/octet-stream" }).valid).toBe(false);
+    expect(validateUploadPolicy({ bucket: "unknown", category: "design", fileName: "design.pdt", contentType: "application/octet-stream" }).valid).toBe(false);
   });
 
   it("normaliza email para auth sin tocar caracteres internos validos", () => {

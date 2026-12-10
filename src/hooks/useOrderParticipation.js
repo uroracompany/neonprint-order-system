@@ -7,6 +7,7 @@ export function useOrderParticipation(orderId) {
   const [error, setError] = useState(null);
   const [loadedOrderId, setLoadedOrderId] = useState(null);
   const requestIdRef = useRef(0);
+  const realtimeRefreshTimeoutRef = useRef(null);
 
   const fetchTimeline = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -41,6 +42,16 @@ export function useOrderParticipation(orderId) {
     }
   }, [orderId]);
 
+  const scheduleRealtimeRefresh = useCallback(() => {
+    if (realtimeRefreshTimeoutRef.current !== null) {
+      clearTimeout(realtimeRefreshTimeoutRef.current);
+    }
+    realtimeRefreshTimeoutRef.current = setTimeout(() => {
+      realtimeRefreshTimeoutRef.current = null;
+      void fetchTimeline();
+    }, 100);
+  }, [fetchTimeline]);
+
   useEffect(() => {
     fetchTimeline();
   }, [fetchTimeline]);
@@ -59,10 +70,7 @@ export function useOrderParticipation(orderId) {
           table: "order_events",
           filter: `order_id=eq.${orderId}`,
         },
-        () => {
-          // Refetch timeline when new events arrive
-          fetchTimeline();
-        }
+        scheduleRealtimeRefresh
       )
       .on(
         "postgres_changes",
@@ -72,9 +80,7 @@ export function useOrderParticipation(orderId) {
           table: "order_production_files",
           filter: `order_id=eq.${orderId}`,
         },
-        () => {
-          fetchTimeline();
-        }
+        scheduleRealtimeRefresh
       )
       .on(
         "postgres_changes",
@@ -84,16 +90,18 @@ export function useOrderParticipation(orderId) {
           table: "order_production_assignments",
           filter: `order_id=eq.${orderId}`,
         },
-        () => {
-          fetchTimeline();
-        }
+        scheduleRealtimeRefresh
       )
       .subscribe();
 
     return () => {
+      if (realtimeRefreshTimeoutRef.current !== null) {
+        clearTimeout(realtimeRefreshTimeoutRef.current);
+        realtimeRefreshTimeoutRef.current = null;
+      }
       supabase.removeChannel(channel);
     };
-  }, [orderId, fetchTimeline]);
+  }, [orderId, scheduleRealtimeRefresh]);
 
   const orderChanged = Boolean(orderId && loadedOrderId !== orderId);
   return {

@@ -1,12 +1,11 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../supabaseClient";
 import { useNavigate } from "react-router-dom";
+import Logo from "../assets/images/logo-neonprint.jpg";
 import "../css-components/page-production.css";
 import "../components/clients/AdminClientsModule.css";
 import "../components/production/ProductionProfileModule.css";
-import Sidebar from "../components/Sidebar";
 import NotificationCenter from "../components/NotificationCenter";
-import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule";
 import ProductionProfileModule from "../components/production/ProductionProfileModule";
 import ProductionFileTransferModal from "../components/production/ProductionFileTransferModal";
 import FileCard from "../components/FileCard";
@@ -28,6 +27,7 @@ import { FilterSelect } from "../components/ui/FilterSelect";
 import { NO_CLIENT_FILTER_VALUE } from "../utils/clients";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import { AssignModal } from "../components/ui/AssignModal";
+import { Modal } from "../components/orders/CreateOrderModal";
 import {
   ORDER_STATUS,
   PRODUCTION_TRACKING_STATUS_OPTIONS,
@@ -49,6 +49,7 @@ import {
   filterProductionOrdersByArchiveState,
   filterProductionFilesForRole,
   getProductionFileStatusLabel,
+  getProductionFiles,
   getProductionSummary,
 } from "../utils/production";
 import {
@@ -75,9 +76,11 @@ function MetricCard({ icon, label, value, sub, accentIdx = 0, subColor }) {
     <div className="pp-card">
       <div className="pp-card-glow" style={{ background: acc.glow }} />
       <div className="pp-card-icon" style={{ background: acc.bg, color: acc.color }}>{icon}</div>
-      <div className="pp-card-value">{value}</div>
-      <div className="pp-card-label">{label}</div>
-      {sub && <div className="pp-card-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
+      <div className="pp-card-copy">
+        <div className="pp-card-value">{value}</div>
+        <div className="pp-card-label">{label}</div>
+        {sub && <div className="pp-card-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
+      </div>
     </div>
   );
 }
@@ -133,7 +136,6 @@ export function OrderDetailModal({
   onClose,
   order,
   producerRole,
-  onUpdateStatus,
   currentUserId,
   teamRefreshKey = 0,
   pendingReview,
@@ -147,8 +149,15 @@ export function OrderDetailModal({
   reworkHandoff,
   reworkHandoffsReady,
   onTransferComplete,
+  onFileStatusCommitted,
+  focusFilesOnOpen = false,
+  onFilesNavigationConsumed,
 }) {
   const [updating, setUpdating] = useState(false);
+  const [fileStatusOverrides, setFileStatusOverrides] = useState({});
+  const [inFlightFileIds, setInFlightFileIds] = useState(() => new Set());
+  const inFlightFileIdsRef = useRef(new Set());
+  const updateSuccessTimerRef = useRef(null);
   const [updateSuccess, setUpdateSuccess] = useState(false);
   const [updateSuccessMessage, setUpdateSuccessMessage] = useState("");
   const [updateError, setUpdateError] = useState("");
@@ -166,6 +175,8 @@ export function OrderDetailModal({
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferHistory, setTransferHistory] = useState([]);
   const [transferHistoryError, setTransferHistoryError] = useState("");
+  const filesNavigationTargetRef = useRef(null);
+  const filesNavigationFrameRef = useRef(null);
   const fileOwnershipSignature = (order?.order_production_files || [])
     .map((file) => `${file.id}:${file.assigned_to || ""}:${file.updated_at || ""}`)
     .sort()
@@ -175,11 +186,71 @@ export function OrderDetailModal({
     [order?.order_production_files],
   );
 
+  useEffect(() => {
+    if (!focusFilesOnOpen || !order?.id) return undefined;
+
+    const frameId = window.requestAnimationFrame(() => {
+      filesNavigationFrameRef.current = null;
+      const target = filesNavigationTargetRef.current;
+      if (target) {
+        const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+        target.scrollIntoView({ block: "start", behavior: prefersReducedMotion ? "auto" : "smooth" });
+        target.focus({ preventScroll: true });
+      }
+      onFilesNavigationConsumed?.(order.id);
+    });
+    filesNavigationFrameRef.current = frameId;
+
+    return () => {
+      if (filesNavigationFrameRef.current !== null) {
+        window.cancelAnimationFrame(filesNavigationFrameRef.current);
+        filesNavigationFrameRef.current = null;
+      }
+    };
+  }, [focusFilesOnOpen, order?.id, onFilesNavigationConsumed]);
+
+  const updateFileStatusOverride = (fileId, status) => {
+    setFileStatusOverrides((current) => {
+      if (status == null) {
+        const next = { ...current };
+        delete next[fileId];
+        return next;
+      }
+      return { ...current, [fileId]: status };
+    });
+  };
+
+  const lockFileUpdate = (fileId) => {
+    if (inFlightFileIdsRef.current.has(fileId)) return false;
+    inFlightFileIdsRef.current.add(fileId);
+    setInFlightFileIds(new Set(inFlightFileIdsRef.current));
+    return true;
+  };
+
+  const unlockFileUpdate = (fileId) => {
+    inFlightFileIdsRef.current.delete(fileId);
+    setInFlightFileIds(new Set(inFlightFileIdsRef.current));
+  };
+
+  useEffect(() => {
+    if (updateSuccessTimerRef.current) clearTimeout(updateSuccessTimerRef.current);
+    updateSuccessTimerRef.current = null;
+    inFlightFileIdsRef.current.clear();
+    setInFlightFileIds(new Set());
+    setFileStatusOverrides({});
+    setUpdateSuccess(false);
+    return () => {
+      if (updateSuccessTimerRef.current) clearTimeout(updateSuccessTimerRef.current);
+      updateSuccessTimerRef.current = null;
+    };
+  }, [order?.id]);
+
   const executeFileUpdate = async (fileId, nextStatus, deliveryId = null) => {
     setUpdating(true);
     setUpdateError("");
+    updateFileStatusOverride(fileId, nextStatus);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .rpc("update_production_file_status", {
           p_file_id: fileId,
           p_next_status: nextStatus,
@@ -187,6 +258,12 @@ export function OrderDetailModal({
         });
 
       if (error) throw error;
+      const fileRow = Array.isArray(data) ? data[0] : data;
+      if (!fileRow || fileRow.id !== fileId) throw new Error("La actualización no devolvió el archivo confirmado.");
+      await onFileStatusCommitted?.(
+        { ...fileRow, order_id: fileRow.order_id || order?.id },
+        { reconcileOrder: Boolean(deliveryId) },
+      );
 
       setUpdateSuccessMessage(
         deliveryId
@@ -194,21 +271,28 @@ export function OrderDetailModal({
           : "Estado actualizado correctamente",
       );
       setUpdateSuccess(true);
-      setTimeout(() => {
+      if (updateSuccessTimerRef.current) clearTimeout(updateSuccessTimerRef.current);
+      updateSuccessTimerRef.current = setTimeout(() => {
         setUpdateSuccess(false);
-        onUpdateStatus?.();
-        onClose();
+        updateSuccessTimerRef.current = null;
       }, 1500);
+      updateFileStatusOverride(fileId, null);
     } catch (err) {
       console.error("Error updating status:", err);
+      updateFileStatusOverride(fileId, null);
       setUpdateError("No se pudo actualizar el estado del archivo. Intenta nuevamente.");
+    } finally {
+      unlockFileUpdate(fileId);
+      setUpdating(false);
     }
-    setUpdating(false);
   };
 
   const handleUpdateFileStatus = async (fileId, nextStatus) => {
+    if (!lockFileUpdate(fileId)) return;
+    setUpdateSuccess(false);
+    setUpdateError("");
     if (nextStatus !== PRODUCTION_FILE_STATUS.COMPLETED) {
-      executeFileUpdate(fileId, nextStatus);
+      await executeFileUpdate(fileId, nextStatus);
       return;
     }
 
@@ -226,13 +310,19 @@ export function OrderDetailModal({
         setUpdating(false);
         return;
       }
-      setUpdating(false);
-      executeFileUpdate(fileId, nextStatus);
+      await executeFileUpdate(fileId, nextStatus);
     } catch (err) {
       console.error("Error checking last pending file:", err);
       setUpdateError("No se pudo verificar si este es el ultimo archivo pendiente. Intenta nuevamente.");
+      unlockFileUpdate(fileId);
       setUpdating(false);
     }
+  };
+
+  const cancelLastFileConfirmation = () => {
+    setShowLastFileConfirm(false);
+    if (pendingLastFile?.fileId) unlockFileUpdate(pendingLastFile.fileId);
+    setPendingLastFile(null);
   };
 
   const handleConfirmLastFile = () => {
@@ -251,11 +341,14 @@ export function OrderDetailModal({
     try {
       setAssignDeliveryOpen(false);
       setAssignDeliveryLoading(false);
-      executeFileUpdate(pendingLastFile.fileId, pendingLastFile.nextStatus, userId);
+      await executeFileUpdate(pendingLastFile.fileId, pendingLastFile.nextStatus, userId);
+      setPendingLastFile(null);
     } catch (err) {
       console.error("Error assigning delivery:", err);
       setAssignDeliveryOpen(false);
       setAssignDeliveryLoading(false);
+      unlockFileUpdate(pendingLastFile.fileId);
+      setPendingLastFile(null);
       setUpdateError("No se pudo asignar el delivery.");
     }
   };
@@ -398,6 +491,15 @@ export function OrderDetailModal({
 
   if (!order) return null;
 
+  const handleDetailModalClose = () => {
+    if (filesNavigationFrameRef.current !== null) {
+      window.cancelAnimationFrame(filesNavigationFrameRef.current);
+      filesNavigationFrameRef.current = null;
+    }
+    onFilesNavigationConsumed?.(order.id);
+    onClose?.();
+  };
+
   const created = new Date(order.created_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" });
   const statusCfg = getOrderStatusConfig(order.status);
   const isInProduction = false;
@@ -417,20 +519,71 @@ export function OrderDetailModal({
   const returnedFiles = Array.isArray(reworkHandoff?.returned_files) ? reworkHandoff.returned_files : [];
 
   return (<>
-    <div className="pp-modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="pp-modal">
-        <div className="pp-modal-header">
-          <div>
-            <h3>Orden #{order.id?.slice(0, 8).toUpperCase()}</h3>
-            <span className="pp-modal-subtitle">Detalles para producción</span>
-            {reworkHandoff && <span className="pp-rework-badge" role="status">Devuelta por entrega</span>}
-          </div>
-          <button className="pp-modal-close" onClick={onClose}>
-            <Icons.Close />
-          </button>
+    <Modal
+      open={Boolean(order)}
+      onClose={handleDetailModalClose}
+      headerContent={
+        <div className="pp-production-detail-heading">
+          <h2>Orden #{order.id?.slice(0, 8).toUpperCase()}</h2>
+          <span className="pp-modal-subtitle">Detalles para producción</span>
+          {reworkHandoff && <span className="pp-rework-badge" role="status">Devuelta por entrega</span>}
         </div>
-
-        <div className="pp-modal-body">
+      }
+      wide
+      stickyHeader
+      hideStripe
+      closeOnBackdrop
+      closeOnEscape
+      className="production-order-detail-drawer"
+      overlayClassName="production-order-detail-overlay"
+      footer={(
+        <div className="pp-modal-footer">
+          <button className="pp-btn pp-btn-secondary" onClick={onClose}>
+            Cerrar
+          </button>
+          {isInProduction && (
+            <button
+              className="pp-btn pp-btn-primary"
+              onClick={() => handleUpdateStatus(ORDER_STATUS.IN_TERMINATION)}
+              disabled={updating}
+            >
+              {updating ? (
+                <>
+                  <span className="pp-btn-spinner"></span>
+                  Procesando...
+                </>
+              ) : (
+                <>
+                  <Icons.Play />
+                  Marcar en terminación
+                </>
+              )}
+            </button>
+          )}
+          {isInTermination && (
+            // Solo mostrar botón de completado si ya está en terminación
+            <button
+              className="pp-btn pp-btn-success"
+              onClick={() => onCompleteOrder?.(order)}
+              disabled={updating}
+            >
+              {updating ? (
+                <>
+                  <span className="pp-btn-spinner"></span>
+                  Procesando...
+                </>
+              ) : (
+                <>
+                  <Icons.Check />
+                  Marcar como completado
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      )}
+    >
+      <div className="pp-modal-body pp-production-order-detail-content">
           {updateSuccess && (
             <div className="pp-modal-alert pp-alert-success">
               <Icons.Check />
@@ -721,17 +874,26 @@ export function OrderDetailModal({
             )}
           </div>
 
-          {hasAreaFiles ? (
-            <div className="pp-files-section" style={{ marginTop: 18 }}>
+          <section
+            ref={filesNavigationTargetRef}
+            className="pp-production-files-target"
+            tabIndex={-1}
+            aria-labelledby="pp-production-files-heading"
+          >
+            {hasAreaFiles ? (
+              <div className="pp-files-section" style={{ marginTop: 18 }}>
               <div className="pp-files-title pp-files-title-with-action">
-                <span><Icons.File /> Archivos Adjuntos</span>
+                <span id="pp-production-files-heading"><Icons.File /> Archivos Adjuntos</span>
                 {hasTransferableFiles && (
                   <button type="button" className="pp-transfer-button" onClick={() => setTransferOpen(true)} disabled={updating}>
                     <Icons.ArrowRight /> Traspasar archivo
                   </button>
                 )}
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: order.preview_image && areaFiles.length > 0 ? "1fr 1fr" : "1fr", gap: 16, marginTop: 12 }}>
+              <div
+                className={`pp-production-voucher-files-grid${order.preview_image && areaFiles.length > 0 ? " pp-production-voucher-files-grid--split" : ""}`}
+                style={{ gap: 16, marginTop: 12 }}
+              >
                 {order.preview_image && (
                   <div>
                     <p style={{ fontSize: 12, fontWeight: 600, color: "#F43F5E", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
@@ -740,6 +902,13 @@ export function OrderDetailModal({
                     <SecureImageLink
                       url={order.preview_image}
                       fileName={getFileNameFromUrl(order.preview_image)}
+                      loadingFallback={(
+                        <div className="pp-production-voucher-skeleton" role="status" aria-busy="true" aria-label="Cargando vista previa de la orden">
+                          <span className="pp-production-voucher-skeleton-line pp-production-voucher-skeleton-line--title" />
+                          <span className="pp-production-voucher-skeleton-line" />
+                          <span className="pp-production-voucher-skeleton-line pp-production-voucher-skeleton-line--short" />
+                        </div>
+                      )}
                     >
                       {(resolvedUrl) => <img
                         src={resolvedUrl}
@@ -765,37 +934,57 @@ export function OrderDetailModal({
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       {areaFiles.map((file) => {
                         const actions = [];
-                        if (file.status !== PRODUCTION_FILE_STATUS.COMPLETED) {
-                          if (file.status === PRODUCTION_FILE_STATUS.IN_TERMINATION) {
+                        const displayedStatus = fileStatusOverrides[file.id] ?? file.status;
+                        const fileUpdating = inFlightFileIds.has(file.id);
+                        if (displayedStatus !== PRODUCTION_FILE_STATUS.COMPLETED) {
+                          if (displayedStatus === PRODUCTION_FILE_STATUS.IN_TERMINATION) {
                             actions.push({
                               icon: <Icons.Refresh />,
                               label: "Volver a producción",
                               onClick: () => handleUpdateFileStatus(file.id, PRODUCTION_FILE_STATUS.IN_PRODUCTION),
-                              disabled: updating,
+                              disabled: fileUpdating,
                               title: "Volver a producción",
                             });
                             actions.push({
                               icon: <Icons.Check />,
-                              label: "Completado",
+                              label: "Marcar completado",
                               onClick: () => handleUpdateFileStatus(file.id, PRODUCTION_FILE_STATUS.COMPLETED),
-                              disabled: updating,
+                              disabled: fileUpdating,
                               title: "Marcar completado",
+                              ariaLabel: "Marcar completado",
                             });
                           } else {
                             actions.push({
                               icon: <Icons.Play />,
-                              label: "Terminación",
+                              label: "Marcar en terminación",
                               onClick: () => handleUpdateFileStatus(file.id, PRODUCTION_FILE_STATUS.IN_TERMINATION),
-                              disabled: updating,
+                              disabled: fileUpdating,
                               title: "Marcar en terminación",
+                              ariaLabel: "Marcar en terminación",
                             });
                           }
                         }
+                        const referenceName = String(file.public_label ?? "").trim();
+                        const statusTone = [
+                          PRODUCTION_FILE_STATUS.PENDING,
+                          PRODUCTION_FILE_STATUS.IN_PRODUCTION,
+                          PRODUCTION_FILE_STATUS.IN_TERMINATION,
+                          PRODUCTION_FILE_STATUS.COMPLETED,
+                        ].includes(displayedStatus)
+                          ? displayedStatus
+                          : PRODUCTION_FILE_STATUS.PENDING;
                         return (
                           <FileCard
                             key={file.id}
-                            name={file.filename}
-                            secondaryText={getProductionFileStatusLabel(file.status)}
+                            name={getFileNameFromUrl(file.url)}
+                            referenceName={referenceName}
+                            nameTitle={referenceName || undefined}
+                            secondaryText={(
+                              <>
+                                <span className={`pp-file-status-marker pp-file-status--${statusTone}`} aria-hidden="true" />
+                                <span>Estado actual: {getProductionFileStatusLabel(displayedStatus)}</span>
+                              </>
+                            )}
                             url={file.url}
                             actions={actions}
                           >
@@ -828,69 +1017,25 @@ export function OrderDetailModal({
                   />
                 </div>
               )}
-            </div>
-          ) : (
-            <div className="pp-modal-card" style={{ marginTop: 18 }}>
-              No hay archivos disponibles para tu area en esta orden.
-            </div>
-          )}
-        </div>
-
-        <div className="pp-modal-footer">
-          <button className="pp-btn pp-btn-secondary" onClick={onClose}>
-            Cerrar
-          </button>
-          {isInProduction && (
-            <button
-              className="pp-btn pp-btn-primary"
-              onClick={() => handleUpdateStatus(ORDER_STATUS.IN_TERMINATION)}
-              disabled={updating}
-            >
-              {updating ? (
-                <>
-                  <span className="pp-btn-spinner"></span>
-                  Procesando...
-                </>
-              ) : (
-                <>
-                  <Icons.Play />
-                  Marcar en terminación
-                </>
-              )}
-            </button>
-          )}
-          {isInTermination && (
-            // Solo mostrar botón de completado si ya está en terminación
-            <button
-              className="pp-btn pp-btn-success"
-              onClick={() => onCompleteOrder?.(order)}
-              disabled={updating}
-            >
-              {updating ? (
-                <>
-                  <span className="pp-btn-spinner"></span>
-                  Procesando...
-                </>
-              ) : (
-                <>
-                  <Icons.Check />
-                  Marcar como completado
-                </>
-              )}
-            </button>
-          )}
-        </div>
+              </div>
+            ) : (
+              <div className="pp-modal-card pp-production-files-empty" style={{ marginTop: 18 }}>
+                <div className="pp-files-title" id="pp-production-files-heading">Archivos Adjuntos</div>
+                <p>No hay archivos disponibles para tu area en esta orden.</p>
+              </div>
+            )}
+          </section>
       </div>
-    </div>
+    </Modal>
     {showLastFileConfirm && (
-      <div className="pp-modal-overlay" onClick={() => setShowLastFileConfirm(false)} style={{ zIndex: 1100 }}>
+      <div className="pp-modal-overlay" onClick={cancelLastFileConfirmation} style={{ zIndex: 1100 }}>
         <div className="pp-modal pp-modal-compact" onClick={(e) => e.stopPropagation()}>
           <div className="pp-modal-header">
             <div>
               <div className="pp-modal-title"><h3>Finalizar orden de producción</h3></div>
               <div className="pp-modal-subtitle" style={{ color: "#059669" }}>Confirmación requerida</div>
             </div>
-            <button className="pp-modal-close" onClick={() => setShowLastFileConfirm(false)}><Icons.Close /></button>
+            <button className="pp-modal-close" onClick={cancelLastFileConfirmation}><Icons.Close /></button>
           </div>
           <div className="pp-modal-body">
             <div className="pp-confirm-body">
@@ -910,7 +1055,7 @@ export function OrderDetailModal({
             </div>
           </div>
           <div className="pp-modal-footer">
-            <button className="pp-btn pp-btn-secondary" onClick={() => setShowLastFileConfirm(false)}>
+            <button className="pp-btn pp-btn-secondary" onClick={cancelLastFileConfirmation}>
               Cancelar
             </button>
             <button className="pp-btn pp-btn-success" onClick={handleConfirmLastFile} disabled={updating}>
@@ -928,7 +1073,11 @@ export function OrderDetailModal({
       open={assignDeliveryOpen}
       order={order}
       role="delivery"
-      onClose={() => { setAssignDeliveryOpen(false); setPendingLastFile(null); }}
+      onClose={() => {
+        setAssignDeliveryOpen(false);
+        if (pendingLastFile?.fileId) unlockFileUpdate(pendingLastFile.fileId);
+        setPendingLastFile(null);
+      }}
       onConfirm={handleAssignDelivery}
       loading={assignDeliveryLoading}
       filterActive
@@ -960,17 +1109,18 @@ export default function PageProduction() {
   const [user, setUser] = useState(null);
   const [profileRole, setProfileRole] = useState("");
   const [orders, setOrders] = useState([]);
+  const [productionProfileNames, setProductionProfileNames] = useState({});
   const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState("orders");
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterClient, setFilterClient] = useState("all");
   const [filterOverdue, setFilterOverdue] = useState("all");
   const [page, setPage] = useState(1);
   const PER_PAGE = 15;
-  const [viewMode, setViewMode] = useState("table");
+  const [viewMode, setViewMode] = useState("cards");
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [focusFilesOrderId, setFocusFilesOrderId] = useState(null);
   const [reworkHandoffs, setReworkHandoffs] = useState({});
   const [reworkHandoffsReady, setReworkHandoffsReady] = useState(false);
   const [teamRefreshKey, setTeamRefreshKey] = useState(0);
@@ -989,7 +1139,10 @@ export default function PageProduction() {
   const selectedOrderReview = selectedOrder ? pendingOrderReviews[selectedOrder.id] || null : null;
   const selectedTransferReceipts = selectedOrder ? pendingTransferReceipts[selectedOrder.id] || [] : [];
 
-  const refreshOrders = useCallback(async (silent = false, { reconcileSelection = false } = {}) => {
+  const refreshOrders = useCallback(async (silent = false, {
+    reconcileSelection = false,
+    preserveMissingOpenOrders = false,
+  } = {}) => {
     if (!user?.id) return;
     if (!silent) setLoading(true);
     const { data, error } = await supabase
@@ -1003,6 +1156,7 @@ export default function PageProduction() {
         orders: data,
         setOrders,
         setSelectedOrder,
+        preserveMissingOpenOrders,
         preserveOpenOrderState: !reconcileSelection,
       });
       const orderIds = data.map((order) => order.id).filter(Boolean);
@@ -1035,14 +1189,48 @@ export default function PageProduction() {
     refreshOrdersRef.current = refreshOrders;
   }, [refreshOrders]);
 
-  const refreshProductionOrdersSilently = useCallback(() => {
-    return refreshOrdersRef.current(true);
+  const refreshProductionOrdersSilently = useCallback((changeSet) => {
+    const changedTables = changeSet?.tables instanceof Set
+      ? [...changeSet.tables]
+      : Array.isArray(changeSet?.tables) ? changeSet.tables : [];
+    if (changedTables.length > 0 && !changedTables.some((table) => (
+      ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"].includes(table)
+    ))) return Promise.resolve();
+    return refreshOrdersRef.current(true, {
+      reconcileSelection: true,
+      preserveMissingOpenOrders: true,
+    });
   }, []);
 
-  const refreshProductionState = useCallback(() => {
+  const refreshProductionState = useCallback((changeSet) => {
     setTeamRefreshKey((value) => value + 1);
-    return refreshProductionOrdersSilently();
+    return refreshProductionOrdersSilently(changeSet);
   }, [refreshProductionOrdersSilently]);
+
+  const handleFileStatusCommitted = useCallback(async (fileRow, { reconcileOrder = false } = {}) => {
+    const orderId = fileRow?.order_id;
+    const patchOrder = (currentOrder) => {
+      if (!currentOrder || currentOrder.id !== orderId) return currentOrder;
+      const files = Array.isArray(currentOrder.order_production_files)
+        ? currentOrder.order_production_files
+        : [];
+      return {
+        ...currentOrder,
+        order_production_files: files.map((file) => (
+          file.id === fileRow.id ? { ...file, ...fileRow } : file
+        )),
+      };
+    };
+
+    setOrders((currentOrders) => currentOrders.map(patchOrder));
+    setSelectedOrder(patchOrder);
+    if (reconcileOrder) {
+      await refreshOrders(true, {
+        reconcileSelection: true,
+        preserveMissingOpenOrders: true,
+      });
+    }
+  }, [refreshOrders]);
 
   useOrdersRealtimeSync({
     userId: user?.id,
@@ -1141,6 +1329,37 @@ export default function PageProduction() {
   const safePage = Math.min(page, totalPages);
   const paginatedOrders = filteredOrders.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
+  const productionProfileIdsKey = [...new Set(paginatedOrders.flatMap((order) => (
+    [order.designer_id, order.production_id].filter(Boolean)
+  )))].sort().join("|");
+
+  useEffect(() => {
+    let cancelled = false;
+    const profileIds = productionProfileIdsKey ? productionProfileIdsKey.split("|") : [];
+
+    if (profileIds.length === 0) {
+      setProductionProfileNames({});
+      return () => { cancelled = true; };
+    }
+
+    supabase
+      .from("profiles")
+      .select("id, name")
+      .in("id", profileIds)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setProductionProfileNames(error ? {} : (data || []).reduce((names, profile) => {
+          if (profile?.id && profile?.name) names[profile.id] = profile.name;
+          return names;
+        }, {}));
+      })
+      .catch(() => {
+        if (!cancelled) setProductionProfileNames({});
+      });
+
+    return () => { cancelled = true; };
+  }, [productionProfileIdsKey]);
+
   useEffect(() => { setPage(1); }, [filteredOrders.length]);
 
   const metrics = [
@@ -1150,12 +1369,28 @@ export default function PageProduction() {
     { icon: <Icons.Check />, label: "Completado", value: activeOrders.filter(o => isOrderStatus(o.status, ORDER_STATUS.IN_COMPLETED)).length, sub: "Finalizadas hoy", accentIdx: 3 },
   ];
 
-  const handleViewOrder = (order) => {
+  const handleViewOrder = (order, { focusFiles = false } = {}) => {
     setSelectedOrder(order);
+    setFocusFilesOrderId(focusFiles ? order.id : null);
     if (pendingNewAssignments[order.id]) {
       void newOrderAssignments.acknowledgeOrder(order.id);
     }
   };
+
+  const handleCloseOrderDetails = () => {
+    setFocusFilesOrderId(null);
+    setSelectedOrder(null);
+  };
+
+  const consumeFilesNavigation = useCallback((orderId) => {
+    setFocusFilesOrderId((currentOrderId) => currentOrderId === orderId ? null : currentOrderId);
+  }, []);
+
+  useEffect(() => {
+    if (focusFilesOrderId && focusFilesOrderId !== selectedOrder?.id) {
+      setFocusFilesOrderId(null);
+    }
+  }, [focusFilesOrderId, selectedOrder?.id]);
 
 
 
@@ -1181,31 +1416,29 @@ export default function PageProduction() {
 
   return (
     <div className="pp-root">
-      <Sidebar
-        isOpen={sidebarOpen}
-        userName={user?.user_metadata?.display_name || user?.email}
-        role="Producción"
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        menuItems={[
-          { id: "dashboard", label: "Dashboard", icon: <Icons.Dashboard /> },
-          { id: "orders", label: "Órdenes", icon: <Icons.Orders /> },
-          { id: "notifications", label: "Notificaciones", icon: <Icons.Bell />, badge: notif.unreadCount },
-          { id: "profile", label: "Mi Perfil", icon: <Icons.User /> }
-        ]}
-        onLogout={handleLogout}
-      />
-
       <main className="pp-main">
         <header className="pp-header">
-          <button className="pp-toggle-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
-            {sidebarOpen ? <Icons.ChevronLeft /> : <Icons.ChevronRight />}
-          </button>
-          <div className="pp-header-title">
-            <h2>{activeTab === "dashboard" ? "Panel Principal" : activeTab === "notifications" ? "Notificaciones" : activeTab === "profile" ? "Mi Perfil" : "Órdenes de Producción"}</h2>
-            <span className="pp-header-date">{dateStr}</span>
+          <div className="pp-header-title-group">
+            <img src={Logo} alt="Logo NeonPrint" className="pp-header-logo" />
+            <div className="pp-header-title">
+              <h2>Producción — {productionUserName}</h2>
+              <span className="pp-header-date">{dateStr}</span>
+            </div>
           </div>
           <div className="pp-header-actions">
+            <button
+              className="pp-refresh-btn pp-profile-btn"
+              type="button"
+              onClick={() => setActiveTab((current) => current === "profile" ? "orders" : "profile")}
+              title={activeTab === "profile" ? "Volver a órdenes" : "Mi perfil"}
+              aria-label={activeTab === "profile" ? "Volver a órdenes" : "Mi perfil"}
+              aria-pressed={activeTab === "profile"}
+            >
+              <Icons.User />
+            </button>
+            <button className="pp-refresh-btn" onClick={refreshOrders} title="Actualizar" aria-label="Actualizar órdenes">
+              <Icons.Refresh />
+            </button>
             <NotificationCenter
               notifications={notif.notifications}
               unreadCount={notif.unreadCount}
@@ -1215,13 +1448,15 @@ export default function PageProduction() {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
+              pushState={notif.pushState}
+              pushEnabled={notif.pushEnabled}
+              pushLoading={notif.pushLoading}
+              pushError={notif.pushError}
+              onEnablePush={notif.enablePush}
+              onDisablePush={notif.disablePush}
             />
-            <button className="pp-refresh-btn" onClick={refreshOrders} title="Actualizar">
-              <Icons.Refresh />
-            </button>
-            <button className="pp-action-btn" onClick={() => setActiveTab("orders")}>
-              <Icons.Orders />
-              <span>Gestionar Órdenes</span>
+            <button className="pp-refresh-btn" type="button" onClick={handleLogout} title="Cerrar sesión" aria-label="Cerrar sesión">
+              <Icons.Logout />
             </button>
           </div>
         </header>
@@ -1234,191 +1469,101 @@ export default function PageProduction() {
             </div>
           )}
 
-          {activeTab === "dashboard" && (
+          {activeTab === "orders" && (
             <>
-              <div className="pq-greeting">
-                <div className="pq-greeting-copy">
-                  <h2>Bienvenido, <span>{productionUserName}</span></h2>
-                  <p>Aquí tienes el resumen de producción de hoy.</p>
-                  <div className="pq-greeting-badges">
-                    <div className="pq-greeting-count">
-                      <Icons.Package />
-                      <strong>{activeOrders.filter(o => isOrderStatus(o.status, ORDER_STATUS.IN_PRODUCTION)).length}</strong> En producción
-                    </div>
-                    <div className="pq-greeting-count pq-greeting-count--pending">
-                      <Icons.Clock />
-                      <strong>{activeOrders.filter(o => isOrderStatus(o.status, ORDER_STATUS.IN_TERMINATION)).length}</strong> Por entregar
-                    </div>
-                    <div className="pq-greeting-count pq-greeting-count--partial">
-                      <Icons.Check />
-                      <strong>{activeOrders.filter(o => isOrderStatus(o.status, ORDER_STATUS.IN_COMPLETED)).length}</strong> Completadas
-                    </div>
-                  </div>
-                </div>
-                <div className="pq-greeting-actions">
-                  <button type="button" className="pp-action-btn" onClick={() => setActiveTab("orders")}>
-                    <Icons.Orders />
-                    Gestionar Órdenes
-                  </button>
-                </div>
-              </div>
-
-              <div className="pp-metrics">
-                {metrics.map((m, i) => (
-                  <MetricCard key={i} {...m} />
+              <div className="pp-metrics" aria-busy={loading}>
+                {metrics.map((metric) => (
+                  <MetricCard key={metric.label} {...metric} />
                 ))}
               </div>
 
-              <div className="pp-panel">
-                <div className="pp-panel-stripe" />
-                <div className="pp-panel-header">
-                  <div>
-                    <div className="pp-panel-title">Órdenes Recientes</div>
-                    <div className="pp-panel-sub pp-panel-sub--blue">Las últimas 5 órdenes en el flujo de producción</div>
-                  </div>
-                  <button className="pp-link-btn" onClick={() => setActiveTab("orders")}>
-                    Ver todas <Icons.ArrowRight />
-                  </button>
-                </div>
-                <div className="pp-table-wrap">
-                  <table className="pp-table">
-                    <thead>
-                      <tr>
-                        <th>Cliente</th>
-                        <th>Tipo de orden</th>
-                        <th>Estado</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan={4} className="pp-table-empty">Cargando órdenes...</td>
-                        </tr>
-                      ) : activeOrders.length === 0 ? (
-                        <tr>
-                          <td colSpan={4} className="pp-table-empty">No hay órdenes para producción</td>
-                        </tr>
-                      ) : (
-                        activeOrders.slice(0, 5).map(order => (
-                          <tr key={order.id} className="row-hover acm-client-row" onClick={() => handleViewOrder(order)}>
-                            <td className="td-pad">
-                              <div className="acm-client-cell">
-                                <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
-                                <span>
-                                  <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                                  {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
-                                  {pendingTransferReceipts[order.id] && <TransferredOrderBadge compact />}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              {order.order_type === "orden 911"
-                                ? <span className="acm-badge danger">911</span>
-                                : <span className="acm-badge neutral">Normal</span>}
-                            </td>
-                            <td className="td-pad"><StatusBadge status={order.status} className="pp-badge" bordered order={order} /><DeliveryReworkBadge handoff={reworkHandoffs[order.id]} /></td>
-                            <td className="td-pad td-actions" data-row-action>
-                              <div className="table-actions acm-row-actions" data-row-action>
-                                <button className="table-action-btn view" onClick={e => { e.stopPropagation(); handleViewOrder(order); }} title="Ver detalles">
-                                  <Icons.Eye />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          )}
+              <div className="pp-filters pp-production-filters">
+                <div className="pp-production-filter-toolbar-row">
+                  <label className="pp-filter-control pp-filter-search">
+                    <Icons.Search />
+                    <input
+                      type="search"
+                      placeholder="Buscar por cliente, descripción o ID..."
+                      value={search}
+                      onChange={e => setSearch(e.target.value)}
+                    />
+                    {search && (
+                      <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">
+                        <Icons.X />
+                      </button>
+                    )}
+                  </label>
 
-          {activeTab === "orders" && (
-            <>
-              <div className="pp-filters">
-                <label className="pp-filter-control pp-filter-search">
-                  <Icons.Search />
-                  <input
-                    type="search"
-                    placeholder="Buscar por cliente, descripción o ID..."
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                  />
-                  {search && (
-                    <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">
-                      <Icons.X />
+                  <span className="pp-filters-count">{filteredOrders.length} resultado{filteredOrders.length !== 1 ? "s" : ""}</span>
+                </div>
+
+                <div className="pp-production-filter-options-row">
+                  <div className="pp-workbench-tabs" role="group" aria-label="Filtrar órdenes por archivo">
+                    <button
+                      type="button"
+                      className={filterArchive === "active" ? "active" : ""}
+                      onClick={() => setFilterArchive("active")}
+                      aria-pressed={filterArchive === "active"}
+                    >
+                      <Icons.Package />
+                      <span>Activas</span>
+                      <strong>{activeOrders.length}</strong>
                     </button>
-                  )}
-                </label>
+                    <button
+                      type="button"
+                      className={filterArchive === "archived" ? "active" : ""}
+                      onClick={() => setFilterArchive("archived")}
+                      aria-pressed={filterArchive === "archived"}
+                    >
+                      <Icons.Archive />
+                      <span>Archivadas</span>
+                      <strong>{archivedOrders.length}</strong>
+                    </button>
+                  </div>
 
-                <FilterSelect
-                  icon={<Icons.FileText />}
-                  value={filterStatus}
-                  onChange={setFilterStatus}
-                  options={[
-                    { value: "all", label: "Todos los estados" },
-                    { value: ORDER_STATUS.IN_PRODUCTION, label: "Producción" },
-                    { value: ORDER_STATUS.IN_TERMINATION, label: "Terminación" },
-                    { value: ORDER_STATUS.IN_DELIVERED, label: "Entregadas" },
-                    { value: ORDER_STATUS.IN_COMPLETED, label: "Completadas" },
-                  ]}
-                />
+                  <FilterSelect
+                    icon={<Icons.FileText />}
+                    value={filterStatus}
+                    onChange={setFilterStatus}
+                    options={[
+                      { value: "all", label: "Todos los estados" },
+                      { value: ORDER_STATUS.IN_PRODUCTION, label: "Producción" },
+                      { value: ORDER_STATUS.IN_TERMINATION, label: "Terminación" },
+                      { value: ORDER_STATUS.IN_DELIVERED, label: "Entregadas" },
+                      { value: ORDER_STATUS.IN_COMPLETED, label: "Completadas" },
+                    ]}
+                  />
 
-                <FilterSelect
-                  icon={<Icons.Users />}
-                  value={filterClient}
-                  onChange={setFilterClient}
-                  options={[
-                    { value: "all", label: "Todos los clientes" },
-                    { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" },
-                    ...clients.map(c => ({ value: c.id, label: c.name })),
-                  ]}
-                />
+                  <FilterSelect
+                    icon={<Icons.Users />}
+                    value={filterClient}
+                    onChange={setFilterClient}
+                    options={[
+                      { value: "all", label: "Todos los clientes" },
+                      { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" },
+                      ...clients.map(c => ({ value: c.id, label: c.name })),
+                    ]}
+                  />
 
-                <FilterSelect
-                  icon={<Icons.AlertCircle />}
-                  value={filterOverdue}
-                  onChange={value => { setFilterOverdue(value); setPage(1); }}
-                  options={[
-                    { value: "all", label: "Todas las fechas de entrega" },
-                    { value: "overdue", label: "Atrasadas" },
-                  ]}
-                />
-
-                <span className="pp-filters-count">{filteredOrders.length} resultado{filteredOrders.length !== 1 ? "s" : ""}</span>
+                  <FilterSelect
+                    icon={<Icons.AlertCircle />}
+                    value={filterOverdue}
+                    onChange={value => { setFilterOverdue(value); setPage(1); }}
+                    options={[
+                      { value: "all", label: "Todas las fechas de entrega" },
+                      { value: "overdue", label: "Atrasadas" },
+                    ]}
+                  />
+                </div>
               </div>
 
-              <div className="pp-workbench-panel">
+              <div className={`pp-workbench-panel${viewMode === "cards" ? " pp-workbench-panel--cards" : ""}`}>
                 <div className="pp-workbench-heading">
                   <div>
                     <span className="pp-workbench-kicker">Bandeja de trabajo</span>
-                    <h3>{filterArchive === "archived" ? "Órdenes archivadas" : "Órdenes activas"}</h3>
+                    <h3>{filterArchive === "archived" ? "Órdenes archivadas" : "Todas las órdenes"}</h3>
                   </div>
                   <div className="pp-workbench-tools">
-                    <div className="pp-workbench-tabs" role="tablist" aria-label="Filtro de archivo de órdenes">
-                      <button
-                        type="button"
-                        className={filterArchive === "active" ? "active" : ""}
-                        onClick={() => setFilterArchive("active")}
-                        aria-selected={filterArchive === "active"}
-                      >
-                        <Icons.Package />
-                        <span>Activas</span>
-                        <strong>{activeOrders.length}</strong>
-                      </button>
-                      <button
-                        type="button"
-                        className={filterArchive === "archived" ? "active" : ""}
-                        onClick={() => setFilterArchive("archived")}
-                        aria-selected={filterArchive === "archived"}
-                      >
-                        <Icons.Archive />
-                        <span>Archivadas</span>
-                        <strong>{archivedOrders.length}</strong>
-                      </button>
-                    </div>
                     <div className="pp-workbench-view-toggle" aria-label="Modo de vista">
                       <button
                         type="button"
@@ -1526,73 +1671,126 @@ export default function PageProduction() {
               ) : (
                 <div className="pp-workbench-cards">
                   <div className="pp-cards-grid">
-                    {paginatedOrders.map(order => (
-                      <div key={order.id} className="pp-order-card" onClick={() => handleViewOrder(order)}>
-                        <div className="pp-order-card-header">
-                          <div className="acm-client-cell">
-                            <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
-                            <span className="pp-client-cell-main">
-                              <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                              <span className="pp-client-cell-badges">
-                                 {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
-                                 {pendingTransferReceipts[order.id] && <TransferredOrderBadge compact />}
-                                 <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                                 <DeliveryReworkBadge handoff={reworkHandoffs[order.id]} />
+                    {paginatedOrders.map(order => {
+                      const productionFileCount = getProductionFiles(order).length;
+                      return (
+                        <div key={order.id} className="pp-order-card" onClick={() => handleViewOrder(order)}>
+                          <div className="pp-order-card-header">
+                            <div className="acm-client-cell">
+                              <span className="pp-client-cell-main">
+                                <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
+                                <span className="pp-client-cell-badges">
+                                  {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
+                                  {pendingTransferReceipts[order.id] && <TransferredOrderBadge compact />}
+                                  <OrderReviewBadge review={pendingOrderReviews[order.id]} />
+                                  <DeliveryReworkBadge handoff={reworkHandoffs[order.id]} />
+                                </span>
                               </span>
-                            </span>
+                            </div>
+                            <div className="pp-order-card-badges">
+                              <StatusBadge status={order.status} className="pp-badge" bordered order={order} />
+                              <DeliveryReworkBadge handoff={reworkHandoffs[order.id]} />
+                            </div>
                           </div>
-                          <div className="pp-order-card-badges">
-                    <StatusBadge status={order.status} className="pp-badge" bordered order={order} />
-                    <DeliveryReworkBadge handoff={reworkHandoffs[order.id]} />
+                          <div className="pp-order-card-fields">
+                            <div className="pp-order-card-field">
+                              <Icons.Users className="pp-order-card-icon" aria-hidden="true" />
+                              <div className="pp-order-card-field-content">
+                                <span className="pp-order-card-field-label">Diseñador</span>
+                                <strong className="pp-order-card-value" title={productionProfileNames[order.designer_id] || "Sin asignar"}>
+                                  {productionProfileNames[order.designer_id] || "Sin asignar"}
+                                </strong>
+                              </div>
+                            </div>
+                            <div className="pp-order-card-field">
+                              <Icons.Package className="pp-order-card-icon" aria-hidden="true" />
+                              <div className="pp-order-card-field-content">
+                                <span className="pp-order-card-field-label">Tipo</span>
+                                {order.order_type === "orden 911" ? (
+                                  <span className="acm-badge danger">911</span>
+                                ) : (
+                                  <span className="acm-badge neutral">Normal</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="pp-order-card-field">
+                              <Icons.Paperclip className="pp-order-card-icon" aria-hidden="true" />
+                              <div className="pp-order-card-field-content">
+                                <span className="pp-order-card-field-label">Archivos</span>
+                                {productionFileCount > 0 ? (
+                                  <span className="acm-badge info">{productionFileCount} {productionFileCount === 1 ? "Archivo" : "Archivos"}</span>
+                                ) : (
+                                  <span className="acm-badge neutral">Sin archivos</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="pp-order-card-field">
+                              <Icons.User className="pp-order-card-icon" aria-hidden="true" />
+                              <div className="pp-order-card-field-content">
+                                <span className="pp-order-card-field-label">Asignado</span>
+                                <strong className="pp-order-card-value" title={productionProfileNames[order.production_id] || "Sin asignar"}>
+                                  {productionProfileNames[order.production_id] || "Sin asignar"}
+                                </strong>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                        <div className="pp-order-card-meta">
-                          {order.order_type === "orden 911" ? (
-                            <span className="acm-badge danger">911</span>
-                          ) : (
-                            <span className="acm-badge neutral">Normal</span>
-                          )}
-                        </div>
-                        <div className="pp-order-card-footer">
-                          <span className="pp-order-card-date">
-                            {new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "short", year: "numeric" })}
-                          </span>
-                          <div className="pp-order-card-actions">
-                            <button className="table-action-btn view" onClick={e => { e.stopPropagation(); handleViewOrder(order); }} title="Ver detalles">
-                              <Icons.Eye />
+                          <div className="pp-order-card-footer">
+                            <button
+                              type="button"
+                              className="pp-order-card-view"
+                              onClick={event => { event.stopPropagation(); handleViewOrder(order); }}
+                              title="Ver orden"
+                              aria-label={`Ver orden de ${order.client_name || "cliente sin nombre"}`}
+                            >
+                              Ver orden
+                              <Icons.Eye aria-hidden="true" />
                             </button>
-                            {canAdvance(order) && (
+                            <div className="pp-order-card-action-buttons">
                               <button
-                                className={`table-action-btn play ${isOrderStatus(order.status, ORDER_STATUS.IN_TERMINATION) ? "completed" : ""}`}
-                                onClick={e => { e.stopPropagation(); handleViewOrder(order); }}
-                                title={`Avanzar a ${getAdvanceLabel(order)}`}
+                                type="button"
+                                className="table-action-btn files"
+                                onClick={event => { event.stopPropagation(); handleViewOrder(order, { focusFiles: true }); }}
+                                title="Abrir archivos de la orden"
+                                aria-label={`Abrir archivos de ${order.client_name || "cliente sin nombre"}`}
                               >
-                                {getAdvanceIcon(order)}
+                                <Icons.Paperclip />
                               </button>
-                            )}
-                            {canArchiveOrder(order, ARCHIVE_MODULES.PRODUCTION, user?.id) && (
-                              <button
-                                className="table-action-btn archive"
-                                onClick={e => { e.stopPropagation(); handleArchiveOrder(order); }}
-                                title="Archivar orden"
-                              >
-                                <Icons.Archive />
-                              </button>
-                            )}
-                            {filterArchive === "archived" && canRestoreOrder(order, ARCHIVE_MODULES.PRODUCTION, user?.id) && (
-                              <button
-                                className="table-action-btn unarchive"
-                                onClick={e => { e.stopPropagation(); handleRestoreOrder(order); }}
-                                disabled={archiveLoading}
-                                title="Restaurar orden"
-                              >
-                                <Icons.Refresh />
-                              </button>
-                            )}
+                              {canAdvance(order) && (
+                                <button
+                                  className={`table-action-btn play ${isOrderStatus(order.status, ORDER_STATUS.IN_TERMINATION) ? "completed" : ""}`}
+                                  onClick={e => { e.stopPropagation(); handleViewOrder(order); }}
+                                  title={`Avanzar a ${getAdvanceLabel(order)}`}
+                                  aria-label={`Avanzar a ${getAdvanceLabel(order)}`}
+                                >
+                                  {getAdvanceIcon(order)}
+                                </button>
+                              )}
+                              {canArchiveOrder(order, ARCHIVE_MODULES.PRODUCTION, user?.id) && (
+                                <button
+                                  className="table-action-btn archive"
+                                  onClick={e => { e.stopPropagation(); handleArchiveOrder(order); }}
+                                  title="Archivar orden"
+                                  aria-label="Archivar orden"
+                                >
+                                  <Icons.Archive />
+                                </button>
+                              )}
+                              {filterArchive === "archived" && canRestoreOrder(order, ARCHIVE_MODULES.PRODUCTION, user?.id) && (
+                                <button
+                                  className="table-action-btn unarchive"
+                                  onClick={e => { e.stopPropagation(); handleRestoreOrder(order); }}
+                                  disabled={archiveLoading}
+                                  title="Restaurar orden"
+                                  aria-label="Restaurar orden"
+                                >
+                                  <Icons.Refresh />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1600,24 +1798,6 @@ export default function PageProduction() {
             </div>
               </div>
             </>
-          )}
-
-          {activeTab === "notifications" && (
-            <DesignerNotificationsModule
-              notifications={notif.notifications}
-              archivedNotifications={notif.archivedNotifications}
-              unreadCount={notif.unreadCount}
-              loading={notif.loading}
-              archivedLoading={notif.archivedLoading}
-              onMarkAsRead={notif.markAsRead}
-              onMarkAllAsRead={notif.markAllAsRead}
-              onArchive={notif.archive}
-              onDelete={notif.deleteNotification}
-              onDeleteAll={notif.deleteNotificationsByScope}
-              notificationSoundEnabled={notif.notificationSoundEnabled}
-              notificationSoundLoading={notif.notificationSoundLoading}
-              onNotificationSoundChange={notif.setNotificationSoundEnabled}
-            />
           )}
 
           {activeTab === "profile" && (
@@ -1628,10 +1808,12 @@ export default function PageProduction() {
 
       <OrderDetailModal
         open={!!selectedOrder}
-        onClose={() => setSelectedOrder(null)}
+        onClose={handleCloseOrderDetails}
         order={selectedOrder}
+        focusFilesOnOpen={focusFilesOrderId === selectedOrder?.id}
+        onFilesNavigationConsumed={consumeFilesNavigation}
         producerRole={profileRole}
-        onUpdateStatus={refreshOrders}
+        onFileStatusCommitted={handleFileStatusCommitted}
         currentUserId={user?.id}
         teamRefreshKey={teamRefreshKey}
         pendingReview={selectedOrderReview}
@@ -1657,5 +1839,3 @@ export default function PageProduction() {
     </div>
   );
 }
-
-

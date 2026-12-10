@@ -168,9 +168,16 @@ export default function NotificationCenter({
   onDismissToast,
   onViewAll,
   viewAllLabel = "Ver todas",
+  pushState = "unsupported",
+  pushEnabled = false,
+  pushLoading = false,
+  pushError = "",
+  onEnablePush,
+  onDisablePush,
 }) {
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [pushActionError, setPushActionError] = useState("");
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -184,6 +191,25 @@ export default function NotificationCenter({
   }, []);
 
   const activeNotifications = filterActiveNotifications(notifications);
+  const pushCopy = {
+    active: "Recibirás alertas incluso cuando NeonPrint no esté abierto.",
+    "permission-needed": "Las alertas están activadas por defecto. Permite al navegador enviarlas.",
+    denied: "El permiso está bloqueado. Actívalo desde la configuración del navegador o dispositivo.",
+    disabled: "Las notificaciones están desactivadas en este dispositivo.",
+    unsupported: "Este navegador o dispositivo no admite notificaciones push.",
+  }[pushState] || "Las notificaciones push no están disponibles.";
+  const handlePushAction = async () => {
+    setPushActionError("");
+    try {
+      const action = pushState === "active" ? onDisablePush : onEnablePush;
+      const result = await action?.();
+      if (result?.ok === false) {
+        setPushActionError(result.message || "No se pudo actualizar la preferencia de notificaciones push.");
+      }
+    } catch {
+      setPushActionError("No se pudo actualizar la preferencia de notificaciones push.");
+    }
+  };
   const handleViewAll = () => {
     setOpen(false);
     onViewAll?.();
@@ -238,6 +264,34 @@ export default function NotificationCenter({
                 </button>
               )}
             </div>
+
+            <section className="nc-push-setting" aria-label="Notificaciones push del navegador">
+              <div className="nc-push-copy">
+                <span className="nc-push-icon" aria-hidden="true"><Icons.Bell /></span>
+                <div>
+                  <strong>Notificaciones del navegador</strong>
+                  <p>{pushCopy}</p>
+                  {(pushError || pushActionError) && <span className="nc-push-error" role="alert">{pushError || pushActionError}</span>}
+                </div>
+              </div>
+              {(pushState === "active" || pushState === "permission-needed" || pushState === "disabled") && (
+                <button
+                  type="button"
+                  className={`nc-push-switch${pushEnabled ? " is-enabled" : ""}`}
+                  aria-pressed={Boolean(pushEnabled)}
+                  onClick={handlePushAction}
+                  disabled={pushLoading}
+                >
+                  {pushLoading
+                    ? "Actualizando…"
+                    : pushState === "active"
+                      ? "Desactivar"
+                      : pushState === "permission-needed"
+                        ? "Permitir alertas"
+                        : "Activar"}
+                </button>
+              )}
+            </section>
 
             <div className="nc-panel-body">
               {actionError && <p className="nc-action-error" role="alert">{actionError}</p>}

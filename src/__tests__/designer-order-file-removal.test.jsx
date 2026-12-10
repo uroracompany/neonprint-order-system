@@ -98,6 +98,10 @@ describe("Designer OrderDetailModal file removal", () => {
   it("removes only the selected persisted file through the versioned designer RPC", async () => {
     const { onRefresh } = renderModal();
 
+    expect(document.querySelector(".designer-order-modal__design-files-card h4")).toHaveTextContent("(Obligatorio)");
+    expect(screen.getByRole("button", { name: /Subir archivos/ })).toBeInTheDocument();
+    expect(screen.getByText(/Los archivos de diseño y el voucher se guardarán/)).toBeInTheDocument();
+
     fireEvent.click(screen.getByTitle("Eliminar archivo"));
 
     await waitFor(() => {
@@ -112,9 +116,17 @@ describe("Designer OrderDetailModal file removal", () => {
     expect(screen.getByText("Archivo eliminado de la orden correctamente.")).toBeInTheDocument();
   });
 
-  it("does not offer removal after the order leaves Diseño", () => {
-    renderModal({ ...order, status: ORDER_STATUS.IN_QUOTE });
+  it("does not offer removal after the order leaves Diseño", async () => {
+    const { container } = renderModal({ ...order, status: ORDER_STATUS.IN_QUOTE });
+    await screen.findByText("Archivos guardados (1)");
 
+    expect(screen.getByRole("heading", { name: /Archivos del Diseño/ })).not.toHaveTextContent("(Obligatorio)");
     expect(screen.queryByTitle("Eliminar archivo")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Subir archivos/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Esta orden está en modo lectura según su estado actual/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Los archivos ya no se pueden modificar después de enviarse a caja/)).not.toBeInTheDocument();
+    expect(container.querySelector(".pd-upload-area-disabled")).not.toBeInTheDocument();
+    expect(screen.getByText("Archivos guardados (1)")).toBeInTheDocument();
+    expect(screen.getByTitle("Revisar archivo archivo.pdf")).toBeInTheDocument();
   });
 });

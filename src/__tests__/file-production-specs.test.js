@@ -1,46 +1,33 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildProductionCatalogs, buildProductionFileRows, isProductionFileDetailsComplete } from "../utils/production";
 
 describe("production file specifications", () => {
-  it("marks production details complete only when every field has usable content", () => {
-    const completeDetails = {
-      publicLabel: " Banner principal ",
-      areaCode: " ploteo ",
-      materialNames: ["", "  ", " Vinilo "],
-      terminationName: " Ojales ",
-    };
-
-    expect(isProductionFileDetailsComplete(completeDetails)).toBe(true);
+  it("requires a visible label and production area, not materials or termination", () => {
+    expect(isProductionFileDetailsComplete({ publicLabel: " Banner principal ", areaCode: " ploteo " })).toBe(true);
     for (const invalidDetails of [
-      { ...completeDetails, publicLabel: " " },
-      { ...completeDetails, areaCode: " " },
-      { ...completeDetails, materialNames: undefined },
-      { ...completeDetails, materialNames: [] },
-      { ...completeDetails, materialNames: ["", "  "] },
-      { ...completeDetails, terminationName: " " },
-      { ...completeDetails, publicLabel: 123 },
+      { publicLabel: " ", areaCode: "ploteo" },
+      { publicLabel: "Banner", areaCode: " " },
+      { publicLabel: 123, areaCode: "ploteo" },
     ]) {
       expect(isProductionFileDetailsComplete(invalidDetails)).toBe(false);
     }
   });
 
-  it("keeps multiple materials and one termination on each production row", () => {
+  it("builds new production rows without requiring unused metadata", () => {
     const [row] = buildProductionFileRows({
       orderId: "order-1",
       urls: ["https://example.com/banner.pdf"],
       files: [{ name: "banner.pdf" }],
       areaCodes: ["ploteo"],
       publicLabels: ["Banner principal"],
-      materialNames: [["Banner", "Vinilo", "Banner"]],
-      terminationNames: ["Ojales"],
       userId: "user-1",
     });
 
     expect(row).toMatchObject({
       production_area_code: "ploteo",
-      material_names: ["Banner", "Vinilo"],
-      termination_name: "Ojales",
+      material_names: [],
+      termination_name: null,
     });
   });
 
@@ -83,14 +70,17 @@ describe("production file specifications", () => {
     expect(designerSource).toContain("public_label: details.publicLabel");
   });
 
-  it("requires complete file specifications before Design can advance an order to Caja", () => {
-    const migration = readFileSync("supabase/migrations/20260831042432_require_file_specs_before_quote.sql", "utf8");
+  it("keeps Designer-to-Caja validation on label, preview and active production area", () => {
+    const migrationFiles = readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort();
+    const migrationName = migrationFiles.findLast((name) => name.endsWith("_production_file_metadata_optional.sql"));
+    expect(migrationName).toBeTruthy();
+    const migration = readFileSync(`supabase/migrations/${migrationName}`, "utf8");
+    const sendStart = migration.indexOf("create or replace function public.assert_order_ready_for_quote");
+    const sendToQuote = migration.slice(sendStart, migration.indexOf("$$;", sendStart) + 3);
 
-    expect(migration).toContain("unnest(coalesce(pf.material_names, '{}'::text[]))");
-    expect(migration).toContain("nullif(trim(material.name), '') is not null");
-    expect(migration).toContain("pf.public_label");
-    expect(migration).toContain("pf.production_area_code");
-    expect(migration).toContain("pf.termination_name");
-    expect(migration).toContain("antes de enviar a Caja");
+    expect(sendToQuote).toContain("pf.public_label");
+    expect(sendToQuote).toContain("pf.production_area_code");
+    expect(sendToQuote).toContain("preview");
+    expect(sendToQuote).not.toMatch(/material_names|termination_name/);
   });
 });

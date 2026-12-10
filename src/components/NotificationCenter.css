@@ -10,21 +10,31 @@
 .nc-bell-btn {
   width: 40px; height: 40px;
   border-radius: 10px;
-  border: 1.5px solid #dde3ef;
+  border: 1px solid #dde3ef;
   background: transparent;
-  color: #4a5e80;
+  color: #091127;
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; position: relative;
   font: inherit;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-/* Hover del boton de notificaciones */
 .nc-bell-btn:hover {
-  border-color: #091127;
-  color: #091127;
+  border-color: #dde3ef;
+  box-shadow: none;
   background: rgba(30, 64, 175, 0.08);
-  box-shadow: 0 8px 18px rgba(15, 30, 64, 0.10);
+}
+
+.nc-bell-btn:focus-visible {
+  border-color: #dde3ef;
+  box-shadow: none;
+  outline: none;
+}
+
+.nc-bell-btn:active {
+  border-color: #dde3ef;
+  box-shadow: none;
 }
 .nc-bell-count {
   position: absolute; top: -5px; right: -5px;
@@ -79,6 +89,48 @@
   flex: 0 0 auto;
   color: currentColor;
 }
+.nc-push-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 12px;
+  padding: 11px 12px;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.nc-push-copy { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.nc-push-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #eaf2ff;
+  color: #1d4ed8;
+}
+.nc-push-icon svg { width: 16px; height: 16px; }
+.nc-push-copy strong { display: block; color: #0f1e40; font-size: 12px; font-weight: 700; }
+.nc-push-copy p { margin: 3px 0 0; color: #64748b; font-size: 11px; line-height: 1.4; }
+.nc-push-error { display: block; margin-top: 5px; color: #b91c1c; font-size: 11px; line-height: 1.4; }
+.nc-push-switch {
+  min-height: 32px;
+  flex: 0 0 auto;
+  padding: 0 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nc-push-switch.is-enabled { border-color: #1d4ed8; background: #1d4ed8; color: white; }
+.nc-push-switch:disabled { cursor: wait; opacity: .65; }
+.nc-push-switch:focus-visible { outline: 3px solid rgba(37, 99, 235, .24); outline-offset: 2px; }
 .nc-link-btn {
   display: inline-flex;
   align-items: center;
@@ -116,6 +168,11 @@
   max-height: 400px;
 }
 
+@media (max-width: 420px) {
+  .nc-push-setting { align-items: flex-start; flex-direction: column; }
+  .nc-push-switch { align-self: flex-end; }
+}
+
 .nc-action-error {
   margin: 10px 12px 0;
   padding: 9px 10px;
@@ -140,7 +197,7 @@
   width: auto;
   min-height: 32px;
   padding: 0 14px;
-  border: none;
+  border: 1px solid #475569;
   border-radius: 8px;
   background: #091127;
   color: #ffffff;
@@ -251,33 +308,41 @@
   --nc-action-bg: #eef2f7;
   --nc-action-color: #475569;
   --nc-action-hover: #091127;
+  --nc-action-border: #cbd5e1;
   width: 30px; height: 30px;
+  box-sizing: border-box;
   border-radius: 8px;
-  border: none;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--nc-action-border);
   background: var(--nc-action-bg);
   color: var(--nc-action-color);
   cursor: pointer;
   font: inherit;
   display: flex; align-items: center; justify-content: center;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 .nc-action-btn.mark-read {
   --nc-action-bg: #dcfce7;
   --nc-action-color: #166534;
   --nc-action-hover: #166534;
+  --nc-action-border: #86efac;
 }
 .nc-action-btn.archive {
   --nc-action-bg: #fef3c7;
   --nc-action-color: #92400e;
   --nc-action-hover: #d97706;
+  --nc-action-border: #fcd34d;
 }
 .nc-action-btn.delete {
   --nc-action-bg: #fee2e2;
   --nc-action-color: #991b1b;
   --nc-action-hover: #dc2626;
+  --nc-action-border: #fca5a5;
 }
 .nc-action-btn:hover {
   background: var(--nc-action-hover);
+  border-color: var(--nc-action-hover);
   color: #ffffff;
   box-shadow: 0 8px 18px color-mix(in srgb, var(--nc-action-hover) 28%, transparent);
 }

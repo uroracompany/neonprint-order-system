@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   failNextMaterialRead: false,
   areaLoadPromise: null,
   insertedMaterials: [],
+  orders: [],
+  routeSearch: "",
   fromCalls: [],
   showActionNotification: vi.fn(),
   authUser: { id: "designer-1", email: "designer@example.test" },
@@ -48,13 +50,16 @@ vi.mock("../../supabaseClient", () => ({
             state.failNextMaterialRead = false;
             return Promise.resolve({ data: null, error: { code: "08006", message: "temporary read failure" } }).then(resolve, reject);
           }
-          const data = table === "materials"
+          const data = table === "orders"
+            ? state.orders
+            : table === "materials"
             ? state.insertedMaterials
             : table === "production_areas"
               ? [{ code: "active-area", label: "Impresión" }]
               : [];
           return Promise.resolve({ data, error: null }).then(resolve, reject);
         },
+        single: vi.fn(async () => ({ data: state.orders[0] || null, error: null })),
       };
       return query;
     }),
@@ -62,7 +67,16 @@ vi.mock("../../supabaseClient", () => ({
   },
 }));
 
-vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => vi.fn(),
+  useSearchParams: () => [
+    new URLSearchParams(state.routeSearch),
+    (next) => {
+      const resolved = typeof next === "function" ? next(new URLSearchParams(state.routeSearch)) : next;
+      state.routeSearch = resolved.toString();
+    },
+  ],
+}));
 vi.mock("../hooks/useAuth", () => ({
   useAuth: () => ({ user: state.authUser, profile: state.authProfile, signOut: vi.fn() }),
 }));
@@ -140,6 +154,8 @@ describe("Designer direct catalog creation runtime", () => {
     state.failNextMaterialRead = false;
     state.areaLoadPromise = null;
     state.insertedMaterials = [];
+    state.orders = [];
+    state.routeSearch = "";
     state.fromCalls = [];
     state.showActionNotification.mockClear();
   });
@@ -158,6 +174,45 @@ describe("Designer direct catalog creation runtime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nueva orden" }));
     expect(await screen.findByTestId("create-order-modal")).toHaveTextContent("Cliente nuevo");
     expect(screen.getByTestId("create-order-modal")).toHaveTextContent('"clientToSelect":null');
+  });
+
+  it("opens a notification deep link only for an order assigned to the signed-in designer", async () => {
+    state.orders = [{
+      id: "order-assigned-1",
+      designer_id: "designer-1",
+      client_name: "Cliente asignado",
+      status: "in_Design",
+      created_at: "2026-12-10T10:00:00.000Z",
+    }];
+    state.routeSearch = "orderId=order-assigned-1";
+
+    renderDesigner();
+
+    expect(await screen.findByRole("dialog", { name: "Orden #ORDER-AS" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(state.routeSearch).toBe("");
+  });
+
+  it.each([
+    ["missing", [], "order-missing-1"],
+    ["unassigned", [{
+      id: "order-other-designer-1",
+      designer_id: "designer-2",
+      client_name: "Orden ajena",
+      status: "in_Design",
+      created_at: "2026-12-10T10:00:00.000Z",
+    }], "order-other-designer-1"],
+  ])("shows a fallback for a %s notification order without opening its detail", async (_kind, orders, orderId) => {
+    state.orders = orders;
+    state.routeSearch = `orderId=${orderId}`;
+
+    renderDesigner();
+
+    const fallbackAlert = await screen.findByRole("alert");
+    expect(fallbackAlert).toHaveTextContent("No se pudo abrir la orden desde el aviso");
+    expect(fallbackAlert).toHaveClass("pd-alert", "pd-alert-error");
+    expect(screen.queryByRole("dialog", { name: /^Orden #/ })).not.toBeInTheDocument();
+    expect(state.routeSearch).toBe("");
   });
 
   it("keeps client creation from the order selector and preselects the created client", async () => {

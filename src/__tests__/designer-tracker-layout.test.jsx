@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 import { OrderDetailModal } from "../pages/page-designer.jsx";
@@ -47,12 +47,17 @@ const order = {
 };
 const testDirectory = dirname(fileURLToPath(import.meta.url));
 const designerStyles = readFileSync(resolve(testDirectory, "../css-components/page-designer.css"), "utf8");
+const designerPage = readFileSync(resolve(testDirectory, "../pages/page-designer.jsx"), "utf8");
+const designerDetailSource = designerPage.slice(
+  designerPage.indexOf("export function OrderDetailModal"),
+  designerPage.indexOf("export default function PageDesigner"),
+);
 
 describe("Designer order tracker layout", () => {
   it.each([
     ["pending", { timeline: [], loading: true, error: null }],
     ["failed", { timeline: [], loading: false, error: "Historial no disponible" }],
-  ])("renders the tracker on first paint while participation history is %s", (_state, state) => {
+  ])("keeps participation history collapsed and reveals its %s state on request", (_state, state) => {
     Object.assign(participationState, state);
 
     render(
@@ -70,12 +75,17 @@ describe("Designer order tracker layout", () => {
     const progress = screen.getByRole("region", { name: "Progreso de la orden" });
     expect(within(progress).getByLabelText("Etapas de la orden")).toBeInTheDocument();
     expect(within(progress).getByText("Diseño")).toBeInTheDocument();
-    expect(screen.queryByText("Cargando el flujo de la orden...")).not.toBeInTheDocument();
+    const historyToggle = screen.getByRole("button", { name: "Ver historial de participación" });
+    expect(historyToggle).toHaveAttribute("aria-expanded", "false");
+    expect(historyToggle).toHaveAttribute("aria-controls", "designer-order-participation-history");
+    expect(document.getElementById("designer-order-participation-history")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(historyToggle);
+    expect(historyToggle).toHaveAttribute("aria-expanded", "true");
     if (state.loading) expect(screen.getByText("Cargando historial...")).toBeInTheDocument();
     if (state.error) expect(screen.getByRole("alert")).toHaveTextContent(state.error);
   });
 
-  it("renders the tracker before the summary without a tracker heading", () => {
+  it("renders the tracker first and copies tracking from the labeled header action", async () => {
     Object.assign(participationState, { timeline: [], loading: false, error: null });
     render(
       <OrderDetailModal
@@ -91,13 +101,72 @@ describe("Designer order tracker layout", () => {
 
     const progress = screen.getByRole("region", { name: "Progreso de la orden" });
     const summary = screen.getByLabelText("Resumen de la orden");
-    const tracking = screen.getByRole("region", { name: "Enlace para el cliente" });
+    const dialog = screen.getByRole("dialog", { name: `Orden #${order.id.slice(0, 8).toUpperCase()}` });
+    const headerAction = within(dialog.querySelector(".ps-modal-header")).getByRole("button", { name: "Link de seguimiento" });
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
 
     expect(progress.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(progress).getByLabelText("Etapas de la orden")).toBeInTheDocument();
     expect(within(progress).getByText("Diseño")).toBeInTheDocument();
     expect(screen.queryByText("Seguimiento de la orden")).not.toBeInTheDocument();
-    expect(tracking).toBeInTheDocument();
+    expect(headerAction.querySelector('[data-icon="paperclip"]')).toBeInTheDocument();
+    expect(dialog.querySelector("input[aria-label='Enlace de seguimiento para el cliente']")).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Enlace para el cliente" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Enlace de seguimiento para el cliente")).not.toBeInTheDocument();
+    fireEvent.click(headerAction);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://neonprintrd.com/track/tracking-token"));
+  });
+
+  it("keeps work fields read-only and preserves asset save without field updates or authorization badges", () => {
+    expect(designerDetailSource).not.toContain("orderFields");
+    expect(designerDetailSource).not.toContain("setOrderFields");
+    expect(designerDetailSource).not.toMatch(/updateData\.(description|material|termination_type|delivery_date)/);
+    expect(designerDetailSource).not.toContain("authorizationBadge=");
+    expect(designerDetailSource).toContain("Guardar archivos");
+    expect(designerDetailSource).toContain("isReturnedOrder(order) && <ReturnedBadge />");
+    expect(designerDetailSource).toContain('order.description || "Sin descripción"');
+    expect(designerDetailSource).toContain('order.material || "No especificado"');
+  });
+
+  it("reveals the empty participation message only after opening the history disclosure", () => {
+    Object.assign(participationState, { timeline: [], loading: false, error: null });
+    render(
+      <OrderDetailModal
+        onClose={() => {}}
+        order={order}
+        designerFiles={[]}
+        onRefresh={() => Promise.resolve()}
+        onSendToQuotation={() => {}}
+      />,
+    );
+
+    const toggle = screen.getByRole("button", { name: "Ver historial de participación" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-controls", "designer-order-participation-history");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Sin registros de participación aún.")).toBeInTheDocument();
+  });
+
+  it("keeps the drawer close control and removes the redundant back-to-list action", async () => {
+    const onClose = vi.fn();
+    render(
+      <OrderDetailModal
+        onClose={onClose}
+        order={order}
+        designerFiles={[]}
+        designerPreview={null}
+        onRefresh={() => Promise.resolve()}
+        onSendToQuotation={() => {}}
+        quotationSending={false}
+      />,
+    );
+
+    expect(screen.getByRole("dialog", { name: `Orden #${order.id.slice(0, 8).toUpperCase()}` })).toHaveClass("designer-order-detail-drawer");
+    expect(screen.queryByRole("button", { name: "Volver a órdenes" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar modal" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("chooses the route synchronously from order fields and places the review after paired cards", () => {
@@ -130,26 +199,34 @@ describe("Designer order tracker layout", () => {
 
     const infoGrid = document.querySelector(".designer-order-modal__content-grid");
     const review = document.querySelector(".designer-order-modal__body > .order-review-card");
-    const workCard = within(infoGrid).getByText("Detalles de la orden de trabajo");
+    const workCard = within(infoGrid).getByRole("heading", { name: "Trabajo" });
     expect(infoGrid).toContainElement(workCard);
+    expect(screen.queryByText("Detalles de la orden de trabajo")).not.toBeInTheDocument();
     expect(infoGrid.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(infoGrid).getByText("Cliente")).toBeInTheDocument();
     expect(within(infoGrid).getByText("Descripción")).toBeInTheDocument();
   });
 
-  it("keeps the tracker white and separates the tracking card using responsive gutters", () => {
+  it("keeps the tracker white and places tracking copy in the responsive modal header", () => {
     const trackerPanel = designerStyles.match(/\.designer-order-modal__flow \.ps-flow\s*\{([^}]*)\}/)?.[1] || "";
-    const trackingSection = designerStyles.match(/\.designer-order-modal__tracking\s*\{([^}]*)\}/)?.[1] || "";
+    const headerActions = designerStyles.match(/\.designer-order-detail-drawer \.ps-modal-header-actions\s*\{([^}]*)\}/)?.[1] || "";
 
     expect(trackerPanel).toMatch(/background:\s*var\(--surface,\s*#fff\)/);
-    expect(trackerPanel).toMatch(/min-width:\s*720px/);
-    expect(trackingSection).toMatch(/margin:\s*18px var\(--designer-order-modal-section-gutter,\s*20px\) 18px/);
-    expect(designerStyles).toMatch(/--designer-order-modal-section-gutter:\s*14px/);
+    expect(trackerPanel).toMatch(/min-width:\s*640px/);
+    expect(headerActions).toMatch(/display:\s*flex/);
+    expect(designerStyles).toMatch(/\.designer-order-detail-drawer \.order-tracking-link__compact-button\.is-labeled/);
+    expect(designerStyles).not.toContain(".designer-order-modal__tracking");
+  });
+
+  it("separates the participation history disclosure from the summary while keeping its gutters", () => {
+    const historyDisclosure = designerStyles.match(/\.designer-order-modal__history-disclosure\s*\{([^}]*)\}/)?.[1] || "";
+
+    expect(historyDisclosure).toMatch(/margin:\s*var\(--designer-order-modal-section-gap,\s*16px\) var\(--designer-order-modal-section-gutter,\s*20px\) 18px/);
   });
 
   it("matches Sales tracker geometry and uses responsive Sales-like information rows", () => {
-    expect(designerStyles).toMatch(/\.designer-order-modal__flow \.ps-flow-circle\s*\{[^}]*width:\s*34px;[^}]*height:\s*34px;[^}]*font-size:\s*12px;/s);
-    expect(designerStyles).toMatch(/\.designer-order-modal__flow \.ps-flow-label\s*\{[^}]*font-size:\s*11px;[^}]*font-weight:\s*500;[^}]*line-height:\s*1\.2;/s);
+    expect(designerStyles).toMatch(/\.designer-order-modal__flow \.ps-flow-circle\s*\{[^}]*width:\s*30px;[^}]*height:\s*30px;[^}]*font-size:\s*11px;/s);
+    expect(designerStyles).toMatch(/\.designer-order-modal__flow \.ps-flow-label\s*\{[^}]*font-size:\s*10px;[^}]*font-weight:\s*500;[^}]*line-height:\s*1\.2;/s);
     expect(designerStyles).toMatch(/\.designer-order-modal__content-grid\s*\{[^}]*minmax\(0, 1\.12fr\) minmax\(320px, 0\.88fr\)[^}]*gap:\s*16px;/s);
     expect(designerStyles).toMatch(/@media\s*\(max-width:\s*900px\)\s*\{\s*\.designer-order-modal__content-grid\s*\{\s*grid-template-columns:\s*1fr;/);
     expect(designerStyles).toMatch(/\.designer-order-modal__info-row\s*\{[^}]*border-bottom:\s*1px solid/s);
@@ -175,6 +252,8 @@ describe("Designer order tracker layout", () => {
 
     render(<OrderDetailModal order={designerCreatedOrder} designerFiles={[]} onClose={() => {}} onRefresh={() => Promise.resolve()} onSendToQuotation={() => {}} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Ver historial de participación" }));
+
     const entries = document.querySelectorAll(".participation-entry");
     expect(within(entries[0]).getByText("Diseñador")).toBeInTheDocument();
     expect(within(entries[0]).getByText("Luis Martínez")).toBeInTheDocument();
@@ -195,6 +274,8 @@ describe("Designer order tracker layout", () => {
     });
 
     render(<OrderDetailModal order={order} designerFiles={[]} onClose={() => {}} onRefresh={() => Promise.resolve()} onSendToQuotation={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver historial de participación" }));
 
     const creationEntry = document.querySelector(".participation-entry");
     expect(within(creationEntry).getByText("Vendedor")).toBeInTheDocument();

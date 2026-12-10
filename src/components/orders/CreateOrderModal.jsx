@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
-import { ClientSelect } from "../ui/ClientCombobox";
 import TrackingNameCombobox from "../ui/TrackingNameCombobox";
 import FileUploadZone from "../ui/FileUploadZone";
 import FileCard from "../FileCard";
@@ -13,8 +12,9 @@ import { buildStorageSafeFileName, formatFileSize, uploadOrderAsset } from "../.
 import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
 import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
 import { getMinimumDeliveryDate, isDeliveryDateInPast } from "../../utils/deliveryDate";
+import OrderFormFields, { Field, PHONE_PLACEHOLDER } from "./OrderFormFields";
 
-export const PHONE_PLACEHOLDER = "Seleccionar Cliente";
+export { Field, PHONE_PLACEHOLDER };
 
 const EMPTY_FORM = {
   design_file_areas: [],
@@ -41,6 +41,7 @@ const EMPTY_FORM = {
 const getInitialForm = (creationMode = "seller") => ({
   ...EMPTY_FORM,
   invoice_assignment_mode: creationMode === "designer" ? "cashier" : "seller",
+  design_type: creationMode === "designer" ? "INTERNAL_DESING" : "",
 });
 
 const ORDER_DRAFT_STORAGE_PREFIX = "neonprint:create-order-draft:v1";
@@ -104,7 +105,9 @@ export function Modal({
   hideStripe = false,
   overlayClassName = "",
   headerContent = null,
+  headerActions = null,
   footer = null,
+  returnFocusFallback = null,
 }) {
   const titleId = useId();
   const overlayRef = useRef(null);
@@ -126,6 +129,9 @@ export function Modal({
 
     const modalId = modalIdRef.current;
     const previousActiveElement = document.activeElement;
+    const fallbackFocusElement = typeof returnFocusFallback === "string"
+      ? previousActiveElement?.closest?.(".pq-root")?.querySelector(returnFocusFallback) || null
+      : returnFocusFallback;
     acquireModalLayer(modalId);
 
     const focusCloseButton = window.requestAnimationFrame(() => {
@@ -174,11 +180,12 @@ export function Modal({
       window.cancelAnimationFrame(focusCloseButton);
       document.removeEventListener("keydown", handleKeyDown);
       releaseModalLayer(modalId);
-      if (previousActiveElement && typeof previousActiveElement.focus === "function") {
-        previousActiveElement.focus({ preventScroll: true });
+      const focusTarget = previousActiveElement?.isConnected ? previousActiveElement : fallbackFocusElement;
+      if (focusTarget?.isConnected && typeof focusTarget.focus === "function") {
+        focusTarget.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, [open, returnFocusFallback]);
 
   if (!open) return null;
 
@@ -209,6 +216,7 @@ export function Modal({
           ) : (
             <span id={titleId} className="ps-modal-title">{title}</span>
           )}
+          {headerActions && <div className="ps-modal-header-actions">{headerActions}</div>}
           <button ref={closeButtonRef} type="button" className="ps-modal-close" onClick={handleCloseClick} aria-label="Cerrar modal"><Icons.Close /></button>
         </div>
         <div className="ps-modal-body">{children}</div>
@@ -218,23 +226,6 @@ export function Modal({
   );
 
   return createPortal(modalElement, document.body);
-}
-
-export function Field({ label, required, optional, hint, error, children }) {
-  return (
-    <div className={`ps-field ${error ? "ps-field-error" : ""}`}>
-      <label className="ps-label">
-        {label}
-        {required && <span className="ps-label-req">*</span>}
-        {optional && <span className="ps-label-opt">(opcional)</span>}
-      </label>
-      {hint && <p className="ps-field-hint">{hint}</p>}
-      <div className={`ps-field-input-wrapper ${error ? "has-error" : ""}`}>
-        {children}
-      </div>
-      {error && <p className="ps-field-error-message">{error}</p>}
-    </div>
-  );
 }
 
 export function ProductionAreaSelect({ value, onChange, className = "ps-form-input", isError, disabled = false, ariaLabelledBy }) {
@@ -613,17 +604,18 @@ export function ProductionFileDetailsModal({
   open,
   fileName,
   value,
-  catalog = {},
   onClose,
   onSave,
   saving = false,
   orderId = null,
   fileKey = "",
   lockArea = false,
+  designerMode = false,
   overlayClassName = "ps-file-details-overlay",
 }) {
   const [draft, setDraft] = useState(value || {});
   const [errors, setErrors] = useState({});
+  const productionAreaLabelId = useId();
   const incomingValueRef = useRef(value);
 
   useEffect(() => {
@@ -636,8 +628,6 @@ export function ProductionFileDetailsModal({
     setDraft({
       publicLabel: incomingValue?.publicLabel || "",
       areaCode: incomingValue?.areaCode || "",
-      materialNames: incomingValue?.materialNames || [],
-      terminationName: incomingValue?.terminationName || "",
     });
     setErrors({});
   }, [open, fileKey]);
@@ -645,23 +635,17 @@ export function ProductionFileDetailsModal({
   const update = (key, nextValue) => setDraft((current) => ({ ...current, [key]: nextValue }));
   const handleSave = async () => {
     const nextErrors = {};
-    const materialNames = (draft.materialNames || [])
-      .map((name) => String(name || "").trim())
-      .filter(Boolean);
     if (!draft.publicLabel?.trim()) nextErrors.publicLabel = "Indica el nombre visible en seguimiento.";
     if (!draft.areaCode) nextErrors.areaCode = "Selecciona el área de producción.";
-    if (!materialNames.length) nextErrors.materials = "Selecciona al menos un material.";
-    if (!draft.terminationName?.trim()) nextErrors.terminationName = "Selecciona o escribe una terminación.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     try {
-      await onSave?.({
+      const details = {
         publicLabel: draft.publicLabel.trim(),
         areaCode: draft.areaCode,
-        materialNames,
-        terminationName: draft.terminationName.trim(),
-      });
+      };
+      await onSave?.(details);
       onClose?.();
     } catch (error) {
       setErrors({ form: error?.message || "No se pudieron guardar los detalles del archivo." });
@@ -692,23 +676,36 @@ export function ProductionFileDetailsModal({
             disabled={saving}
           />
         </Field>
-        <ProductionFileSpecifications
-          areaCode={draft.areaCode}
-          materialNames={draft.materialNames}
-          terminationName={draft.terminationName}
-          catalog={catalog}
-          isError={Boolean(errors.areaCode || errors.materials || errors.terminationName)}
-          areaDisabled={!draft.publicLabel?.trim() || lockArea}
-          materialsDisabled={!draft.publicLabel?.trim() || !draft.areaCode}
-          terminationDisabled={!draft.publicLabel?.trim() || !draft.areaCode}
-          onAreaChange={(value) => update("areaCode", value)}
-          onMaterialsChange={(value) => update("materialNames", value)}
-          onTerminationChange={(value) => update("terminationName", value)}
-          onAreaSpecificationsChange={(nextSpecifications) => setDraft((current) => ({ ...current, ...nextSpecifications }))}
-        />
-        {(errors.areaCode || errors.materials || errors.terminationName) && (
+        {designerMode ? (
+          <div className="production-file-meta ps-production-file-fields">
+            <label className="production-file-field">
+              <span id={productionAreaLabelId} className="production-file-field-label">Área de producción</span>
+              <ProductionAreaSelect
+                value={draft.areaCode}
+                isError={Boolean(errors.areaCode)}
+                disabled={!draft.publicLabel?.trim() || lockArea}
+                ariaLabelledBy={productionAreaLabelId}
+                onChange={(value) => update("areaCode", value)}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="production-file-meta ps-production-file-fields">
+            <label className="production-file-field">
+              <span id={productionAreaLabelId} className="production-file-field-label">Área de producción</span>
+              <ProductionAreaSelect
+                value={draft.areaCode}
+                isError={Boolean(errors.areaCode)}
+                disabled={!draft.publicLabel?.trim() || lockArea}
+                ariaLabelledBy={productionAreaLabelId}
+                onChange={(value) => update("areaCode", value)}
+              />
+            </label>
+          </div>
+        )}
+        {errors.areaCode && (
           <p className="ps-field-error-message" role="alert">
-            {errors.areaCode || errors.materials || errors.terminationName}
+            {errors.areaCode}
           </p>
         )}
         <div className="ps-form-actions ps-file-details-actions">
@@ -756,6 +753,7 @@ export default function CreateOrderModal({
   const [missingAreaIndices, setMissingAreaIndices] = useState([]);
   const [pendingDetailsIndices, setPendingDetailsIndices] = useState([]);
   const [detailsFileIndex, setDetailsFileIndex] = useState(null);
+  const isDesignerCreate = creationMode === "designer";
   // A retry after an uncertain network response must address the same command.
   const createRequestIdRef = useRef(null);
 
@@ -853,16 +851,9 @@ export default function CreateOrderModal({
       setMissingAreaIndices(missingAreas);
       setMissingLabelIndices(missingLabels);
 
-      const missingSpecifications = form.design_file_areas
-        .map((_, index) => (
-          !form.design_file_materials[index]?.some((name) => String(name || "").trim()) || !form.design_file_terminations[index]?.trim() ? index : -1
-        ))
-        .filter(index => index !== -1);
-
       const messages = [];
       if (missingAreas.length > 0) messages.push("un tipo de producción");
       if (missingLabels.length > 0) messages.push("un nombre de representación");
-      if (missingSpecifications.length > 0) messages.push("materiales y terminación");
       if (messages.length > 0) {
         errors.design_files = `Cada archivo debe tener ${messages.join(" y ")}.`;
       }
@@ -885,7 +876,10 @@ export default function CreateOrderModal({
       setError("Por favor, corrige los errores en el formulario.");
       requestAnimationFrame(() => {
         const el = document.querySelector(".ps-field-error");
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        if (errors.client_id || errors.client_name || errors.client_phone) {
+          document.querySelector('[aria-label="Cliente registrado"]')?.focus();
+        }
       });
       return;
     }
@@ -909,7 +903,7 @@ export default function CreateOrderModal({
         const uploadedUrls = [];
         const leaveUploadedUrlsForReconciliation = () => Promise.resolve();
 
-        if (form.design_files.length > 0 || form.design_preview || form.reference_images.length > 0) {
+        if (!isDesignerCreate && (form.design_files.length > 0 || form.design_preview || form.reference_images.length > 0)) {
           try {
             for (let i = 0; i < form.design_files.length; i += 1) {
               const file = form.design_files[i];
@@ -934,9 +928,15 @@ export default function CreateOrderModal({
                     : null;
               }
             }
-          } catch {
+          } catch (error) {
             await leaveUploadedUrlsForReconciliation();
-            throw new Error("Error al subir los archivos. Verifica que no sean demasiado grandes y que tu conexión esté estable.");
+            console.error("No se pudieron subir los archivos de diseño", {
+              stage: error?.stage || "unknown",
+              provider: error?.provider || "unknown",
+              status: error?.status || null,
+              code: error?.code || "UPLOAD_FAILED",
+            });
+            throw new Error(error?.message || "No se pudieron subir los archivos de diseño. Inténtalo nuevamente.");
           }
 
           if (form.design_preview) {
@@ -1095,143 +1095,8 @@ export default function CreateOrderModal({
 
   const selectedDetailsFile = detailsFileIndex === null ? null : form.design_files[detailsFileIndex];
 
-  return (
+  const designFilesPreview = (
     <>
-    <Modal
-      open={open}
-      onClose={handleClose}
-      title="Nueva Orden"
-      stickyHeader
-      hideStripe
-      className="ps-create-order-modal ps-modal-form-visual"
-      footer={(
-        <div className="ps-form-actions">
-          <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
-          <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
-            {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
-          </button>
-        </div>
-      )}
-    >
-      {error && <div className="ps-form-error">{error}</div>}
-      {catalogError && (
-        <div className="ps-form-error" role="alert">
-          <span>{catalogError}</span>
-          {onRetryCatalogs && (
-            <button type="button" className="ps-btn-cancel" onClick={onRetryCatalogs}>
-              Reintentar
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="ps-form-grid">
-        <div className="col-full">
-          <Field label="Cliente registrado" required hint="Busca y selecciona un cliente registrado." error={fieldErrors.client_id}>
-            <ClientSelect
-              clients={clients}
-              loading={clientsLoading}
-              value={form.client_id}
-              onSelect={applySelectedClient}
-              onSearch={onClientSearch}
-              onAddNewClient={onAddNewClient}
-              disabled={clientFieldDisabled}
-              placeholder="Seleccionar cliente registrado"
-            />
-          </Field>
-        </div>
-        <div className="col-full">
-          <Field label="Nombre del cliente" required error={fieldErrors.client_name}>
-            <input className="ps-form-input" placeholder="Seleccionar cliente"
-              value={form.client_name} readOnly disabled />
-          </Field>
-        </div>
-        <div className="col-full">
-          <Field label="Telefono / Contacto" required hint="Se completa desde el cliente registrado" error={fieldErrors.client_phone}>
-            <div className="ps-input-icon-wrap">
-              <span className="ps-input-icon"><Icons.Phone /></span>
-                <input className="ps-form-input with-icon" placeholder={PHONE_PLACEHOLDER}
-                value={form.client_phone} readOnly disabled maxLength="12" />
-            </div>
-          </Field>
-        </div>
-        <div className="col-full">
-          <Field
-            label="Número de Facturación"
-            required={form.invoice_assignment_mode !== "cashier"}
-            hint={creationMode === "designer"
-              ? "Caja asignará el código antes de completar el pago."
-              : (form.invoice_assignment_mode === "cashier" ? "Caja asignará el código antes de completar el pago." : undefined)}
-            error={fieldErrors.invoice_number}
-          >
-            <input className="ps-form-input" placeholder="Ej: FAC-001-2024"
-              value={form.invoice_number}
-              onChange={event => set("invoice_number", event.target.value)}
-              disabled={creationMode === "designer" || form.invoice_assignment_mode === "cashier"}
-            />
-          </Field>
-          {creationMode !== "designer" && (
-            <label className="ps-invoice-assignment-toggle">
-              <input
-                type="checkbox"
-                checked={form.invoice_assignment_mode === "cashier"}
-                onChange={(event) => {
-                  const nextMode = event.target.checked ? "cashier" : "seller";
-                  set("invoice_assignment_mode", nextMode);
-                  if (nextMode === "cashier") set("invoice_number", "");
-                }}
-              />
-              <span>Asignar código de facturación en Caja</span>
-            </label>
-          )}
-        </div>
-        <div className="col-full">
-          <Field label="Descripcion del trabajo" required error={fieldErrors.description}>
-            <textarea className="ps-form-input textarea" placeholder="Describe el trabajo solicitado por el cliente..."
-              value={form.description} onChange={event => set("description", event.target.value)} />
-          </Field>
-        </div>
-
-        <div className="col-full">
-          <Field label="Tipo de orden" required error={fieldErrors.order_type}>
-            <div className="ps-order-type-group">
-              {[
-                { val: "orden normal", label: "Orden Normal", desc: "Flujo estándar de produccion" },
-                { val: "orden 911", label: "Orden 911", desc: "Urgente — prioridad maxima", urgent: true },
-              ].map(opt => (
-                <label key={opt.val} className={`ps-order-type-card ${form.order_type === opt.val ? "selected" : ""} ${opt.urgent ? "urgent" : ""}`}>
-                  <input type="radio" name="order_type" value={opt.val}
-                    checked={form.order_type === opt.val}
-                    onChange={() => set("order_type", opt.val)}
-                    style={{ display: "none" }} />
-                  <div className="ps-order-type-label">{opt.label}</div>
-                  <div className="ps-order-type-desc">{opt.desc}</div>
-                </label>
-              ))}
-            </div>
-          </Field>
-        </div>
-
-        <div className="col-full">
-          <Field label="Tipo de diseño" required error={fieldErrors.design_type}>
-            <div className="ps-order-type-group">
-              {[
-                { val: "INTERNAL_DESING", label: "Diseño Interno", desc: "El diseño lo realiza NeonPrint" },
-                { val: "EXTERNAL_DESING", label: "Diseño Externo", desc: "El cliente entrega su diseño" },
-              ].map(opt => (
-                <label key={opt.val} className={`ps-order-type-card ${form.design_type === opt.val ? "selected" : ""}`}>
-                  <input type="radio" name="design_type" value={opt.val}
-                    checked={form.design_type === opt.val}
-                    onChange={() => set("design_type", opt.val)}
-                    style={{ display: "none" }} />
-                  <div className="ps-order-type-label">{opt.label}</div>
-                  <div className="ps-order-type-desc">{opt.desc}</div>
-                </label>
-              ))}
-            </div>
-          </Field>
-        </div>
-
         {form.design_type === "EXTERNAL_DESING" && (
           <>
             <div className="col-full">
@@ -1264,8 +1129,6 @@ export default function CreateOrderModal({
                       const isComplete = isProductionFileDetailsComplete({
                         publicLabel: form.design_file_labels[index],
                         areaCode: form.design_file_areas[index],
-                        materialNames: form.design_file_materials[index],
-                        terminationName: form.design_file_terminations[index],
                       });
                       const actionLabel = isComplete ? "Editar" : "Detalles";
                       const actionName = `${actionLabel} ${isComplete ? "detalles de" : "de"} ${file.name}`;
@@ -1273,6 +1136,8 @@ export default function CreateOrderModal({
                       <div key={`${file.name}-${index}`} className={missingLabelIndices.includes(index) || missingAreaIndices.includes(index) ? "ps-file-missing" : ""}>
                         <FileCard
                           name={file.name}
+                          referenceName={form.design_file_labels[index]}
+                          nameTitle={String(form.design_file_labels[index] ?? "").trim() || undefined}
                           secondaryText={formatFileSize(file.size)}
                           detailText={form.design_file_labels[index] ? `Seguimiento: ${form.design_file_labels[index]}` : "Seguimiento pendiente"}
                           actions={[{
@@ -1351,34 +1216,11 @@ export default function CreateOrderModal({
           </>
         )}
 
-        <div className="col-full">
-          <Field label="Fecha de entrega" optional error={fieldErrors.delivery_date}>
-            <div className="ps-date-row">
-              <div className="ps-input-icon-wrap" style={{ flex: 1 }}>
-                <span className="ps-input-icon"><Icons.Calendar /></span>
-                <input
-                  className="ps-form-input with-icon"
-                  type="date"
-                  value={form.delivery_date}
-                  min={getMinimumDeliveryDate()}
-                  disabled={form.indefinido}
-                  onChange={event => set("delivery_date", event.target.value)}
-                  style={{ opacity: form.indefinido ? 0.4 : 1 }}
-                />
-              </div>
-              <label className="ps-indefinido-check" style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" }}>
-                <input
-                  type="checkbox"
-                  checked={form.indefinido}
-                  onChange={event => set("indefinido", event.target.checked)}
-                  style={{ width: "16px", height: "16px", margin: 0, cursor: "pointer" }}
-                />
-                <span style={{ fontSize: "13px", color: "#64748b" }}>Por definir</span>
-              </label>
-            </div>
-          </Field>
-        </div>
 
+    </>
+  );
+  const referenceImages = (
+    <>
         <div className="col-full">
           <Field label="Imágenes de referencia" hint="Sube imágenes de referencia para la orden (opcional)">
             <FileUploadZone
@@ -1435,8 +1277,56 @@ export default function CreateOrderModal({
             )}
           </Field>
         </div>
-      </div>
 
+    </>
+  );
+
+  return (
+    <>
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="Nueva Orden"
+      stickyHeader
+      hideStripe
+      className={`ps-create-order-modal ps-modal-form-visual${isDesignerCreate ? " pd-create-order-modal" : ""}`}
+      footer={(
+        <div className="ps-form-actions">
+          <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
+          <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
+            {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
+          </button>
+        </div>
+      )}
+    >
+      {error && <div className="ps-form-error">{error}</div>}
+      {catalogError && (
+        <div className="ps-form-error" role="alert">
+          <span>{catalogError}</span>
+          {onRetryCatalogs && <button type="button" className="ps-btn-cancel" onClick={onRetryCatalogs}>Reintentar</button>}
+        </div>
+      )}
+      <OrderFormFields
+        mode="create"
+        creationMode={creationMode}
+        values={form}
+        minDeliveryDate={getMinimumDeliveryDate()}
+        onChange={set}
+        onSelectClient={applySelectedClient}
+        clients={clients}
+        clientsLoading={clientsLoading}
+        onClientSearch={onClientSearch}
+        onAddNewClient={onAddNewClient}
+        clientFieldDisabled={clientFieldDisabled}
+        fieldErrors={fieldErrors}
+        showClientDetails={!isDesignerCreate}
+        showInvoiceNumber={!isDesignerCreate}
+        showDesignType={!isDesignerCreate}
+        showDesignFilesPreview={!isDesignerCreate && form.design_type === "EXTERNAL_DESING"}
+        showReferenceImages={!isDesignerCreate}
+        designFilesPreview={designFilesPreview}
+        referenceImages={referenceImages}
+      />
     </Modal>
     <ProductionFileDetailsModal
       open={Boolean(selectedDetailsFile)}
@@ -1445,8 +1335,6 @@ export default function CreateOrderModal({
       value={selectedDetailsFile ? {
         publicLabel: form.design_file_labels[detailsFileIndex] || "",
         areaCode: form.design_file_areas[detailsFileIndex] || "",
-        materialNames: form.design_file_materials[detailsFileIndex] || [],
-        terminationName: form.design_file_terminations[detailsFileIndex] || "",
       } : null}
       catalog={productionCatalog}
       onClose={() => setDetailsFileIndex(null)}
@@ -1455,8 +1343,6 @@ export default function CreateOrderModal({
         if (index === null) return;
         set("design_file_labels", form.design_file_labels.map((label, currentIndex) => currentIndex === index ? details.publicLabel : label));
         set("design_file_areas", form.design_file_areas.map((area, currentIndex) => currentIndex === index ? details.areaCode : area));
-        set("design_file_materials", form.design_file_materials.map((materials, currentIndex) => currentIndex === index ? details.materialNames : materials));
-        set("design_file_terminations", form.design_file_terminations.map((termination, currentIndex) => currentIndex === index ? details.terminationName : termination));
         setMissingLabelIndices([]);
         setMissingAreaIndices([]);
         setFieldErrors(previous => ({ ...previous, design_files: "" }));

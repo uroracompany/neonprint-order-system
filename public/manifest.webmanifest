@@ -1,0 +1,12 @@
+{
+  "name": "NeonPrint RD",
+  "short_name": "NeonPrint",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#07122b",
+  "icons": [
+    { "src": "/favicon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon-128.png", "sizes": "128x128", "type": "image/png" }
+  ]
+}

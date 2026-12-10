@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import NotificationCenter from "../components/NotificationCenter";
+
+const notificationCenterStyles = readFileSync("src/components/NotificationCenter.css", "utf8");
 
 const baseProps = {
   notifications: [],
@@ -179,9 +182,24 @@ describe("NotificationCenter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Notificaciones, 1 sin leer" }));
 
     expect(getComputedStyle(document.querySelector(".nc-item-actions")).opacity).toBe("1");
-    expect(screen.getByTitle("Marcar como leída")).toHaveClass("mark-read");
-    expect(screen.getByTitle("Archivar")).toHaveClass("archive");
-    expect(screen.getByTitle("Eliminar")).toHaveClass("delete");
+    const markReadButton = screen.getByTitle("Marcar como leída");
+    const archiveButton = screen.getByTitle("Archivar");
+    const deleteButton = screen.getByTitle("Eliminar");
+
+    expect(markReadButton).toHaveClass("mark-read");
+    expect(archiveButton).toHaveClass("archive");
+    expect(deleteButton).toHaveClass("delete");
+
+    [markReadButton, archiveButton, deleteButton].forEach((button) => {
+      const style = getComputedStyle(button);
+      expect(style.borderTopWidth).toBe("1px");
+      expect(style.borderTopStyle).toBe("solid");
+      expect(style.width).toBe("30px");
+      expect(style.height).toBe("30px");
+    });
+    expect(notificationCenterStyles).toMatch(/\.nc-action-btn\.mark-read\s*\{[^}]*--nc-action-border:\s*#86efac;/s);
+    expect(notificationCenterStyles).toMatch(/\.nc-action-btn\.archive\s*\{[^}]*--nc-action-border:\s*#fcd34d;/s);
+    expect(notificationCenterStyles).toMatch(/\.nc-action-btn\.delete\s*\{[^}]*--nc-action-border:\s*#fca5a5;/s);
   });
 
   it("keeps the notification visible and explains when an action was not persisted", async () => {
@@ -243,6 +261,13 @@ describe("NotificationCenter", () => {
     const viewAllButton = screen.getByRole("button", { name: "Ver todas las notificaciones" });
 
     expect(viewAllButton).toHaveTextContent("Ver todas");
+    const viewAllStyle = getComputedStyle(viewAllButton);
+    expect(viewAllStyle.borderTopWidth).toBe("1px");
+    expect(viewAllStyle.borderTopStyle).toBe("solid");
+    expect(viewAllStyle.borderTopColor).toBe("rgb(71, 85, 105)");
+    expect(viewAllStyle.minHeight).toBe("32px");
+    expect(viewAllStyle.paddingLeft).toBe("14px");
+    expect(viewAllStyle.paddingRight).toBe("14px");
     expect(getComputedStyle(viewAllButton).transitionProperty).not.toContain("transform");
 
     fireEvent.click(viewAllButton);

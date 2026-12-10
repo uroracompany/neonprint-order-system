@@ -1,7 +1,20 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import CreateOrderModal from "../components/orders/CreateOrderModal";
+import { waitFor } from "@testing-library/react";
+
+const { rpc, uploadOrderAsset } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  uploadOrderAsset: vi.fn(),
+}));
+
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc } }));
+vi.mock("../utils/uploadOrderAsset", async (importOriginal) => ({
+  ...(await importOriginal()),
+  uploadOrderAsset,
+}));
+
+import CreateOrderModal, { Modal } from "../components/orders/CreateOrderModal";
 
 const draftKey = "neonprint:create-order-draft:v1:user-1";
 
@@ -18,6 +31,8 @@ const renderModal = (props = {}) => render(
 describe("CreateOrderModal close behavior", () => {
   afterEach(() => {
     window.sessionStorage.clear();
+    rpc.mockReset();
+    uploadOrderAsset.mockReset();
   });
 
   it("does not restore a legacy session draft when opened", () => {
@@ -57,6 +72,93 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.queryByText(/República Dominicana|809, 829 o 849/i)).not.toBeInTheDocument();
   });
 
+  it("keeps Designer creation focused on order data and hides auto-filled fields", () => {
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nombre del cliente")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Telefono / Contacto")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Número de Facturación")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tipo de diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Diseño Interno")).not.toBeInTheDocument();
+    expect(screen.queryByText("Diseño Externo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imágenes de referencia")).not.toBeInTheDocument();
+    expect(screen.queryByText("Archivos de diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+  });
+
+  it("keeps the shared seller creation form in its existing single-step mode", () => {
+    renderModal({ creationMode: "seller" });
+    expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
+  });
+
+  it("creates a Designer order as internal without uploading assets", async () => {
+    const user = userEvent.setup();
+    rpc.mockResolvedValue({ data: { id: "order-1" }, error: null });
+    uploadOrderAsset.mockClear();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await user.click(screen.getByText("Orden Normal"));
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledOnce());
+    expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.objectContaining({
+      p_order: expect.objectContaining({
+        client_id: "client-1",
+        client_name: "Cliente registrado",
+        client_contact: "+595 981 123456",
+        order_design_type: "INTERNAL_DESING",
+        invoice_assignment_mode: "cashier",
+      }),
+      p_production_files: [],
+      p_asset_refs: [],
+    }));
+    expect(uploadOrderAsset).not.toHaveBeenCalled();
+  });
+
+  it("does not submit a Designer order when its required client and job data are missing", async () => {
+    const user = userEvent.setup();
+    renderModal({ creationMode: "designer" });
+
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    expect(screen.getByText("Por favor, corrige los errores en el formulario.")).toBeInTheDocument();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(uploadOrderAsset).not.toHaveBeenCalled();
+  });
+
+  it("shows missing required client contact beside the Designer client selector", async () => {
+    const user = userEvent.setup();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente sin teléfono", phone: "" },
+    });
+
+    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await user.click(screen.getByText("Orden Normal"));
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    const clientField = screen.getByRole("button", { name: "Cliente registrado" }).closest(".ps-field");
+    const clientSelector = within(clientField).getByRole("button", { name: "Cliente registrado" });
+    const clientError = within(clientField).getByRole("alert");
+    expect(clientError).toHaveTextContent(/Selecciona un cliente registrado con tel[eé]fono\./);
+    expect(clientSelector).toHaveAttribute("aria-invalid", "true");
+    expect(clientSelector).toHaveAttribute("aria-describedby", clientError.id);
+    await waitFor(() => expect(clientSelector).toHaveFocus());
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("abre Detalles al seleccionar un archivo nuevo y refleja su estado incompleto", async () => {
     const user = userEvent.setup();
     renderModal();
@@ -66,6 +168,8 @@ describe("CreateOrderModal close behavior", () => {
     const file = new File(["pdf"], "arte.pdf", { type: "application/pdf" });
     fireEvent.change(designFilesInput, { target: { files: [file] } });
 
+    expect(await screen.findByText("Sin referencia")).toBeInTheDocument();
+    expect(screen.queryByText("arte.pdf")).not.toBeInTheDocument();
     const detailsButton = await screen.findByRole("button", { name: "Detalles de arte.pdf" });
     expect(detailsButton).not.toHaveClass("fc-file-action-attention");
     expect(detailsButton).toHaveAttribute("title", "Detalles de arte.pdf");
@@ -93,12 +197,12 @@ describe("CreateOrderModal close behavior", () => {
     const details = within(detailsDialog);
     await user.type(await details.findByLabelText("Nombre visible en seguimiento"), "Banner principal");
     await user.selectOptions(await details.findByLabelText("Área de producción"), "ploteo");
-    await user.click(await details.findByRole("combobox", { name: "Materiales" }));
-    await user.click(await details.findByRole("option", { name: "Lona" }));
-    await user.click(await details.findByRole("button", { name: "Terminación" }));
-    await user.click(await details.findByRole("option", { name: "Mate" }));
+    expect(details.queryByRole("combobox", { name: "Materiales" })).not.toBeInTheDocument();
+    expect(details.queryByRole("button", { name: "Terminación" })).not.toBeInTheDocument();
     await user.click(await details.findByRole("button", { name: "Guardar Detalles" }));
 
+    expect(await screen.findByText("Banner principal")).toBeInTheDocument();
+    expect(screen.queryByText("arte.pdf")).not.toBeInTheDocument();
     const editButton = await screen.findByRole("button", { name: "Editar detalles de arte.pdf" });
     expect(editButton).toHaveTextContent("Editar");
     expect(editButton).toHaveAttribute("title", "Editar detalles de arte.pdf");
@@ -143,6 +247,17 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.getByRole("dialog")).toHaveClass("ps-create-order-modal");
   });
 
+  it("mantiene referencias visibles en Crear interno y oculta archivos fuente/preview", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(screen.getByText("Diseño Interno"));
+
+    expect(screen.getByText("Imágenes de referencia")).toBeInTheDocument();
+    expect(screen.queryByText("Archivos de diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+  });
+
   it("mantiene las acciones en un footer fijo separado del cuerpo desplazable", () => {
     renderModal();
 
@@ -162,5 +277,29 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.queryByText("Datos del cliente")).not.toBeInTheDocument();
     expect(screen.queryByText("Detalles del trabajo")).not.toBeInTheDocument();
     expect(dialog.querySelector(".ps-form-section-title")).not.toBeInTheDocument();
+  });
+});
+
+describe("Shared Modal header actions", () => {
+  it("renders optional actions beside the header while keeping the dialog name tied to its title", () => {
+    render(
+      <Modal
+        open
+        title="Orden #1234"
+        onClose={() => {}}
+        headerActions={<button type="button">Link de seguimiento</button>}
+      >
+        <p>Contenido</p>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Orden #1234" });
+    const header = dialog.querySelector(".ps-modal-header");
+    const title = dialog.querySelector(`#${dialog.getAttribute("aria-labelledby")}`);
+    const action = within(header).getByRole("button", { name: "Link de seguimiento" });
+
+    expect(title).toHaveTextContent("Orden #1234");
+    expect(title).not.toContainElement(action);
+    expect(action.compareDocumentPosition(dialog.querySelector(".ps-modal-close")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

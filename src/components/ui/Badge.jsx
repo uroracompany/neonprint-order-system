@@ -16,8 +16,9 @@ export function OrderOverdueBadge({ order, compact = false }) {
   );
 }
 
-export function StatusBadge({ status, className = "badge", showDot = true, bordered = false, order = null }) {
+export function StatusBadge({ status, className = "badge", showDot = true, bordered = false, order = null, labelOverride }) {
   const cfg = getOrderStatusConfig(status);
+  const label = typeof labelOverride === "string" && labelOverride.trim() ? labelOverride.trim() : cfg.label;
   return <>
     <span className={className} style={{
       background: cfg.bg,
@@ -25,7 +26,7 @@ export function StatusBadge({ status, className = "badge", showDot = true, borde
       ...(bordered ? { border: `1px solid ${cfg.color}20` } : {}),
     }}>
       {showDot && <span className={`${className}-dot`} style={{ background: cfg.dot }} />}
-      {cfg.label}
+      {label}
     </span>
     {order && <OrderOverdueBadge order={order} compact />}
   </>;

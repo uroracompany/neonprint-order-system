@@ -369,6 +369,150 @@ describe("handleSellerOrderAction", () => {
     });
   });
 
+  it("restores Enviar a Producción only when the authenticated individual catalog authorizes an omitted route", async () => {
+    const updatedAt = "2026-09-27T10:01:00.000Z";
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
+      orders: [{
+        id: "authorized-production",
+        seller_id: "semi-1",
+        order_design_type: "EXTERNAL_DESING",
+        status: "in_Quote",
+        payment_status: "parcial",
+        production_authorized_at: "2026-09-27T09:00:00.000Z",
+        production_authorized_by: "cashier-1",
+        updated_at: updatedAt,
+        is_archived: false,
+        created_at: "2026-09-27T10:00:00.000Z",
+      }],
+      batchCatalogResult: {
+        "authorized-production": { order_id: "authorized-production", order_updated_at: updatedAt, actions: [] },
+      },
+    });
+    currentClient.rpc.mockImplementation(async (name) => {
+      if (name === "semi_admin_get_orders_command_catalog") {
+        return { data: { "authorized-production": { order_id: "authorized-production", order_updated_at: updatedAt, actions: [] } }, error: null };
+      }
+      if (name === "semi_admin_get_order_command_catalog") {
+        return { data: { version: updatedAt, locked: false, actions: [{ key: "route_production", title: "Enviar a Producción", context: { private: true } }] }, error: null };
+      }
+      return { data: null, error: null };
+    });
+
+    const result = await handleSellerOrderAction({ action: "list", includeDashboard: false }, env);
+
+    expect(result.status).toBe(200);
+    expect(currentClient.rpc).toHaveBeenCalledWith("semi_admin_get_order_command_catalog", { p_order_id: "authorized-production" });
+    expect(result.body.operational_catalogs["authorized-production"]).toEqual({
+      order_id: "authorized-production",
+      order_updated_at: updatedAt,
+      actions: [{ key: "route_production", title: "Enviar a Producción" }],
+    });
+  });
+
+  it.each([
+    { label: "omits the action", catalog: { version: "2026-09-27T10:01:00.000Z", locked: false, actions: [] } },
+    { label: "is locked", catalog: { version: "2026-09-27T10:01:00.000Z", locked: true, actions: [{ key: "route_production", title: "Enviar a Producción" }] } },
+    { label: "is stale", catalog: { version: "2026-09-27T10:01:01.000Z", locked: false, actions: [{ key: "route_production", title: "Enviar a Producción" }] } },
+  ])("keeps Enviar a Producción hidden when the individual catalog $label", async ({ catalog }) => {
+    const updatedAt = "2026-09-27T10:01:00.000Z";
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
+      orders: [{
+        id: "production-not-authorized",
+        seller_id: "semi-1",
+        order_design_type: "EXTERNAL_DESING",
+        status: "in_Quote",
+        payment_status: "pagado",
+        production_authorized_at: "2026-09-27T09:00:00.000Z",
+        production_authorized_by: "cashier-1",
+        updated_at: updatedAt,
+        is_archived: false,
+        created_at: "2026-09-27T10:00:00.000Z",
+      }],
+    });
+    currentClient.rpc.mockImplementation(async (name) => {
+      if (name === "semi_admin_get_orders_command_catalog") {
+        return { data: { "production-not-authorized": { order_id: "production-not-authorized", order_updated_at: updatedAt, actions: [] } }, error: null };
+      }
+      if (name === "semi_admin_get_order_command_catalog") return { data: catalog, error: null };
+      return { data: null, error: null };
+    });
+
+    const result = await handleSellerOrderAction({ action: "list", includeDashboard: false }, env);
+
+    expect(result.status).toBe(200);
+    expect(result.body.operational_catalogs["production-not-authorized"]?.actions || []).toEqual([]);
+  });
+
+  it("does not query the individual catalog to recover Production for a non-candidate row", async () => {
+    const updatedAt = "2026-09-27T10:01:00.000Z";
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
+      orders: [{
+        id: "production-without-authorization",
+        seller_id: "semi-1",
+        order_design_type: "EXTERNAL_DESING",
+        status: "in_Quote",
+        payment_status: "pagado",
+        production_authorized_at: null,
+        production_authorized_by: null,
+        updated_at: updatedAt,
+        is_archived: false,
+        created_at: "2026-09-27T10:00:00.000Z",
+      }],
+    });
+    currentClient.rpc.mockImplementation(async (name) => {
+      if (name === "semi_admin_get_orders_command_catalog") {
+        return { data: { "production-without-authorization": { order_id: "production-without-authorization", order_updated_at: updatedAt, actions: [] } }, error: null };
+      }
+      if (name === "semi_admin_get_order_command_catalog") {
+        return { data: { version: updatedAt, locked: false, actions: [{ key: "route_production", title: "Enviar a Producción" }] }, error: null };
+      }
+      return { data: null, error: null };
+    });
+
+    const result = await handleSellerOrderAction({ action: "list", includeDashboard: false }, env);
+
+    expect(result.status).toBe(200);
+    expect(currentClient.rpc.mock.calls.filter(([name]) => name === "semi_admin_get_order_command_catalog")).toHaveLength(0);
+    expect(result.body.operational_catalogs["production-without-authorization"]).toBeUndefined();
+  });
+
+  it("does not request an individual production catalog for a blocked Semi-Admin row", async () => {
+    const updatedAt = "2026-09-27T10:01:00.000Z";
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
+      orders: [{
+        id: "blocked-production",
+        seller_id: "semi-1",
+        order_design_type: "EXTERNAL_DESING",
+        status: "in_Quote",
+        payment_status: "pagado",
+        operational_status: "blocked",
+        updated_at: updatedAt,
+        is_archived: false,
+        created_at: "2026-09-27T10:00:00.000Z",
+      }],
+      batchCatalogResult: {
+        "blocked-production": { order_id: "blocked-production", order_updated_at: updatedAt, actions: [] },
+      },
+    });
+
+    const result = await handleSellerOrderAction({ action: "list", includeDashboard: false }, env);
+
+    expect(result.status).toBe(200);
+    expect(currentClient.rpc).not.toHaveBeenCalledWith(
+      "semi_admin_get_order_command_catalog",
+      { p_order_id: "blocked-production" }
+    );
+    expect(result.body.operational_catalogs["blocked-production"]).toBeUndefined();
+  });
+
   it("projects Design-to-Sales only when the individual operational catalog authorizes it", async () => {
     const updatedAt = "2026-09-27T10:01:00.000Z";
     currentClient = makeSellerOrderClient({

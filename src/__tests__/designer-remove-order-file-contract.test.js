@@ -30,7 +30,7 @@ describe("designer persisted-file removal contract", () => {
   });
 
   it("uses the RPC only for files with an owned production-file row", () => {
-    expect(designerPage).toContain('"order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name)"');
+    expect(designerPage).toContain('"order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)"');
     expect(designerPage).toContain('rpc("designer_remove_order_file", {');
     expect(designerPage).toContain("file?.productionFile?.id");
   });
@@ -45,3 +45,4 @@ describe("designer persisted-file removal contract", () => {
     expect(designerCss).toContain(".designer-order-modal__button {");
   });
 });
+

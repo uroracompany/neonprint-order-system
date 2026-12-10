@@ -27,8 +27,16 @@ describe("realtime de produccion", () => {
 
     expect(source).toContain("refreshProductionOrdersSilently");
     expect(source).toContain("refreshProductionState");
+    expect(source).toContain("refreshProductionState = useCallback((changeSet)");
+    expect(source).toContain("refreshProductionOrdersSilently(changeSet)");
+    expect(source).toContain("reconcileSelection: true");
+    expect(source).toContain("preserveMissingOpenOrders: true");
+    expect(source).toContain("setOrders((currentOrders) => currentOrders.map(patchOrder))");
+    expect(source).toContain("setSelectedOrder(patchOrder)");
+    expect(source).toContain("onFileStatusCommitted={handleFileStatusCommitted}");
     expect(source).toContain("useOrdersRealtimeSync({");
-    expect(source).toContain('"order_production_assignments"');
+    expect(source).toContain('tables: ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"]');
+    expect(source).toContain("setTeamRefreshKey((value) => value + 1)");
     expect(sharedHook).toContain("registerRealtimeListener");
     expect(sharedHook).not.toContain('addEventListener("focus"');
   });
