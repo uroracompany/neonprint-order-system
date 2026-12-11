@@ -1,9 +1,29 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CreateOrderModal from "../components/orders/CreateOrderModal";
 
 const draftKey = "neonprint:create-order-draft:v1:user-1";
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc }, hasSupabaseConfig: true }));
+
+const DESIGNER_BUSINESS_DATE = "2026-12-10";
+
+const mockDesignerBusinessDate = (responses = [DESIGNER_BUSINESS_DATE]) => {
+  let dateCall = 0;
+  rpc.mockImplementation(async (functionName) => {
+    if (functionName === "designer_get_business_date") {
+      const response = responses[Math.min(dateCall, responses.length - 1)];
+      dateCall += 1;
+      return typeof response === "function" ? response() : { data: response, error: null };
+    }
+    if (functionName === "designer_create_order_with_file_specifications") {
+      return { data: { id: "order-1" }, error: null };
+    }
+    return { data: null, error: null };
+  });
+};
 
 const renderModal = (props = {}) => render(
   <CreateOrderModal
@@ -16,8 +36,110 @@ const renderModal = (props = {}) => render(
 );
 
 describe("CreateOrderModal close behavior", () => {
+  beforeEach(() => {
+    mockDesignerBusinessDate();
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
+  });
+
   afterEach(() => {
+    rpc.mockReset();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     window.sessionStorage.clear();
+  });
+
+  it("uses the server date and saves today even when the computer clock is a different day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    renderModal({
+      creationMode: "designer",
+      onCreated,
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
+    await waitFor(() => expect(deliveryDate).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
+    expect(deliveryDate).not.toBeDisabled();
+    fireEvent.change(deliveryDate, { target: { value: DESIGNER_BUSINESS_DATE } });
+    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
+      target: { value: "Cartel para el local" },
+    });
+    await user.click(screen.getByText("Orden Normal"));
+    await user.click(screen.getByText("Diseño Interno"));
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.objectContaining({
+      p_order: expect.objectContaining({ delivery_date: DESIGNER_BUSINESS_DATE }),
+    })));
+    expect(rpc.mock.calls.filter(([name]) => name === "designer_get_business_date")).toHaveLength(2);
+    expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("announces that the Designer business date is being checked while the date is blocked", async () => {
+    let resolveDate;
+    rpc.mockImplementation((functionName) => {
+      if (functionName === "designer_get_business_date") {
+        return new Promise((resolve) => { resolveDate = resolve; });
+      }
+      return Promise.resolve({ data: null, error: null });
+    });
+    renderModal({ creationMode: "designer" });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Verificando fecha de entrega");
+    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
+
+    await act(async () => resolveDate({ data: DESIGNER_BUSINESS_DATE, error: null }));
+    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("refreshes the server date before submit and rejects a date that became past", async () => {
+    mockDesignerBusinessDate(["2026-12-10", "2026-12-11"]);
+    const user = userEvent.setup();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
+    await waitFor(() => expect(deliveryDate).toHaveAttribute("min", "2026-12-10"));
+    fireEvent.change(deliveryDate, { target: { value: "2026-12-10" } });
+    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
+      target: { value: "Cartel para el local" },
+    });
+    await user.click(screen.getByText("Orden Normal"));
+    await user.click(screen.getByText("Diseño Interno"));
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    expect(await screen.findByText("La fecha de entrega no puede ser anterior a hoy.")).toBeInTheDocument();
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+  });
+
+  it("blocks the date and creation if the server date lookup fails, then offers retry", async () => {
+    let shouldFail = true;
+    rpc.mockImplementation(async (functionName) => {
+      if (functionName === "designer_get_business_date") {
+        return shouldFail
+          ? { data: null, error: { message: "network unavailable" } }
+          : { data: DESIGNER_BUSINESS_DATE, error: null };
+      }
+      return { data: { id: "order-1" }, error: null };
+    });
+    const user = userEvent.setup();
+    renderModal({ creationMode: "designer" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No se pudo consultar la fecha de entrega/i);
+    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+
+    shouldFail = false;
+    await user.click(screen.getByRole("button", { name: /Reintentar fecha/i }));
+    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
+    expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled();
   });
 
   it("does not restore a legacy session draft when opened", () => {
