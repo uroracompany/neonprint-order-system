@@ -13,7 +13,7 @@ const designerSendMigration = readFileSync(
 const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
 const migrationsDir = resolve("supabase/migrations");
 const migrations = readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort();
-const latestTaskMigration = readFileSync(resolve(migrationsDir, migrations.at(-1)), "utf8");
+const latestTaskMigration = readFileSync(resolve(migrationsDir, "20261210181337_production_file_metadata_optional.sql"), "utf8");
 const latestFunction = (functionName) => {
   let latest = "";
   for (const file of migrations) {
@@ -59,13 +59,10 @@ describe("designer required assets guard", () => {
 
   it("derives the frontend eligibility from the effective asset set while removal is in flight", () => {
     expect(designerPage).not.toContain("window.confirm(");
-    expect(designerPage).toContain("const hasRequiredAssets = effectivePersistedFiles.length + pendingFiles.length > 0 && hasPreview;");
-    expect(designerPage).toContain("const hasPersistedRequiredAssets = effectivePersistedFiles.length > 0 && hasPersistedPreview;");
-    expect(designerPage).toContain("disabled={!canSaveChanges}");
-    expect(designerPage).toContain("const sendToQuotationBlockReason = !canEditDesignerAssets");
-    expect(designerPage).toContain("Guarda al menos un archivo de diseño antes de enviar a Caja.");
-    expect(designerPage).toContain("Guarda la orden de trabajo antes de enviar a Caja.");
-    expect(designerPage).toContain("disabled={!canSendToQuotation || quotationSending || Boolean(removingFileId)}");
+    expect(designerPage).toContain("const hasConfiguredFile = hasConfiguredDesignerFile(order);");
+    expect(designerPage).toContain("canEditDesignerAssets && hasConfiguredFile && !filesBusy");
+    expect(designerPage).toContain("Agrega al menos un archivo de producción con área antes de enviar a Caja.");
+    expect(designerPage).not.toContain("Guardar archivos");
     expect(designerPage).toContain('rpc("designer_remove_order_preview", {');
   });
 
@@ -97,14 +94,16 @@ describe("designer required assets guard", () => {
     expect(sql).toMatch(/select public_label into v_existing_public_label[\s\S]*?where order_id = p_order_id and url = v_url/);
   });
 
-  it("keeps Caja eligibility guarded by voucher, owned uploaded files, tracking name, and area only", () => {
+  it("requires one owned, persisted design file in an active area for Caja", () => {
     const sql = latestFunction("designer_send_order_to_quote");
     expect(sql).toContain("role = 'designer'");
     expect(sql).toContain("v_order.designer_id is distinct from v_actor");
     expect(sql).toContain("v_order.status <> 'in_Design'");
-    expect(sql).toContain("preview_image");
+    expect(sql).not.toContain("preview_image");
     expect(sql).toContain("production_area_code");
-    expect(sql).toContain("public_label");
+    expect(sql).toContain("pa.is_active");
+    expect(sql).toContain("f.status = 'uploaded'");
+    expect(sql).not.toContain("public_label");
     expect(sql).toContain("order_production_files");
     expect(sql).not.toMatch(/material_names|termination_name/);
     expect(designerSendMigration).toContain("revoke all on function public.designer_send_order_to_quote");

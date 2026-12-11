@@ -52,6 +52,7 @@ export default function OrderFormFields({
   showReferenceImages = true,
   designFilesPreview = null,
   referenceImages = null,
+  designerVoucher = null,
 }) {
   const idPrefix = useId().replace(/:/g, "");
   const isEdit = mode === "edit";
@@ -60,9 +61,10 @@ export default function OrderFormFields({
   const clientSelectionError = fieldErrors.client_id || (!showClientDetails && (fieldErrors.client_name || fieldErrors.client_phone));
   const clientSelectionErrorId = `${idPrefix}-client-error`;
   const deliveryDateId = `${idPrefix}-delivery-date`;
+  const isDesignerCreate = creationMode === "designer" && !isEdit;
 
-  return (
-    <div className="ps-form-grid" data-testid="order-form-fields" data-form-mode={mode}>
+  const fields = (
+    <>
       <div className="col-full">
         <Field
           label="Cliente registrado"
@@ -183,6 +185,17 @@ export default function OrderFormFields({
         </Field>
       </div>
       {showReferenceImages && referenceImages}
+    </>
+  );
+
+  return (
+    <div className={`ps-form-grid${isDesignerCreate ? " pd-order-create-layout" : ""}`} data-testid="order-form-fields" data-form-mode={mode}>
+      {isDesignerCreate ? (
+        <>
+          <div className="ps-form-grid pd-order-create-fields">{fields}</div>
+          <div className="pd-order-create-voucher">{designerVoucher}</div>
+        </>
+      ) : fields}
     </div>
   );
 }

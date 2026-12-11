@@ -59,14 +59,14 @@ describe("mapWithConcurrency", () => {
     expect(calls).toEqual([0, 1]);
   });
 
-  it("finishes all Designer asset uploads before writing order metadata", () => {
-    const source = readFileSync("src/pages/page-designer.jsx", "utf8");
-    const uploads = source.indexOf("const uploadedAssets = await mapWithConcurrency(uploadTasks, 2");
-    const orderUpdate = source.indexOf('supabase.rpc("designer_update_order_with_file_specifications"');
+  it("finishes each Designer upload before committing its canonical file ID", () => {
+    const source = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
+    const uploads = source.indexOf("const uploaded = await uploadOrderAsset");
+    const orderUpdate = source.indexOf('supabase.rpc("designer_mutate_order_file"');
 
     expect(uploads).toBeGreaterThan(-1);
     expect(orderUpdate).toBeGreaterThan(uploads);
-    expect(source).toContain('uploadedAssets.filter((asset) => asset.kind === "design-file").map((asset) => asset.url)');
-    expect(source).toContain('uploadedAssets.find((asset) => asset.kind === "voucher")?.url');
+    expect(source).toContain("returnMetadata: true");
+    expect(source).toContain("p_order_file_id: orderFileId ?? null");
   });
 });

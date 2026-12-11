@@ -47,7 +47,9 @@ describe("designer order creation workflow", () => {
     expect(createModal).toContain('"designer_create_order_with_file_specifications"');
     expect(createModal).toContain('creationMode === "designer" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING');
     expect(createModal).toContain('design_type: creationMode === "designer" ? "INTERNAL_DESING" : ""');
-    expect(createModal).toContain('if (!isDesignerCreate && (form.design_files.length > 0');
+    expect(createModal).toContain("const shouldUploadAssets = isDesignerCreate");
+    expect(createModal).toContain("? Boolean(form.design_preview)");
+    expect(createModal).toContain(": (form.design_files.length > 0 || form.design_preview || form.reference_images.length > 0)");
     expect(createModal).toContain('showReferenceImages={!isDesignerCreate}');
     expect(createModalStyles).toContain(".ps-create-order-modal.pd-create-order-modal");
     expect(createModalStyles).toContain("min-height: min(700px, calc(100dvh - 40px))");
