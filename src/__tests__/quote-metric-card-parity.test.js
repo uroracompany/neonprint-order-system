@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 
 const quoteCss = readFileSync(resolve("src/css-components/page-quote.css"), "utf8");
 const sellerCss = readFileSync(resolve("src/css-components/page-seller.css"), "utf8");
+const quotePage = readFileSync(resolve("src/pages/page-quote.jsx"), "utf8");
+const designerCss = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
+const designerFilterCss = readFileSync(resolve("src/components/orders/DesignerOrderTypeFilter.css"), "utf8");
+const productionCss = readFileSync(resolve("src/css-components/page-production.css"), "utf8");
 
 const getCssBlock = (css, selector) => {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -12,6 +16,100 @@ const getCssBlock = (css, selector) => {
 };
 
 describe("Quote metric card visual parity", () => {
+  it("matches Designer category filter button typography and dimensions", () => {
+    const quoteButton = getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups > button");
+    const designerButton = getCssBlock(designerFilterCss, ".pd-dashboard-orders .pd-filter-switch-row > .pp-workbench-tabs > button:not(.pd-quick-filter-trigger)");
+    const sharedButton = getCssBlock(productionCss, ".pp-workbench-tabs button");
+    const quoteIcon = getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups > button svg");
+
+    for (const declaration of ["font: 600 11px/1 'Poppins', sans-serif;", "gap: 7px;", "padding: 0 12px;", "border-radius: 8px;"]) {
+      expect(quoteButton).toContain(declaration);
+    }
+    expect(quoteButton).toContain("height: 38px;");
+    expect(quoteButton).toContain("min-height: 38px;");
+    expect(quoteButton).toContain("color: #4a5e80;");
+    expect(sharedButton).toContain("font: 600 11px/1 'Poppins', sans-serif;");
+    expect(designerButton).toContain("height: 38px;");
+    expect(quoteIcon).toContain("width: 14px;");
+    expect(quoteIcon).toContain("height: 14px;");
+    expect(getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups > button.active"))
+      .toContain("box-shadow: 0 2px 8px rgba(9, 17, 39, .18);");
+  });
+
+  it("shows the same clipboard cue as Designer beside the result count", () => {
+    expect(quotePage).toMatch(/<span className="pp-filters-count"><Icons\.Clipboard aria-hidden="true"\s*\/>\s*\{initialOrdersPending\s*\?/);
+    expect(quotePage).toMatch(/<span className="pp-filters-count"><Icons\.Clipboard aria-hidden="true"\s*\/>\s*\{initialOrdersPending[\s\S]*?initialOrdersFailed\s*\?/);
+  });
+
+  it("mixes all Caja category and quick filters in one accessible wrapping row", () => {
+    const filtersStart = quotePage.indexOf('<div className="pq-order-filter-groups');
+    const filtersEnd = quotePage.indexOf("\n            </div>\n\n            <div className={`pq-workbench-panel", filtersStart);
+    const filtersMarkup = quotePage.slice(filtersStart, filtersEnd);
+    const filterRow = getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups.pp-workbench-tabs");
+
+    expect(filtersMarkup).toContain('<div className="pq-order-filter-groups pp-workbench-tabs" role="group" aria-label="Filtros de órdenes">');
+    expect(filtersMarkup).not.toContain("pq-order-status-filters");
+    expect(filtersMarkup).not.toContain("pq-order-quick-filters");
+    expect(filtersMarkup.match(/aria-pressed=\{filterArchive ===/g)).toHaveLength(5);
+    expect(filtersMarkup.match(/<DesignerOrderTypeFilter\b/g)).toHaveLength(1);
+    expect(filtersMarkup.match(/<DesignerQuickFilter\b/g)).toHaveLength(6);
+    expect(filtersMarkup.match(/role="group"/g)).toHaveLength(1);
+    expect(filterRow).toContain("display: flex;");
+    expect(filterRow).toContain("flex-wrap: wrap;");
+  });
+
+  it("renders the four metrics in order without an empty grid slot", () => {
+    const labels = [...quotePage.matchAll(/label: "([^"]+)"/g)]
+      .map(([, label]) => label)
+      .filter(label => ["Órdenes asignadas", "Pendientes de pago", "Crédito pendiente", "Pagadas hoy"].includes(label));
+
+    expect(labels).toEqual(["Órdenes asignadas", "Pendientes de pago", "Crédito pendiente", "Pagadas hoy"]);
+    expect(quotePage).toContain("{metrics.map(metric => <MetricCard key={metric.label} {...metric} />)}");
+    expect(quotePage).not.toContain("pq-metric-grid-spacer");
+  });
+
+  it("matches Designer metric grid and card dimensions, icon, and typography", () => {
+    const quoteGrid = getCssBlock(quoteCss, ".pq-root .pd-metrics.pq-metrics-grid");
+    const designerGrid = getCssBlock(designerCss, ".pd-metrics");
+    const quoteCard = getCssBlock(quoteCss, ".pq-root .pd-metric-card");
+    const designerCard = getCssBlock(designerCss, ".pd-metric-card");
+
+    expect(quoteGrid).toContain("grid-template-columns: repeat(4, minmax(0, 1fr));");
+    expect(quoteGrid).toContain("gap: 14px;");
+    expect(designerGrid).toContain("grid-template-columns: repeat(4, minmax(0, 1fr));");
+    for (const declaration of ["min-height: 112px;", "padding: 16px 20px;"]) {
+      expect(quoteCard).toContain(declaration);
+      expect(designerCard).toContain(declaration);
+    }
+
+    expect(getCssBlock(quoteCss, ".pq-root .pd-metric-icon.pq-metric-icon"))
+      .toContain("width: 48px; height: 48px;");
+    expect(getCssBlock(quoteCss, ".pq-root .pd-metric-value")).toContain("font-size: 28px;");
+    expect(getCssBlock(quoteCss, ".pq-root .pd-metric-label")).toContain("font-size: 13px;");
+    expect(getCssBlock(quoteCss, ".pq-root .pd-metric-sub")).toContain("font-size: 11px;");
+  });
+
+  it("uses the same responsive metric breakpoints as Designer", () => {
+    expect(quoteCss).toMatch(/@media\s*\(max-width:\s*1100px\)[\s\S]*?\.pq-root \.pd-metrics\.pq-metrics-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/);
+    expect(quoteCss).toMatch(/@media\s*\(max-width:\s*560px\)[\s\S]*?\.pq-root \.pd-metrics\.pq-metrics-grid\s*\{\s*grid-template-columns:\s*1fr;/);
+    expect(quoteCss).not.toContain(".pq-root .pq-metric-grid-spacer");
+  });
+
+  it("keeps the header-to-metrics gap equal to the metrics-to-filters gap", () => {
+    const dashboardSpacing = getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders");
+    const metricGrid = getCssBlock(quoteCss, ".pq-root .pd-metrics.pq-metrics-grid");
+    const section = getCssBlock(quoteCss, ".pq-section");
+
+    expect(dashboardSpacing).toContain("margin-top: 26px;");
+    expect(dashboardSpacing).toContain("padding-top: 24px;");
+    expect(Number.parseInt(dashboardSpacing.match(/margin-top:\s*(\d+)px/)?.[1], 10)
+      + Number.parseInt(dashboardSpacing.match(/padding-top:\s*(\d+)px/)?.[1], 10))
+      .toBe(50);
+    expect(Number.parseInt(metricGrid.match(/margin:\s*0\s+0\s+(\d+)px/)?.[1], 10)
+      + Number.parseInt(section.match(/gap:\s*(\d+)px/)?.[1], 10))
+      .toBe(50);
+  });
+
   it("uses the local parity tokens for its normal surface", () => {
     const metricCard = getCssBlock(quoteCss, ".pq-metric-card");
 

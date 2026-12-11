@@ -578,14 +578,23 @@ export default function OrderDetailModal({
                   <Icons.Brush /> Diseño del cliente
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {orderFileUrls.map((url, index) => (
-                    <FileCard
-                      key={`${url}-${index}`}
-                      name={getFileNameFromUrl(url)}
-                      url={url}
-                      secondaryText={order.order_design_type === "INTERNAL_DESING" ? "Diseño interno" : order.order_design_type === "EXTERNAL_DESING" ? "Diseño externo" : ""}
-                    />
-                  ))}
+                  {orderFileUrls.map((url, index) => {
+                    const productionFile = (order.order_production_files || []).find((file) => (
+                      (file?.url || file?.file_url) === url
+                    ));
+                    const physicalName = productionFile?.filename || getFileNameFromUrl(url);
+                    const referenceName = String(productionFile?.public_label ?? "").trim();
+                    return (
+                      <FileCard
+                        key={`${url}-${index}`}
+                        name={physicalName}
+                        referenceName={referenceName}
+                        nameTitle={referenceName || undefined}
+                        url={url}
+                        secondaryText={order.order_design_type === "INTERNAL_DESING" ? "Diseño interno" : order.order_design_type === "EXTERNAL_DESING" ? "Diseño externo" : ""}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             )}

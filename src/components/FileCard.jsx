@@ -5,6 +5,8 @@ import "./FileCard.css";
 
 export default function FileCard({
   name,
+  referenceName,
+  nameTitle,
   url,
   secondaryText,
   detailText,
@@ -36,6 +38,9 @@ export default function FileCard({
 
   const hasExtraContent = Boolean(children);
   const hasActions = Boolean(url || actions.length > 0 || onRemove);
+  const configuredReferenceName = String(referenceName ?? "").trim();
+  const visibleReferenceName = configuredReferenceName || "Sin referencia";
+  const visibleReferenceTitle = configuredReferenceName ? nameTitle || undefined : undefined;
 
   return (
     <div
@@ -47,7 +52,7 @@ export default function FileCard({
           <Icons.File />
         </div>
         <div className="fc-file-info">
-          <span className="fc-file-name">{name}</span>
+          <span className="fc-file-name" title={visibleReferenceTitle}>{visibleReferenceName}</span>
           {secondaryText && (
             <span className="fc-file-meta">{secondaryText}</span>
           )}

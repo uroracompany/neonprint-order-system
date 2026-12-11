@@ -11,15 +11,16 @@ const isHidden = () => typeof document !== 'undefined' && document.visibilitySta
 function ensureVisibilityListener() {
   if (visibilityListening || typeof document === 'undefined') return
 
-  document.addEventListener('visibilitychange', () => {
+  const reconcileVisibleGroups = () => {
     if (isHidden()) return
-    groups.forEach(group => {
-      if (!group.pendingChanges.size && !group.needsReconcile) return
-      group.needsReconcile = false
-      const pendingChanges = [...group.pendingChanges.values()]
-      scheduleDispatch(group, pendingChanges)
-    })
-  })
+    groups.forEach(group => scheduleGroupReconcile(group))
+  }
+
+  document.addEventListener('visibilitychange', reconcileVisibleGroups)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', reconcileVisibleGroups)
+    window.addEventListener('focus', reconcileVisibleGroups)
+  }
   visibilityListening = true
 }
 
@@ -54,8 +55,13 @@ function scheduleDispatch(group, changes) {
     .filter(change => Boolean(change.table))
     .forEach(change => {
       const key = getChangeKey(change)
-      if (group.recentChanges.has(key)) return
-      group.recentChanges.set(key, now)
+      // Recovery invalidations represent a fresh read from the source of
+      // truth. They can coalesce while queued, but must not be suppressed by
+      // the duplicate window used for Broadcast/Postgres event copies.
+      if (change.operation !== 'RECONCILE') {
+        if (group.recentChanges.has(key)) return
+        group.recentChanges.set(key, now)
+      }
       group.pendingChanges.set(key, change)
     })
 
@@ -77,6 +83,19 @@ function scheduleDispatch(group, changes) {
       }
     })
   }, COALESCE_MS)
+}
+
+function scheduleGroupReconcile(group, tables = null) {
+  const tablesToReconcile = tables || [...new Set(
+    [...group.listeners.values()].flatMap(listener => [...listener.tables]),
+  )]
+  if (!tablesToReconcile.length) return
+
+  scheduleDispatch(group, tablesToReconcile.map(table => ({
+    table,
+    id: null,
+    operation: 'RECONCILE',
+  })))
 }
 
 function removeChannels(group) {
@@ -107,9 +126,13 @@ function rebuildChannels(group) {
       console.warn(`Realtime en estado ${status}.`, error || '')
       return
     }
-    if (status === 'SUBSCRIBED' && group.needsReconcile) {
-      group.needsReconcile = false
-      scheduleDispatch(group, tables)
+    if (status === 'SUBSCRIBED') {
+      const needsInitialReconcile = group.reconciledGeneration !== generation
+      if (needsInitialReconcile || group.needsReconcile) {
+        group.needsReconcile = false
+        group.reconciledGeneration = generation
+        scheduleGroupReconcile(group, tables)
+      }
     }
   }
 
@@ -166,6 +189,7 @@ function getGroup(userId) {
       tablesKey: '',
       generation: 0,
       needsReconcile: false,
+      reconciledGeneration: 0,
     }
     groups.set(userId, group)
   }
@@ -179,7 +203,11 @@ export function registerRealtimeListener({ userId, tables, onChange }) {
   const group = getGroup(userId)
   const listenerId = Symbol('realtime-listener')
   group.listeners.set(listenerId, { tables: new Set(tables), onChange })
+  const previousGeneration = group.generation
   rebuildChannels(group)
+  if (group.generation === previousGeneration && group.reconciledGeneration === group.generation) {
+    scheduleGroupReconcile(group, tables)
+  }
 
   return () => {
     const currentGroup = groups.get(userId)

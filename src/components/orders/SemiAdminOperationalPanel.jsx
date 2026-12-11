@@ -3,7 +3,7 @@ import { getOrderFiles, getPreviewImage, getReferenceImages } from "../../utils/
 import { Icons } from "../../utils/icons";
 import "./SemiAdminOperationalPanel.css";
 
-const STATUS_LABELS = { Pending: "Pendiente", pending: "Pendiente", in_Design: "Diseño", In_Design: "Diseño", in_Quote: "Caja", in_Production: "Producción", in_Termination: "Terminación", in_Completed: "Completada", in_Delivered: "Entregada", cancelled: "Cancelada" };
+const STATUS_LABELS = { Pending: "Pendiente", pending: "Pendiente", in_Design: "Diseño", In_Design: "Diseño", in_Quote: "Caja", in_Production: "Producción", in_Termination: "Terminación", in_Completed: "Lista para entregar", in_Delivered: "Entregada", cancelled: "Cancelada" };
 const STAGE_FIELDS = { design: "designer_id", quote: "quote_id", delivery: "delivery_id" };
 const STAGE_LABELS = { design: "Diseño", quote: "Caja / Cotización", delivery: "Entrega" };
 export default function SemiAdminOperationalPanel({ order, onAction, onLoadCatalog, onOpenDesignEditor, onOpenDesignReassignment, onOpenQuoteAssignment, onOpenQuoteResponsibilityReassignment, onOpenQuoteReturn, onOpenProductionAssignment, currentUserId, busy = false }) {

@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef, useMemo, useCallback, useId } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import Logo from "../assets/images/logo-neonprint.jpg";
 import { supabase } from "../../supabaseClient";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import "../css-components/page-seller.css";
 import "../components/clients/AdminClientsModule.css";
 import "../css-components/page-designer.css";
 import "../css-components/page-production.css";
-import Sidebar from "../components/Sidebar";
 import { Icons } from "../utils/icons";
 import { AssignModal } from "../components/ui/AssignModal";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
@@ -18,14 +18,12 @@ import {
   archiveOrder,
 } from "../utils/archive";
 import { ORDER_STATUS, FLOW_STEPS, FLOW_STEPS_EXTERNAL, isOrderStatus, isOrderStatusIn, isPaymentProductionEligible, ARCHIVE_MODULES, getFileNameFromUrl } from "../utils/constants";
-import { isOrderOverdue } from "../utils/orderDeadline";
 import { StatusBadge } from "../components/ui/Badge";
 import { Pagination } from "../components/ui/Pagination";
 import { ClientFilterSelect } from "../components/ui/ClientCombobox";
-import { FilterSelect } from "../components/ui/FilterSelect";
+import DesignerOrderTypeFilter, { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
 import CreateClientModal from "../components/ui/CreateClientModal";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
-import "../components/ui/FilterSelect.css";
 import { useAuth } from "../hooks/useAuth";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
@@ -33,17 +31,17 @@ import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import NotificationCenter from "../components/NotificationCenter";
-import DesignerOrderFiles from "../components/designer/DesignerOrderFiles";
-import { buildStorageSafeFileName, formatFileSize, getOrderAssetLimit, uploadOrderAsset, validateOrderAssetSize } from "../utils/uploadOrderAsset";
-import { openOrderAssetUrl, resolveOrderAssetUrl } from "../utils/fileAccess";
+import FileCard from "../components/FileCard";
+import { formatFileSize, getOrderAssetLimit, uploadOrderAsset, validateOrderAssetSize } from "../utils/uploadOrderAsset";
+import { resolveOrderAssetUrl } from "../utils/fileAccess";
 import { loadClients, orderMatchesClientFilter, searchClients, formatPhone } from "../utils/clients";
-import { getOrderFiles, getPreviewImage, getReferenceImages } from "../utils/orderAssets";
-import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../utils/imageValidation";
+import { getOrderFiles, getPreviewImage } from "../utils/orderAssets";
+import { buildProductionFileRows } from "../utils/production";
 import { buildProductionCatalogs } from "../utils/production";
-import SharedCreateOrderModal, { ProductionFileDetailsModal } from "../components/orders/CreateOrderModal";
+import SharedCreateOrderModal, { Modal, ProductionFileDetailsModal } from "../components/orders/CreateOrderModal";
+import DesignerEditOrderModal from "../components/orders/DesignerEditOrderModal";
+import "../components/orders/DesignerEditOrderModal.css";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
-import DesignerProfileModule from "../components/designer/DesignerProfileModule";
-import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule";
 import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
 import ReturnToDesignerModal from "../components/orders/ReturnToDesignerModal";
 import { OrderReturnHandoffPanel } from "../components/orders/OrderReturnHandoff";
@@ -53,14 +51,19 @@ import OrderTrackingLink from "../components/orders/OrderTrackingLink";
 import { OrderParticipationTimelineContent } from "../components/orders/OrderParticipationTimeline";
 import { useOrderParticipation } from "../hooks/useOrderParticipation";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
+import { canEditDesignerFullOrder, getActiveDesignerFiles } from "../utils/designerFullOrderEdit";
+import { countDesignerGridColumns, getDesignerCardPage } from "../utils/designerCardPagination";
+import { mapWithConcurrency } from "../utils/async";
+import DesignerAssetPreview from "../components/designer/DesignerAssetPreview";
+import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetReviewDrawer";
 
 const EDITED_ORDERS_STORAGE_KEY = "pd_edited_orders";
 const PER_PAGE = 15;
 const DESIGNER_CARD_PAGE_SIZE = 10;
-const getPendingReferenceFileKey = (file) => `${file.name}:${file.size}:${file.lastModified}`;
-const hasConfiguredDesignerFile = (order) => (order?.order_production_files || []).some((file) => Boolean(file.production_area_code));
+const EMPTY_PRODUCTION_CATALOG = { materials: {}, terminations: {} };
 const DESIGNER_ORDER_SELECT = [
   "id",
+  "client_id",
   "client_name",
   "client_contact",
   "order_type",
@@ -69,12 +72,15 @@ const DESIGNER_ORDER_SELECT = [
   "updated_by",
   "description",
   "material",
+  "termination_type",
+  "delivery_date",
   "status",
   "payment_status",
   "order_design_type",
   "production_authorized_at",
   "production_authorized_by",
   "operational_status",
+  "is_archived",
   "return_reason",
   "returned_to_designer_at",
   "order_file_url",
@@ -84,23 +90,18 @@ const DESIGNER_ORDER_SELECT = [
   "seller_id",
   "created_by",
   "tracking_token",
-  "is_archived",
-  "is_archived_admin",
   "is_archived_designer",
   "quote_id",
   "quantity",
-  "order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name)",
-  "order_production_assignments(production_area_code, assigned_to)",
+  "order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)",
   "order_files(id, provider, bucket, object_key, original_filename, content_type, category, status, deleted_at, uploaded_by)",
 ].join(", ");
 const isReturnedOrder = isReturnedDesignerOrder;
 
 const canDesignerRouteInternalOrderToProduction = (order, actorId) => {
-  const productionFiles = Array.isArray(order?.order_production_files) ? order.order_production_files : [];
+  const productionFiles = getActiveDesignerFiles(order);
   const filesReady = productionFiles.length > 0 && productionFiles.every((file) => (
     Boolean(file?.production_area_code)
-    && (Array.isArray(file?.material_names) ? file.material_names.length > 0 : Boolean(file?.material_names))
-    && Boolean(String(file?.termination_name || "").trim())
   ));
 
   const canRouteDesign = order?.order_design_type === "INTERNAL_DESING"
@@ -120,11 +121,10 @@ const canDesignerRouteInternalOrderToProduction = (order, actorId) => {
 };
 
 const canDesignerSendInternalOrderToQuote = (order, actorId) => {
-  const files = Array.isArray(order?.order_production_files) ? order.order_production_files : [];
+  const files = getActiveDesignerFiles(order);
   const filesReady = files.length > 0 && files.every((file) => (
     Boolean(file?.production_area_code)
-    && (Array.isArray(file?.material_names) ? file.material_names.length > 0 : Boolean(file?.material_names))
-    && Boolean(String(file?.termination_name || "").trim())
+    && Boolean(String(file?.public_label || "").trim())
   ));
   const canSendDesign = order?.order_design_type === "INTERNAL_DESING"
     || (order?.order_design_type === "EXTERNAL_DESING" && order?.created_by === actorId);
@@ -208,9 +208,8 @@ const getOrderFileAssetRef = (file) => {
   return `${file.provider === "r2" ? "r2" : "supabase"}://${file.bucket}/${file.object_key}`;
 };
 
-const DESIGNER_PREVIEW_BUCKET = "order-previews";
 const DESIGNER_FILES_BUCKET = "order-docs";
-const EMPTY_REFERENCE_MANIFEST = [];
+const DESIGNER_PREVIEW_BUCKET = "order-previews";
 const getDesignerFileStableKey = (file) => [
   file?.url || getOrderFileAssetRef(file),
   file?.filename || file?.public_label || file?.original_filename,
@@ -223,16 +222,27 @@ const sortDesignerFilesByStableKey = (files) => (
 );
 
 const getDesignerFilesFromOrder = (order) => {
-  const seenUrls = new Set();
+  const seenUrls = new Map();
   const files = [];
-  const addFile = (url, name) => {
+  const addFile = (url, name, referenceName = "", sourceFile = null) => {
     const normalizedUrl = String(url || "").trim();
-    if (!normalizedUrl || seenUrls.has(normalizedUrl)) return;
+    if (!normalizedUrl) return;
 
-    seenUrls.add(normalizedUrl);
+    const existingIndex = seenUrls.get(normalizedUrl);
+    if (existingIndex !== undefined) {
+      const existing = files[existingIndex];
+      const configuredReference = String(referenceName || "").trim();
+      if (configuredReference) existing.referenceName = configuredReference;
+      const physicalFileName = sourceFile?.filename || sourceFile?.original_filename;
+      if (physicalFileName) existing.name = physicalFileName;
+      return;
+    }
+
+    seenUrls.set(normalizedUrl, files.length);
     files.push({
       name: String(name || "").trim() || getFileNameFromUrl(normalizedUrl),
       url: normalizedUrl,
+      referenceName: String(referenceName || "").trim(),
     });
   };
 
@@ -240,7 +250,7 @@ const getDesignerFilesFromOrder = (order) => {
 
   sortDesignerFilesByStableKey(order?.order_production_files || [])
     .filter((file) => file?.order_id === order?.id && file?.url)
-    .forEach((file) => addFile(file.url, file.filename || file.public_label || getFileNameFromUrl(file.url)));
+    .forEach((file) => addFile(file.url, file.filename || getFileNameFromUrl(file.url), file.public_label, file));
 
   sortDesignerFilesByStableKey(order?.order_files || [])
     .filter((file) => (
@@ -251,7 +261,7 @@ const getDesignerFilesFromOrder = (order) => {
     ))
     .forEach((file) => {
       const assetRef = getOrderFileAssetRef(file);
-      addFile(assetRef, file.original_filename || getFileNameFromUrl(assetRef));
+      addFile(assetRef, file.original_filename || getFileNameFromUrl(assetRef), file.public_label, file);
     });
 
   return files;
@@ -272,15 +282,26 @@ function MetricCard({ icon, label, value, sub, accentIdx = 0 }) {
       <div className="pd-metric-icon" style={{ background: acc.bg, color: acc.color }}>
         {icon}
       </div>
-      <div className="pd-metric-value">{value}</div>
-      <div className="pd-metric-label">{label}</div>
-      {sub && <div className="pd-metric-sub" style={{ color: acc.color }}>{sub}</div>}
+      <div className="pd-metric-copy">
+        <div className="pd-metric-value">{value}</div>
+        <div className="pd-metric-label">{label}</div>
+        {sub && <div className="pd-metric-sub" style={{ color: acc.color }}>{sub}</div>}
+      </div>
     </div>
   );
 }
 
 function DesignerSkeletonLine({ className = "" }) {
   return <span className={`pd-skeleton-shape ${className}`} aria-hidden="true" />;
+}
+
+function DesignerVoucherSkeleton({ overlay = false }) {
+  return (
+    <div className={`pd-preview-skeleton${overlay ? " pd-preview-skeleton--overlay" : ""}`} aria-busy="true">
+      <DesignerSkeletonLine className="pd-preview-skeleton__image" />
+      <span className="pd-sr-only" role="status" aria-live="polite">Cargando voucher...</span>
+    </div>
+  );
 }
 
 function DesignerOrderTableSkeleton({ rows, columns }) {
@@ -333,6 +354,7 @@ function DesignerHistorySkeleton() {
 }
 
 export function OrderDetailModal({
+  open = true,
   onClose,
   order,
   designerFiles,
@@ -350,39 +372,71 @@ export function OrderDetailModal({
   currentUserId,
   onOpenProductionAssignment,
   productionActionLoading = false,
-  initialTab = "information",
+  productionCatalog = null,
+  loadProductionCatalogs,
+  focusDesignFilesOnOpen = false,
+  onDesignFilesNavigationConsumed,
 }) {
   const participation = useOrderParticipation(order?.id);
-  const [detailTab, setDetailTab] = useState(initialTab);
-  const [filesBusy, setFilesBusy] = useState(false);
+  const [reviewAsset, setReviewAsset] = useState(null);
+  const [participationHistoryOpen, setParticipationHistoryOpen] = useState(false);
+  const [drawerClosing, setDrawerClosing] = useState(false);
+  const drawerCloseTimeoutRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const [pendingFiles, setPendingFiles] = useState([]);
+  const [pendingFileAreas, setPendingFileAreas] = useState([]);
+  const [pendingFileLabels, setPendingFileLabels] = useState([]);
+  const [pendingDetailsIndices, setPendingDetailsIndices] = useState([]);
+  const [fallbackProductionCatalog, setFallbackProductionCatalog] = useState(null);
   const [fileDetailsTarget, setFileDetailsTarget] = useState(null);
   const [fileDetailsSaving, setFileDetailsSaving] = useState(false);
-  const tabsId = useId();
-  useEffect(() => {
-    setDetailTab(initialTab);
-    setFileDetailsTarget(null);
-  }, [order?.id, initialTab]);
   const [orderUpdatedAt, setOrderUpdatedAt] = useState(order?.updated_at || null);
-
-
+  const [pendingPreview, setPendingPreview] = useState(null);
+  const [pendingPreviewName, setPendingPreviewName] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [removingFileId, setRemovingFileId] = useState(null);
   const [removingPreview, setRemovingPreview] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState("");
   const [saveError, setSaveError] = useState(null);
-  const [sellerName, setSellerName] = useState("");
+  const [missingAreaIndices, setMissingAreaIndices] = useState([]);
+  const [missingLabelIndices, setMissingLabelIndices] = useState([]);
 
+  useEffect(() => {
+    setParticipationHistoryOpen(false);
+  }, [order?.id]);
+  const [sellerName, setSellerName] = useState("");
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState("");
   const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
-  const [pendingReferenceFiles, setPendingReferenceFiles] = useState([]);
-  const [pendingReferencePreviews, setPendingReferencePreviews] = useState([]);
-  const pendingReferenceUrlsRef = useRef(new Map());
-  const [referenceStates, setReferenceStates] = useState({});
-  const [referenceSaving, setReferenceSaving] = useState(false);
-  const [replacingReferenceId, setReplacingReferenceId] = useState(null);
   const designerPreviewInputRef = useRef(null);
-  const designerReplacementReferenceInputRef = useRef(null);
+  const designFilesRef = useRef(null);
+
+  const handleScrollToDesignFiles = useCallback(() => {
+    if (!designFilesRef.current) return;
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    designFilesRef.current?.scrollIntoView?.({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    designFilesRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!open || !focusDesignFilesOnOpen) return;
+    handleScrollToDesignFiles();
+    onDesignFilesNavigationConsumed?.(null);
+  }, [focusDesignFilesOnOpen, handleScrollToDesignFiles, onDesignFilesNavigationConsumed, open, order?.id]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => () => window.clearTimeout(drawerCloseTimeoutRef.current), []);
+
+  useEffect(() => {
+    if (!reviewAsset?.revoke) return undefined;
+    const objectUrl = reviewAsset.url;
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [reviewAsset?.url, reviewAsset?.revoke]);
 
   const isDesignerCreatedOrder = Boolean(
     order?.seller_id == null
@@ -406,82 +460,51 @@ export function OrderDetailModal({
     ));
   }, [isDesignerCreatedOrder, order?.created_by, participation.timeline]);
 
-  useEffect(() => {
-    const activeUrls = pendingReferenceUrlsRef.current;
-    const pendingKeys = new Set(pendingReferenceFiles.map(getPendingReferenceFileKey));
-
-    activeUrls.forEach((url, key) => {
-      if (pendingKeys.has(key)) return;
-      activeUrls.delete(key);
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        // Continue syncing the remaining preview URLs if one URL is already invalid.
-      }
-    });
-
-    const previews = pendingReferenceFiles.map((file) => {
-      const key = getPendingReferenceFileKey(file);
-      if (!activeUrls.has(key)) {
-        try {
-          activeUrls.set(key, URL.createObjectURL(file));
-        } catch {
-          return { file, url: "" };
-        }
-      }
-      return { file, url: activeUrls.get(key) || "" };
-    });
-    setPendingReferencePreviews(previews);
-  }, [pendingReferenceFiles]);
-
-  useEffect(() => () => {
-    const activeUrls = pendingReferenceUrlsRef.current;
-    activeUrls.forEach((url) => {
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        // Continue clearing other URLs if one browser URL is already invalid.
-      }
-    });
-    activeUrls.clear();
-  }, []);
-
-  const referenceImageUrls = getReferenceImages(order);
-  const referenceImageKey = referenceImageUrls.join("\u0000");
-  const referenceManifest = order?.order_files || EMPTY_REFERENCE_MANIFEST;
   const persistedPreviewRef = designerPreview || order?.preview_image || "";
-  const displayPreview = removingPreview ? "" : resolvedPreviewUrl;
-  const referenceAssets = useMemo(() => {
-    const manifestByRef = new Map(
-      referenceManifest
-        .filter((file) => file?.category === "reference" && file.status === "uploaded" && !file.deleted_at)
-        .map((file) => [getOrderFileAssetRef(file), file]),
-    );
-
-    return (referenceImageKey ? referenceImageKey.split("\u0000") : []).map((assetRef, index) => {
-      const file = manifestByRef.get(assetRef);
-      return {
-        assetRef,
-        fileId: file?.id || null,
-        filename: file?.original_filename || getFileNameFromUrl(assetRef) || `Referencia ${index + 1}`,
-        canManage: Boolean(file?.id && file.uploaded_by === currentUserId),
-      };
-    });
-  }, [currentUserId, referenceImageKey, referenceManifest]);
-  const pendingReferencePreviewByKey = new Map(
-    pendingReferencePreviews.map(({ file, url }) => [getPendingReferenceFileKey(file), url]),
-  );
+  const displayPreview = removingPreview ? "" : (pendingPreviewUrl || resolvedPreviewUrl);
 
   useEffect(() => {
     setOrderUpdatedAt(order?.updated_at || null);
   }, [order?.id, order?.updated_at]);
 
-useEffect(() => {
+  useEffect(() => {
+    if (loadProductionCatalogs) {
+      void loadProductionCatalogs();
+      return undefined;
+    }
+
     let cancelled = false;
 
-    if (!persistedPreviewRef) {
+    Promise.all([
+      supabase.from("materials").select("name,production_area_code").not("production_area_code", "is", null),
+      supabase.from("production_terminations").select("name,production_area_code"),
+    ]).then(([materialsResult, terminationsResult]) => {
+      if (cancelled || materialsResult.error || terminationsResult.error) return;
+      setFallbackProductionCatalog(buildProductionCatalogs(materialsResult.data || [], terminationsResult.data || []));
+    }).catch(() => {});
+
+    return () => { cancelled = true; };
+  }, [loadProductionCatalogs]);
+
+  const activeProductionCatalog = productionCatalog || fallbackProductionCatalog || EMPTY_PRODUCTION_CATALOG;
+
+  useEffect(() => {
+    if (!pendingPreview) {
+      setPendingPreviewUrl("");
+      return undefined;
+    }
+
+    const objectUrl = URL.createObjectURL(pendingPreview);
+    setPendingPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [pendingPreview]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!persistedPreviewRef || pendingPreview) {
       setResolvedPreviewUrl("");
-      setPreviewLoading(false);
+      setPreviewLoading(Boolean(pendingPreview));
       setPreviewError("");
       return () => { cancelled = true; };
     }
@@ -502,28 +525,7 @@ useEffect(() => {
       });
 
     return () => { cancelled = true; };
-  }, [persistedPreviewRef]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const assets = referenceAssets;
-    const initial = Object.fromEntries(assets.map(({ assetRef }) => [assetRef, { status: "loading", url: "", error: "" }]));
-    setReferenceStates(initial);
-
-    Promise.all(assets.map(async ({ assetRef }) => {
-      try {
-        const url = await resolveOrderAssetUrl(assetRef);
-        return [assetRef, { status: url ? "loading" : "error", url, error: url ? "" : "No se pudo cargar la imagen." }];
-      } catch (error) {
-        console.error("Error resolving design reference image:", error);
-        return [assetRef, { status: "error", url: "", error: "Ocurrió un problema. Inténtalo nuevamente en unos minutos." }];
-      }
-    })).then((entries) => {
-      if (!cancelled) setReferenceStates(Object.fromEntries(entries));
-    });
-
-    return () => { cancelled = true; };
-  }, [referenceAssets]);
+  }, [pendingPreview, persistedPreviewRef]);
 
   useEffect(() => {
     if (order?.seller_name) {
@@ -574,25 +576,60 @@ useEffect(() => {
         ? "Esta orden está en modo lectura mientras permanece en caja."
         : "Esta orden está en modo lectura según su estado actual.";
   const returnedReason = String(order.return_reason || "").trim();
-  const productionFiles = Array.isArray(order.order_production_files) ? order.order_production_files : [];
-  const productionFilesReady = productionFiles.length > 0 && productionFiles.every((file) => (
-    Boolean(file?.production_area_code)
-    && (Array.isArray(file?.material_names) ? file.material_names.length > 0 : Boolean(file?.material_names))
-    && Boolean(String(file?.termination_name || "").trim())
-  ));
   const canRouteToProduction = Boolean(
     onOpenProductionAssignment
-    && currentUserId
-    && order.order_design_type === "INTERNAL_DESING"
-    && order.designer_id === currentUserId
-    && isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
-    && isPaymentProductionEligible(order.payment_status)
-    && Boolean(order.production_authorized_at && order.production_authorized_by)
-    && !order.is_archived_designer
-    && order.operational_status !== "blocked"
-    && productionFilesReady
+    && canDesignerRouteInternalOrderToProduction(order, currentUserId)
   );
   
+  const handleFileSelect = (filesOrEvent, { showError } = {}) => {
+    if (!canEditDesignerAssets) return;
+    const files = Array.from(filesOrEvent?.target?.files || filesOrEvent || []);
+    const acceptedFiles = [];
+    const rejectedFiles = [];
+
+    files.forEach((file) => {
+      const sizeError = validateOrderAssetSize({ bucket: DESIGNER_FILES_BUCKET, file });
+      if (sizeError) {
+        rejectedFiles.push(sizeError);
+      } else {
+        acceptedFiles.push(file);
+      }
+    });
+
+    if (acceptedFiles.length > 0) {
+      const firstNewFileIndex = pendingFiles.length;
+      setPendingFiles(prev => [...prev, ...acceptedFiles]);
+      setPendingFileAreas(prev => [...prev, ...acceptedFiles.map(() => "")]);
+      setPendingFileLabels(prev => [...prev, ...acceptedFiles.map(() => "")]);
+      setPendingDetailsIndices(prev => [
+        ...prev,
+        ...acceptedFiles.slice(1).map((_, offset) => firstNewFileIndex + offset + 1),
+      ]);
+      setFileDetailsTarget({ type: "pending", index: firstNewFileIndex, file: acceptedFiles[0] });
+    }
+
+    if (rejectedFiles.length > 0) {
+      const message = rejectedFiles.join(" ");
+      if (showError) {
+        showError(message);
+      } else {
+        setSaveError(message);
+      }
+    } else {
+      setSaveError(null);
+    }
+    setSaveSuccess(false);
+    setMissingAreaIndices([]);
+    setMissingLabelIndices([]);
+    if (rejectedFiles.length > 0) {
+      requestAnimationFrame(() => {
+        const el = document.querySelector(".pd-upload-area");
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+    if (filesOrEvent?.target) filesOrEvent.target.value = "";
+  };
+
   const handlePreviewSelect = (filesOrEvent, { showError } = {}) => {
     if (!canEditDesignerAssets) return;
     const file = Array.from(filesOrEvent?.target?.files || filesOrEvent || [])[0];
@@ -613,13 +650,105 @@ useEffect(() => {
         return;
       }
 
-      void saveVoucher(file);
+      setPendingPreview(file);
+      setPendingPreviewName(file.name);
+      setSaveError(null);
+      setSaveSuccess(false);
     }
     if (filesOrEvent?.target) filesOrEvent.target.value = "";
   };
   
+  const removePendingFile = (index) => {
+    if (!canEditDesignerAssets) return;
+    setPendingFiles(prev => prev.filter((_, i) => i !== index));
+    setPendingFileAreas(prev => prev.filter((_, i) => i !== index));
+    setPendingFileLabels(prev => prev.filter((_, i) => i !== index));
+    setPendingDetailsIndices(prev => prev
+      .filter((pendingIndex) => pendingIndex !== index)
+      .map((pendingIndex) => (pendingIndex > index ? pendingIndex - 1 : pendingIndex)));
+    setSaveSuccess(false);
+    setMissingAreaIndices([]);
+  };
+
+  const handleRemovePersistedFile = async (file) => {
+    if (!canEditDesignerAssets || !file?.productionFile?.id || removingFileId) return;
+
+    setRemovingFileId(file.productionFile.id);
+    setSaveError(null);
+    setSaveSuccess(false);
+    setSaveSuccessMessage("");
+
+    try {
+      const { error } = await supabase.rpc("designer_remove_order_file", {
+        p_order_id: order.id,
+        p_file_id: file.productionFile.id,
+        p_expected_updated_at: orderUpdatedAt || order.updated_at,
+      });
+      if (error) throw error;
+
+      await onRefresh?.();
+      setSaveSuccessMessage("Archivo eliminado de la orden correctamente.");
+      setSaveSuccess(true);
+    } catch (error) {
+      console.error("Error removing design file:", error);
+      setSaveError(
+        error?.message === "ORDER_STALE"
+          ? "La orden cambió mientras la revisabas. Actualízala antes de volver a intentarlo."
+          : error?.message || "No se pudo eliminar el archivo. Inténtalo nuevamente.",
+      );
+    } finally {
+      setRemovingFileId(null);
+    }
+  };
+
+  const selectedFileDetails = fileDetailsTarget?.type === "pending"
+    ? {
+      publicLabel: pendingFileLabels[fileDetailsTarget.index] || "",
+      areaCode: pendingFileAreas[fileDetailsTarget.index] || "",
+    }
+    : fileDetailsTarget?.file?.productionFile
+      ? {
+        publicLabel: fileDetailsTarget.file.productionFile.public_label || "",
+        areaCode: fileDetailsTarget.file.productionFile.production_area_code || "",
+      }
+      : null;
+
+  const handleSaveFileDetails = async (details) => {
+    if (!fileDetailsTarget) return;
+
+    if (fileDetailsTarget.type === "pending") {
+      const index = fileDetailsTarget.index;
+      setPendingFileLabels((current) => current.map((label, currentIndex) => currentIndex === index ? details.publicLabel : label));
+      setPendingFileAreas((current) => current.map((area, currentIndex) => currentIndex === index ? details.areaCode : area));
+      setMissingAreaIndices([]);
+      setMissingLabelIndices([]);
+      return;
+    }
+
+    const productionFile = fileDetailsTarget.file?.productionFile;
+    if (!productionFile?.url) throw new Error("No se encontraron los datos de producción del archivo.");
+
+    setFileDetailsSaving(true);
+    try {
+      const { data, error } = await supabase.rpc("save_order_production_file_specifications", {
+        p_order_id: order.id,
+        p_expected_updated_at: orderUpdatedAt || order.updated_at,
+        p_specifications: [{
+          url: productionFile.url,
+          public_label: details.publicLabel,
+          production_area_code: details.areaCode,
+        }],
+      });
+      if (error) throw error;
+      setOrderUpdatedAt(data?.updated_at || orderUpdatedAt);
+      await onRefresh?.();
+    } finally {
+      setFileDetailsSaving(false);
+    }
+  };
+
   const handleRemovePersistedPreview = async () => {
-    if (!canEditDesignerAssets || !persistedPreviewRef || removingPreview || saving) return;
+    if (!canEditDesignerAssets || !persistedPreviewRef || removingPreview || removingFileId) return;
 
     setRemovingPreview(true);
     setSaveError(null);
@@ -634,225 +763,142 @@ useEffect(() => {
       if (error) throw error;
 
       await onRefresh?.();
-      setSaveSuccessMessage("Voucher eliminado correctamente.");
+      setSaveSuccessMessage("Voucher de la orden eliminado correctamente.");
       setSaveSuccess(true);
     } catch (error) {
       console.error("Error removing design preview:", error);
       setSaveError(
         error?.message === "ORDER_STALE"
           ? "La orden cambió mientras la revisabas. Actualízala antes de volver a intentarlo."
-          : error?.message || "No se pudo eliminar la imagen de orden de trabajo. Inténtalo nuevamente.",
+          : error?.message || "No se pudo eliminar el voucher de la orden. Inténtalo nuevamente.",
       );
     } finally {
       setRemovingPreview(false);
     }
   };
 
-  const validateDesignerReferenceFiles = async (filesOrEvent, { showError } = {}) => {
-    if (!canEditDesignerAssets) return [];
-    const files = Array.from(filesOrEvent?.target?.files || filesOrEvent || []);
-    const decoded = await Promise.all(files.map((file) => canDecodeAsImage(file)));
-    const validFiles = files.filter((_, index) => decoded[index]?.valid);
-    const errors = decoded.filter((result) => !result.valid).map((result) => result.error).filter(Boolean);
-    const validation = validateReferenceImages(validFiles);
-    if (errors.length || !validation.valid) {
-      const message = [...errors, ...validation.errors].join(" ");
-      if (showError) showError(message); else setSaveError(message);
-      return [];
-    }
-    return validFiles;
-  };
+  const handleSave = async () => {
+    if (!canEditDesignerAssets) return;
+    const missingAreas = pendingFiles
+      .map((_, i) => (!pendingFileAreas[i] ? i : -1))
+      .filter(i => i !== -1);
+    const missingLabels = pendingFiles
+      .map((_, i) => (!pendingFileLabels[i]?.trim() ? i : -1))
+      .filter(i => i !== -1);
+    setMissingAreaIndices(missingAreas);
+    setMissingLabelIndices(missingLabels);
 
-  const uploadDesignerReferenceFiles = async (files) => {
-    const uploadedRefs = [];
-    for (const rawFile of files) {
-      const file = await compressImage(rawFile);
-      const path = `orders/${order.id}/ref-images/${buildStorageSafeFileName(file, "ref-")}`;
-      const assetRef = await uploadOrderAsset({ bucket: DESIGNER_FILES_BUCKET, path, file });
-      if (!assetRef) throw new Error(`No se pudo registrar la imagen ${file.name}.`);
-      uploadedRefs.push(assetRef);
-    }
-    return uploadedRefs;
-  };
-
-  const persistReferenceMutation = async ({ additions = [], removeFileIds = [] }) => {
-    const { error } = await supabase.rpc("designer_manage_reference_images", {
-      p_order_id: order.id,
-      p_expected_updated_at: orderUpdatedAt || order.updated_at,
-      p_additions: additions,
-      p_remove_file_ids: removeFileIds,
-    });
-    if (error) throw error;
-    await onRefresh?.();
-  };
-
-  const handleReferenceFiles = async (filesOrEvent, context) => {
-    const files = await validateDesignerReferenceFiles(filesOrEvent, context);
-    if (!files.length) return;
-    const combined = [...pendingReferenceFiles, ...files].filter((file, index, list) => (
-      list.findIndex((candidate) => getPendingReferenceFileKey(candidate) === getPendingReferenceFileKey(file)) === index
-    ));
-    const available = REF_IMAGE_CONFIG.MAX_COUNT - referenceAssets.length - pendingReferenceFiles.length;
-    if (referenceAssets.length + combined.length > REF_IMAGE_CONFIG.MAX_COUNT) {
-      const message = `Solo puedes agregar ${available} imagen${available === 1 ? "" : "es"} de referencia más.`;
-      context?.showError?.(message);
-      setSaveError(message);
+    if (missingAreas.length > 0 || missingLabels.length > 0) {
+      setSaveError("missing-area");
+      requestAnimationFrame(() => {
+        const el = document.querySelector(".pd-file-missing");
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       return;
     }
-    setPendingReferenceFiles(combined);
-    setSaveSuccess(false);
-    setSaveError(null);
-  };
-
-  const revokePendingReferenceUrls = () => {
-    const activeUrls = pendingReferenceUrlsRef.current;
-    activeUrls.forEach((url, key) => {
-      activeUrls.delete(key);
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        // Continue clearing other preview URLs if one browser URL is already invalid.
-      }
-    });
-    activeUrls.clear();
-  };
-
-  const handleRemovePendingReference = (file) => {
-    if (referenceSaving) return;
-    const key = getPendingReferenceFileKey(file);
-    const activeUrls = pendingReferenceUrlsRef.current;
-    const url = activeUrls.get(key);
-    if (url) {
-      activeUrls.delete(key);
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        // The selected file can still be removed if its preview URL is invalid.
-      }
-    }
-    setPendingReferenceFiles((current) => current.filter((candidate) => getPendingReferenceFileKey(candidate) !== key));
-    setSaveSuccess(false);
-    setSaveError(null);
-  };
-
-  const handleSaveReferenceFiles = async () => {
-    if (!pendingReferenceFiles.length || referenceSaving) return;
-    setReferenceSaving(true);
-    setSaveError(null);
-    try {
-      const additions = await uploadDesignerReferenceFiles(pendingReferenceFiles);
-      await persistReferenceMutation({ additions });
-      revokePendingReferenceUrls();
-      setPendingReferenceFiles([]);
-      setSaveSuccessMessage("Imágenes de referencia guardadas correctamente.");
-      setSaveSuccess(true);
-    } catch (error) {
-      console.error("Error saving design reference images:", error);
-      setSaveError(error?.message === "ORDER_STALE"
-        ? "La orden cambió mientras la revisabas. Actualízala antes de volver a intentarlo."
-        : error?.message || "No se pudieron guardar las imágenes de referencia.");
-    } finally {
-      setReferenceSaving(false);
-    }
-  };
-
-  const handleRemoveReference = async (asset) => {
-    if (!asset?.canManage || referenceSaving) return;
-    setReferenceSaving(true);
-    setSaveError(null);
-    try {
-      await persistReferenceMutation({ removeFileIds: [asset.fileId] });
-      setSaveSuccessMessage("Imagen de referencia eliminada correctamente.");
-      setSaveSuccess(true);
-    } catch (error) {
-      console.error("Error removing design reference image:", error);
-      setSaveError(error?.message || "No se pudo eliminar la imagen de referencia.");
-    } finally {
-      setReferenceSaving(false);
-    }
-  };
-
-  const handleReplaceReference = async (filesOrEvent, context) => {
-    const asset = referenceAssets.find((item) => item.fileId === replacingReferenceId);
-    const files = await validateDesignerReferenceFiles(filesOrEvent, context);
-    setReplacingReferenceId(null);
-    if (!asset?.canManage || !files.length || referenceSaving) return;
-    setReferenceSaving(true);
-    setSaveError(null);
-    try {
-      const additions = await uploadDesignerReferenceFiles([files[0]]);
-      await persistReferenceMutation({ additions, removeFileIds: [asset.fileId] });
-      setSaveSuccessMessage("Imagen de referencia reemplazada correctamente.");
-      setSaveSuccess(true);
-    } catch (error) {
-      console.error("Error replacing design reference image:", error);
-      setSaveError(error?.message || "No se pudo reemplazar la imagen de referencia.");
-    } finally {
-      setReferenceSaving(false);
-    }
-  };
-  
-  const saveVoucher = async (voucher) => {
-    if (!canEditDesignerAssets || saving) return;
     setSaving(true);
     setSaveSuccess(false);
     setSaveError(null);
+    setMissingAreaIndices([]);
+    setMissingLabelIndices([]);
+    
     try {
-      const url = await uploadOrderAsset({
-        bucket: DESIGNER_PREVIEW_BUCKET,
-        path: buildDesignerAssetPath(order.id, "preview", voucher, "preview-"),
-        file: voucher,
+      const updateData = {};
+      let productionRows = [];
+      const uploadTasks = pendingFiles.map((file, index) => ({
+        kind: "design-file",
+        index,
+        file,
+        bucket: DESIGNER_FILES_BUCKET,
+        path: buildDesignerAssetPath(order.id, "files", file),
+      }));
+      if (pendingPreview) {
+        uploadTasks.push({
+          kind: "voucher",
+          file: pendingPreview,
+          bucket: DESIGNER_PREVIEW_BUCKET,
+          path: buildDesignerAssetPath(order.id, "preview", pendingPreview, "preview-"),
+        });
+      }
+      const uploadedAssets = await mapWithConcurrency(uploadTasks, 2, async (task) => {
+        const url = await uploadOrderAsset({ bucket: task.bucket, path: task.path, file: task.file });
+        if (!url) throw new Error(`No se pudo obtener la URL pública de ${task.file.name}.`);
+        return { ...task, url };
       });
-      if (!url) throw new Error("No se pudo registrar el Voucher.");
-      const { error } = await supabase.rpc("designer_update_order_with_file_specifications", {
-        p_order_id: order.id,
-        p_expected_updated_at: orderUpdatedAt || order.updated_at,
-        p_changes: { preview_image: url },
-        p_new_production_files: [],
-      });
-      if (error) throw error;
-      await onRefresh?.();
-      setSaveSuccessMessage("Voucher guardado.");
+
+      if (pendingFiles.length > 0) {
+        const fileUrls = uploadedAssets.filter((asset) => asset.kind === "design-file").map((asset) => asset.url);
+        
+        if (fileUrls.length > 0) {
+          const existingUrls = parseOrderFileUrls(order.order_file_url);
+
+          productionRows = buildProductionFileRows({
+            orderId: order.id,
+            urls: fileUrls,
+            files: pendingFiles,
+            areaCodes: pendingFileAreas,
+            publicLabels: pendingFileLabels,
+            userId: order.designer_id,
+          });
+
+          updateData.order_file_url = JSON.stringify([...existingUrls, ...fileUrls]);
+        }
+      }
+      
+      if (pendingPreview) {
+        updateData.preview_image = uploadedAssets.find((asset) => asset.kind === "voucher")?.url;
+      }
+      
+      if (Object.keys(updateData).length > 0 || productionRows.length > 0) {
+        const { error: updateError } = await supabase.rpc("designer_update_order_with_file_specifications", {
+          p_order_id: order.id,
+          p_expected_updated_at: orderUpdatedAt || order.updated_at,
+          p_changes: updateData,
+          p_new_production_files: productionRows,
+        });
+        if (updateError) throw updateError;
+      }
+
+      if (onRefresh) await onRefresh();
+      
+      setPendingFiles([]);
+      setPendingFileAreas([]);
+      setPendingFileLabels([]);
+      setPendingDetailsIndices([]);
+      setPendingPreview(null);
+      setPendingPreviewName(null);
+      setSaveSuccessMessage("Archivos guardados correctamente.");
       setSaveSuccess(true);
-    } catch {
-      setSaveError("No se pudo guardar el Voucher. Elige el archivo nuevamente para reintentar.");
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error) {
+      console.error("Error saving:", error);
+      setSaveError(error?.message || "Error al guardar los archivos");
     } finally {
       setSaving(false);
     }
   };
+  
   const handleClose = () => {
-    if (referenceSaving) return;
-    revokePendingReferenceUrls();
-    setPendingReferenceFiles([]);
-    setPendingReferencePreviews([]);
-    setSaveSuccess(false);
-    setSaveSuccessMessage("");
-    setSaveError(null);
-    onClose();
+    if (drawerClosing) return;
+    setDrawerClosing(true);
+    // Keep the drawer mounted beyond its 200ms CSS animation. Matching the
+    // animation duration exactly can unmount it before the browser paints the
+    // closing class when a frame is delayed.
+    drawerCloseTimeoutRef.current = window.setTimeout(() => {
+      setPendingFiles([]);
+      setPendingFileAreas([]);
+      setPendingFileLabels([]);
+      setPendingDetailsIndices([]);
+      setPendingPreview(null);
+      setSaveSuccess(false);
+      setSaveSuccessMessage("");
+      setSaveError(null);
+      setFileDetailsTarget(null);
+      onCloseRef.current?.();
+    }, 280);
   };
   
-  const hasChanges = filesBusy || saving;
-
-  const handleSaveFileDetails = async (details) => {
-    const file = fileDetailsTarget?.productionFile;
-    if (!file?.url) return;
-    setFileDetailsSaving(true);
-    try {
-      const { error } = await supabase.rpc("save_order_production_file_specifications", {
-        p_order_id: order.id,
-        p_expected_updated_at: orderUpdatedAt || order.updated_at,
-        p_specifications: [{
-          url: file.url, public_label: details.publicLabel,
-          production_area_code: file.production_area_code,
-          material_names: details.materialNames, termination_name: details.terminationName,
-        }],
-      });
-      if (error) throw error;
-      await onRefresh?.();
-    } finally {
-      setFileDetailsSaving(false);
-    }
-  };
+  const hasChanges = pendingFiles.length > 0 || pendingPreview !== null;
   
   const dbFiles = parseOrderFileUrls(order.order_file_url).map((url, i) => ({
     name: url.split('/').pop() || `archivo-${i + 1}`,
@@ -868,11 +914,44 @@ useEffect(() => {
   const uniqueFiles = allFiles
     .filter((file, index, files) => files.findIndex((item) => item.url === file.url) === index)
     .map((file) => ({ ...file, productionFile: productionFilesByUrl.get(file.url) }));
-  const hasPreview = Boolean(persistedPreviewRef && !removingPreview);
-  const canSendToQuotation = canEditDesignerAssets && hasConfiguredDesignerFile(order) && !hasChanges;
-  const sendToQuotationBlockReason = !canEditDesignerAssets ? readonlyMessage : hasChanges
-    ? "Espera a que termine el guardado de archivos."
-    : "Agrega al menos un archivo de producción con área antes de enviar a Caja.";
+  const effectivePersistedFiles = uniqueFiles.filter((file) => file.productionFile?.id !== removingFileId);
+  const hasPersistedPreview = Boolean(persistedPreviewRef) && !removingPreview;
+  const hasPreview = Boolean(pendingPreview || hasPersistedPreview);
+  const hasRequiredAssets = effectivePersistedFiles.length + pendingFiles.length > 0 && hasPreview;
+  const hasPersistedRequiredAssets = effectivePersistedFiles.length > 0 && hasPersistedPreview;
+  const persistedFilesAreConfigured = effectivePersistedFiles.length > 0 && effectivePersistedFiles.every((file) => (
+    Boolean(file.productionFile?.public_label?.trim())
+    && Boolean(file.productionFile?.production_area_code)
+  ));
+  const pendingFilesAreConfigured = pendingFiles.every((_, index) => (
+    Boolean(pendingFileAreas[index])
+    && Boolean(pendingFileLabels[index]?.trim())
+  ));
+  const canSaveChanges = canEditDesignerAssets
+    && hasChanges
+    && (pendingFiles.length === 0 || (hasRequiredAssets && pendingFilesAreConfigured))
+    && !saving
+    && !removingFileId
+    && !removingPreview;
+  const canSendToQuotation = canEditDesignerAssets
+    && hasPersistedRequiredAssets
+    && persistedFilesAreConfigured
+    && !hasChanges
+    && !removingFileId
+    && !removingPreview;
+  const sendToQuotationBlockReason = !canEditDesignerAssets
+    ? readonlyMessage
+    : effectivePersistedFiles.length === 0
+      ? "Guarda al menos un archivo de diseño antes de enviar a Caja."
+      : !hasPersistedPreview
+        ? "Guarda la orden de trabajo antes de enviar a Caja."
+        : hasChanges
+          ? "Guarda los cambios pendientes de los archivos y del voucher de la orden antes de enviar a Caja."
+          : !persistedFilesAreConfigured
+            ? "Completa y guarda los detalles de cada archivo antes de enviar a Caja."
+            : removingFileId || removingPreview
+              ? "Espera a que termine la actualización de archivos antes de enviar a Caja."
+              : "";
   const workSummary = hasChanges
     ? { label: "Pendiente", icon: <Icons.Clock />, tone: "is-warning" }
     : canSendToQuotation
@@ -882,77 +961,102 @@ useEffect(() => {
         : isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
           ? { label: "En revisión", icon: <Icons.Search />, tone: "is-review" }
           : { label: "Completado", icon: <Icons.Check />, tone: "is-ready" };
-  const footerNote = canSendToQuotation
-    ? "La orden tiene un archivo con área. Lista para enviar a Caja."
-    : sendToQuotationBlockReason || "Agrega un archivo con área para enviar a Caja.";
-  const footerNoteClass = "designer-order-modal__footer-note";
-
   return (
-    <div className="designer-order-modal-overlay">
-      {/* Modal de orden de trabajo de diseñador*/}
+    <Modal
+      open={open && Boolean(order)}
+      onClose={handleClose}
+      title={`Orden #${order.id?.slice(0, 8).toUpperCase()}`}
+      headerActions={(
+        <>
+          {canEditDesignerAssets && (
+            <button type="button" className="designer-order-detail-upload-jump" onClick={handleScrollToDesignFiles}>
+              <Icons.Upload aria-hidden="true" />
+              <span>Subir archivos</span>
+            </button>
+          )}
+          <OrderTrackingLink
+            orderId={order.id}
+            trackingToken={order.tracking_token}
+            compact
+            compactLabel="Link de seguimiento"
+          />
+        </>
+      )}
+      footer={(
+        <div className="designer-order-modal__footer">
+          {canEditDesignerAssets && (
+            <button
+              className="designer-order-modal__button designer-order-modal__button--quotation"
+              onClick={() => returnHandoff ? onReturnToCashier?.(returnHandoff) : onSendToQuotation?.(order)}
+              disabled={!canSendToQuotation || quotationSending || Boolean(removingFileId)}
+              title={canSendToQuotation ? undefined : sendToQuotationBlockReason}
+              aria-describedby={canSendToQuotation ? undefined : "designer-send-to-cashier-requirements"}
+            >
+              {quotationSending ? (
+                <>
+                  <span className="designer-order-modal__spinner"></span>
+                  Enviando...
+                </>
+              ) : (
+                <>
+                  <Icons.Send />
+                  {returnHandoff ? "Regresar a Caja" : "Enviar a caja"}
+                </>
+              )}
+            </button>
+          )}
+          {canRouteToProduction && (
+            <button
+              className="designer-order-modal__button designer-order-modal__button--production"
+              type="button"
+              onClick={() => onOpenProductionAssignment(order)}
+              disabled={productionActionLoading}
+            >
+              <Icons.Package />
+              {productionActionLoading ? "Preparando..." : "Enviar a Producción"}
+            </button>
+          )}
+          {!canSendToQuotation && canEditDesignerAssets && (
+            <p id="designer-send-to-cashier-requirements" className="sr-only">{sendToQuotationBlockReason}</p>
+          )}
+          <button
+            className="designer-order-modal__button designer-order-modal__button--primary"
+            onClick={handleSave}
+            disabled={!canSaveChanges}
+          >
+            {saving ? (
+              <>
+                <span className="designer-order-modal__spinner"></span>
+                Guardando...
+              </>
+            ) : (
+              <>
+                <Icons.Check />
+                Guardar archivos
+              </>
+            )}
+          </button>
+        </div>
+      )}
+      wide
+      stickyHeader
+      hideStripe
+      closeOnBackdrop
+      closeOnEscape
+      className={`designer-order-detail-drawer${drawerClosing ? " is-closing" : ""}`}
+      overlayClassName={`designer-order-detail-drawer-overlay${drawerClosing ? " is-closing" : ""}`}
+    >
+    <section className="designer-order-detail-view" aria-label="Detalles de la orden">
       <div className="designer-order-modal">
         <div className="designer-order-modal__stripe"></div>
-        {/* Header del modal de orden de trabajo de diseñador*/}
-        <div className="designer-order-modal__header">
-          <div className="designer-order-modal__inner-header">
-            {/* Título del modal de orden de trabajo de diseñador*/}
-            <div className="designer-order-modal__title">
-              <h3>Orden #{order.id?.slice(0, 8).toUpperCase()}</h3>
-              <span className="designer-order-modal__subtitle">Detalles de la orden de trabajo</span>
-            </div>
-            {/* Botón de cerrar el modal de orden de trabajo de diseñador*/}
-            <button className="designer-order-modal__close" onClick={handleClose} disabled={referenceSaving} aria-label="Cerrar detalles de la orden">
-              <Icons.Close />
-            </button>
-          </div>
-        </div>
         {/* Body del modal de detalles de orden de diseñador */}
         <div className="designer-order-modal__body">
-          <div className="designer-order-tabs" role="tablist" aria-label="Secciones de la orden"
-            onKeyDown={(event) => {
-              const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
-              const current = tabs.indexOf(event.target);
-              if (current < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-                : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-              event.preventDefault();
-              tabs[next].focus();
-              tabs[next].click();
-            }}>
-            {[["information", "Información"], ["files", "Archivos"], ["history", "Historial de actividad"]].map(([tab, label]) => (
-              <button type="button" key={tab} role="tab" id={tabsId + "-tab-" + tab}
-                aria-controls={tabsId + "-panel-" + tab} aria-selected={detailTab === tab}
-                tabIndex={detailTab === tab ? 0 : -1} onClick={() => setDetailTab(tab)}>{label}</button>
-            ))}
-          </div>
-          <div role="tabpanel" id={tabsId + "-panel-history"} aria-labelledby={tabsId + "-tab-history"} hidden={detailTab !== "history"}>
-          {participation.loading ? <DesignerHistorySkeleton /> : (
-            <OrderParticipationTimelineContent
-              timeline={participationTimeline}
-              loading={false}
-              error={participation.error}
-              sectionClassName="designer-order-modal__history"
-            />
-          )}
-
-          </div>
-          <div role="tabpanel" id={tabsId + "-panel-files"} aria-labelledby={tabsId + "-tab-files"} hidden={detailTab !== "files"}>
-            <DesignerOrderFiles key={order.id} orderId={order.id} files={uniqueFiles}
-              areaAssignments={order.order_production_assignments}
-              editable={currentUserId === order.designer_id && Boolean(currentUserId) && !order.is_archived
-                && !order.is_archived_admin && !order.is_archived_designer && order.operational_status !== "blocked"}
-              visible={detailTab === "files"} refresh={onRefresh} onBusyChange={setFilesBusy}
-              onDetails={canEditDesignerAssets ? setFileDetailsTarget : undefined}
-              onReview={({ url, name }) => openOrderAssetUrl({ url, fileName: name, download: false })} />
-          </div>
-          <div role="tabpanel" id={tabsId + "-panel-information"} aria-labelledby={tabsId + "-tab-information"} hidden={detailTab !== "information"}>
           {/* Sección de progreso de la orden de diseñador*/}
           <section className="designer-order-modal__flow-section" aria-label="Progreso de la orden">
             <div className="designer-order-modal__flow" tabIndex={0} aria-label="Etapas de la orden">
               <FlowTracker
                 status={order.status}
                 steps={trackerSteps}
-                authorizationBadge={Boolean(order.production_authorized_at && order.production_authorized_by)}
               />
             </div>
           </section>
@@ -971,9 +1075,9 @@ useEffect(() => {
                 {uniqueFiles.length.toLocaleString("es-DO")} Archivos
               </strong>
             </div>
-            {/* Item de imagen de orden de trabajo de la orden de diseñador*/}
+            {/* Item de voucher de la orden de diseñador*/}
             <div className="designer-order-modal__summary-item">
-              <span><Icons.Eye />Orden de trabajo</span>
+              <span><Icons.Eye />Voucher</span>
               <strong className={`designer-order-modal__summary-badge designer-order-modal__summary-badge-preview ${hasPreview ? "is-ready" : "is-pending"}`}>
                 {hasPreview ? "Cargada" : "Pendiente"}
               </strong>
@@ -988,10 +1092,35 @@ useEffect(() => {
             </div>
           </div>
 
-          {/* Sección de seguimiento de la orden de diseñador*/}
-          <section className="designer-order-modal__tracking" aria-label="Enlace para el cliente">
-            <h4><Icons.ExternalLink /> Link de seguimiento</h4>
-            <OrderTrackingLink orderId={order.id} trackingToken={order.tracking_token} />
+          <section className="designer-order-modal__history-disclosure" aria-label="Historial de participación">
+            <button
+              type="button"
+              id="designer-order-participation-history-toggle"
+              className="designer-order-modal__history-toggle"
+              aria-expanded={participationHistoryOpen}
+              aria-controls="designer-order-participation-history"
+              onClick={() => setParticipationHistoryOpen((current) => !current)}
+            >
+              <span><Icons.Clock aria-hidden="true" /> Ver historial de participación</span>
+              <Icons.ChevronDown className={participationHistoryOpen ? "is-open" : ""} aria-hidden="true" />
+            </button>
+            <div
+              id="designer-order-participation-history"
+              className={`designer-order-modal__history-panel${participationHistoryOpen ? " is-open" : ""}`}
+              aria-labelledby="designer-order-participation-history-toggle"
+              aria-hidden={!participationHistoryOpen}
+            >
+              <div className="designer-order-modal__history-panel-inner">
+                {participation.loading ? <DesignerHistorySkeleton /> : (
+                  <OrderParticipationTimelineContent
+                    timeline={participationTimeline}
+                    loading={false}
+                    error={participation.error}
+                    sectionClassName="designer-order-modal__history"
+                  />
+                )}
+              </div>
+            </div>
           </section>
 
           {saveSuccess && (
@@ -1001,7 +1130,20 @@ useEffect(() => {
             </div>
           )}
           
-          {saveError && (
+          {saveError === "missing-area" && (
+            <div className="pd-alert pd-alert-error">
+              <Icons.X />
+              <div>
+                <div className="pd-file-error-title">Datos de producción requeridos</div>
+                <div className="pd-file-error-desc">
+                  No es posible guardar los cambios porque uno o más archivos adjuntos no tienen su área, materiales o terminación asignados.
+                  <br />
+                  Completa todos los datos de producción para cada archivo antes de continuar.
+                </div>
+              </div>
+            </div>
+          )}
+          {saveError && saveError !== "missing-area" && (
             <div className="pd-alert pd-alert-error">
               <Icons.X />
               {saveError}
@@ -1016,7 +1158,8 @@ useEffect(() => {
               </div>
               <div className="designer-order-modal__rows">
                 <div className="designer-order-modal__info-row">
-                  <Icons.User />
+
+            <Icons.User />
                   <div><span>Cliente</span><strong>{order.client_name || "No especificado"}</strong></div>
                 </div>
                 <div className="designer-order-modal__info-row">
@@ -1055,7 +1198,7 @@ useEffect(() => {
             <div className="designer-order-modal__card">
               <div className="designer-order-modal__card-title">
                 <Icons.Clipboard />
-                <h4>Detalles de la orden de trabajo</h4>
+                <h4>Trabajo</h4>
                 {isReturnedOrder(order) && <ReturnedBadge />}
               </div>
               <div className="designer-order-modal__rows">
@@ -1066,6 +1209,14 @@ useEffect(() => {
                 <div className="designer-order-modal__info-row">
                   <Icons.Package />
                   <div><span>Material</span><strong>{order.material || "No especificado"}</strong></div>
+                </div>
+                <div className="designer-order-modal__info-row">
+                  <Icons.Package />
+                  <div><span>Terminación</span><strong>{order.termination_type || "No especificada"}</strong></div>
+                </div>
+                <div className="designer-order-modal__info-row">
+                  <Icons.Calendar />
+                  <div><span>Fecha de entrega</span><strong>{order.delivery_date ? new Date(`${String(order.delivery_date).slice(0, 10)}T12:00:00`).toLocaleDateString("es-DO") : "No especificada"}</strong></div>
                 </div>
                 {order.width && order.height && (
                   <div className="designer-order-modal__info-row">
@@ -1103,18 +1254,18 @@ useEffect(() => {
           )}
           <OrderReturnHandoffPanel incomingHandoff={returnHandoff} history={returnHistory} />
           
-          <div className="designer-order-modal__card">
-            <div className="designer-order-modal__card-title">
+          <div className="designer-order-modal__card designer-order-modal__voucher-card">
+            <div className="designer-order-modal__card-title designer-order-modal__card-title--voucher">
               <Icons.Image />
-              <h4>Voucher <span className="pd-asset-requirement">(Obligatorio)</span></h4>
+              <h4>Voucher de la orden <span className="pd-asset-requirement">(Obligatorio)</span></h4>
             </div>
             
-            <div className="pd-preview-container">
+            <div className={`pd-preview-container${previewLoading ? " is-loading" : ""}`}>
               {displayPreview ? (
                 <>
                   <img
                     src={displayPreview}
-                    alt="Voucher"
+                    alt="Voucher de la orden"
                     className={`pd-preview-image${previewLoading ? " is-loading" : ""}`}
                     onLoad={() => {
                       setPreviewLoading(false);
@@ -1127,15 +1278,14 @@ useEffect(() => {
                     }}
                   />
                   {previewLoading && (
-                    <div className="pd-preview-loading" role="status">
-                      <span className="designer-order-modal__spinner" />
-                      <span>Cargando imagen...</span>
-                    </div>
+                    <DesignerVoucherSkeleton overlay />
                   )}
+                  {pendingPreview && <span className="pd-preview-badge">Nuevo</span>}
+                  {pendingPreviewName && <span className="pd-file-name-badge">{pendingPreviewName}</span>}
                   <div className="pd-preview-overlay">
-                    <a href={displayPreview} target="_blank" rel="noopener noreferrer" className="pd-file-action" style={{ background: 'white', color: '#0f172a' }}>
+                    <button type="button" aria-label="Revisar voucher de la orden" onClick={() => setReviewAsset({ url: displayPreview, name: "Voucher de la orden", type: "image" })} className="pd-file-action" style={{ background: 'white', color: '#0f172a' }}>
                       <Icons.Eye />
-                    </a>
+                    </button>
                     {canEditDesignerAssets && (
                       <>
                         <FileUploadZone
@@ -1143,17 +1293,27 @@ useEffect(() => {
                           replaceMode
                           className="file-upload-zone--hidden-picker"
                           inputRef={designerPreviewInputRef}
-                          buttonLabel="Cambiar imagen de orden de trabajo"
+                          buttonLabel="Cambiar voucher de la orden"
                           onFilesAccepted={handlePreviewSelect}
                         />
-                        <button className="pd-file-action" style={{ background: 'white', color: '#0f172a' }} onClick={() => designerPreviewInputRef.current?.click()}>
+                        <button type="button" className="pd-file-action" style={{ background: 'white', color: '#0f172a' }} title="Cambiar voucher de la orden" aria-label="Cambiar voucher de la orden" onClick={() => designerPreviewInputRef.current?.click()}>
                           <Icons.Edit />
                         </button>
                         <button
                           className="pd-file-action remove"
                           style={{ background: 'white' }}
-                          disabled={removingPreview || saving}
-                          title="Eliminar Voucher" aria-label="Eliminar Voucher" onClick={handleRemovePersistedPreview}
+                          disabled={removingPreview || Boolean(removingFileId)}
+                          title={pendingPreview ? "Quitar voucher de la orden pendiente" : "Eliminar voucher de la orden"}
+                          aria-label={pendingPreview ? "Quitar voucher de la orden pendiente" : "Eliminar voucher de la orden"}
+                          onClick={() => {
+                            if (pendingPreview) {
+                              setPendingPreview(null);
+                              setPendingPreviewName(null);
+                              setSaveSuccess(false);
+                              return;
+                            }
+                            handleRemovePersistedPreview();
+                          }}
                         >
                           <Icons.Trash />
                         </button>
@@ -1162,10 +1322,7 @@ useEffect(() => {
                   </div>
                 </>
               ) : previewLoading ? (
-                <div className="pd-preview-empty" role="status">
-                  <Icons.Clock />
-                  <span>Cargando imagen...</span>
-                </div>
+                <DesignerVoucherSkeleton />
               ) : previewError ? (
                 <>
                   <div className="pd-preview-empty pd-preview-empty-disabled" role="alert">
@@ -1176,8 +1333,9 @@ useEffect(() => {
                     <FileUploadZone
                       mode="image"
                       replaceMode
-                      buttonLabel="Reemplazar imagen de orden de trabajo"
-                      hint="La imagen guardada se conservará hasta que guardes el reemplazo."
+                      className="file-upload-zone--designer-voucher"
+                      buttonLabel="Reemplazar voucher de la orden"
+                      hint="El voucher guardado se conservará hasta que guardes el reemplazo."
                       onFilesAccepted={handlePreviewSelect}
                     />
                   )}
@@ -1187,142 +1345,142 @@ useEffect(() => {
                   <FileUploadZone
                     mode="image"
                     replaceMode
-                    buttonLabel="Subir imagen de orden de trabajo"
+                    className="file-upload-zone--designer-voucher"
+                    buttonLabel="Subir voucher"
                     hint={`Max. ${formatFileSize(getOrderAssetLimit(DESIGNER_PREVIEW_BUCKET))}`}
                     onFilesAccepted={handlePreviewSelect}
                   />
                 ) : (
                   <div className="pd-preview-empty pd-preview-empty-disabled">
                     <Icons.Image />
-                    <span>La imagen de orden de trabajo permanece disponible solo para consulta.</span>
+                    <span>El voucher de la orden permanece disponible solo para consulta.</span>
                   </div>
                 )
               )}
             </div>
           </div>
-
-          <div className="designer-order-modal__card">
-            <div className="designer-order-modal__card-title">
-              <Icons.Image />
-              <h4>Imágenes de referencia <span className="pd-asset-requirement">(Opcional)</span></h4>
-              <span className="pd-reference-count">{referenceAssets.length + pendingReferenceFiles.length}/{REF_IMAGE_CONFIG.MAX_COUNT}</span>
+          <div className="designer-order-modal__card designer-order-modal__design-files-card" ref={designFilesRef} tabIndex={-1}>
+            <div className="designer-order-modal__card-title designer-order-modal__card-title--design-files">
+              <Icons.File />
+              <h4>Archivos del Diseño {canEditDesignerAssets && <span className="pd-asset-requirement">(Obligatorio)</span>}</h4>
+              {hasChanges && <span className="pd-pending-badge">Cambios pendientes</span>}
             </div>
-            {referenceAssets.length + pendingReferenceFiles.length > 0 ? (
-              <div className="pd-reference-grid">
-                {referenceAssets.map((asset, index) => {
-                  const state = referenceStates[asset.assetRef] || { status: "loading" };
-                  return (
-                    <div key={asset.assetRef} className="pd-reference-card">
-                      {state.status !== "error" && state.url ? (
-                        <a href={state.url} target="_blank" rel="noopener noreferrer" className="pd-reference-link" aria-label={`Abrir ${asset.filename}`}>
-                          <img
-                            src={state.url}
-                            alt={`Ref ${index + 1}`}
-                            className={`pd-reference-thumb${state.status === "loading" ? " is-loading" : ""}`}
-                            onLoad={() => setReferenceStates((previous) => ({ ...previous, [asset.assetRef]: { ...previous[asset.assetRef], status: "ready", error: "" } }))}
-                            onError={() => setReferenceStates((previous) => ({ ...previous, [asset.assetRef]: { ...previous[asset.assetRef], status: "error", url: "", error: "No se pudo cargar la imagen." } }))}
-                          />
-                        </a>
-                      ) : state.status === "error" ? (
-                        <div className="pd-reference-state pd-reference-state--error" role="alert">
-                          <Icons.AlertCircle />
-                          <span>Ocurrió un problema. Inténtalo nuevamente en unos minutos.</span>
-                        </div>
-                      ) : (
-                        <div className="pd-reference-state" role="status">
-                          <span className="designer-order-modal__spinner" />
-                          <span>Cargando imagen...</span>
-                        </div>
-                      )}
-                      {state.status === "loading" && state.url && (
-                        <div className="pd-reference-state pd-reference-state--overlay" role="status">
-                          <span className="designer-order-modal__spinner" />
-                          <span>Cargando imagen...</span>
-                        </div>
-                      )}
-                      {asset.canManage && canEditDesignerAssets && (
-                        <div className="pd-reference-actions">
-                          <button
-                            type="button"
-                            className="pd-file-action"
-                            title="Reemplazar imagen"
-                            disabled={referenceSaving}
-                            onClick={() => {
-                              setReplacingReferenceId(asset.fileId);
-                              designerReplacementReferenceInputRef.current?.click();
-                            }}
-                          ><Icons.Edit /></button>
-                          <button type="button" className="pd-file-action remove" title="Eliminar imagen" disabled={referenceSaving} onClick={() => handleRemoveReference(asset)}><Icons.Trash /></button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {pendingReferenceFiles.map((file) => {
-                  const previewUrl = pendingReferencePreviewByKey.get(getPendingReferenceFileKey(file)) || "";
-                  return (
-                    <div key={getPendingReferenceFileKey(file)} className="pd-reference-card pd-reference-pending-card">
-                      {previewUrl ? <img src={previewUrl} alt={`Vista previa de ${file.name}`} className="pd-reference-thumb" /> : (
-                        <div className="pd-reference-state" role="img" aria-label={`Vista previa no disponible de ${file.name}`}>
-                          <span>Vista previa no disponible</span>
-                        </div>
-                      )}
-                      <span className="pd-reference-pending-status">Pendiente</span>
-                      <span className="pd-reference-pending-name" title={file.name}>{file.name}</span>
-                      <div className="pd-reference-actions">
-                        <button
-                          type="button"
-                          className="pd-file-action remove"
-                          title={`Quitar ${file.name}`}
-                          aria-label={`Quitar ${file.name}`}
-                          disabled={referenceSaving}
-                          onClick={() => handleRemovePendingReference(file)}
-                        ><Icons.Trash /></button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
 
             {canEditDesignerAssets && (
-              <div className="pd-reference-upload">
-                {referenceAssets.length + pendingReferenceFiles.length < REF_IMAGE_CONFIG.MAX_COUNT && (
-                  <FileUploadZone
-                    mode="image"
-                    multiple
-                    variant="compact"
-                    className="file-upload-zone--reference-optional"
-                    maxFiles={REF_IMAGE_CONFIG.MAX_COUNT}
-                    existingCount={referenceAssets.length + pendingReferenceFiles.length}
-                    buttonLabel="Agregar imágenes de referencia"
-                    onFilesAccepted={handleReferenceFiles}
-                    disabled={referenceSaving}
-                  />
-                )}
-                {pendingReferenceFiles.length > 0 && (
-                  <>
-                    <div className="pd-reference-pending">
-                      <span>{pendingReferenceFiles.length} imagen{pendingReferenceFiles.length === 1 ? "" : "es"} pendiente{pendingReferenceFiles.length === 1 ? "" : "s"}</span>
-                      <div className="pd-reference-pending-actions">
-                        <button type="button" className="designer-order-modal__button designer-order-modal__button--secondary" disabled={referenceSaving} onClick={() => { revokePendingReferenceUrls(); setPendingReferenceFiles([]); }}>Cancelar</button>
-                        <button type="button" className="designer-order-modal__button designer-order-modal__button--primary" disabled={referenceSaving} onClick={handleSaveReferenceFiles}>
-                          {referenceSaving ? "Guardando..." : "Guardar imágenes"}
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
+              <FileUploadZone
+                mode="attachment"
+                multiple
+                buttonLabel="Agregar archivo"
+                hint="Los archivos de diseño y el voucher se guardarán al hacer clic en «Guardar archivos»."
+                onFilesAccepted={handleFileSelect}
+              />
+            )}
+            {/* Contenedor de para ver todos los arhivos seleccionados */}
+            {pendingFiles.length > 0 && (
+              <div className="pd-files-container">
+                <span className="pd-files-label">Archivos pendientes ({pendingFiles.length})</span>
+                {pendingFiles.map((file, i) => {
+                  const isComplete = Boolean(pendingFileLabels[i]?.trim() && pendingFileAreas[i]);
+                  const actionLabel = isComplete ? "Editar" : "Detalles";
+                  const actionName = `${actionLabel} detalles de ${file.name}`;
+                  return <div key={i} className={missingLabelIndices.includes(i) || missingAreaIndices.includes(i) ? 'pd-file-missing' : ''}>
+                    <DesignerAssetPreview
+                      asset={{ file, name: file.name, type: file.type }}
+                      onReview={() => setReviewAsset({ url: URL.createObjectURL(file), name: file.name, type: file.type, revoke: true })}
+                    >
+                      <FileCard
+                        name={file.name}
+                        referenceName={pendingFileLabels[i]}
+                        nameTitle={String(pendingFileLabels[i] ?? "").trim() || undefined}
+                        secondaryText={formatFileSize(file.size)}
+                        onRemove={() => removePendingFile(i)}
+                        detailText={pendingFileLabels[i] ? `Seguimiento: ${pendingFileLabels[i]}` : "Seguimiento pendiente"}
+                        actions={[
+                          {
+                            title: `Revisar archivo ${file.name}`,
+                            label: "Revisar",
+                            icon: <Icons.Eye />,
+                            ariaLabel: `Revisar archivo ${file.name}`,
+                            onClick: () => {},
+                          },
+                          {
+                            title: actionName,
+                            label: actionLabel,
+                            icon: <Icons.Edit />,
+                            attention: pendingDetailsIndices.includes(i),
+                            ariaLabel: actionName,
+                            onClick: () => {
+                              setPendingDetailsIndices(prev => prev.filter((pendingIndex) => pendingIndex !== i));
+                              setFileDetailsTarget({ type: "pending", index: i, file });
+                            },
+                          },
+                        ]}
+                        removeIcon={<Icons.Trash />}
+                        removeTitle={`Eliminar ${file.name}`}
+                      />
+                    </DesignerAssetPreview>
+                  </div>;
+                })}
               </div>
             )}
-            <FileUploadZone
-              mode="image"
-              replaceMode
-              className="file-upload-zone--hidden-picker"
-              inputRef={designerReplacementReferenceInputRef}
-              buttonLabel="Reemplazar referencia"
-              onFilesAccepted={handleReplaceReference}
-            />
+
+            {uniqueFiles.length > 0 && (
+              <div className="pd-files-container" style={{ marginTop: pendingFiles.length > 0 ? '12px' : '16px' }}>
+                <span className="pd-files-label">Archivos guardados ({uniqueFiles.length})</span>
+                {uniqueFiles.map((file, i) => {
+                  const productionFile = file.productionFile;
+                  const isComplete = Boolean(productionFile?.public_label?.trim() && productionFile?.production_area_code);
+                  const actionLabel = isComplete ? "Editar" : "Detalles";
+                  const actionName = `Ver detalles de ${file.name}`;
+                  return <DesignerAssetPreview
+                    key={i}
+                    asset={{ url: file.url, name: file.productionFile?.filename || file.name, type: file.productionFile?.mime_type || "" }}
+                    onReview={() => setReviewAsset({ url: file.url, name: file.productionFile?.filename || file.name, type: file.productionFile?.mime_type || "" })}
+                  >
+                    <FileCard
+                      name={file.productionFile?.filename || file.name}
+                      referenceName={file.productionFile?.public_label || file.referenceName}
+                      nameTitle={String(file.productionFile?.public_label || file.referenceName || "").trim() || undefined}
+                      url={file.url}
+                      hideDownload
+                      secondaryText={
+                        canEditDesignerAssets && !file.productionFile
+                          ? "Este archivo histórico no se puede eliminar desde Diseño."
+                          : undefined
+                      }
+                      detailText={file.productionFile?.public_label ? `Seguimiento: ${file.productionFile.public_label}` : "Seguimiento pendiente"}
+                      actions={[
+                        {
+                          title: `Revisar archivo ${file.name}`,
+                          label: "Revisar",
+                          icon: <Icons.Eye />,
+                          ariaLabel: `Revisar archivo ${file.name}`,
+                          onClick: () => {},
+                        },
+                        ...(canEditDesignerAssets && file.productionFile ? [{
+                          title: actionName,
+                          label: actionLabel,
+                          icon: <Icons.Edit />,
+                          ariaLabel: actionName,
+                          onClick: () => setFileDetailsTarget({ type: "saved", file }),
+                        }, {
+                          title: removingFileId === file.productionFile.id ? "Eliminando archivo" : "Eliminar archivo",
+                          disabled: Boolean(removingFileId),
+                          onClick: () => handleRemovePersistedFile(file),
+                          icon: removingFileId === file.productionFile.id ? <Icons.Clock /> : <Icons.Trash />,
+                          label: removingFileId === file.productionFile.id ? "Eliminando…" : undefined,
+                        }] : []),
+                      ]}
+                    />
+                  </DesignerAssetPreview>;
+                })}
+              </div>
+            )}
+          </div>
+
+
+
+
           </div>
           
           {/* <div className="pd-status-bar">
@@ -1332,88 +1490,48 @@ useEffect(() => {
             </div>
           </div> */}
         </div>
-        </div>
-        {/* Footer Modal */}
-        <div className="designer-order-modal__footer">
-          <div className={footerNoteClass}>{footerNote}</div>
-          {/* Boton para cerral el modal */}
-          <button className="designer-order-modal__button designer-order-modal__button--secondary" onClick={handleClose} disabled={referenceSaving}>
-            Cerrar
-          </button>
-          {canEditDesignerAssets && (
-            <button
-              className="designer-order-modal__button designer-order-modal__button--quotation"
-              onClick={() => returnHandoff ? onReturnToCashier?.(returnHandoff) : onSendToQuotation?.(order)}
-              disabled={!canSendToQuotation || quotationSending}
-              title={canSendToQuotation ? undefined : sendToQuotationBlockReason}
-              aria-describedby={canSendToQuotation ? undefined : "designer-send-to-cashier-requirements"}
-            >
-              {quotationSending ? (
-                <>
-                  <span className="designer-order-modal__spinner"></span>
-                  Enviando...
-                </>
-              ) : (
-                <>
-                  <Icons.Send />
-                  {returnHandoff ? "Regresar a Caja" : "Enviar a caja"}
-                </>
-              )}
-            </button>
-          )}
-          {canRouteToProduction && (
-            <button
-              className="designer-order-modal__button designer-order-modal__button--production"
-              type="button"
-              onClick={() => onOpenProductionAssignment(order)}
-              disabled={productionActionLoading}
-            >
-              <Icons.Package />
-              {productionActionLoading ? "Preparando..." : "Enviar a Producción"}
-            </button>
-          )}
-          {!canSendToQuotation && canEditDesignerAssets && (
-            <p id="designer-send-to-cashier-requirements" className="sr-only">{sendToQuotationBlockReason}</p>
-          )}
-        </div>
-      </div>
-      {fileDetailsTarget && (
-        <ProductionFileDetailsModal
-          open
-          lockArea
-          fileName={fileDetailsTarget.name}
-          fileKey={fileDetailsTarget.productionFile.id}
-          value={{
-            publicLabel: fileDetailsTarget.productionFile.public_label || "",
-            areaCode: fileDetailsTarget.productionFile.production_area_code,
-            materialNames: fileDetailsTarget.productionFile.material_names || [],
-            terminationName: fileDetailsTarget.productionFile.termination_name || "",
-          }}
-          orderId={order.id}
-          saving={fileDetailsSaving}
-          onClose={() => setFileDetailsTarget(null)}
-          onSave={handleSaveFileDetails}
-        />
-      )}
-    </div>
+      <ProductionFileDetailsModal
+        open={Boolean(fileDetailsTarget)}
+        designerMode
+        fileName={fileDetailsTarget?.file?.name}
+        fileKey={fileDetailsTarget?.type === "pending"
+          ? `pending-${fileDetailsTarget.index}-${fileDetailsTarget.file?.name || ""}`
+          : `saved-${fileDetailsTarget?.file?.productionFile?.id || ""}`}
+        value={selectedFileDetails}
+        catalog={activeProductionCatalog}
+        saving={fileDetailsSaving}
+        orderId={order.id}
+        onClose={() => setFileDetailsTarget(null)}
+        onSave={handleSaveFileDetails}
+      />
+    </section>
+    {reviewAsset && (
+      <DesignerAssetReviewDrawer
+        key={reviewAsset.url}
+        asset={reviewAsset}
+        onClose={() => setReviewAsset(null)}
+      />
+    )}
+    </Modal>
   );
 }
 
 export default function PageDesigner() {
   const navigate = useNavigate();
-  const { user: authUser, profile: authProfile, signOut } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const notificationOrderId = searchParams.get("orderId");
+  const { user: authUser, signOut } = useAuth();
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [sellerNames, setSellerNames] = useState({});
   const [loading, setLoading] = useState(true);
   const [ordersLoadError, setOrdersLoadError] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [notificationOrderError, setNotificationOrderError] = useState("");
+  const [activeTab] = useState("dashboard");
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [filterDate, setFilterDate] = useState("all");
   const [filterClient, setFilterClient] = useState("all");
-  const [filterOverdue, setFilterOverdue] = useState("all");
   const [filterArchive, setFilterArchive] = useState("all");
   const [clients, setClients] = useState([]);
   const [clientsLoading, setClientsLoading] = useState(false);
@@ -1429,10 +1547,12 @@ export default function PageDesigner() {
   const [materialSaving, setMaterialSaving] = useState(false);
   const [materialInsertedAwaitingRefresh, setMaterialInsertedAwaitingRefresh] = useState(null);
   const [clientToSelectInOrderForm, setClientToSelectInOrderForm] = useState(null);
-  const [viewMode, setViewMode] = useState("table");
+  const [viewMode, setViewMode] = useState("cards");
   const [page, setPage] = useState(1);
+  const [cardGridColumns, setCardGridColumns] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [initialOrderTab, setInitialOrderTab] = useState("information");
+  const [pendingFilesNavigationOrderId, setPendingFilesNavigationOrderId] = useState(null);
+  const [editingOrder, setEditingOrder] = useState(null);
   const [productionOrder, setProductionOrder] = useState(null);
   const [productionSaving, setProductionSaving] = useState(false);
   const [editedOrders, setEditedOrders] = useState(() => {
@@ -1462,13 +1582,32 @@ export default function PageDesigner() {
   const userRef = useRef(null);
   const previousOrdersRef = useRef({});
   const mainScrollRef = useRef(null);
+  const detailScrollPositionRef = useRef(0);
+  const focusedOrderIdRef = useRef(null);
+  const designerCatalogRequestRef = useRef(null);
+  const designerCatalogsLoadedRef = useRef(false);
+  const designerCatalogUserIdRef = useRef(null);
   const ordersRef = useRef([]);
+  const cardGridRef = useRef(null);
+  const previousCardGridColumnsRef = useRef(1);
   const ordersInitializedRef = useRef(false);
   const detailRequestRef = useRef(0);
 
-  const loadDesignerCatalogs = useCallback(async () => {
+  const loadDesignerCatalogs = useCallback(async ({ force = false } = {}) => {
+    const currentUserId = userRef.current?.id || null;
+    if (designerCatalogUserIdRef.current !== currentUserId) {
+      designerCatalogUserIdRef.current = currentUserId;
+      designerCatalogsLoadedRef.current = false;
+      designerCatalogRequestRef.current = null;
+    }
+    if (designerCatalogRequestRef.current) {
+      const existingResult = await designerCatalogRequestRef.current;
+      if (!force) return existingResult;
+    }
+    if (designerCatalogsLoadedRef.current && !force) return true;
+
     setClientsLoading(true);
-    try {
+    const request = (async () => {
       const [materialsResult, terminationsResult, loadedClients] = await Promise.all([
         supabase.from("materials").select("name,production_area_code").not("production_area_code", "is", null).order("name"),
         supabase.from("production_terminations").select("name,production_area_code").order("name"),
@@ -1477,11 +1616,18 @@ export default function PageDesigner() {
       if (materialsResult.error || terminationsResult.error) throw materialsResult.error || terminationsResult.error;
       setProductionCatalog(buildProductionCatalogs(materialsResult.data || [], terminationsResult.data || []));
       setClients(loadedClients);
+      designerCatalogsLoadedRef.current = true;
       return true;
+    })();
+    designerCatalogRequestRef.current = request;
+    try {
+      return await request;
     } catch (error) {
+      designerCatalogsLoadedRef.current = false;
       console.warn("No se pudieron cargar los datos de creación de Diseño:", error?.message || error);
       return false;
     } finally {
+      if (designerCatalogRequestRef.current === request) designerCatalogRequestRef.current = null;
       setClientsLoading(false);
     }
   }, []);
@@ -1519,24 +1665,30 @@ export default function PageDesigner() {
         });
         ordersInitializedRef.current = true;
       } else {
-        data.forEach((order) => {
-          const previousOrder = previousOrders[order.id];
-          if (order.updated_by === userRef.current?.id) {
-            setEditedOrders((previous) => {
-              if (!previous[order.id]) return previous;
-              const next = { ...previous };
+        const currentDesignerId = userRef.current?.id;
+        setEditedOrders((previous) => {
+          let changed = false;
+          const next = { ...previous };
+          data.forEach((order) => {
+            if (order.updated_by === currentDesignerId && next[order.id]) {
               delete next[order.id];
-              return next;
-            });
-          } else if (shouldMarkDesignerOrderEdited(previousOrder, order, userRef.current?.id)) {
-            setEditedOrders((previous) => ({ ...previous, [order.id]: Date.now() }));
-          }
+              changed = true;
+            } else if (shouldMarkDesignerOrderEdited(previousOrders[order.id], order, currentDesignerId)) {
+              next[order.id] = Date.now();
+              changed = true;
+            }
+          });
+          return changed ? next : previous;
         });
       }
 
-      previousOrdersRef.current = data.reduce((byId, order) => ({ ...byId, [order.id]: order }), {});
+      const nextOrdersById = {};
+      data.forEach((order) => {
+        nextOrdersById[order.id] = order;
+      });
+      previousOrdersRef.current = nextOrdersById;
       ordersRef.current = data;
-      applyOrdersSnapshot({ orders: data, setOrders, setSelectedOrder, preserveOpenOrderState: false, preserveMissingOpenOrders: true });
+      applyOrdersSnapshot({ orders: data, setOrders, setSelectedOrder });
       setOrdersLoadError("");
     } catch (error) {
       if (!ordersInitializedRef.current) {
@@ -1554,7 +1706,7 @@ export default function PageDesigner() {
     void fetchOrders();
   }, [fetchOrders, user?.id]);
 
-  useOrdersRealtimeSync({ userId: user?.id, scope: "designer", refreshOrders: fetchOrders, tables: ["orders", "order_production_files", "order_production_assignments"] });
+  useOrdersRealtimeSync({ userId: user?.id, scope: "designer", refreshOrders: fetchOrders });
 
   useEffect(() => {
     if (!user?.id) return;
@@ -1572,6 +1724,39 @@ export default function PageDesigner() {
     setOrderFiles(nextFiles);
     setOrderPreviews(nextPreviews);
   }, [orders]);
+
+  const sellerIdsKey = useMemo(() => (
+    [...new Set(orders.flatMap((order) => [order.seller_id, order.created_by]).filter(Boolean))]
+      .sort()
+      .join("|")
+  ), [orders]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const sellerIds = sellerIdsKey ? sellerIdsKey.split("|") : [];
+
+    if (sellerIds.length === 0) {
+      setSellerNames({});
+      return () => { cancelled = true; };
+    }
+
+    supabase
+      .from("profiles")
+      .select("id, name")
+      .in("id", sellerIds)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setSellerNames(error ? {} : (data || []).reduce((names, profile) => {
+          if (profile?.id && profile?.name) names[profile.id] = profile.name;
+          return names;
+        }, {}));
+      })
+      .catch(() => {
+        if (!cancelled) setSellerNames({});
+      });
+
+    return () => { cancelled = true; };
+  }, [sellerIdsKey]);
 
   const handleClientSearch = useCallback(async (query) => {
     const results = await searchClients(supabase, query);
@@ -1670,7 +1855,7 @@ export default function PageDesigner() {
         setMaterialInsertedAwaitingRefresh({ name: normalizedName, areaCode: activeArea.code });
       }
 
-      const catalogsLoaded = await loadDesignerCatalogs();
+      const catalogsLoaded = await loadDesignerCatalogs({ force: true });
       if (!catalogsLoaded) {
         setMaterialError("El material ya se guardó, pero no se pudo actualizar el catálogo. Inténtalo de nuevo.");
         return;
@@ -1715,8 +1900,29 @@ export default function PageDesigner() {
     return () => window.cancelAnimationFrame(frameId);
   }, [activeTab]);
 
-  const handleViewOrder = useCallback((order, tab = "information") => {
-    setInitialOrderTab(tab);
+  const handleReturnToOrderList = useCallback(() => {
+    detailRequestRef.current += 1;
+    setSelectedOrder(null);
+    window.requestAnimationFrame(() => {
+      const scrollContainer = mainScrollRef.current;
+      if (!scrollContainer) return;
+      scrollContainer.scrollTop = detailScrollPositionRef.current;
+      const orderAction = [...scrollContainer.querySelectorAll("[data-designer-order-open]")]
+        .find((action) => action.dataset.designerOrderOpen === focusedOrderIdRef.current && !action.disabled);
+      if (orderAction) {
+        orderAction.focus({ preventScroll: true });
+        return;
+      }
+
+      const fallback = scrollContainer.querySelector("[data-designer-orders-heading]");
+      if (!fallback) return;
+      fallback.scrollIntoView({ block: "nearest" });
+      fallback.focus({ preventScroll: true });
+    });
+  }, []);
+
+  const handleViewOrder = useCallback((order, { focusDesignFiles = false } = {}) => {
+    setPendingFilesNavigationOrderId(focusDesignFiles ? order.id : null);
     setEditedOrders(prev => {
       if (!prev[order.id]) return prev;
       const next = { ...prev };
@@ -1724,6 +1930,8 @@ export default function PageDesigner() {
       return next;
     });
 
+    detailScrollPositionRef.current = mainScrollRef.current?.scrollTop || 0;
+    focusedOrderIdRef.current = order.id;
     const requestId = ++detailRequestRef.current;
     setSelectedOrder(order);
     if (pendingNewAssignments[order.id]) {
@@ -1744,6 +1952,26 @@ export default function PageDesigner() {
       })
       .catch((error) => console.warn("No se pudo actualizar el detalle de la orden:", error?.message || error));
   }, [newOrderAssignments, pendingNewAssignments]);
+
+  useEffect(() => {
+    if (!notificationOrderId || !user?.id || loading || ordersLoadError) return;
+
+    const order = orders.find((candidate) => (
+      candidate.id === notificationOrderId && candidate.designer_id === user.id
+    ));
+    if (order) {
+      setNotificationOrderError("");
+      handleViewOrder(order);
+    } else {
+      setNotificationOrderError("No se pudo abrir la orden desde el aviso. Revisa tus órdenes y el centro de notificaciones.");
+    }
+
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("orderId");
+      return next;
+    }, { replace: true });
+  }, [handleViewOrder, loading, notificationOrderId, orders, ordersLoadError, setSearchParams, user?.id]);
 
   const handleOpenProductionAssignment = useCallback((order) => {
     if (!order?.id || productionSaving) return;
@@ -1844,17 +2072,11 @@ export default function PageDesigner() {
     !isOrderStatusIn(order.status, [ORDER_STATUS.CANCELLED, ORDER_STATUS.IN_COMPLETED])
   ));
   const activeOrdersCount = activeDesignerOrders.length;
-  const newOrdersCount = activeDesignerOrders.filter((order) => isNewOrder(order)).length;
-  const editedOrdersCount = activeDesignerOrders.filter((order) => Boolean(getEditLabel(order))).length;
-  const returnedBannerOrdersCount = activeDesignerOrders.filter((order) => isReturnedOrder(order)).length;
-  const returnedOrdersCount = orders.filter((order) => isReturnedOrder(order)).length;
-  const activeOrders = useMemo(() => orders.filter((order) => !order.is_archived_designer && !isOrderStatusIn(order.status, [ORDER_STATUS.CANCELLED, ORDER_STATUS.IN_COMPLETED])), [orders]);
-  const archivedOrders = useMemo(() => orders.filter((order) => order.is_archived_designer), [orders]);
-  const cancelledOrders = useMemo(() => orders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.CANCELLED)), [orders]);
   const allOrdersCount = orders.length;
-  const activeOrdersCountTab = activeOrders.length;
-  const archivedOrdersCount = archivedOrders.length;
-  const cancelledOrdersCount = cancelledOrders.length;
+  const activeOrdersCountTab = activeDesignerOrders.length;
+  const archivedOrdersCount = useMemo(() => orders.filter((order) => order.is_archived_designer).length, [orders]);
+  const cancelledOrdersCount = useMemo(() => orders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.CANCELLED)).length, [orders]);
+  const returnedOrdersCount = useMemo(() => orders.filter((order) => isReturnedOrder(order)).length, [orders]);
   const initialOrdersPending = loading && !ordersInitializedRef.current;
   const initialOrdersFailed = Boolean(ordersLoadError && !ordersInitializedRef.current);
 
@@ -1864,44 +2086,59 @@ export default function PageDesigner() {
     { label: "Devueltas", value: initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-metric" /> : initialOrdersFailed ? "—" : returnedOrdersCount, sub: "Requieren corrección", accentIdx: 2, icon: <Icons.ArrowLeft /> },
     { label: "En producción", value: initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.IN_PRODUCTION)).length, sub: "Siendo producidas", accentIdx: 3, icon: <Icons.Package /> },
   ];
-  const effectivePerPage = viewMode === "cards" ? DESIGNER_CARD_PAGE_SIZE : PER_PAGE;
-  const filteredOrders = orders.filter((order) => {
+  const filteredOrders = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const searchableValues = [order.client_name, order.description, order.id, order.material];
-    const matchesSearch = !query || searchableValues.some((value) => String(value || "").toLowerCase().includes(query));
-    const matchesType = filterType === "all" || (filterType === "911" ? order.order_type === "orden 911" : order.order_type !== "orden 911");
-    const matchesStatus = filterStatus === "all" || isOrderStatus(order.status, filterStatus);
-    const matchesClient = orderMatchesClientFilter(order, filterClient);
-    const matchesOverdue = filterOverdue === "all" || isOrderOverdue(order);
-    const matchesArchive = filterArchive === "all" ||
-      (filterArchive === "active" && !order.is_archived_designer) ||
-      (filterArchive === "archived" && order.is_archived_designer) ||
-      (filterArchive === "cancelled" && isOrderStatus(order.status, ORDER_STATUS.CANCELLED)) ||
-      (filterArchive === "returned" && isReturnedOrder(order));
-    const createdAt = new Date(order.created_at);
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfYesterday = new Date(startOfToday);
-    startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-    const threeDaysAgo = new Date(now);
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-    const sevenDaysAgo = new Date(now);
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const matchesDate = filterDate === "all" ||
-      (filterDate === "today" && createdAt >= startOfToday) ||
-      (filterDate === "yesterday" && createdAt >= startOfYesterday && createdAt < startOfToday) ||
-      (filterDate === "3days" && createdAt >= threeDaysAgo) ||
-      (filterDate === "7days" && createdAt >= sevenDaysAgo) ||
-      (filterDate === "month" && createdAt >= startOfMonth);
-    return matchesSearch && matchesType && matchesStatus && matchesClient && matchesDate && matchesArchive && matchesOverdue;
-  });
-  const totalPages = Math.ceil(filteredOrders.length / effectivePerPage) || 1;
-  const safePage = Math.min(page, totalPages);
-  const paginatedOrders = filteredOrders.slice((safePage - 1) * effectivePerPage, safePage * effectivePerPage);
+    return orders.filter((order) => {
+      const searchableValues = [order.client_name, order.description, order.id, order.material];
+      const matchesSearch = !query || searchableValues.some((value) => String(value || "").toLowerCase().includes(query));
+      const matchesType = filterType === "all" || (filterType === "911" ? order.order_type === "orden 911" : order.order_type !== "orden 911");
+      const matchesStatus = filterStatus === "all" || isOrderStatus(order.status, filterStatus);
+      const matchesClient = orderMatchesClientFilter(order, filterClient);
+      const matchesArchive = filterArchive === "all" ||
+        (filterArchive === "active" && !order.is_archived_designer) ||
+        (filterArchive === "archived" && order.is_archived_designer) ||
+        (filterArchive === "cancelled" && isOrderStatus(order.status, ORDER_STATUS.CANCELLED)) ||
+        (filterArchive === "returned" && isReturnedOrder(order));
+      return matchesSearch && matchesType && matchesStatus && matchesClient && matchesArchive;
+    });
+  }, [filterArchive, filterClient, filterStatus, filterType, orders, search]);
+  const cardPage = useMemo(
+    () => getDesignerCardPage(filteredOrders, page, cardGridColumns),
+    [cardGridColumns, filteredOrders, page],
+  );
+  const tableTotalPages = Math.ceil(filteredOrders.length / PER_PAGE) || 1;
+  const totalPages = viewMode === "cards" ? cardPage.totalPages : tableTotalPages;
+  const safePage = viewMode === "cards" ? cardPage.page : Math.min(page, tableTotalPages);
+  const paginatedOrders = viewMode === "cards"
+    ? cardPage.pageItems
+    : filteredOrders.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
   useEffect(() => { setPage(1); }, [filteredOrders.length]);
   useEffect(() => { setPage(1); }, [viewMode]);
+  useEffect(() => {
+    if (viewMode !== "cards") return undefined;
+    const grid = cardGridRef.current;
+    if (!grid) return undefined;
+
+    const updateColumnCount = () => {
+      const columns = countDesignerGridColumns(window.getComputedStyle(grid).gridTemplateColumns);
+      if (columns > 0) setCardGridColumns((current) => current === columns ? current : columns);
+    };
+
+    updateColumnCount();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateColumnCount);
+      return () => window.removeEventListener("resize", updateColumnCount);
+    }
+    const observer = new ResizeObserver(updateColumnCount);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [initialOrdersFailed, initialOrdersPending, selectedOrder, viewMode]);
+  useEffect(() => {
+    if (previousCardGridColumnsRef.current === cardGridColumns) return;
+    previousCardGridColumnsRef.current = cardGridColumns;
+    setPage((currentPage) => currentPage > cardPage.totalPages ? cardPage.totalPages : currentPage);
+  }, [cardGridColumns, cardPage.totalPages]);
 
   const refreshOrderFromDB = async (orderId) => {
     const requestId = ++detailRequestRef.current;
@@ -1910,9 +2147,21 @@ export default function PageDesigner() {
     if (requestId !== detailRequestRef.current) return;
     if (data) {
       setOrders(prev => prev.map(o => o.id === orderId ? data : o));
-      setSelectedOrder((current) => current?.id === orderId ? data : current);
+      setSelectedOrder(data);
     }
     if (error) console.warn("No se pudo actualizar el detalle de la orden:", error.message || error);
+    return data || null;
+  };
+
+  const handleSaveDesignerFullOrder = async (orderId) => {
+    const { data, error } = await supabase.from("orders").select(DESIGNER_ORDER_SELECT)
+      .eq("id", orderId).eq("designer_id", userRef.current?.id).single();
+    if (data) {
+      setOrders((previous) => previous.map((order) => order.id === orderId ? data : order));
+      if (selectedOrder?.id === orderId) setSelectedOrder(data);
+    }
+    if (error) console.warn("No se pudo actualizar la orden editada:", error.message || error);
+    await fetchOrders();
   };
 
   const handleLogout = async () => {
@@ -1921,7 +2170,6 @@ export default function PageDesigner() {
   };
 
   const handleOpenSendToQuotation = (order) => {
-    if (!hasConfiguredDesignerFile(order)) return;
     const wasReturned = isReturnedOrder(order);
     const originalQuoterId = wasReturned ? (order.quote_id || "") : null;
     setSendingToQuotation(order);
@@ -1966,7 +2214,7 @@ export default function PageDesigner() {
 
     setQuotationSending(true);
 
-    const { error: updateError } = await supabase.rpc("designer_send_order_to_quote_with_files", {
+    const { error: updateError } = await supabase.rpc("designer_send_order_to_quote", {
       p_order_id: sendingToQuotation.id,
       p_quote_id: quoteUserId,
     });
@@ -2052,48 +2300,43 @@ export default function PageDesigner() {
   };
 
   const pageTitle = activeTab === "dashboard"
-    ? "Panel Principal"
+    ? "Diseñador"
     : activeTab === "profile"
-      ? "Mi Perfil"
-      : activeTab === "notifications"
-        ? "Notificaciones"
+      ? "Mi Perfil" 
         : "Gestión de órdenes";
 
+  const clearDesignerFilters = () => {
+    setSearch("");
+    setFilterType("all");
+    setFilterStatus("all");
+    setFilterClient("all");
+    setFilterArchive("all");
+    setPage(1);
+  };
+  const hasDesignerActiveFilters = Boolean(
+    search.trim() || filterType !== "all" || filterStatus !== "all" || filterClient !== "all" || filterArchive !== "all"
+  );
+
   return (
+    // Main container for the designer page
     <div className="pd-root">
-      <Sidebar
-        isOpen={sidebarOpen}
-        userName={displayName}
-        role="Diseñador"
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        menuItems={[
-          { id: "dashboard", label: "Dashboard", icon: <Icons.Dashboard /> },
-          { id: "orders", label: "Mis Órdenes", icon: <Icons.Orders />, badge: initialOrdersPending ? "…" : initialOrdersFailed ? "—" : activeOrdersCount },
-          { id: "profile", label: "Mi Perfil", icon: <Icons.User /> },
-          { id: "notifications", label: "Notificaciones", icon: <Icons.Bell />, badge: notif.unreadCount }
-        ]}
-        onCreateNew={() => setShowCreate(true)}
-        showCreateButton
-        onLogout={handleLogout}
-      />
-
-      
-
-      <div className="pd-main-wrap">
+      {/* Main content */}
+      <div className="pd-main-wrap" ref={mainScrollRef}>
         <header className="pd-topbar">
           <div className="pd-topbar-left">
-            {/* Boton para abril y cerral slidebar */}
-            <button className="ps-icon-btn" onClick={() => setSidebarOpen(p => !p)}>
-              {sidebarOpen ? <Icons.ChevronLeft /> : <Icons.ChevronRight />}
-            </button>
-            <div>
-              <div className="pd-page-title">{pageTitle}</div>
-              <div className="pd-page-date">{todayLabel}</div>
+            <div className="pd-header-title-group">
+              {/* Logo */}
+              <img src={Logo} alt="Logo NeonPrint" className="pd-header-logo" />
+              <div>
+                <div className="pd-page-title">{pageTitle} — {displayName}</div>
+                <div className="pd-page-date">{todayLabel}</div>
+              </div>
             </div>
           </div>
 
+          {/* Right side of the top bar */}
           <div className="pd-topbar-right">
+            {/* Button for creating new orders */}
             <button
               className="ps-topbar-new-btn"
               type="button"
@@ -2103,6 +2346,7 @@ export default function PageDesigner() {
               <div className="ps-topbar-new-inner"><Icons.Plus /> Nueva Orden</div>
               <div className="ps-topbar-new-stripe" />
             </button>
+            {/* Button for creating new clients */}
             <button
               className="pd-topbar-catalog-btn"
               type="button"
@@ -2110,8 +2354,8 @@ export default function PageDesigner() {
               aria-label="Nuevo cliente"
             >
               <Icons.User />
-              <span>Nuevo cliente</span>
             </button>
+            {/* Button for creating materials */}
             <button
               className="pd-topbar-catalog-btn"
               type="button"
@@ -2119,7 +2363,6 @@ export default function PageDesigner() {
               aria-label="Crear materiales"
             >
               <Icons.Package />
-              <span>Crear materiales</span>
             </button>
             <button className="ps-icon-btn" onClick={fetchOrders} title="Recargar" aria-label="Recargar">
               <Icons.Refresh />
@@ -2135,60 +2378,59 @@ export default function PageDesigner() {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
-              onViewAll={() => setActiveTab("notifications")}
+              pushState={notif.pushState}
+              pushEnabled={notif.pushEnabled}
+              pushLoading={notif.pushLoading}
+              pushError={notif.pushError}
+              onEnablePush={notif.enablePush}
+              onDisablePush={notif.disablePush}
             />
-
-            {/* Botón para cambiar entre dashboard, órdenes y perfil */}
-            {activeTab !== "profile" && (
-              <button
-                className="pd-topbar-switch"
-                onClick={() => setActiveTab(activeTab === "dashboard" ? "orders" : "dashboard")}
-              >
-                <div className="pd-topbar-switch-inner">
-                  {activeTab === "dashboard" ? <Icons.Orders /> : <Icons.Dashboard />}
-                  {activeTab === "dashboard" ? "Ver órdenes" : "Ver tablero"}
-                </div>
-                <div className="pd-topbar-switch-stripe" />
-              </button>
-            )}
+            {/* Botón de cerrar sesión en header */}
+            <button
+              className="ps-icon-btn pd-logout-btn"
+              type="button"
+              onClick={handleLogout}
+              aria-label="Cerrar sesión"
+            >
+              <Icons.Logout />
+            </button>
           </div>
         </header>
-        {/* Contenedor con Contenido principal */}
-        <main className={`pd-main-content${activeTab === "orders" ? " pd-main-content--orders" : ""}`} ref={mainScrollRef}>
+        {/* Main content container */}
+        <main className="pd-main-content">
+          {notificationOrderError && (
+            <div className="pd-alert pd-alert-error" role="alert">
+              {notificationOrderError}
+            </div>
+          )}
           {activeTab === "dashboard" && (
             <>
-              <div className="pd-greeting">
-                <div className="pd-greeting-copy">
-                  <h2>Buen día, <span className="pd-user-name">{displayName}</span></h2>
-                  <p>Aqui tienes el resumen de tu actividad de hoy.</p>
-                  <div className="pd-greeting-badges" aria-label="Resumen de órdenes" aria-busy={initialOrdersPending}>
-                    {initialOrdersPending && <span className="pd-sr-only" role="status" aria-live="polite">Cargando resumen de órdenes...</span>}
-                    <div className="pd-greeting-count" aria-label={initialOrdersPending ? "Cargando órdenes activas" : `${activeOrdersCount} órdenes activas`}>
-                      <Icons.Package />
-                      <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrdersCount.toLocaleString("es-DO")}</strong> Órdenes activas
-                    </div>
-                    <div className="pd-greeting-count pd-greeting-count--new" aria-label={initialOrdersPending ? "Cargando órdenes nuevas" : `${newOrdersCount} órdenes nuevas sin revisar`}>
-                      <Icons.Bell />
-                      <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : newOrdersCount.toLocaleString("es-DO")}</strong> Nuevas
-                    </div>
-                    <div className="pd-greeting-count pd-greeting-count--edited" aria-label={initialOrdersPending ? "Cargando órdenes editadas" : `${editedOrdersCount} órdenes editadas`}>
-                      <Icons.Edit />
-                      <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : editedOrdersCount.toLocaleString("es-DO")}</strong> Editadas
-                    </div>
-                    <div className="pd-greeting-count pd-greeting-count--returned" aria-label={initialOrdersPending ? "Cargando órdenes devueltas" : `${returnedBannerOrdersCount} órdenes devueltas`}>
-                      <Icons.ArrowLeft />
-                      <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedBannerOrdersCount.toLocaleString("es-DO")}</strong> Devueltas
-                    </div>
-                  </div>
-                </div>
-                <div className="pd-greeting-actions">
-                  <button type="button" className="pd-greeting-btn primary" onClick={() => setActiveTab("orders")}>
-                    <Icons.Clipboard />
-                    Gestión de Órdenes
-                  </button>
-                </div>
-              </div>
-              
+            {selectedOrder && (
+              <OrderDetailModal
+                open
+                onClose={handleReturnToOrderList}
+                order={selectedOrder}
+                focusDesignFilesOnOpen={pendingFilesNavigationOrderId === selectedOrder.id}
+                onDesignFilesNavigationConsumed={setPendingFilesNavigationOrderId}
+                designerFiles={orderFiles[selectedOrder.id] || []}
+                designerPreview={orderPreviews[selectedOrder.id] || null}
+                productionCatalog={productionCatalog}
+                loadProductionCatalogs={loadDesignerCatalogs}
+                onSendToQuotation={handleOpenSendToQuotation}
+                quotationSending={quotationSending}
+                onRefresh={() => refreshOrderFromDB(selectedOrder.id)}
+                pendingReview={pendingReviewForDesigner}
+                onAcknowledgeReview={pendingReviewForDesigner ? () => orderReviews.acknowledgeOrder(selectedOrder.id) : undefined}
+                reviewAcknowledging={orderReviews.acknowledgingOrderId === selectedOrder.id}
+                reviewError={orderReviews.acknowledgeError}
+                currentUserId={user?.id}
+                returnHandoff={orderReturns.incomingByOrder[selectedOrder.id] || null}
+                returnHistory={orderReturns.historyByOrder[selectedOrder.id] || []}
+                onReturnToCashier={setReturningToCashier}
+                onOpenProductionAssignment={handleOpenProductionAssignment}
+                productionActionLoading={productionSaving}
+              />
+            )}
               <div className="pd-metrics" aria-busy={initialOrdersPending}>
                 {initialOrdersPending && <span className="pd-sr-only" role="status" aria-live="polite">Cargando métricas de órdenes...</span>}
                 {metrics.map((m, i) => (
@@ -2196,238 +2438,93 @@ export default function PageDesigner() {
                 ))}
               </div>
               
-            <section className="pa-panel acm-table-panel pd-recent-section">
-              <div className="pa-panel-stripe" />
-                <div className="pa-panel-head pa-panel-head-results pd-recent-panel-head">
-                  <div>
-                    <h2>Órdenes recientes</h2>
-                    <p className="acm-panel-description">Las 5 órdenes más recientes del área de diseño.</p>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <span className="pa-results-count">{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "— órdenes" : `${allOrdersCount} orden${allOrdersCount !== 1 ? "es" : ""}`}</span>
-                    <button className="pd-link-btn" onClick={() => setActiveTab("orders")}>
-                      Ver todas <Icons.ArrowRight />
-                    </button>
-                  </div>
-                </div>
-                  <div className="ps-table-wrap" aria-busy={initialOrdersPending}>
-                    <table className="ps-table acm-table pd-recent-table">
-                      <thead>
-                        <tr>
-                          <th>Cliente</th>
-                          <th>Tipo de orden</th>
-                          <th>Con archivos</th>
-                          <th>Estado</th>
-                          <th aria-label="Acciones" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {initialOrdersPending ? (
-                          <DesignerOrderTableSkeleton rows={5} columns={5} recent />
-                        ) : initialOrdersFailed ? (
-                          <tr><td colSpan={5} className="ps-table-empty"><OrdersLoadError onRetry={fetchOrders} /></td></tr>
-                        ) : orders.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="ps-table-empty">No tienes órdenes asignadas.</td>
-                          </tr>
-                        ) : (
-                          orders.slice(0, 5).map(order => (
-                          <tr key={order.id} className="row-hover acm-client-row" onClick={() => handleViewOrder(order)}>
-                            <td className="td-pad">
-                              <div className="acm-client-cell">
-                                <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
-                                <span>
-                                  <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                                </span>
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              {order.order_type === "orden 911"
-                                ? <span className="acm-badge danger">911</span>
-                                : <span className="acm-badge neutral">Normal</span>}
-                            </td>
-                            <td className="td-pad">
-                              {(() => {
-                                const count = (orderFiles?.[order.id] || getDesignerFilesFromOrder(order)).length;
-                                return count > 0
-                                  ? <span className="acm-badge info">{count} {count === 1 ? "Archivo" : "Archivos"}</span>
-                                  : <span className="acm-badge neutral">Sin archivos</span>;
-                              })()}
-                            </td>
-                            <td className="td-pad">
-                              <div className="pd-status-stack">
-                                {isReturnedOrder(order) && <ReturnedBadge compact />}
-                                {isNewOrder(order) && <NewOrderBadge compact />}
-                                <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                                {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
-                                {getEditLabel(order) && <span className="acm-badge warning">{getEditLabel(order)}</span>}
-                                <StatusBadge status={order.status} className="acm-badge" bordered order={order} />
-                              </div>
-                            </td>
-                            <td className="td-pad td-actions" data-row-action>
-                              <div className="table-actions acm-row-actions" data-row-action>
-                                {canDesignerSendInternalOrderToQuote(order, user?.id) && (
-                                  <button className="table-action-btn quote" disabled={!hasConfiguredDesignerFile(order)} title="Enviar a Caja" aria-label="Enviar a Caja" onClick={(event) => { event.stopPropagation(); handleOpenSendToQuotation(order); }}><Icons.Send /></button>
-                                )}
-                                {canDesignerRouteInternalOrderToProduction(order, user?.id) && (
-                                  <button className="table-action-btn production" title="Enviar a producción" aria-label="Enviar a producción" onClick={(event) => { event.stopPropagation(); handleOpenProductionAssignment(order); }}><Icons.Package /></button>
-                                )}
-                                {canDesignerReturnInternalOrderToSales(order, user?.id) && (
-                                  <button className="table-action-btn cancel" title="Devolver a Ventas" aria-label="Devolver a Ventas" onClick={(event) => { event.stopPropagation(); setReturningToSales(order); }}><Icons.ArrowLeft /></button>
-                                )}
-                                <button className="table-action-btn view" title="Ver detalle" aria-label="Ver detalle" onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }}>
-                                  <Icons.Eye />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-              </section>
-            </>
-          )}
 
-          {activeTab === "orders" && (
-            <section className="pq-section">
+
+            <section className="pq-section pd-dashboard-orders">
               <div className="pp-filters">
-                <label className="pp-filter-control pp-filter-search">
-                  <Icons.Search />
-                  <input
-                    type="search"
-                    placeholder="Buscar por cliente, ID o descripción..."
-                    value={search}
-                    onChange={e => { setSearch(e.target.value); setPage(1); }}
-                  />
-                  {search && (
-                    <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda">
-                      <Icons.X />
+                <div className="pd-filter-toolbar-row">
+                  <label className="pp-filter-control pp-filter-search">
+                    <Icons.Search />
+                    <input
+                      type="search"
+                      placeholder="Buscar por cliente, ID o descripción..."
+                      value={search}
+                      onChange={e => { setSearch(e.target.value); setPage(1); }}
+                    />
+                    {search && (
+                      <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda">
+                        <Icons.X />
+                      </button>
+                    )}
+                  </label>
+                  <span className="pp-filters-count"><Icons.Clipboard /> {filteredOrders.length} resultado{filteredOrders.length !== 1 ? "s" : ""}</span>
+                  {hasDesignerActiveFilters && (
+                    <button type="button" className="pd-clear-filters" onClick={clearDesignerFilters}>
+                      Limpiar filtros
                     </button>
                   )}
-                </label>
+                </div>
 
-                <FilterSelect
-                  icon={<Icons.FileText />}
-                  value={filterType}
-                  onChange={v => { setFilterType(v); setPage(1); }}
-                  options={[
-                    { value: "all", label: "Todos los tipos" },
-                    { value: "normal", label: "Normal" },
-                    { value: "911", label: "911 - Urgente" },
-                  ]}
-                />
-
-                <FilterSelect
-                  icon={<Icons.FileText />}
-                  value={filterStatus}
-                  onChange={v => { setFilterStatus(v); setPage(1); }}
-                  options={[
-                    { value: "all", label: "Todos los estados" },
-                    { value: ORDER_STATUS.IN_DESIGN, label: "En Diseño" },
-                    { value: ORDER_STATUS.IN_QUOTE, label: "Caja" },
-                    { value: ORDER_STATUS.IN_PRODUCTION, label: "Producción" },
-                    { value: ORDER_STATUS.IN_COMPLETED, label: "Completada" },
-                  ]}
-                />
-
-                <FilterSelect
-                  icon={<Icons.Calendar />}
-                  value={filterDate}
-                  onChange={v => { setFilterDate(v); setPage(1); }}
-                  options={[
-                    { value: "all", label: "Todas las fechas" },
-                    { value: "today", label: "Hoy" },
-                    { value: "yesterday", label: "Ayer" },
-                    { value: "3days", label: "Últimos 3 días" },
-                    { value: "7days", label: "Últimos 7 días" },
-                    { value: "month", label: "Este mes" },
-                  ]}
-                />
-
-                <FilterSelect
-                  icon={<Icons.Users />}
-                  value={filterClient}
-                  onChange={v => { setFilterClient(v); setPage(1); }}
-                  options={[
-                    { value: "all", label: "Todos los clientes" },
-                    ...clients.map(c => ({ value: c.id, label: c.name })),
-                  ]}
-                />
-
-                <FilterSelect
-                  icon={<Icons.AlertCircle />}
-                  value={filterOverdue}
-                  onChange={v => { setFilterOverdue(v); setPage(1); }}
-                  options={[
-                    { value: "all", label: "Todas las fechas de entrega" },
-                    { value: "overdue", label: "Atrasadas" },
-                  ]}
-                />
-
-                <span className="pp-filters-count"><Icons.Clipboard /> {filteredOrders.length} resultado{filteredOrders.length !== 1 ? "s" : ""}</span>
+                <div className="pd-filter-switch-row">
+                  <div className="pp-workbench-tabs" role="group" aria-label="Categorías de órdenes">
+                  <button type="button" className={filterArchive === "all" ? "active" : ""} onClick={() => { setFilterArchive("all"); setPage(1); }} aria-pressed={filterArchive === "all"}>
+                    <Icons.Clipboard /><span>Todas</span>
+                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : allOrdersCount}</strong>
+                  </button>
+                  <button type="button" className={filterArchive === "active" ? "active" : ""} onClick={() => { setFilterArchive("active"); setPage(1); }} aria-pressed={filterArchive === "active"}>
+                    <Icons.Package /><span>Activas</span>
+                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrdersCountTab}</strong>
+                  </button>
+                  <button type="button" className={filterArchive === "archived" ? "active" : ""} onClick={() => { setFilterArchive("archived"); setPage(1); }} aria-pressed={filterArchive === "archived"}>
+                    <Icons.Archive /><span>Archivadas</span>
+                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : archivedOrdersCount}</strong>
+                  </button>
+                  <button type="button" className={filterArchive === "cancelled" ? "active" : ""} onClick={() => { setFilterArchive("cancelled"); setPage(1); }} aria-pressed={filterArchive === "cancelled"}>
+                    <Icons.Trash /><span>Canceladas</span>
+                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : cancelledOrdersCount}</strong>
+                  </button>
+                  <button type="button" className={filterArchive === "returned" ? "active" : ""} onClick={() => { setFilterArchive("returned"); setPage(1); }} aria-pressed={filterArchive === "returned"}>
+                    <Icons.ArrowLeft /><span>Devueltas</span>
+                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedOrdersCount}</strong>
+                  </button>
+                  <DesignerOrderTypeFilter value={filterType} onChange={v => { setFilterType(v); setPage(1); }} />
+                  <DesignerQuickFilter
+                    prefix="Estado"
+                    heading="Estado de la orden"
+                    options={[
+                      { value: "all", label: "Todos los estados", triggerLabel: "Todos" },
+                      { value: ORDER_STATUS.IN_DESIGN, label: "En Diseño", triggerLabel: "Diseño" },
+                      { value: ORDER_STATUS.IN_QUOTE, label: "Caja" },
+                      { value: ORDER_STATUS.IN_PRODUCTION, label: "Producción" },
+                      { value: ORDER_STATUS.IN_COMPLETED, label: "Completada" },
+                    ]}
+                    value={filterStatus}
+                    onChange={v => { setFilterStatus(v); setPage(1); }}
+                  />
+                  <DesignerQuickFilter
+                    prefix="Cliente"
+                    heading="Filtrar por cliente"
+                    description="Selecciona un cliente registrado"
+                    icon={Icons.Users}
+                    options={[
+                      { value: "all", label: "Todos los clientes", triggerLabel: "Todos" },
+                      ...clients.map(c => ({ value: c.id, label: c.name })),
+                    ]}
+                    value={filterClient}
+                    onChange={v => { setFilterClient(v); setPage(1); }}
+                    scrollable
+                  />
+                  </div>
+                </div>
               </div>
 
-              <div className="pp-workbench-panel">
+              <div className={`pp-workbench-panel${viewMode === "cards" ? " pd-workbench-panel--cards" : ""}`}>
                 <div className="pp-workbench-heading">
                   <div>
                     <span className="pp-workbench-kicker">Bandeja de trabajo</span>
-                    <h3>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : "Órdenes activas"}</h3>
+                    <h3 data-designer-orders-heading tabIndex={-1}>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : "Órdenes activas"}</h3>
                   </div>
                   <div className="pp-workbench-tools">
-                    <div className="pp-workbench-tabs" role="tablist" aria-label="Filtro de archivo de órdenes">
-                      <button
-                        type="button"
-                        className={filterArchive === "all" ? "active" : ""}
-                        onClick={() => { setFilterArchive("all"); setPage(1); }}
-                        aria-selected={filterArchive === "all"}
-                      >
-                        <Icons.Clipboard />
-                        <span>Todas</span>
-                        <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : allOrdersCount}</strong>
-                      </button>
-                      <button
-                        type="button"
-                        className={filterArchive === "active" ? "active" : ""}
-                        onClick={() => { setFilterArchive("active"); setPage(1); }}
-                        aria-selected={filterArchive === "active"}
-                      >
-                        <Icons.Package />
-                        <span>Activas</span>
-                        <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrdersCountTab}</strong>
-                      </button>
-                      <button
-                        type="button"
-                        className={filterArchive === "archived" ? "active" : ""}
-                        onClick={() => { setFilterArchive("archived"); setPage(1); }}
-                        aria-selected={filterArchive === "archived"}
-                      >
-                        <Icons.Archive />
-                        <span>Archivadas</span>
-                        <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : archivedOrdersCount}</strong>
-                      </button>
-                      <button
-                        type="button"
-                        className={filterArchive === "cancelled" ? "active" : ""}
-                        onClick={() => { setFilterArchive("cancelled"); setPage(1); }}
-                        aria-selected={filterArchive === "cancelled"}
-                      >
-                        <Icons.Trash />
-                        <span>Canceladas</span>
-                        <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : cancelledOrdersCount}</strong>
-                      </button>
-                      <button
-                        type="button"
-                        className={filterArchive === "returned" ? "active" : ""}
-                        onClick={() => { setFilterArchive("returned"); setPage(1); }}
-                        aria-selected={filterArchive === "returned"}
-                      >
-                        <Icons.ArrowLeft />
-                        <span>Devueltas</span>
-                        <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedOrdersCount}</strong>
-                      </button>
-                    </div>
                     <div className="pp-workbench-view-toggle" aria-label="Modo de vista">
                       <button
                         type="button"
@@ -2448,7 +2545,6 @@ export default function PageDesigner() {
                     </div>
                   </div>
                 </div>
-
               <div className="pp-workbench-body">
                 <div className={`ps-panel${viewMode === "cards" ? " ps-panel--transparent" : ""}`}>
                 <div className="ps-panel-stripe" />
@@ -2513,38 +2609,43 @@ export default function PageDesigner() {
                               </td>
                               <td className="td-pad td-actions" data-row-action>
                                 <div className="table-actions" data-row-action>
-                                  {canDesignerSendInternalOrderToQuote(order, user?.id) && (
-                                    <button className="table-action-btn quote" disabled={!hasConfiguredDesignerFile(order)} title="Enviar a Caja" aria-label="Enviar a Caja" onClick={(event) => { event.stopPropagation(); handleOpenSendToQuotation(order); }}>
-                                      <Icons.Send />
-                                    </button>
-                                  )}
-                                  {canDesignerRouteInternalOrderToProduction(order, user?.id) && (
-                                    <button
-                                      className="table-action-btn production"
-                                      title="Enviar a producción"
-                                      aria-label="Enviar a producción"
-                                      onClick={(event) => { event.stopPropagation(); handleOpenProductionAssignment(order); }}
-                                    >
-                                      <Icons.Package />
-                                    </button>
-                                  )}
-                                  {canDesignerReturnInternalOrderToSales(order, user?.id) && (
-                                    <button className="table-action-btn cancel" title="Devolver a Ventas" aria-label="Devolver a Ventas" onClick={(event) => { event.stopPropagation(); setReturningToSales(order); }}>
-                                      <Icons.ArrowLeft />
-                                    </button>
-                                  )}
-                                  <button className="table-action-btn view" title="Ver detalle" onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }}>
+                                  <button className="table-action-btn view" title="Ver detalle" data-designer-order-open={order.id} onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }}>
                                     <Icons.Eye />
                                   </button>
-                                  {_canArchiveDesignerOrder(order) ? (
-                                    <button className="table-action-btn archive" title="Archivar" onClick={(event) => { event.stopPropagation(); handleOpenArchiveOrder(order); }}>
-                                      <Icons.Archived />
-                                    </button>
-                                  ) : order.is_archived_designer ? (
-                                    <button className="table-action-btn archive" disabled title="Orden archivada">
-                                      <Icons.Check />
-                                    </button>
-                                  ) : null}
+                                  <details className="ps-order-action-menu" data-row-action onClick={(event) => event.stopPropagation()}>
+                                    <summary aria-label={`Más acciones para la orden ${order.id?.slice(0, 8) || ""}`} title="Más acciones">Más</summary>
+                                    <div className="ps-order-action-menu__items">
+                                      {canEditDesignerFullOrder(order, user?.id) && (
+                                        <button className="table-action-btn edit" title="Editar orden" aria-label="Editar orden" onClick={(event) => { event.stopPropagation(); setEditingOrder(order); }}>
+                                          <Icons.Edit /> <span>Editar orden</span>
+                                        </button>
+                                      )}
+                                      {canDesignerSendInternalOrderToQuote(order, user?.id) && (
+                                        <button className="table-action-btn quote" title="Enviar a Caja" aria-label="Enviar a Caja" onClick={(event) => { event.stopPropagation(); setSendingToQuotation(order); }}>
+                                          <Icons.Send /> <span>Enviar a Caja</span>
+                                        </button>
+                                      )}
+                                      {canDesignerRouteInternalOrderToProduction(order, user?.id) && (
+                                        <button className="table-action-btn production" title="Enviar a producción" aria-label="Enviar a producción" onClick={(event) => { event.stopPropagation(); handleOpenProductionAssignment(order); }}>
+                                          <Icons.Package /> <span>Enviar a producción</span>
+                                        </button>
+                                      )}
+                                      {canDesignerReturnInternalOrderToSales(order, user?.id) && (
+                                        <button className="table-action-btn cancel" title="Devolver a Ventas" aria-label="Devolver a Ventas" onClick={(event) => { event.stopPropagation(); setReturningToSales(order); }}>
+                                          <Icons.ArrowLeft /> <span>Devolver a Ventas</span>
+                                        </button>
+                                      )}
+                                      {_canArchiveDesignerOrder(order) ? (
+                                        <button className="table-action-btn archive" title="Archivar" onClick={(event) => { event.stopPropagation(); handleOpenArchiveOrder(order); }}>
+                                          <Icons.Archived /> <span>Archivar</span>
+                                        </button>
+                                      ) : order.is_archived_designer ? (
+                                        <button className="table-action-btn archive" disabled title="Orden archivada">
+                                          <Icons.Check /> <span>Orden archivada</span>
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  </details>
                                 </div>
                               </td>
                             </tr>
@@ -2555,118 +2656,154 @@ export default function PageDesigner() {
                     </table>
                   </div>
                 ) : (
-                  initialOrdersPending ? <DesignerOrderCardsSkeleton /> : initialOrdersFailed ? <OrdersLoadError onRetry={fetchOrders} /> : <div className="ps-cards-grid">
-                    {filteredOrders.length === 0 ? (
-                      <p className="ps-table-empty">No hay órdenes que coincidan con los filtros.</p>
-                    ) : paginatedOrders.map(order => {
+                  initialOrdersPending ? <DesignerOrderCardsSkeleton /> : initialOrdersFailed ? <OrdersLoadError onRetry={fetchOrders} /> : <div className="ps-cards-grid" ref={cardGridRef}>
+                    {cardPage.showCreateTile && (
+                      <button type="button" className="ps-order-create-tile" onClick={() => setShowCreate(true)}>
+                        <span className="ps-order-create-tile__icon"><Icons.Plus /></span>
+                        <strong>Crear orden</strong>
+                        <span>Agregar una orden de trabajo</span>
+                      </button>
+                    )}
+                    {filteredOrders.length === 0 && (
+                      <p className="ps-table-empty ps-order-cards-empty">No hay órdenes que coincidan con los filtros.</p>
+                    )}
+                    {paginatedOrders.map(order => {
                       const fileCount = (orderFiles?.[order.id] || getDesignerFilesFromOrder(order)).length;
                       const isUrgent = String(order.order_type || "").toLowerCase().includes("911");
                       return (
+                      // Card for each order
                       <div
                         key={order.id}
                         className="ps-order-card"
                         onClick={() => handleViewOrder(order)}
                         data-order-type={isUrgent ? "911" : "normal"}
                       >
-                        <div className="ps-order-card-client">
-                          <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
-                          <span className="ps-order-card-client-main">
-                            <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                            <span className="ps-order-card-client-badges">
-                              <span className="ps-order-card-id">#{order.id?.slice(0, 8).toUpperCase()}</span>
+                        {/* Card header */}
+                        <div className="ps-order-card-header">
+                          <div className="ps-order-card-title-row">
+                            <div className="ps-order-card-header-item ps-order-card-client-item">
+                              <Icons.User className="ps-order-card-icon" aria-hidden="true" />
+                              <strong className="ps-order-card-client-name" title={order.client_name || "Sin cliente"}>
+                                {order.client_name || "Sin cliente"}
+                              </strong>
+                            </div>
+                            <div className="ps-order-card-header-item ps-order-card-status-item">
+                              <Icons.Clock className="ps-order-card-icon" aria-hidden="true" />
+                              <StatusBadge status={order.status} className="acm-badge" bordered order={order} />
+                            </div>
+                          </div>
+                          <div className="ps-order-card-id-row">
+                            <div className="ps-order-card-id-main">
+                              <Icons.Hash className="ps-order-card-icon" aria-hidden="true" />
+                              <strong className="ps-order-card-id">Orden #{order.id?.slice(0, 8).toUpperCase()}</strong>
+                            </div>
+                            <span className="ps-order-card-header-badges">
                               {isReturnedOrder(order) && <ReturnedBadge compact />}
                               {isNewOrder(order) && <NewOrderBadge compact />}
                               <OrderReviewBadge review={pendingOrderReviews[order.id]} />
                               {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
                               {getEditLabel(order) && <span className="acm-badge warning">{getEditLabel(order)}</span>}
                             </span>
-                          </span>
+                          </div>
                         </div>
 
                         <div className="ps-order-card-fields">
                           <div className="ps-order-card-field">
-                            <span className="ps-order-card-field-label">Tipo</span>
-                            {isUrgent
-                              ? <span className="acm-badge danger">911</span>
-                              : <span className="acm-badge neutral">Normal</span>
-                            }
+                            <Icons.Users className="ps-order-card-icon" aria-hidden="true" />
+                            <div className="ps-order-card-field-content">
+                              <span className="ps-order-card-field-label">Vendedor</span>
+                              <strong className="ps-order-card-value" title={sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar"}>
+                                {sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar"}
+                              </strong>
+                            </div>
                           </div>
                           <div className="ps-order-card-field">
-                            <span className="ps-order-card-field-label">Estado</span>
-                            <StatusBadge status={order.status} className="acm-badge" bordered order={order} />
+                            <Icons.Package className="ps-order-card-icon" aria-hidden="true" />
+                            <div className="ps-order-card-field-content">
+                              <span className="ps-order-card-field-label">Tipo</span>
+                              {isUrgent
+                                ? <span className="acm-badge danger">911</span>
+                                : <span className="acm-badge neutral">Normal</span>
+                              }
+                            </div>
                           </div>
-                        </div>
-
-                        <div className="ps-order-card-footer">
-                          <span className="ps-order-card-date">
-                            {new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                          {fileCount > 0
-                            ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
-                            : <span className="acm-badge neutral">Sin archivos</span>
-                          }
+                          <div className="ps-order-card-field">
+                            <Icons.Paperclip className="ps-order-card-icon" aria-hidden="true" />
+                            <div className="ps-order-card-field-content">
+                              <span className="ps-order-card-field-label">Archivos</span>
+                              {fileCount > 0
+                                ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
+                                : <span className="acm-badge neutral">Sin archivos</span>
+                              }
+                            </div>
+                          </div>
+                          <div className="ps-order-card-field">
+                            <Icons.Calendar className="ps-order-card-icon" aria-hidden="true" />
+                            <div className="ps-order-card-field-content">
+                              <span className="ps-order-card-field-label">Entrega</span>
+                              <span className="ps-order-card-value ps-order-card-delivery">
+                                {order.delivery_date
+                                  ? new Date(`${String(order.delivery_date).slice(0, 10)}T12:00:00`).toLocaleDateString("es-DO")
+                                  : <><Icons.AlertCircle aria-hidden="true" /><span>Sin fecha</span></>}
+                              </span>
+                            </div>
+                          </div>
                         </div>
 
                         <div className="ps-order-card-actions">
-                          {canDesignerSendInternalOrderToQuote(order, user?.id) && (
-                            <button className="card-action-btn quote" disabled={!hasConfiguredDesignerFile(order)} onClick={(event) => { event.stopPropagation(); handleOpenSendToQuotation(order); }} title="Enviar a Caja" aria-label="Enviar a Caja"><Icons.Send /></button>
-                          )}
-                          {canDesignerRouteInternalOrderToProduction(order, user?.id) && (
-                            <button className="card-action-btn production" onClick={(event) => { event.stopPropagation(); handleOpenProductionAssignment(order); }} title="Enviar a producción" aria-label="Enviar a producción">
-                              <Icons.Package />
-                            </button>
-                          )}
-                          {canDesignerReturnInternalOrderToSales(order, user?.id) && (
-                            <button className="card-action-btn cancel" onClick={(event) => { event.stopPropagation(); setReturningToSales(order); }} title="Devolver a Ventas" aria-label="Devolver a Ventas"><Icons.ArrowLeft /></button>
-                          )}
-                          <button type="button" className="card-action-btn" title="Archivos" aria-label="Archivos"
-                            onClick={(event) => { event.stopPropagation(); handleViewOrder(order, "files"); }}><Icons.Paperclip /></button>
-                          <button className="card-action-btn view" onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }} title="Ver detalles">
-                            <Icons.Eye />
+                          <button className="card-action-btn view-text" data-designer-order-open={order.id} onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }} title="Ver orden" aria-label="Ver orden">
+                            Ver orden
+                            <Icons.Eye aria-hidden="true" />
                           </button>
-                          {_canArchiveDesignerOrder(order) ? (
-                            <button className="card-action-btn archive" onClick={(event) => { event.stopPropagation(); handleOpenArchiveOrder(order); }} title="Archivar">
-                              <Icons.Archived />
+                          <div className="ps-order-card-action-buttons">
+                            <button className="card-action-btn files-icon" onClick={(event) => { event.stopPropagation(); handleViewOrder(order, { focusDesignFiles: true }); }} title="Abrir archivos de la orden" aria-label="Archivos">
+                              <Icons.Paperclip />
                             </button>
-                          ) : order.is_archived_designer ? (
-                            <button className="card-action-btn archive" disabled title="Orden archivada">
-                              <Icons.Check />
-                            </button>
-                          ) : null}
+                            {canDesignerSendInternalOrderToQuote(order, user?.id) && (
+                              <button className="card-action-btn send-icon" onClick={(event) => { event.stopPropagation(); setSendingToQuotation(order); }} title="Enviar a Caja" aria-label="Enviar a Caja">
+                                <Icons.Send />
+                              </button>
+                            )}
+                            {_canArchiveDesignerOrder(order) ? (
+                              <button className="card-action-btn archive" onClick={(event) => { event.stopPropagation(); handleOpenArchiveOrder(order); }} title="Archivar" aria-label="Archivar orden">
+                                <Icons.Archived />
+                              </button>
+                            ) : order.is_archived_designer ? (
+                              <button className="card-action-btn archive" disabled title="Orden archivada" aria-label="Orden archivada">
+                                <Icons.Archived />
+                              </button>
+                            ) : null}
+                            {canEditDesignerFullOrder(order, user?.id) && (
+                              <button className="card-action-btn edit" onClick={(event) => { event.stopPropagation(); setEditingOrder(order); }} title="Editar orden" aria-label="Editar orden"><Icons.Edit /></button>
+                            )}
+                            {canDesignerRouteInternalOrderToProduction(order, user?.id) && (
+                              <button className="card-action-btn production" onClick={(event) => { event.stopPropagation(); handleOpenProductionAssignment(order); }} title="Enviar a producción" aria-label="Enviar a producción"><Icons.Package /></button>
+                            )}
+                            {canDesignerReturnInternalOrderToSales(order, user?.id) && (
+                              <button className="card-action-btn cancel" onClick={(event) => { event.stopPropagation(); setReturningToSales(order); }} title="Devolver a Ventas" aria-label="Devolver a Ventas"><Icons.ArrowLeft /></button>
+                            )}
+                            {order.tracking_token && (
+                              <span className="ps-order-action-menu__tracking" onClick={(event) => event.stopPropagation()} data-row-action>
+                                <OrderTrackingLink orderId={order.id} trackingToken={order.tracking_token} compact />
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       );
                     })}
                   </div>
                 )}
-                {!initialOrdersPending && !initialOrdersFailed && <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />}
+                {!initialOrdersPending && !initialOrdersFailed && (viewMode === "cards" ? (
+                  <div className="pd-card-pagination"><Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} /></div>
+                ) : <Pagination currentPage={safePage} totalPages={tableTotalPages} onPageChange={setPage} />)}
                 </div>
               </div>
               </div>
             </section>
+            </>
           )}
 
-          {activeTab === "profile" && (
-            <DesignerProfileModule authUser={user} fallbackProfile={authProfile} />
-          )}
-
-          {activeTab === "notifications" && (
-            <DesignerNotificationsModule
-              notifications={notif.notifications}
-              archivedNotifications={notif.archivedNotifications}
-              unreadCount={notif.unreadCount}
-              loading={notif.loading}
-              archivedLoading={notif.archivedLoading}
-              onMarkAsRead={notif.markAsRead}
-              onMarkAllAsRead={notif.markAllAsRead}
-              onArchive={notif.archive}
-              onDelete={notif.deleteNotification}
-              onDeleteAll={notif.deleteNotificationsByScope}
-              notificationSoundEnabled={notif.notificationSoundEnabled}
-              notificationSoundLoading={notif.notificationSoundLoading}
-              onNotificationSoundChange={notif.setNotificationSoundEnabled}
-            />
-          )}
         </main>
       </div>
 
@@ -2709,29 +2846,6 @@ export default function PageDesigner() {
         onAreaChange={(value) => { setMaterialAreaCode(value); setMaterialError(""); }}
         onSave={handleSaveMaterial}
       />
-      <OrderDetailModal 
-        open={!!selectedOrder} 
-        onClose={() => { detailRequestRef.current += 1; setSelectedOrder(null); }}
-        order={selectedOrder}
-        initialTab={initialOrderTab}
-        designerFiles={selectedOrder ? orderFiles[selectedOrder.id] : []}
-        designerPreview={selectedOrder ? orderPreviews[selectedOrder.id] : null}
-        onSendToQuotation={handleOpenSendToQuotation}
-        quotationSending={quotationSending}
-        onRefresh={() => (
-          selectedOrder ? refreshOrderFromDB(selectedOrder.id) : Promise.resolve()
-        )}
-        pendingReview={pendingReviewForDesigner}
-        onAcknowledgeReview={pendingReviewForDesigner ? () => orderReviews.acknowledgeOrder(selectedOrder.id) : undefined}
-        reviewAcknowledging={orderReviews.acknowledgingOrderId === selectedOrder?.id}
-        reviewError={orderReviews.acknowledgeError}
-        currentUserId={user?.id}
-        returnHandoff={selectedOrder ? orderReturns.incomingByOrder[selectedOrder.id] : null}
-        returnHistory={selectedOrder ? orderReturns.historyByOrder[selectedOrder.id] || [] : []}
-        onReturnToCashier={setReturningToCashier}
-        onOpenProductionAssignment={handleOpenProductionAssignment}
-        productionActionLoading={productionSaving}
-      />
       <ProductionAssignmentModal
         open={!!productionOrder}
         order={productionOrder}
@@ -2772,6 +2886,16 @@ export default function PageDesigner() {
         order={archivingOrder}
         loading={archiveLoading}
       />
+      <DesignerEditOrderModal
+        open={Boolean(editingOrder)}
+        order={editingOrder}
+        clients={clients}
+        clientsLoading={clientsLoading}
+        productionCatalog={productionCatalog}
+        onClose={() => setEditingOrder(null)}
+        onSaved={handleSaveDesignerFullOrder}
+      />
     </div>
   );
 }
+

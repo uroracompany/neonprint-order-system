@@ -18,17 +18,20 @@ describe("FileCard", () => {
     openOrderAssetUrl.mockReset();
   });
 
-  it("renders the file header without an extra metadata body by default", () => {
+  it("shows the configured reference heading without an extra metadata body", () => {
     const onRemove = vi.fn();
     const { container } = render(
       <FileCard
         name="arte-final.pdf"
+        referenceName="  Arte final  "
+        nameTitle="Arte final"
         secondaryText="2.4 MB"
         onRemove={onRemove}
       />
     );
 
-    expect(screen.getByText("arte-final.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Arte final")).toBeInTheDocument();
+    expect(screen.getByText("Arte final")).toHaveAttribute("title", "Arte final");
     expect(screen.getByText("2.4 MB")).toBeInTheDocument();
     expect(container.querySelector(".fc-file-main")).toBeInTheDocument();
     expect(container.querySelector(".fc-file-actions")).toBeInTheDocument();
@@ -36,6 +39,13 @@ describe("FileCard", () => {
 
     fireEvent.click(screen.getByTitle("Eliminar"));
     expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined, "", "   "])("uses Sin referencia for an absent or blank configured label (%s)", (referenceName) => {
+    render(<FileCard name="original.pdf" referenceName={referenceName} />);
+
+    expect(screen.getByText("Sin referencia")).not.toHaveAttribute("title");
+    expect(screen.queryByText("original.pdf")).not.toBeInTheDocument();
   });
 
   it("renders a compact tracking summary and a caller-provided remove icon", () => {
@@ -105,14 +115,15 @@ describe("FileCard", () => {
 
   it("uses the protected resolver for a Supabase asset reference", async () => {
     openOrderAssetUrl.mockResolvedValue(undefined);
-    render(<FileCard name="arte-final.pdf" url="supabase://order-docs/orders/order-1/files/arte-final.pdf" />);
+    render(<FileCard name="physical-artwork-v3.pdf" referenceName="Arte final" url="supabase://order-docs/orders/order-1/files/arte-final.pdf" />);
 
-    const download = screen.getByTitle("Descargar");
+    const download = screen.getByRole("link", { name: "Descargar physical-artwork-v3.pdf" });
+    expect(screen.getByText("Arte final")).toBeInTheDocument();
     fireEvent.click(download);
 
     await waitFor(() => expect(openOrderAssetUrl).toHaveBeenCalledWith({
       url: "supabase://order-docs/orders/order-1/files/arte-final.pdf",
-      fileName: "arte-final.pdf",
+      fileName: "physical-artwork-v3.pdf",
       download: true,
     }));
     expect(download).toHaveAttribute("href", "supabase://order-docs/orders/order-1/files/arte-final.pdf");

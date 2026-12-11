@@ -1458,6 +1458,10 @@ async function handleList(payload, auth, env) {
           const needsIndividualCatalogOrderIds = orderIds.filter((orderId) => {
             const rowOrder = rowOrdersById.get(orderId);
             const projectedActions = operationalCatalogs[orderId]?.actions || [];
+            const expectedForwardAction = getSemiAdminRowCatalogActionKey(rowOrder);
+            const missingProductionRoute = isSemiAdminRowCatalogCandidate(rowOrder, auth.profile)
+              && expectedForwardAction === "route_production"
+              && !projectedActions.some((action) => action.key === "route_production");
             const designReturnCandidate = [ORDER_STATUS.IN_DESIGN, "In_Design"].includes(normalizeText(rowOrder?.status))
               && normalizeText(rowOrder?.order_design_type) === "INTERNAL_DESING"
               && rowOrder?.designer_id === auth.profile.id
@@ -1465,7 +1469,7 @@ async function handleList(payload, auth, env) {
             const historyReturnCandidate = normalizeText(rowOrder?.status) === ORDER_STATUS.IN_QUOTE
               && normalizeKey(rowOrder?.payment_status) === "pending_payment"
               && SEMI_ADMIN_QUOTE_ACTION_FIELDS.some((field) => rowOrder?.[field] === auth.profile.id);
-            return designReturnCandidate || historyReturnCandidate;
+            return missingProductionRoute || designReturnCandidate || historyReturnCandidate;
           });
 
           if (needsIndividualCatalogOrderIds.length) {

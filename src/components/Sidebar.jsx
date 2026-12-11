@@ -37,6 +37,7 @@ export default function Sidebar({
   onLogout,
   onCreateNew,
   showCreateButton = false,
+  showLogout = true,
   scrollNavigation = false,
 }) {
   return (
@@ -86,12 +87,14 @@ export default function Sidebar({
         )}
       </nav>
       
-      <div className="sb-sidebar-footer">
-        <button className="sb-logout-btn" onClick={onLogout}>
-          <LogoutIcon />
-          {isOpen && <span>Cerrar Sesión</span>}
-        </button>
-      </div>
+      {showLogout && (
+        <div className="sb-sidebar-footer">
+          <button className="sb-logout-btn" onClick={onLogout}>
+            <LogoutIcon />
+            {isOpen && <span>Cerrar Sesión</span>}
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

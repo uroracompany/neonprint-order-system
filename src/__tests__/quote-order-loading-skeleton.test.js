@@ -36,6 +36,14 @@ describe("Caja order loading skeleton contract", () => {
     expect(quotePage).toContain('value: accountsReceivableLoading ? "..." : creditPendingInvoicesCount');
   });
 
+  it("renders the filtered empty message with a decorative search icon in both order views", () => {
+    expect((quotePage.match(/<strong>No hay órdenes que coincidan con los filtros\.<\/strong>/g) || [])).toHaveLength(2);
+    expect((quotePage.match(/<Icons\.Search aria-hidden="true" \/>/g) || [])).toHaveLength(2);
+    expect(quotePage).toContain('<div className="ps-cards-empty">');
+    expect(quotePage).toContain('<div className="acm-empty-state">');
+    expect(quotePage).not.toContain("No hay �rdenes que coincidan con los filtros.");
+  });
+
   it("shows summary badge counts directly while loading and dashes only after an initial failure", () => {
     const badgeStart = quotePage.indexOf('<div className="pq-greeting-badges"');
     const metricsStart = quotePage.indexOf('<div className="pq-metrics-grid"', badgeStart);

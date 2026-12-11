@@ -35,8 +35,8 @@ jobs:
         run: npm run test -- --maxWorkers=2
       - name: Build
         env:
-          VITE_SUPABASE_URL: https://food-taster.invalid
-          VITE_SUPABASE_ANON_KEY: food-taster-placeholder
+          VITE_SUPABASE_URL: https://food-taster-project.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_food_taster_placeholder
         run: npm run build
       - name: Install Chromium for local smoke
         run: npx playwright install --with-deps chromium

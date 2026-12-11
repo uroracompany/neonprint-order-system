@@ -80,48 +80,7 @@ const buildStorageUploadError = ({ bucket, file, error }) => {
   );
 };
 
-const putFileToSignedUrlWithProgress = ({ upload, file, onProgress }) => new Promise((resolve, reject) => {
-  const xhr = new XMLHttpRequest();
-  xhr.open(upload.method || "PUT", upload.url);
-  Object.entries(upload.headers || {}).forEach(([name, value]) => xhr.setRequestHeader(name, value));
-  xhr.upload.onprogress = (event) => {
-    onProgress(event.lengthComputable && event.total > 0
-      ? Math.min(100, Math.round((event.loaded / event.total) * 100))
-      : null);
-  };
-  xhr.onload = () => {
-    if (xhr.status >= 200 && xhr.status < 300) {
-      resolve();
-      return;
-    }
-    reject(createUploadError({
-      stage: "upload",
-      provider: "r2",
-      status: xhr.status,
-      code: "UPLOAD_TRANSFER_FAILED",
-      message: `R2 rechazó la transferencia del archivo (HTTP ${xhr.status}). Revisa la política CORS y los permisos de carga del bucket.`,
-    }));
-  };
-  xhr.onerror = () => reject(createUploadError({
-    stage: "upload",
-    provider: "r2",
-    code: "UPLOAD_TRANSFER_FAILED",
-    message: "No se pudo transferir el archivo directamente a R2. Revisa la conexión y la política CORS del bucket (PUT y Content-Type).",
-  }));
-  xhr.onabort = () => reject(createUploadError({
-    stage: "upload",
-    provider: "r2",
-    code: "UPLOAD_TRANSFER_FAILED",
-    message: "La transferencia del archivo fue cancelada.",
-  }));
-  xhr.send(file);
-});
-
-const putFileToSignedUrl = async ({ upload, file, onProgress }) => {
-  if (onProgress) {
-    await putFileToSignedUrlWithProgress({ upload, file, onProgress });
-    return;
-  }
+const putFileToSignedUrl = async ({ upload, file }) => {
   let response;
   try {
     response = await fetch(upload.url, {
@@ -149,9 +108,8 @@ const putFileToSignedUrl = async ({ upload, file, onProgress }) => {
   }
 };
 
-const putFileToSupabaseSignedUrl = async ({ bucket, upload, file, onProgress }) => {
+const putFileToSupabaseSignedUrl = async ({ bucket, upload, file }) => {
   if (!upload?.path || !upload?.token) throw new Error("La autorización de subida segura no es válida.");
-  onProgress?.(null);
   const { error } = await supabase.storage
     .from(bucket)
     .uploadToSignedUrl(upload.path, upload.token, file, {
@@ -162,7 +120,6 @@ const putFileToSupabaseSignedUrl = async ({ bucket, upload, file, onProgress }) 
     const safeError = buildStorageUploadError({ bucket, file, error });
     throw createUploadError({ stage: "upload", provider: "supabase", status: error?.statusCode, code: "UPLOAD_TRANSFER_FAILED", message: safeError.message });
   }
-  onProgress?.(100);
 };
 
 const registerCompletedUpload = async ({ provider, bucket, path, file, storedUrl, fileId, status = "uploaded" }) => {
@@ -213,7 +170,7 @@ const markR2UploadFailed = async ({ orderId, fileId }) => {
   }
 };
 
-export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = false, returnMetadata = false, onProgress }) => {
+export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = false }) => {
   if (!bucket || !path || !file) {
     throw new Error("Faltan parametros requeridos: bucket, path, file");
   }
@@ -222,7 +179,6 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
   if (sizeError) throw new Error(sizeError);
 
   try {
-    onProgress?.(null);
     const orderId = getOrderIdFromStoragePath(path);
 
     if (orderId && orderId !== "new") {
@@ -250,20 +206,14 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
 
       if (result?.provider === "supabase") {
         try {
-          await putFileToSupabaseSignedUrl({ bucket: result.bucket || bucket, upload: result.upload, file, onProgress });
+          await putFileToSupabaseSignedUrl({ bucket: result.bucket || bucket, upload: result.upload, file });
         } catch (uploadError) {
           if (result.file?.id) await registerCompletedUpload({ provider: "supabase", bucket, path, file, fileId: result.file.id, status: "failed" }).catch(() => null);
           throw uploadError?.stage ? uploadError : createUploadError({ stage: "upload", provider: "supabase", status: uploadError?.statusCode, code: "UPLOAD_TRANSFER_FAILED", message: buildStorageUploadError({ bucket, file, error: uploadError }).message });
         }
         if (result.shouldRegister === false || !result.file?.id) {
-          if (deferR2Binding && result.preorder) {
-            return returnMetadata
-              ? { preorder: result.preorder, bucket, path, assetRef: result.assetRef || null, storedUrl: null, file: null, fileId: null }
-              : { preorder: result.preorder, bucket, path };
-          }
-          return returnMetadata
-            ? { assetRef: result.assetRef || null, storedUrl: null, file: null, fileId: null }
-            : result.assetRef || null;
+          if (deferR2Binding && result.preorder) return { preorder: result.preorder, bucket, path };
+          return result.assetRef || null;
         }
         const completed = await registerCompletedUpload({
           provider: "supabase",
@@ -272,17 +222,12 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
           file,
           fileId: result.file.id,
         });
-        const storedUrl = completed?.storedUrl || result.assetRef || null;
-        onProgress?.(null);
-        onProgress?.(100);
-        return returnMetadata
-          ? { assetRef: result.assetRef || storedUrl, storedUrl, file: completed?.file || result.file, fileId: (completed?.file || result.file)?.id || null }
-          : storedUrl;
+        return completed?.storedUrl || result.assetRef || null;
       }
 
       if (result?.provider === "r2") {
         try {
-          await putFileToSignedUrl({ upload: result.upload, file, onProgress });
+          await putFileToSignedUrl({ upload: result.upload, file });
         } catch (uploadError) {
           await markR2UploadFailed({ orderId, fileId: result.file?.id });
           throw uploadError?.stage ? uploadError : createUploadError({ stage: "upload", provider: "r2", status: uploadError?.status, code: "UPLOAD_TRANSFER_FAILED", message: "Falló la transferencia directa a R2." });
@@ -290,13 +235,9 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
 
         if (result.shouldRegister === false || !result.file?.id) {
           if (deferR2Binding && result.preorder) {
-            return returnMetadata
-              ? { preorder: result.preorder, bucket, path, assetRef: result.storedUrl || null, storedUrl: null, file: null, fileId: null }
-              : { preorder: result.preorder, bucket, path };
+            return { preorder: result.preorder, bucket, path };
           }
-          return returnMetadata
-            ? { assetRef: result.storedUrl || null, storedUrl: null, file: null, fileId: null }
-            : result.storedUrl || null;
+          return result.storedUrl || null;
         }
 
         const completed = await registerCompletedUpload({
@@ -308,12 +249,7 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
           fileId: result.file.id,
         });
 
-        const storedUrl = completed?.storedUrl || result.storedUrl || null;
-        onProgress?.(null);
-        onProgress?.(100);
-        return returnMetadata
-          ? { assetRef: result.storedUrl || storedUrl, storedUrl, file: completed?.file || result.file, fileId: (completed?.file || result.file)?.id || null }
-          : storedUrl;
+        return completed?.storedUrl || result.storedUrl || null;
       }
     }
 

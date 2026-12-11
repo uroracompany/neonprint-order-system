@@ -46,11 +46,27 @@ describe("performance optimization contracts", () => {
     expect(sharedOrderSelect).toContain("export const OPERATIONAL_ORDER_COLUMNS");
     expect(sharedOrderSelect).toContain("export const PRODUCTION_ORDER_SELECT");
     expect(sharedOrderSelect).toContain("export const QUOTE_ORDER_SELECT");
-    expect(production).toContain(".select(PRODUCTION_PAGE_ORDER_SELECT)");
+    expect(production).toContain(".select(PRODUCTION_ORDER_SELECT)");
     expect(delivery).toContain(".select(DELIVERY_ORDER_SELECT)");
     expect(quote).toContain(".select(QUOTE_ORDER_SELECT)");
     expect(quote).not.toContain("fallbackData");
     expect(quote).not.toContain('.select("*, order_production_files(*)")');
+  });
+
+  it("refreshes Caja detail with lightweight fields without delaying the cached order", () => {
+    const detailHandler = quote.slice(
+      quote.indexOf("const handleViewOrder = async (order) =>"),
+      quote.indexOf("const handleOpenPayment = async (order) =>"),
+    );
+
+    expect(quote).toContain("OPERATIONAL_ORDER_COLUMNS");
+    expect(detailHandler).toContain("setSelectedOrder(order)");
+    expect(detailHandler).toContain(".select(OPERATIONAL_ORDER_COLUMNS)");
+    expect(detailHandler).not.toContain(".select(QUOTE_ORDER_SELECT)");
+    expect(detailHandler).toMatch(/setSelectedOrder\(current\s*=>\s*current\?\.id\s*===\s*order\.id/);
+    expect(detailHandler).toContain("...order");
+    expect(detailHandler).toContain("...data");
+    expect(detailHandler).not.toMatch(/await\s+syncSellerDirectory/);
   });
 
   it("defines only additive indexes for the measured list query plans", () => {

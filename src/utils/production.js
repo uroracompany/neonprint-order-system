@@ -10,17 +10,11 @@ import { getOrderFiles } from "./orderAssets";
 export const isProductionFileDetailsComplete = ({
   publicLabel,
   areaCode,
-  materialNames,
-  terminationName,
 } = {}) => (
   typeof publicLabel === "string"
   && Boolean(publicLabel.trim())
   && typeof areaCode === "string"
   && Boolean(areaCode.trim())
-  && Array.isArray(materialNames)
-  && materialNames.some((name) => String(name ?? "").trim())
-  && typeof terminationName === "string"
-  && Boolean(terminationName.trim())
 );
 
 export const normalizeProductionFile = (file, index = 0) => {
@@ -45,6 +39,7 @@ export const normalizeProductionFile = (file, index = 0) => {
     url,
     filename: file.filename || file.name || getFileNameFromUrl(url),
     public_label: file.public_label || null,
+    design_asset_role: file.design_asset_role || null,
     production_area_code: file.production_area_code || null,
     material_names: Array.isArray(file.material_names) ? file.material_names.filter(Boolean) : [],
     termination_name: file.termination_name || null,
@@ -61,8 +56,14 @@ export const getProductionFiles = (order) => {
     ? order.order_production_files.map(normalizeProductionFile).filter(Boolean)
     : [];
 
-  if (productionFiles.length > 0) return productionFiles;
-  return getOrderFiles(order).map(normalizeProductionFile).filter(Boolean);
+  const files = productionFiles.length > 0
+    ? productionFiles
+    : getOrderFiles(order).map(normalizeProductionFile).filter(Boolean);
+  const isDesignerOrigin = Boolean(order?.designer_id && order.created_by === order.designer_id);
+  return files.filter((file) => (
+    file.design_asset_role !== "reference"
+    && !(isDesignerOrigin && !file.design_asset_role)
+  ));
 };
 
 export const normalizeProductionAssignment = (assignment) => {
@@ -138,7 +139,7 @@ export const filterProductionFilesForRole = (orderOrFiles, role, userId = null) 
   if (!areaCode) return [];
 
   const files = Array.isArray(orderOrFiles) ? orderOrFiles : getProductionFiles(orderOrFiles);
-  const areaFiles = files.filter((file) => file.production_area_code === areaCode);
+  const areaFiles = files.filter((file) => file.design_asset_role !== "reference" && file.production_area_code === areaCode);
   if (!userId) return areaFiles;
 
   const assignment = Array.isArray(orderOrFiles)

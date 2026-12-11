@@ -1615,6 +1615,10 @@
   overflow: hidden;
 }
 
+.ps-create-order-modal.pd-create-order-modal {
+  min-height: min(700px, calc(100dvh - 40px));
+}
+
 .ps-create-order-modal .ps-modal-footer {
   flex: 0 0 auto;
   padding: 14px 20px;
@@ -1962,6 +1966,33 @@
   color: var(--text-muted);
   font-size: 13px;
   text-align: center;
+}
+.ps-preview-resolution-state .ps-preview-resolution-actions {
+  justify-content: center;
+  align-items: center;
+}
+.ps-preview-resolution-state .ps-preview-change-btn {
+  background: #102b5c;
+  border-color: #102b5c;
+  color: #fff;
+}
+.ps-preview-resolution-state .ps-preview-change-btn:hover:not(:disabled) {
+  background: #0b1f45;
+  border-color: #0b1f45;
+}
+.ps-preview-resolution-state .ps-preview-del-btn {
+  background: #be123c;
+  border-color: #be123c;
+  color: #fff;
+}
+.ps-preview-resolution-state .ps-preview-del-btn:hover:not(:disabled) {
+  background: #9f1239;
+  border-color: #9f1239;
+}
+.ps-preview-resolution-state .ps-preview-change-btn:focus-visible,
+.ps-preview-resolution-state .ps-preview-del-btn:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
 }
 .ps-preview-card-overlay {
   position: absolute;

@@ -1,17 +1,22 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import CreateOrderModal from "../components/orders/CreateOrderModal";
+import { waitFor } from "@testing-library/react";
 
-const draftKey = "neonprint:create-order-draft:v1:user-1";
+const { rpc, uploadOrderAsset } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  uploadOrderAsset: vi.fn(),
+}));
 
-const { rpc, uploadOrderAsset } = vi.hoisted(() => ({ rpc: vi.fn(), uploadOrderAsset: vi.fn() }));
-vi.mock("../../supabaseClient", () => ({ supabase: { rpc }, hasSupabaseConfig: true }));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc } }));
 vi.mock("../utils/uploadOrderAsset", async (importOriginal) => ({
-  ...await importOriginal(),
+  ...(await importOriginal()),
   uploadOrderAsset,
 }));
 
+import CreateOrderModal, { Modal } from "../components/orders/CreateOrderModal";
+
+const draftKey = "neonprint:create-order-draft:v1:user-1";
 const DESIGNER_BUSINESS_DATE = "2026-12-10";
 
 const mockDesignerBusinessDate = (responses = [DESIGNER_BUSINESS_DATE]) => {
@@ -22,7 +27,7 @@ const mockDesignerBusinessDate = (responses = [DESIGNER_BUSINESS_DATE]) => {
       dateCall += 1;
       return typeof response === "function" ? response() : { data: response, error: null };
     }
-    if (functionName === "designer_create_order_with_voucher") {
+    if (functionName === "designer_create_order_with_file_specifications") {
       return { data: { id: "order-1" }, error: null };
     }
     return { data: null, error: null };
@@ -42,156 +47,13 @@ const renderModal = (props = {}) => render(
 describe("CreateOrderModal close behavior", () => {
   beforeEach(() => {
     mockDesignerBusinessDate();
-    uploadOrderAsset.mockResolvedValue({
-      preorder: {
-        provider: "r2",
-        bucket: "order-previews",
-        objectKey: "orders/order-1/preview/voucher.jpg",
-        category: "preview",
-        reservationId: "reservation-1",
-      },
-    });
-    vi.stubGlobal("requestAnimationFrame", vi.fn());
   });
 
   afterEach(() => {
-    rpc.mockReset();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
     window.sessionStorage.clear();
-  });
-
-  it("uses the server date and saves today even when the computer clock is a different day", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
-    const user = userEvent.setup();
-    const onCreated = vi.fn();
-    renderModal({
-      creationMode: "designer",
-      onCreated,
-      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
-    });
-
-    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
-    await waitFor(() => expect(deliveryDate).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
-    expect(deliveryDate).not.toBeDisabled();
-    fireEvent.change(deliveryDate, { target: { value: DESIGNER_BUSINESS_DATE } });
-    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
-      target: { value: "Cartel para el local" },
-    });
-    await user.click(screen.getByText("Orden Normal"));
-    await user.click(screen.getByText("Diseño Interno"));
-    const voucher = screen.getByRole("group", { name: "Subir Voucher" });
-    expect(voucher.closest(".pd-order-create-layout")).toBeInTheDocument();
-    await user.upload(voucher.querySelector('input[type="file"]'), new File(["voucher"], "voucher.jpg", { type: "image/jpeg" }));
-    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
-
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_voucher", expect.objectContaining({
-      p_order: expect.objectContaining({
-        delivery_date: DESIGNER_BUSINESS_DATE,
-        preview_image: "r2://order-previews/orders/order-1/preview/voucher.jpg",
-      }),
-      p_asset_refs: [expect.objectContaining({
-        target: "preview",
-        bucket: "order-previews",
-        objectKey: "orders/order-1/preview/voucher.jpg",
-        category: "preview",
-        reservationId: "reservation-1",
-      })],
-    })));
-    expect(rpc.mock.calls.filter(([name]) => name === "designer_get_business_date")).toHaveLength(2);
-    expect(onCreated).toHaveBeenCalledOnce();
-  });
-
-  it("requires a Voucher before creating any Designer order", async () => {
-    const user = userEvent.setup();
-    renderModal({
-      creationMode: "designer",
-      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
-    });
-    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
-    fireEvent.change(screen.getByLabelText(/Fecha de entrega/), { target: { value: DESIGNER_BUSINESS_DATE } });
-    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
-      target: { value: "Cartel para el local" },
-    });
-    await user.click(screen.getByText("Orden Normal"));
-    await user.click(screen.getByText("Diseño Interno"));
-    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Debes adjuntar el Voucher de la orden.");
-    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_voucher")).toBe(false);
-  });
-
-  it("keeps the seller modal narrow and without a Designer Voucher panel", () => {
-    renderModal({ creationMode: "seller" });
-    expect(screen.getByRole("dialog")).toHaveClass("narrow");
-    expect(screen.getByRole("dialog").querySelector(".pd-order-create-layout.is-designer")).toBeNull();
-    expect(screen.queryByRole("group", { name: "Subir Voucher" })).not.toBeInTheDocument();
-  });
-
-  it("announces that the Designer business date is being checked while the date is blocked", async () => {
-    let resolveDate;
-    rpc.mockImplementation((functionName) => {
-      if (functionName === "designer_get_business_date") {
-        return new Promise((resolve) => { resolveDate = resolve; });
-      }
-      return Promise.resolve({ data: null, error: null });
-    });
-    renderModal({ creationMode: "designer" });
-
-    expect(screen.getByRole("status")).toHaveTextContent("Verificando fecha de entrega");
-    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
-
-    await act(async () => resolveDate({ data: DESIGNER_BUSINESS_DATE, error: null }));
-    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled());
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  });
-
-  it("refreshes the server date before submit and rejects a date that became past", async () => {
-    mockDesignerBusinessDate(["2026-12-10", "2026-12-11"]);
-    const user = userEvent.setup();
-    renderModal({
-      creationMode: "designer",
-      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
-    });
-
-    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
-    await waitFor(() => expect(deliveryDate).toHaveAttribute("min", "2026-12-10"));
-    fireEvent.change(deliveryDate, { target: { value: "2026-12-10" } });
-    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
-      target: { value: "Cartel para el local" },
-    });
-    await user.click(screen.getByText("Orden Normal"));
-    await user.click(screen.getByText("Diseño Interno"));
-    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
-
-    expect(await screen.findByText("La fecha de entrega no puede ser anterior a hoy.")).toBeInTheDocument();
-    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_voucher")).toBe(false);
-  });
-
-  it("blocks the date and creation if the server date lookup fails, then offers retry", async () => {
-    let shouldFail = true;
-    rpc.mockImplementation(async (functionName) => {
-      if (functionName === "designer_get_business_date") {
-        return shouldFail
-          ? { data: null, error: { message: "network unavailable" } }
-          : { data: DESIGNER_BUSINESS_DATE, error: null };
-      }
-      return { data: { id: "order-1" }, error: null };
-    });
-    const user = userEvent.setup();
-    renderModal({ creationMode: "designer" });
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(/No se pudo consultar la fecha de entrega/i);
-    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
-    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_voucher")).toBe(false);
-
-    shouldFail = false;
-    await user.click(screen.getByRole("button", { name: /Reintentar fecha/i }));
-    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
-    expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled();
+    rpc.mockReset();
+    uploadOrderAsset.mockReset();
+    vi.useRealTimers();
   });
 
   it("does not restore a legacy session draft when opened", () => {
@@ -231,6 +93,196 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.queryByText(/República Dominicana|809, 829 o 849/i)).not.toBeInTheDocument();
   });
 
+  it("keeps Designer creation focused on order data and hides auto-filled fields", () => {
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nombre del cliente")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Telefono / Contacto")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Número de Facturación")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tipo de diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Diseño Interno")).not.toBeInTheDocument();
+    expect(screen.queryByText("Diseño Externo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imágenes de referencia")).not.toBeInTheDocument();
+    expect(screen.queryByText("Archivos de diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+  });
+
+  it("keeps the shared seller creation form in its existing single-step mode", () => {
+    renderModal({ creationMode: "seller" });
+    expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
+    expect(rpc).not.toHaveBeenCalledWith("designer_get_business_date");
+  });
+
+  it("uses the server date and saves today even when the computer clock is a different day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    renderModal({
+      creationMode: "designer",
+      onCreated,
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
+    await waitFor(() => expect(deliveryDate).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
+    expect(deliveryDate).not.toBeDisabled();
+    fireEvent.change(deliveryDate, { target: { value: DESIGNER_BUSINESS_DATE } });
+    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
+      target: { value: "Cartel para el local" },
+    });
+    await user.click(screen.getByText("Orden Normal"));
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.objectContaining({
+      p_order: expect.objectContaining({ delivery_date: DESIGNER_BUSINESS_DATE }),
+    })));
+    expect(rpc.mock.calls.filter(([name]) => name === "designer_get_business_date")).toHaveLength(2);
+    expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("announces that the Designer business date is being checked while the date is blocked", async () => {
+    let resolveDate;
+    rpc.mockImplementation((functionName) => {
+      if (functionName === "designer_get_business_date") {
+        return new Promise((resolve) => { resolveDate = resolve; });
+      }
+      return Promise.resolve({ data: null, error: null });
+    });
+    renderModal({ creationMode: "designer" });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Verificando fecha de entrega");
+    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
+
+    await act(async () => resolveDate({ data: DESIGNER_BUSINESS_DATE, error: null }));
+    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("refreshes the server date before submit and rejects a date that became past", async () => {
+    mockDesignerBusinessDate(["2026-12-10", "2026-12-11"]);
+    const user = userEvent.setup();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
+    await waitFor(() => expect(deliveryDate).toHaveAttribute("min", "2026-12-10"));
+    fireEvent.change(deliveryDate, { target: { value: "2026-12-10" } });
+    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
+      target: { value: "Cartel para el local" },
+    });
+    await user.click(screen.getByText("Orden Normal"));
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    expect(await screen.findByText("La fecha de entrega no puede ser anterior a hoy.")).toBeInTheDocument();
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+  });
+
+  it("blocks the date and creation if the server date lookup fails, then offers retry", async () => {
+    let shouldFail = true;
+    rpc.mockImplementation(async (functionName) => {
+      if (functionName === "designer_get_business_date") {
+        return shouldFail
+          ? { data: null, error: { message: "network unavailable" } }
+          : { data: DESIGNER_BUSINESS_DATE, error: null };
+      }
+      return { data: { id: "order-1" }, error: null };
+    });
+    const user = userEvent.setup();
+    renderModal({ creationMode: "designer" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No se pudo consultar la fecha de entrega/i);
+    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+
+    shouldFail = false;
+    await user.click(screen.getByRole("button", { name: /Reintentar fecha/i }));
+    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
+    expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled();
+  });
+
+  it("does not fall back to the local clock when the server date is malformed", async () => {
+    mockDesignerBusinessDate(["no-es-fecha"]);
+    renderModal({ creationMode: "designer" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No se pudo consultar la fecha de entrega/i);
+    expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
+  });
+
+  it("creates a Designer order as internal without uploading assets", async () => {
+    const user = userEvent.setup();
+    uploadOrderAsset.mockClear();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await user.click(screen.getByText("Orden Normal"));
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.any(Object)));
+    expect(rpc.mock.calls.filter(([name]) => name === "designer_get_business_date")).toHaveLength(2);
+    expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.objectContaining({
+      p_order: expect.objectContaining({
+        client_id: "client-1",
+        client_name: "Cliente registrado",
+        client_contact: "+595 981 123456",
+        order_design_type: "INTERNAL_DESING",
+        invoice_assignment_mode: "cashier",
+      }),
+      p_production_files: [],
+      p_asset_refs: [],
+    }));
+    expect(uploadOrderAsset).not.toHaveBeenCalled();
+  });
+
+  it("does not submit a Designer order when its required client and job data are missing", async () => {
+    const user = userEvent.setup();
+    renderModal({ creationMode: "designer" });
+    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled());
+
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    expect(screen.getByText("Por favor, corrige los errores en el formulario.")).toBeInTheDocument();
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+    expect(uploadOrderAsset).not.toHaveBeenCalled();
+  });
+
+  it("shows missing required client contact beside the Designer client selector", async () => {
+    const user = userEvent.setup();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente sin teléfono", phone: "" },
+    });
+
+    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await user.click(screen.getByText("Orden Normal"));
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    const clientField = screen.getByRole("button", { name: "Cliente registrado" }).closest(".ps-field");
+    const clientSelector = within(clientField).getByRole("button", { name: "Cliente registrado" });
+    const clientError = within(clientField).getByRole("alert");
+    expect(clientError).toHaveTextContent(/Selecciona un cliente registrado con tel[eé]fono\./);
+    expect(clientSelector).toHaveAttribute("aria-invalid", "true");
+    expect(clientSelector).toHaveAttribute("aria-describedby", clientError.id);
+    await waitFor(() => expect(clientSelector).toHaveFocus());
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+  });
+
   it("abre Detalles al seleccionar un archivo nuevo y refleja su estado incompleto", async () => {
     const user = userEvent.setup();
     renderModal();
@@ -240,6 +292,8 @@ describe("CreateOrderModal close behavior", () => {
     const file = new File(["pdf"], "arte.pdf", { type: "application/pdf" });
     fireEvent.change(designFilesInput, { target: { files: [file] } });
 
+    expect(await screen.findByText("Sin referencia")).toBeInTheDocument();
+    expect(screen.queryByText("arte.pdf")).not.toBeInTheDocument();
     const detailsButton = await screen.findByRole("button", { name: "Detalles de arte.pdf" });
     expect(detailsButton).not.toHaveClass("fc-file-action-attention");
     expect(detailsButton).toHaveAttribute("title", "Detalles de arte.pdf");
@@ -267,12 +321,12 @@ describe("CreateOrderModal close behavior", () => {
     const details = within(detailsDialog);
     await user.type(await details.findByLabelText("Nombre visible en seguimiento"), "Banner principal");
     await user.selectOptions(await details.findByLabelText("Área de producción"), "ploteo");
-    await user.click(await details.findByRole("combobox", { name: "Materiales" }));
-    await user.click(await details.findByRole("option", { name: "Lona" }));
-    await user.click(await details.findByRole("button", { name: "Terminación" }));
-    await user.click(await details.findByRole("option", { name: "Mate" }));
+    expect(details.queryByRole("combobox", { name: "Materiales" })).not.toBeInTheDocument();
+    expect(details.queryByRole("button", { name: "Terminación" })).not.toBeInTheDocument();
     await user.click(await details.findByRole("button", { name: "Guardar Detalles" }));
 
+    expect(await screen.findByText("Banner principal")).toBeInTheDocument();
+    expect(screen.queryByText("arte.pdf")).not.toBeInTheDocument();
     const editButton = await screen.findByRole("button", { name: "Editar detalles de arte.pdf" });
     expect(editButton).toHaveTextContent("Editar");
     expect(editButton).toHaveAttribute("title", "Editar detalles de arte.pdf");
@@ -317,6 +371,17 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.getByRole("dialog")).toHaveClass("ps-create-order-modal");
   });
 
+  it("mantiene referencias visibles en Crear interno y oculta archivos fuente/preview", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(screen.getByText("Diseño Interno"));
+
+    expect(screen.getByText("Imágenes de referencia")).toBeInTheDocument();
+    expect(screen.queryByText("Archivos de diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+  });
+
   it("mantiene las acciones en un footer fijo separado del cuerpo desplazable", () => {
     renderModal();
 
@@ -336,5 +401,29 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.queryByText("Datos del cliente")).not.toBeInTheDocument();
     expect(screen.queryByText("Detalles del trabajo")).not.toBeInTheDocument();
     expect(dialog.querySelector(".ps-form-section-title")).not.toBeInTheDocument();
+  });
+});
+
+describe("Shared Modal header actions", () => {
+  it("renders optional actions beside the header while keeping the dialog name tied to its title", () => {
+    render(
+      <Modal
+        open
+        title="Orden #1234"
+        onClose={() => {}}
+        headerActions={<button type="button">Link de seguimiento</button>}
+      >
+        <p>Contenido</p>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Orden #1234" });
+    const header = dialog.querySelector(".ps-modal-header");
+    const title = dialog.querySelector(`#${dialog.getAttribute("aria-labelledby")}`);
+    const action = within(header).getByRole("button", { name: "Link de seguimiento" });
+
+    expect(title).toHaveTextContent("Orden #1234");
+    expect(title).not.toContainElement(action);
+    expect(action.compareDocumentPosition(dialog.querySelector(".ps-modal-close")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

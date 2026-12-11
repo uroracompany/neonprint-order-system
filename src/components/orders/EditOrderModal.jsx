@@ -25,10 +25,10 @@ import { getAcceptForMode, validateFilesForMode } from "../../utils/fileValidati
 import { SecureImage } from "../ui/SecureImage";
 import {
   Field,
-  Modal,
   PHONE_PLACEHOLDER,
   ProductionFileDetailsModal,
 } from "./CreateOrderModal";
+import OrderEditModalShell from "./OrderEditModalShell";
 import "./EditOrderModal.css";
 
 const SEMI_ADMIN_ASSET_EDITABLE_STATUSES = new Set([
@@ -303,14 +303,9 @@ export default function EditOrderModal({
       setMissingAreaIndices(missingAreas);
       setMissingLabelIndices(missingLabels);
 
-      const missingSpecifications = newFileAreas
-        .map((_, index) => (!newFileMaterials[index]?.length || !newFileTerminations[index]?.trim() ? index : -1))
-        .filter(index => index !== -1);
-
       const messages = [];
       if (missingAreas.length > 0) messages.push("un tipo de produccion");
       if (missingLabels.length > 0) messages.push("un nombre de representacion");
-      if (missingSpecifications.length > 0) messages.push("materiales y terminacion");
       if (messages.length > 0) {
         errors.order_files = `Cada archivo nuevo debe tener ${messages.join(" y ")}.`;
       }
@@ -477,8 +472,6 @@ export default function EditOrderModal({
     if (index === null) return;
     setNewFileLabels(previous => previous.map((label, currentIndex) => currentIndex === index ? details.publicLabel : label));
     setNewFileAreas(previous => previous.map((area, currentIndex) => currentIndex === index ? details.areaCode : area));
-    setNewFileMaterials(previous => previous.map((materials, currentIndex) => currentIndex === index ? details.materialNames : materials));
-    setNewFileTerminations(previous => previous.map((termination, currentIndex) => currentIndex === index ? details.terminationName : termination));
     setMissingLabelIndices([]);
     setMissingAreaIndices([]);
     setFieldErrors(previous => ({ ...previous, order_files: "" }));
@@ -492,7 +485,7 @@ export default function EditOrderModal({
     if (index === null) return;
     setExistingFileRows((previous) => previous.map((file, currentIndex) => (
       currentIndex === index
-        ? { ...file, public_label: details.publicLabel, production_area_code: details.areaCode, material_names: details.materialNames, termination_name: details.terminationName }
+        ? { ...file, public_label: details.publicLabel, production_area_code: details.areaCode }
         : file
     )));
     setFieldErrors(previous => ({ ...previous, order_files: "" }));
@@ -614,8 +607,6 @@ export default function EditOrderModal({
     })).filter((row) => (
       row.public_label
       && row.production_area_code
-      && row.material_names.length > 0
-      && row.termination_name
     )) : [];
     const productionRows = [
       ...existingProductionRows,
@@ -832,10 +823,14 @@ export default function EditOrderModal({
             const row = existingFileRows[index] || { url };
             const replacement = existingFileReplacements[index];
             const displayName = replacement?.name || row.filename || parseFileName(url);
+            const physicalName = row.filename || parseFileName(url);
+            const referenceName = String(row.public_label ?? "").trim();
             return (
               <FileCard
                 key={`${url}-${index}`}
-                name={displayName}
+                name={physicalName}
+                referenceName={referenceName}
+                nameTitle={referenceName || undefined}
                 url={url}
                 detailText={!canMutateExistingAsset(row) ? `${row.public_label || "Detalles pendientes"} · Archivo en proceso` : (row.public_label || "Detalles pendientes")}
                 actions={[
@@ -878,8 +873,6 @@ export default function EditOrderModal({
             const isComplete = isProductionFileDetailsComplete({
               publicLabel: newFileLabels[index],
               areaCode: newFileAreas[index],
-              materialNames: newFileMaterials[index],
-              terminationName: newFileTerminations[index],
             });
             const actionLabel = isComplete ? "Editar" : "Detalles";
             const actionName = `${actionLabel} ${isComplete ? "detalles de" : "de"} ${file.name}`;
@@ -887,6 +880,8 @@ export default function EditOrderModal({
             <div key={`${file.name}-${index}`} className={missingLabelIndices.includes(index) || missingAreaIndices.includes(index) ? "ps-file-missing" : ""}>
               <FileCard
                 name={file.name}
+                referenceName={newFileLabels[index]}
+                nameTitle={String(newFileLabels[index] ?? "").trim() || undefined}
                 secondaryText={formatFileSize(file.size)}
                 detailText={newFileLabels[index] ? `Seguimiento: ${newFileLabels[index]}` : "Detalles pendientes"}
                 actions={[{
@@ -922,7 +917,7 @@ export default function EditOrderModal({
 
   return (
     <>
-    <Modal
+    <OrderEditModalShell
       open={open}
       onClose={onClose}
       title={assetsOnly ? `Gestionar archivos #${order?.id?.slice(0, 8).toUpperCase()}` : `Editar Orden #${order?.id?.slice(0, 8).toUpperCase()}`}
@@ -1044,12 +1039,22 @@ export default function EditOrderModal({
                       <button type="button" className="ps-preview-change-btn" disabled={existingPreviewLocked} title={existingPreviewLocked ? "La imagen de orden de trabajo está protegida mientras el archivo está en proceso." : undefined} onClick={() => previewInputRef.current?.click()}>
                         {newPreview ? "Cancelar" : "Cambiar imagen de orden de trabajo"}
                       </button>
-                      <button type="button" className="ps-preview-del-btn" disabled={existingPreviewLocked} title={existingPreviewLocked ? "La imagen de orden de trabajo no puede eliminarse en esta etapa." : "Eliminar imagen de orden de trabajo"} onClick={newPreview ? () => setNewPreview(null) : handleRemoveExistingPreview}>
+                      <button type="button" className="ps-preview-del-btn" disabled={existingPreviewLocked} title={existingPreviewLocked ? "La imagen de orden de trabajo no puede eliminarse en esta etapa." : "Eliminar imagen de orden de trabajo"} aria-label={newPreview ? "Descartar nueva imagen de orden de trabajo" : "Eliminar imagen de orden de trabajo"} onClick={newPreview ? () => setNewPreview(null) : handleRemoveExistingPreview}>
                         <Icons.Trash />
                       </button>
                     </div>
                   </div>
-                </div> : <div className="ps-preview-resolution-state" role="status">{previewLoading ? "Cargando imagen de orden de trabajo…" : previewError}</div>}
+                </div> : <div className="ps-preview-resolution-state" role="status">
+                  <span>{previewLoading ? "Cargando imagen de orden de trabajo…" : previewError}</span>
+                  <div className="ps-preview-card-actions ps-preview-resolution-actions">
+                    <button type="button" className="ps-preview-change-btn" disabled={existingPreviewLocked} title={existingPreviewLocked ? "La imagen de orden de trabajo está protegida mientras el archivo está en proceso." : "Reemplazar imagen de orden de trabajo"} onClick={() => previewInputRef.current?.click()}>
+                      Reemplazar imagen de orden de trabajo
+                    </button>
+                    <button type="button" className="ps-preview-del-btn" disabled={existingPreviewLocked} title={existingPreviewLocked ? "La imagen de orden de trabajo no puede eliminarse en esta etapa." : "Eliminar imagen de orden de trabajo"} aria-label="Eliminar imagen de orden de trabajo" onClick={handleRemoveExistingPreview}>
+                      <Icons.Trash />
+                    </button>
+                  </div>
+                </div>}
               </div>
             ) : (
               <FileUploadZone
@@ -1150,7 +1155,7 @@ export default function EditOrderModal({
           {loading ? "Guardando..." : assetsOnly ? "Guardar archivos ->" : "Guardar Cambios ->"}
         </button>
       </div>
-    </Modal>
+    </OrderEditModalShell>
     <ProductionFileDetailsModal
       open={Boolean(selectedDetailsFile || selectedExistingDetailsFile)}
       fileName={selectedDetailsFile?.name || existingFileReplacements[detailsExistingFileIndex]?.name || selectedExistingDetailsFile?.filename}
@@ -1158,13 +1163,9 @@ export default function EditOrderModal({
       value={selectedDetailsFile ? {
         publicLabel: newFileLabels[detailsFileIndex] || "",
         areaCode: newFileAreas[detailsFileIndex] || "",
-        materialNames: newFileMaterials[detailsFileIndex] || [],
-        terminationName: newFileTerminations[detailsFileIndex] || "",
       } : selectedExistingDetailsFile ? {
         publicLabel: selectedExistingDetailsFile.public_label || "",
         areaCode: selectedExistingDetailsFile.production_area_code || "",
-        materialNames: selectedExistingDetailsFile.material_names || [],
-        terminationName: selectedExistingDetailsFile.termination_name || "",
       } : null}
       catalog={productionCatalog}
       onClose={() => {
