@@ -12,7 +12,12 @@ import { buildProductionFileRows, isProductionFileDetailsComplete } from "../../
 import { buildStorageSafeFileName, formatFileSize, uploadOrderAsset } from "../../utils/uploadOrderAsset";
 import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
 import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
-import { getMinimumDeliveryDate, isDeliveryDateInPast } from "../../utils/deliveryDate";
+import {
+  getMinimumDeliveryDate,
+  isDeliveryDateBeforeBusinessDate,
+  isDeliveryDateInPast,
+  isValidDateKey,
+} from "../../utils/deliveryDate";
 
 export const PHONE_PLACEHOLDER = "Seleccionar Cliente";
 
@@ -751,6 +756,9 @@ export default function CreateOrderModal({
   const [form, setForm] = useState(() => getInitialForm(creationMode));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [businessDate, setBusinessDate] = useState("");
+  const [businessDateLoading, setBusinessDateLoading] = useState(false);
+  const [businessDateError, setBusinessDateError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [missingLabelIndices, setMissingLabelIndices] = useState([]);
   const [missingAreaIndices, setMissingAreaIndices] = useState([]);
@@ -758,6 +766,30 @@ export default function CreateOrderModal({
   const [detailsFileIndex, setDetailsFileIndex] = useState(null);
   // A retry after an uncertain network response must address the same command.
   const createRequestIdRef = useRef(null);
+  const businessDateRequestRef = useRef(0);
+  const isDesignerCreate = creationMode === "designer";
+
+  const loadDesignerBusinessDate = useCallback(async () => {
+    const requestId = ++businessDateRequestRef.current;
+    setBusinessDateLoading(true);
+    setBusinessDateError(false);
+
+    try {
+      const { data, error: dateError } = await supabase.rpc("designer_get_business_date");
+      if (requestId !== businessDateRequestRef.current) return null;
+      if (dateError || !isValidDateKey(data)) throw new Error("Invalid business date");
+      setBusinessDate(data);
+      return data;
+    } catch {
+      if (requestId === businessDateRequestRef.current) {
+        setBusinessDate("");
+        setBusinessDateError(true);
+      }
+      return null;
+    } finally {
+      if (requestId === businessDateRequestRef.current) setBusinessDateLoading(false);
+    }
+  }, []);
 
   const resetForm = useCallback(() => {
     clearOrderDraft(userId);
@@ -774,6 +806,17 @@ export default function CreateOrderModal({
   useEffect(() => {
     if (!open) resetForm();
   }, [open, resetForm]);
+
+  useEffect(() => {
+    if (!open || !isDesignerCreate) {
+      setBusinessDate("");
+      setBusinessDateLoading(false);
+      setBusinessDateError(false);
+      return;
+    }
+    loadDesignerBusinessDate();
+    return () => { businessDateRequestRef.current += 1; };
+  }, [isDesignerCreate, loadDesignerBusinessDate, open, userId]);
 
   const set = (key, value) => {
     setForm(previous => ({ ...previous, [key]: value }));
@@ -810,7 +853,7 @@ export default function CreateOrderModal({
     onClientToSelectConsumed?.();
   }, [applySelectedClient, clientToSelect, onClientToSelectConsumed, open]);
 
-  const validateForm = () => {
+  const validateForm = (currentBusinessDate) => {
     const errors = {};
     if (!form.client_id) {
       errors.client_id = "Debes seleccionar un cliente registrado.";
@@ -836,7 +879,9 @@ export default function CreateOrderModal({
     if (!form.indefinido && !form.delivery_date) {
       errors.delivery_date = "Selecciona una fecha de entrega o marca 'Por definir'.";
     }
-    if (!form.indefinido && isDeliveryDateInPast(form.delivery_date)) {
+    if (!form.indefinido && (isDesignerCreate
+      ? isDeliveryDateBeforeBusinessDate(form.delivery_date, currentBusinessDate)
+      : isDeliveryDateInPast(form.delivery_date))) {
       errors.delivery_date = "La fecha de entrega no puede ser anterior a hoy.";
     }
     if (form.design_type === "EXTERNAL_DESING" && form.design_files.length === 0) {
@@ -878,7 +923,10 @@ export default function CreateOrderModal({
   };
 
   const handleSubmit = async () => {
-    const errors = validateForm();
+    if (loading || (isDesignerCreate && (businessDateLoading || !businessDate))) return;
+    const currentBusinessDate = isDesignerCreate ? await loadDesignerBusinessDate() : null;
+    if (isDesignerCreate && !currentBusinessDate) return;
+    const errors = validateForm(currentBusinessDate);
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -1089,6 +1137,7 @@ export default function CreateOrderModal({
   };
 
   const handleClose = () => {
+    businessDateRequestRef.current += 1;
     resetForm();
     onClose();
   };
@@ -1107,7 +1156,7 @@ export default function CreateOrderModal({
       footer={(
         <div className="ps-form-actions">
           <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
-          <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
+          <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading || (isDesignerCreate && (businessDateLoading || !businessDate))}>
             {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
           </button>
         </div>
@@ -1353,15 +1402,28 @@ export default function CreateOrderModal({
 
         <div className="col-full">
           <Field label="Fecha de entrega" optional error={fieldErrors.delivery_date}>
+            {isDesignerCreate && businessDateLoading && (
+              <span role="status">Verificando fecha de entrega…</span>
+            )}
+            {isDesignerCreate && businessDateError && (
+              <div className="ps-form-error" role="alert">
+                <span>No se pudo consultar la fecha de entrega. Revisa la conexión e inténtalo de nuevo.</span>
+                <button type="button" className="ps-btn-cancel" onClick={loadDesignerBusinessDate}>
+                  Reintentar fecha
+                </button>
+              </div>
+            )}
             <div className="ps-date-row">
               <div className="ps-input-icon-wrap" style={{ flex: 1 }}>
                 <span className="ps-input-icon"><Icons.Calendar /></span>
                 <input
                   className="ps-form-input with-icon"
                   type="date"
+                  aria-label="Fecha de entrega"
+                  aria-busy={isDesignerCreate && businessDateLoading ? true : undefined}
                   value={form.delivery_date}
-                  min={getMinimumDeliveryDate()}
-                  disabled={form.indefinido}
+                  min={isDesignerCreate ? businessDate || undefined : getMinimumDeliveryDate()}
+                  disabled={form.indefinido || (isDesignerCreate && (businessDateLoading || !businessDate))}
                   onChange={event => set("delivery_date", event.target.value)}
                   style={{ opacity: form.indefinido ? 0.4 : 1 }}
                 />
