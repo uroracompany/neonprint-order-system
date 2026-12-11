@@ -27,6 +27,10 @@ describe("realtime de produccion", () => {
 
     expect(source).toContain("refreshProductionOrdersSilently");
     expect(source).toContain("refreshProductionState");
+    expect(source).toContain('"order_files(id,provider,bucket,object_key,original_filename,content_type,status,deleted_at)"');
+    expect(source).toContain("OrderFileThumbnail");
+    expect(source).toContain("reconcileSelection: true");
+    expect(source).toContain("preserveMissingOpenOrders: true");
     expect(source).toContain("useOrdersRealtimeSync({");
     expect(source).toContain('"order_production_assignments"');
     expect(sharedHook).toContain("registerRealtimeListener");

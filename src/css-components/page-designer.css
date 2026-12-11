@@ -3313,3 +3313,26 @@ label.pd-upload-btn {
   }
 }
 
+
+.designer-order-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1rem;
+}
+
+.designer-order-tabs button {
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0.65rem 0.8rem;
+  cursor: pointer;
+}
+
+.designer-order-tabs button[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}

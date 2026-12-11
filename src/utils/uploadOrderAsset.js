@@ -6,6 +6,21 @@ const DEFAULT_SIGNED_URL_TTL = 60 * 30;
 const R2_SCHEME = "r2://";
 const SUPABASE_SCHEME = "supabase://";
 
+const sanitizeUploadMessage = (value, fallback) => String(value || fallback)
+  .replace(/https?:\/\/[^\s)]+/gi, "[URL temporal ocultada]")
+  .replace(/\b(Bearer\s+)[^\s,;]+/gi, "$1[oculto]")
+  .replace(/((?:token|secret|signature|credential)[=: ]+)[^\s,;&]+/gi, "$1[oculto]")
+  .slice(0, 240);
+
+const createUploadError = ({ stage, provider, status, code, message }) => {
+  const error = new Error(sanitizeUploadMessage(message, "No se pudo completar la carga del archivo."));
+  error.stage = stage;
+  error.provider = provider || "unknown";
+  error.status = Number.isFinite(Number(status)) ? Number(status) : null;
+  error.code = code;
+  return error;
+};
+
 export const ORDER_ASSET_BUCKET_LIMITS = {
   "order-docs": 200 * MB,
   "order-previews": 10 * MB,
@@ -65,28 +80,89 @@ const buildStorageUploadError = ({ bucket, file, error }) => {
   );
 };
 
-const putFileToSignedUrl = async ({ upload, file }) => {
-  const response = await fetch(upload.url, {
-    method: upload.method || "PUT",
-    headers: upload.headers || {},
-    body: file,
-  });
+const putFileToSignedUrlWithProgress = ({ upload, file, onProgress }) => new Promise((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  xhr.open(upload.method || "PUT", upload.url);
+  Object.entries(upload.headers || {}).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+  xhr.upload.onprogress = (event) => {
+    onProgress(event.lengthComputable && event.total > 0
+      ? Math.min(100, Math.round((event.loaded / event.total) * 100))
+      : null);
+  };
+  xhr.onload = () => {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      resolve();
+      return;
+    }
+    reject(createUploadError({
+      stage: "upload",
+      provider: "r2",
+      status: xhr.status,
+      code: "UPLOAD_TRANSFER_FAILED",
+      message: `R2 rechazó la transferencia del archivo (HTTP ${xhr.status}). Revisa la política CORS y los permisos de carga del bucket.`,
+    }));
+  };
+  xhr.onerror = () => reject(createUploadError({
+    stage: "upload",
+    provider: "r2",
+    code: "UPLOAD_TRANSFER_FAILED",
+    message: "No se pudo transferir el archivo directamente a R2. Revisa la conexión y la política CORS del bucket (PUT y Content-Type).",
+  }));
+  xhr.onabort = () => reject(createUploadError({
+    stage: "upload",
+    provider: "r2",
+    code: "UPLOAD_TRANSFER_FAILED",
+    message: "La transferencia del archivo fue cancelada.",
+  }));
+  xhr.send(file);
+});
+
+const putFileToSignedUrl = async ({ upload, file, onProgress }) => {
+  if (onProgress) {
+    await putFileToSignedUrlWithProgress({ upload, file, onProgress });
+    return;
+  }
+  let response;
+  try {
+    response = await fetch(upload.url, {
+      method: upload.method || "PUT",
+      headers: upload.headers || {},
+      body: file,
+    });
+  } catch {
+    throw createUploadError({
+      stage: "upload",
+      provider: "r2",
+      code: "UPLOAD_TRANSFER_FAILED",
+      message: "No se pudo transferir el archivo directamente a R2. Revisa la conexión y la política CORS del bucket (PUT y Content-Type).",
+    });
+  }
 
   if (!response.ok) {
-    const text = await response.text().catch(() => "");
-    throw new Error(`No se pudo subir el archivo a Cloudflare R2 (${response.status}). ${text}`.trim());
+    throw createUploadError({
+      stage: "upload",
+      provider: "r2",
+      status: response.status,
+      code: "UPLOAD_TRANSFER_FAILED",
+      message: `R2 rechazó la transferencia del archivo (HTTP ${response.status}). Revisa la política CORS y los permisos de carga del bucket.`,
+    });
   }
 };
 
-const putFileToSupabaseSignedUrl = async ({ bucket, upload, file }) => {
+const putFileToSupabaseSignedUrl = async ({ bucket, upload, file, onProgress }) => {
   if (!upload?.path || !upload?.token) throw new Error("La autorización de subida segura no es válida.");
+  onProgress?.(null);
   const { error } = await supabase.storage
     .from(bucket)
     .uploadToSignedUrl(upload.path, upload.token, file, {
       contentType: file?.type || undefined,
       cacheControl: "3600",
     });
-  if (error) throw buildStorageUploadError({ bucket, file, error });
+  if (error) {
+    const safeError = buildStorageUploadError({ bucket, file, error });
+    throw createUploadError({ stage: "upload", provider: "supabase", status: error?.statusCode, code: "UPLOAD_TRANSFER_FAILED", message: safeError.message });
+  }
+  onProgress?.(100);
 };
 
 const registerCompletedUpload = async ({ provider, bucket, path, file, storedUrl, fileId, status = "uploaded" }) => {
@@ -109,7 +185,13 @@ const registerCompletedUpload = async ({ provider, bucket, path, file, storedUrl
   });
 
   if (!response.ok) {
-    throw new Error(result?.error || "No se pudo registrar el archivo subido.");
+    throw createUploadError({
+      stage: "complete",
+      provider,
+      status: response.status,
+      code: result?.code || "UPLOAD_COMPLETION_FAILED",
+      message: result?.error || "No se pudo registrar el archivo subido.",
+    });
   }
 
   return result;
@@ -131,7 +213,7 @@ const markR2UploadFailed = async ({ orderId, fileId }) => {
   }
 };
 
-export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = false }) => {
+export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = false, returnMetadata = false, onProgress }) => {
   if (!bucket || !path || !file) {
     throw new Error("Faltan parametros requeridos: bucket, path, file");
   }
@@ -140,6 +222,7 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
   if (sizeError) throw new Error(sizeError);
 
   try {
+    onProgress?.(null);
     const orderId = getOrderIdFromStoragePath(path);
 
     if (orderId && orderId !== "new") {
@@ -156,19 +239,31 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
       });
 
       if (!response.ok) {
-        throw new Error(result?.error || "No se pudo iniciar la subida del archivo.");
+        throw createUploadError({
+          stage: "initiate",
+          provider: result?.provider,
+          status: response.status,
+          code: result?.code || "UPLOAD_INITIATION_FAILED",
+          message: result?.error || "No se pudo iniciar la subida del archivo.",
+        });
       }
 
       if (result?.provider === "supabase") {
         try {
-          await putFileToSupabaseSignedUrl({ bucket: result.bucket || bucket, upload: result.upload, file });
+          await putFileToSupabaseSignedUrl({ bucket: result.bucket || bucket, upload: result.upload, file, onProgress });
         } catch (uploadError) {
           if (result.file?.id) await registerCompletedUpload({ provider: "supabase", bucket, path, file, fileId: result.file.id, status: "failed" }).catch(() => null);
-          throw uploadError;
+          throw uploadError?.stage ? uploadError : createUploadError({ stage: "upload", provider: "supabase", status: uploadError?.statusCode, code: "UPLOAD_TRANSFER_FAILED", message: buildStorageUploadError({ bucket, file, error: uploadError }).message });
         }
         if (result.shouldRegister === false || !result.file?.id) {
-          if (deferR2Binding && result.preorder) return { preorder: result.preorder, bucket, path };
-          return result.assetRef || null;
+          if (deferR2Binding && result.preorder) {
+            return returnMetadata
+              ? { preorder: result.preorder, bucket, path, assetRef: result.assetRef || null, storedUrl: null, file: null, fileId: null }
+              : { preorder: result.preorder, bucket, path };
+          }
+          return returnMetadata
+            ? { assetRef: result.assetRef || null, storedUrl: null, file: null, fileId: null }
+            : result.assetRef || null;
         }
         const completed = await registerCompletedUpload({
           provider: "supabase",
@@ -177,22 +272,31 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
           file,
           fileId: result.file.id,
         });
-        return completed?.storedUrl || result.assetRef || null;
+        const storedUrl = completed?.storedUrl || result.assetRef || null;
+        onProgress?.(null);
+        onProgress?.(100);
+        return returnMetadata
+          ? { assetRef: result.assetRef || storedUrl, storedUrl, file: completed?.file || result.file, fileId: (completed?.file || result.file)?.id || null }
+          : storedUrl;
       }
 
       if (result?.provider === "r2") {
         try {
-          await putFileToSignedUrl({ upload: result.upload, file });
+          await putFileToSignedUrl({ upload: result.upload, file, onProgress });
         } catch (uploadError) {
           await markR2UploadFailed({ orderId, fileId: result.file?.id });
-          throw uploadError;
+          throw uploadError?.stage ? uploadError : createUploadError({ stage: "upload", provider: "r2", status: uploadError?.status, code: "UPLOAD_TRANSFER_FAILED", message: "Falló la transferencia directa a R2." });
         }
 
         if (result.shouldRegister === false || !result.file?.id) {
           if (deferR2Binding && result.preorder) {
-            return { preorder: result.preorder, bucket, path };
+            return returnMetadata
+              ? { preorder: result.preorder, bucket, path, assetRef: result.storedUrl || null, storedUrl: null, file: null, fileId: null }
+              : { preorder: result.preorder, bucket, path };
           }
-          return result.storedUrl || null;
+          return returnMetadata
+            ? { assetRef: result.storedUrl || null, storedUrl: null, file: null, fileId: null }
+            : result.storedUrl || null;
         }
 
         const completed = await registerCompletedUpload({
@@ -204,7 +308,12 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
           fileId: result.file.id,
         });
 
-        return completed?.storedUrl || result.storedUrl || null;
+        const storedUrl = completed?.storedUrl || result.storedUrl || null;
+        onProgress?.(null);
+        onProgress?.(100);
+        return returnMetadata
+          ? { assetRef: result.storedUrl || storedUrl, storedUrl, file: completed?.file || result.file, fileId: (completed?.file || result.file)?.id || null }
+          : storedUrl;
       }
     }
 
