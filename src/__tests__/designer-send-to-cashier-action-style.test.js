@@ -19,8 +19,7 @@ describe("acción Enviar a Caja de Diseño", () => {
     for (const button of actionButtons) {
       expect(button).toContain("<Icons.Send />");
       expect(button).not.toContain("Icons.ArrowRight");
-      expect(button).toContain("handleOpenSendToQuotation(order)");
-      expect(button).toContain("disabled={!hasConfiguredDesignerFile(order)}");
+      expect(button).toContain("setSendingToQuotation(order)");
       expect(button).toContain("event.stopPropagation()");
     }
 

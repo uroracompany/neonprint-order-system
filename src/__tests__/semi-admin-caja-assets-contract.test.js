@@ -1,8 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const read = (path) => readFileSync(resolve(path), "utf8");
+const migrations = readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort();
+const latestMetadataMigrationName = migrations.findLast((name) => name.endsWith("_production_file_metadata_optional.sql"));
+const metadataMigration = latestMetadataMigrationName
+  ? read(`supabase/migrations/${latestMetadataMigrationName}`)
+  : "";
 const migration = read("supabase/migrations/20260905171422_fix_semi_admin_caja_assets.sql");
 const workbench = read("src/pages/pages-seller.jsx");
 const panel = read("src/components/orders/SemiAdminOperationalPanel.jsx");
@@ -18,6 +23,19 @@ describe("Semi-Admin Caja and asset authority contract", () => {
     expect(creation).toContain("material_names = excluded.material_names");
     expect(creation).toContain("termination_name = excluded.termination_name");
     expect(creation).toContain("v_order_id, trim(v_file->>'url')");
+  });
+
+  it("keeps Semi-Admin production file creation without unused per-file specifications", () => {
+    const creationStart = metadataMigration.indexOf("create or replace function public.semi_admin_create_order_with_client");
+    const creation = metadataMigration.slice(creationStart, metadataMigration.indexOf("$$;", creationStart) + 3);
+
+    expect(latestMetadataMigrationName).toBeTruthy();
+    expect(creation).toContain("create or replace function public.semi_admin_create_order_with_client");
+    expect(creation).toContain("production_area_code");
+    expect(creation).not.toMatch(/v_termination is null or coalesce\(cardinality\(v_materials\), 0\) = 0/i);
+    expect(creation).toMatch(/material_names\s*=\s*case when coalesce\(cardinality\(excluded\.material_names\), 0\) > 0 then excluded\.material_names else order_production_files\.material_names end/i);
+    expect(creation).toMatch(/termination_name\s*=\s*coalesce\(nullif\(btrim\(excluded\.termination_name\), ''\), order_production_files\.termination_name\)/i);
+    expect(creation).toContain("on conflict (order_id, url) do update set");
   });
 
   it("enforces the Design asset lock inside the responsibility RPC", () => {

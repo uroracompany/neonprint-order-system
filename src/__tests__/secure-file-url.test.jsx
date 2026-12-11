@@ -1,3 +1,4 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { resolveOrderAssetUrl, openOrderAssetUrl } = vi.hoisted(() => ({
@@ -15,7 +16,7 @@ vi.mock("../utils/uploadOrderAsset", () => ({
   getStoragePathFromPublicUrl: vi.fn(),
 }));
 
-import { clearSecureUrlCache, getSecureUrlRefreshDelay, resolveBatchSecureUrls } from "../hooks/useSecureFileUrl";
+import { clearSecureUrlCache, getSecureUrlRefreshDelay, resolveBatchSecureUrls, useSecureFileUrl } from "../hooks/useSecureFileUrl";
 
 describe("secure file URL cache", () => {
   beforeEach(() => {
@@ -45,5 +46,35 @@ describe("secure file URL cache", () => {
   it("does not send an external URL to the asset resolver", async () => {
     await expect(resolveBatchSecureUrls(["https://example.com/untrusted.pdf"])).resolves.toEqual(new Map([["https://example.com/untrusted.pdf", null]]));
     expect(resolveOrderAssetUrl).not.toHaveBeenCalled();
+  });
+
+  it("reuses a managed URL until explicit retry, then resolves a fresh signed URL", async () => {
+    vi.useRealTimers();
+    const assetRef = "supabase://order-docs/orders/order-1/files/design.pdf";
+    resolveOrderAssetUrl
+      .mockResolvedValueOnce("https://signed.example.com/first")
+      .mockResolvedValueOnce("https://signed.example.com/second");
+    const { result } = renderHook(() => useSecureFileUrl(assetRef));
+
+    await waitFor(() => expect(result.current.resolvedUrl).toBe("https://signed.example.com/first"));
+    expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(1);
+    act(() => { result.current.refresh(); });
+    await waitFor(() => expect(result.current.resolvedUrl).toBe("https://signed.example.com/second"));
+    expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps preview URL resolution separate from the original asset URL", async () => {
+    vi.useRealTimers();
+    const assetRef = "r2://order-files/orders/order-1/files/design.tiff";
+    resolveOrderAssetUrl.mockResolvedValue("https://signed.example.com/preview.webp");
+    const { result } = renderHook(() => useSecureFileUrl(assetRef, { variant: "preview" }));
+
+    await waitFor(() => expect(result.current.resolvedUrl).toBe("https://signed.example.com/preview.webp"));
+
+    expect(resolveOrderAssetUrl).toHaveBeenCalledWith(assetRef, {
+      expiresIn: 600,
+      download: false,
+      variant: "preview",
+    });
   });
 });

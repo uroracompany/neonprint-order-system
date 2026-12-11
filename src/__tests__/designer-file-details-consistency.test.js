@@ -6,16 +6,16 @@ const designerSource = fs.readFileSync(
   path.resolve(globalThis.process.cwd(), "src/pages/page-designer.jsx"),
   "utf8",
 );
-const panel = fs.readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
 const fileCardSource = fs.readFileSync(
   path.resolve(globalThis.process.cwd(), "src/components/FileCard.jsx"),
   "utf8",
 );
 
 describe("Diseño: detalles de archivos", () => {
-  it("usa FileCard para administrar archivos en su pestaña", () => {
-    expect(designerSource).toContain("<DesignerOrderFiles");
-    expect(panel).toContain("<FileCard");
+  it("usa FileCard y el mismo estado de atención para archivos pendientes", () => {
+    expect(designerSource).toContain('import FileCard from "../components/FileCard"');
+    expect(designerSource).toContain("attention: pendingDetailsIndices.includes(i)");
+    expect(designerSource).toContain("setPendingDetailsIndices(prev => prev.filter((pendingIndex) => pendingIndex !== i))");
   });
 
   it("expone el estado pendiente como clase y atributo accesible del botón", () => {

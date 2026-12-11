@@ -17,7 +17,7 @@ export const requiresOrderAssetGateway = (url = "") => (
 
 export const resolveOrderAssetUrl = async (url, options = {}) => {
   if (!url) return "";
-  const { expiresIn = 600, download = false } = typeof options === "number"
+  const { expiresIn = 600, download = false, variant = "original" } = typeof options === "number"
     ? { expiresIn: options }
     : options;
   if (!requiresOrderAssetGateway(url)) return url;
@@ -27,6 +27,7 @@ export const resolveOrderAssetUrl = async (url, options = {}) => {
     assetRef: url,
     expiresIn,
     download,
+    ...(variant === "preview" ? { variant: "preview" } : {}),
   });
   if (!response.ok) {
     throw new Error(result?.error || "No se pudo generar el enlace temporal del archivo.");

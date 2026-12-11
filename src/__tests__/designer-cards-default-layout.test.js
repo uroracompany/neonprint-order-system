@@ -1,0 +1,171 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const page = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
+const css = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
+const sellerCss = readFileSync(resolve("src/css-components/page-seller.css"), "utf8");
+const quoteCss = readFileSync(resolve("src/css-components/page-quote.css"), "utf8");
+const header = page.indexOf('<div className="ps-order-card-header">');
+const actionStart = page.indexOf('<div className="ps-order-card-actions">', header);
+const card = page.slice(header, actionStart);
+
+function rule(selector, source = css) {
+  const escaped = selector.replaceAll(".", "\\.");
+  const cleanSource = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const match = cleanSource.match(new RegExp("(?:^|})\\s*" + escaped + "\\s*\\{([^}]*)\\}", "m"));
+  expect(match, "Missing CSS rule: " + selector).not.toBeNull();
+  return match[1];
+}
+
+describe("Designer order Cards", () => {
+  it("defaults to Cards while retaining the table toggle", () => {
+    expect(page).toMatch(/const \[viewMode, setViewMode\] = useState\("cards"\);/);
+    expect(page).toContain('onClick={() => setViewMode("table")}');
+    expect(page).toContain('onClick={() => setViewMode("cards")}');
+    expect(page).toMatch(/<div className="ps-cards-grid"[^>]*ref=\{cardGridRef\}/);
+  });
+
+  it("keeps the order header, information fields and actions organized", () => {
+    expect(page).toContain('className="ps-order-card-header"');
+    expect(page).toContain('className="ps-order-card-fields"');
+    expect(page).toContain('className="ps-order-card-actions"');
+    expect(card).toMatch(/ps-order-card-title-row[\s\S]*?order\.client_name[\s\S]*?StatusBadge/);
+    expect(card).toMatch(/ps-order-card-id-row[\s\S]*?ps-order-card-id[\s\S]*?order\.id\?\.slice\(0, 8\)/);
+    const fields = [...card.matchAll(/className="ps-order-card-field-label">([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(fields).toEqual(["Vendedor", "Tipo", "Archivos", "Entrega"]);
+  });
+
+  it("shows seven field icons and excludes avatar, phone and creation date", () => {
+    for (const icon of ["User", "Clock", "Hash", "Users", "Package", "Paperclip", "Calendar"]) {
+      expect(card).toContain('<Icons.' + icon + ' className="ps-order-card-icon" aria-hidden="true" />');
+    }
+    expect(card.match(/className="ps-order-card-icon"/g)).toHaveLength(7);
+    expect(card).not.toContain("acm-avatar");
+    expect(card).not.toContain("client_contact");
+    expect(card).not.toContain("order.created_at");
+    expect(card).toContain("order.delivery_date");
+    expect(card).toContain("T12:00:00");
+    expect(card).toContain('toLocaleDateString("es-DO")');
+    expect(card).toContain("Sin fecha");
+    expect(page).toContain("sellerNames[order.seller_id] || sellerNames[order.created_by]");
+    expect(page).toMatch(/\.from\("profiles"\)[\s\S]*?\.select\("id, name"\)[\s\S]*?\.in\("id", sellerIds\)/);
+  });
+
+  it("preserves card actions, permission gates and copy-link action", () => {
+    const actions = page.slice(actionStart, page.indexOf("</div>\n                      </div>", actionStart));
+    const viewButton = actions.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
+    expect(viewButton).toMatch(/className="card-action-btn view-text" data-designer-order-open=\{order\.id\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?Ver orden\s*<Icons\.Eye aria-hidden="true" \/>/);
+    expect(css).toMatch(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
+    for (const permission of ["canEditDesignerFullOrder(order, user?.id)", "canDesignerSendInternalOrderToQuote(order, user?.id)", "canDesignerRouteInternalOrderToProduction(order, user?.id)", "canDesignerReturnInternalOrderToSales(order, user?.id)", "_canArchiveDesignerOrder(order)"]) {
+      expect(actions).toContain(permission);
+    }
+    expect(page).toMatch(/<OrderTrackingLink orderId=\{order\.id\} trackingToken=\{order\.tracking_token\} compact \/>/);
+    expect(page).toContain("event.stopPropagation(); setEditingOrder(order)");
+  });
+
+  it("keeps fields divider-free and responsive", () => {
+    expect(rule(".pd-dashboard-orders .ps-order-card-field")).not.toMatch(/border-(?:right|bottom)\s*:/);
+    const fieldRules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+      [".ps-order-card-fields", ".ps-order-card-field", ".ps-order-card-value", ".ps-order-card-icon"].some((fieldSelector) => selector.includes(fieldSelector)),
+    );
+    fieldRules.forEach(([, selector, declarations]) => {
+      for (const scopedSelector of selector.split(",")) {
+        expect(scopedSelector.trim()).toMatch(/^\.pd-dashboard-orders\b/);
+      }
+      if (selector.includes(".pd-dashboard-orders .ps-order-card-field:first-child")) {
+        expect(declarations).toMatch(/border-right:\s*none/i);
+      } else {
+        expect(declarations).not.toMatch(/border-(?:right|bottom)\s*:/i);
+      }
+    });
+    expect(rule(".pd-dashboard-orders .ps-order-card-fields")).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)/);
+    expect(css).toMatch(/@media\s*\(max-width:\s*480px\)[\s\S]*?\.pd-dashboard-orders\s+\.ps-order-card-fields[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(css).toMatch(/\.pd-dashboard-orders\s+\.ps-order-card:hover\s*\{[^}]*transform:\s*none/s);
+    expect(rule(".pd-dashboard-orders .ps-order-card-action-buttons")).toMatch(/margin-left:\s*auto/);
+    const gridRule = css.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
+    expect(gridRule).toMatch(/justify-content:\s*start/);
+  });
+
+  it("lets scoped Designer order cards shrink below 250px while capped at 340px", () => {
+    const gridRule = css.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
+    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(0,\s*min\(340px,\s*100%\)\)\)/);
+    const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
+    expect(orderCardRule).toMatch(/max-width:\s*340px/);
+    expect(orderCardRule).toMatch(/min-width:\s*0(?:px)?\b/);
+    expect(orderCardRule).not.toMatch(/(?:^|[;\s])width\s*:/);
+    expect(orderCardRule).not.toMatch(/min-width:\s*(?!0(?:px)?\b)[1-9]\d*px/);
+  });
+
+  it("keeps Ver orden and three utility actions on one row before the narrow fallback", () => {
+    const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
+    expect(orderCardRule).toMatch(/container-type:\s*inline-size/);
+    expect(orderCardRule).toMatch(/container-name:\s*designer-order-card/);
+
+    const footerRule = rule(".pd-dashboard-orders .ps-order-card-actions");
+    expect(footerRule).toMatch(/display:\s*flex/);
+    expect(footerRule).toMatch(/align-items:\s*flex-start/);
+    expect(footerRule).toMatch(/flex-wrap:\s*nowrap/);
+    expect(footerRule).toMatch(/gap:\s*4px/);
+    expect(footerRule).toMatch(/padding-right:\s*12px/);
+    expect(footerRule).toMatch(/padding-left:\s*12px/);
+
+    const utilityRule = rule(".pd-dashboard-orders .ps-order-card-action-buttons");
+    expect(utilityRule).toMatch(/display:\s*flex/);
+    expect(utilityRule).toMatch(/flex-wrap:\s*wrap/);
+    expect(utilityRule).toMatch(/gap:\s*4px/);
+    expect(utilityRule).toMatch(/min-width:\s*0(?:px)?\b/);
+    expect(utilityRule).toMatch(/max-width:\s*100%/);
+    expect(utilityRule).toMatch(/margin-left:\s*auto/);
+    expect(utilityRule).toMatch(/padding-left:\s*0/);
+
+    expect(css).toMatch(/\.ps-order-card-actions\s+\.card-action-btn,\s*\.ps-order-card-actions\s+\.order-tracking-link__compact-button\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s);
+
+    const primaryRule = rule(".ps-order-card-actions .card-action-btn.view-text");
+    expect(primaryRule).toMatch(/min-width:\s*86px/);
+    const normalCardContentWidth = 280 - (2 * 12) - 2;
+    const primaryAndThreeIconsMinimum = 86 + 4 + (3 * 36) + (2 * 4);
+    expect(primaryAndThreeIconsMinimum).toBeLessThanOrEqual(normalCardContentWidth);
+
+    const narrowActions = css.match(/@container\s+designer-order-card\s*\(max-width:\s*260px\)\s*\{([^}]*)\}/)?.[1] || "";
+    expect(narrowActions).not.toBe("");
+    expect(narrowActions).toContain(".pd-dashboard-orders .ps-order-card-action-buttons");
+    expect(narrowActions).not.toMatch(/\.pd-dashboard-orders\s+\.ps-order-card-actions\s*\{/);
+    expect(narrowActions).toMatch(/\.pd-dashboard-orders\s+\.ps-order-card-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/s);
+    expect(narrowActions).toMatch(/min-width:\s*0(?:px)?\b/);
+    expect(narrowActions).toMatch(/max-width:\s*100%/);
+
+    const mobileFooterRule = css.match(/@media\s*\(max-width:\s*480px\)[\s\S]*?\.pd-dashboard-orders\s+\.ps-order-card-actions\s*\{([^}]*)\}/)?.[1] || "";
+    expect(mobileFooterRule).toMatch(/display:\s*flex/);
+    expect(mobileFooterRule).toMatch(/flex-wrap:\s*nowrap/);
+  });
+
+  it("keeps Designer field icons left of vertically stacked field text", () => {
+    const field = rule(".pd-dashboard-orders .ps-order-card-field");
+    const content = rule(".pd-dashboard-orders .ps-order-card-field-content");
+    expect(field).toMatch(/display:\s*flex/i);
+    expect(field).toMatch(/flex-direction:\s*row/i);
+    expect(field).toMatch(/align-items:\s*flex-start/i);
+    expect(field).toMatch(/gap:\s*8px/i);
+    expect(content).toMatch(/display:\s*flex/i);
+    expect(content).toMatch(/flex-direction:\s*column/i);
+    expect(content).toMatch(/align-items:\s*flex-start/i);
+    expect(content).toMatch(/gap:\s*4px/i);
+  });
+
+  it("slightly enlarges all card text only in Designer", () => {
+    const sizes = [
+      [".pd-dashboard-orders .ps-order-card-client-name", 14],
+      [".pd-dashboard-orders .ps-order-card-header .ps-order-card-id", 12],
+      [".pd-dashboard-orders .ps-order-card-field-label", 12],
+      [".pd-dashboard-orders .ps-order-card-value", 13],
+      [".pd-dashboard-orders .ps-order-card .acm-badge", 11],
+      [".pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text", 12],
+    ];
+    for (const [selector, size] of sizes) expect(rule(selector)).toContain("font-size: " + size + "px");
+    expect(rule(".ps-order-card .acm-badge")).toMatch(/font-size:\s*10px/);
+    expect(rule(".ps-order-card-field-label", sellerCss)).toMatch(/font-size:\s*10px/);
+    expect(rule(".pq-root .ps-order-card-field-label", quoteCss)).toMatch(/font-size:\s*10px/);
+    expect(rule(".pq-root .ps-order-card .acm-badge", quoteCss)).toMatch(/font-size:\s*10px/);
+  });
+});

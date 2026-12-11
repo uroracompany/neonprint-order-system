@@ -126,6 +126,9 @@ export function ClientSelect({
   disabled = false,
   minSearchLength = 1,
   onAddNewClient,
+  ariaLabel,
+  ariaInvalid = false,
+  ariaDescribedBy,
 }) {
   const listboxId = useId();
   const ref = useRef(null);
@@ -194,6 +197,9 @@ export function ClientSelect({
         type="button"
         className={`client-select-trigger ${open ? "is-open" : ""} ${selectedClient ? "has-selection" : ""}`}
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid ? "true" : undefined}
+        aria-describedby={ariaDescribedBy}
         aria-expanded={open}
         aria-controls={listboxId}
         onClick={() => setOpen((current) => !current)}

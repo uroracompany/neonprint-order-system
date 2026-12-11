@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   storageFrom: vi.fn(),
   createSignedUploadUrl: vi.fn(),
   fromTables: [],
+  profileRole: "seller",
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -37,7 +38,7 @@ const makeQuery = (tableName) => {
     single: vi.fn(async () => {
       if (tableName === "profiles") {
         return {
-          data: { id: "seller-1", role: "seller", employment_status: true, deleted_at: null },
+          data: { id: "seller-1", role: mocks.profileRole, employment_status: true, deleted_at: null },
           error: null,
         };
       }
@@ -56,6 +57,7 @@ describe("pre-order payment upload guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.fromTables.length = 0;
+    mocks.profileRole = "seller";
     mocks.getUser.mockResolvedValue({ data: { user: { id: "seller-1" } }, error: null });
     mocks.from.mockImplementation((tableName) => {
       mocks.fromTables.push(tableName);
@@ -98,5 +100,58 @@ describe("pre-order payment upload guard", () => {
     expect(result.body.preorder.category).toBe("design");
     expect(mocks.fromTables).toContain("order_asset_preupload_reservations");
     expect(mocks.createSignedUploadUrl).toHaveBeenCalledOnce();
+  });
+
+  it("rejects an encoded traversal path before reserving or signing an upload", async () => {
+    const result = await handleInitiateFileUpload({
+      orderId: ORDER_ID,
+      bucket: "order-docs",
+      path: `orders/${ORDER_ID}/design/%2e%2e/%2e%2e/33333333-3333-4333-8333-333333333333/artwork.png`,
+      fileName: "artwork.png",
+      contentType: "image/png",
+      sizeBytes: 1024,
+      idempotencyKey: ORDER_ID,
+    }, baseEnv);
+
+    expect(result.status).toBe(400);
+    expect(mocks.fromTables).toEqual(["profiles"]);
+    expect(mocks.storageFrom).not.toHaveBeenCalled();
+    expect(mocks.createSignedUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it("returns an explicit R2 configuration error for a large hybrid design upload without R2 credentials", async () => {
+    const result = await handleInitiateFileUpload({
+      orderId: ORDER_ID,
+      bucket: "order-docs",
+      path: `orders/${ORDER_ID}/design/large-artwork.pdf`,
+      fileName: "large-artwork.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 71 * 1024 * 1024,
+      idempotencyKey: ORDER_ID,
+    }, { ...baseEnv, STORAGE_PROVIDER: "hybrid", R2_UPLOAD_THRESHOLD_MB: "25" });
+
+    expect(result.status).toBe(503);
+    expect(result.body.code).toBe("R2_UPLOAD_NOT_CONFIGURED");
+    expect(result.body.error).toMatch(/R2.*configuración/i);
+    expect(mocks.fromTables).toEqual(["profiles", "orders"]);
+    expect(mocks.storageFrom).not.toHaveBeenCalled();
+  });
+
+  it("does not reveal missing R2 configuration to a role that cannot reserve a pre-order design file", async () => {
+    mocks.profileRole = "quote";
+    const result = await handleInitiateFileUpload({
+      orderId: ORDER_ID,
+      bucket: "order-docs",
+      path: `orders/${ORDER_ID}/design/large-artwork.pdf`,
+      fileName: "large-artwork.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 71 * 1024 * 1024,
+      idempotencyKey: ORDER_ID,
+    }, { ...baseEnv, STORAGE_PROVIDER: "hybrid", R2_UPLOAD_THRESHOLD_MB: "25" });
+
+    expect(result.status).toBe(404);
+    expect(result.body.code).not.toBe("R2_UPLOAD_NOT_CONFIGURED");
+    expect(mocks.fromTables).toEqual(["profiles", "orders"]);
+    expect(mocks.storageFrom).not.toHaveBeenCalled();
   });
 });

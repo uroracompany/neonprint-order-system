@@ -29,6 +29,7 @@ const ATTACHMENT_EXTENSIONS = new Set([
   "psd",
   "tif",
   "tiff",
+  "pdt",
 ]);
 
 const ATTACHMENT_MIME_TYPES = new Set([
@@ -77,6 +78,7 @@ export const FILE_UPLOAD_ACCEPT = {
     ".psd",
     ".tif",
     ".tiff",
+    ".pdt",
   ].join(","),
 };
 
@@ -161,7 +163,11 @@ export const validateUploadPolicy = ({ bucket, category, fileName, contentType }
   const type = String(contentType || "").toLowerCase();
   const payment = String(bucket || "").trim() === "payment-invoice" || String(category || "").trim().toLowerCase() === "payment";
   const validExtension = payment ? PAYMENT_RECEIPT_EXTENSIONS.has(extension) : mode === "image" ? IMAGE_EXTENSIONS.has(extension) : ATTACHMENT_EXTENSIONS.has(extension);
-  const validMime = payment ? PAYMENT_RECEIPT_MIME_TYPES.has(type) : mode === "image" ? IMAGE_MIME_TYPES.has(type) : ATTACHMENT_MIME_TYPES.has(type);
+  const validMime = payment
+    ? PAYMENT_RECEIPT_MIME_TYPES.has(type)
+    : mode === "image"
+      ? IMAGE_MIME_TYPES.has(type)
+      : (extension === "pdt" && type === "application/octet-stream" && String(bucket || "").trim() === "order-docs") || ATTACHMENT_MIME_TYPES.has(type);
 
   // The gateway only accepts a declared MIME type from its allow-list. This
   // prevents an executable/HTML payload from being uploaded under a familiar

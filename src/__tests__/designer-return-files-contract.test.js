@@ -26,17 +26,19 @@ describe("designer return-to-design file hydration contract", () => {
     expect(selectBlock).toContain('"preview_image"');
     expect(selectBlock).toContain('"reference_images"');
     expect(selectBlock).toContain("order_files(id, provider, bucket, object_key, original_filename, content_type, category, status, deleted_at, uploaded_by)");
-    expect(selectBlock).toContain("order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name)");
+    expect(selectBlock).toContain("order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)");
     expect(selectBlock).not.toContain("invoice_payment");
   });
 
   it("rehydrates legacy, production and active manifest files once in source order", () => {
-    expect(rehydrationBlock).toContain("const seenUrls = new Set()");
+    expect(rehydrationBlock).toContain("const seenUrls = new Map()");
+    expect(rehydrationBlock).toContain("const existingIndex = seenUrls.get(normalizedUrl)");
+    expect(rehydrationBlock).toContain("if (configuredReference) existing.referenceName = configuredReference");
     expect(rehydrationBlock).toContain("getOrderFiles(order).forEach");
     expect(rehydrationBlock).toContain("order?.order_production_files || []");
     expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(order?.order_production_files || [])");
     expect(rehydrationBlock).toContain("file?.order_id === order?.id && file?.url");
-    expect(rehydrationBlock).toContain("file.filename || file.public_label || getFileNameFromUrl(file.url)");
+    expect(rehydrationBlock).toContain("file.filename || getFileNameFromUrl(file.url)");
     expect(rehydrationBlock).toContain("order?.order_files || []");
     expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(order?.order_files || [])");
     expect(rehydrationBlock).toContain('["design", "production"].includes(file.category)');
@@ -51,7 +53,7 @@ describe("designer return-to-design file hydration contract", () => {
     expect(page).not.toContain("getOrderFiles(order).length + (orderFiles?.[order.id]?.length || 0)");
 
     const countExpressions = page.match(/\(orderFiles\?\.\[order\.id\] \|\| getDesignerFilesFromOrder\(order\)\)\.length/g) || [];
-    expect(countExpressions).toHaveLength(3);
+    expect(countExpressions).toHaveLength(2);
   });
 
   it("rejects inactive, deleted and financial manifest rows from the designer file list", () => {
@@ -69,3 +71,4 @@ describe("designer return-to-design file hydration contract", () => {
     expect(semiAdminReturnBlock).not.toMatch(/(?:delete|update|insert\s+into)\s+public\.order_(?:files|production_files)/i);
   });
 });
+

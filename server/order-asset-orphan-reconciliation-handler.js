@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdminEnv, internalError, jsonResponse } from "./admin-user-utils.js";
+import { getDesignerPreviewObjectPath, isDesignerPreviewableRaster } from "./order-asset-preview.js";
 import { getR2Config, listR2OrderObjects } from "./storage-gateway.js";
 
 const SUPABASE_ORDER_BUCKETS = ["order-docs", "order-previews", "payment-invoice"];
@@ -109,7 +110,7 @@ export const getReferencedOrderAssetPaths = async ({ supabaseAdmin, candidates }
     const [{ data: orders, error: ordersError }, { data: files, error: filesError }, { data: catalogFiles, error: catalogFilesError }] = await Promise.all([
       supabaseAdmin.from("orders").select("id,order_file_url,preview_image,reference_images,invoice_payment").in("id", ids),
       supabaseAdmin.from("order_production_files").select("order_id,url").in("order_id", ids),
-      supabaseAdmin.from("order_files").select("order_id,provider,bucket,object_key,status,deleted_at").in("order_id", ids),
+      supabaseAdmin.from("order_files").select("order_id,provider,bucket,object_key,original_filename,content_type,category,status,deleted_at").in("order_id", ids),
     ]);
     if (ordersError) throw ordersError;
     if (filesError) throw filesError;
@@ -134,6 +135,17 @@ export const getReferencedOrderAssetPaths = async ({ supabaseAdmin, candidates }
       if (file.deleted_at || ["failed", "deleted"].includes(file.status)) continue;
       if (file.provider && file.bucket && file.object_key) {
         referenced.add(assetKey({ provider: file.provider, bucket: file.bucket, objectPath: file.object_key }));
+        if (isDesignerPreviewableRaster(file)) {
+          const previewPath = getDesignerPreviewObjectPath({
+            orderId: file.order_id,
+            provider: file.provider,
+            bucket: file.bucket,
+            objectKey: file.object_key,
+          });
+          if (previewPath) {
+            referenced.add(assetKey({ provider: file.provider, bucket: file.bucket, objectPath: previewPath }));
+          }
+        }
       }
     }
   }

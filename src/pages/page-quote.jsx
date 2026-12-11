@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Logo from "../assets/images/logo-neonprint.jpg";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
-import Sidebar from "../components/Sidebar";
-import { uploadOrderAsset, buildPaymentReceiptPath, createSignedOrderAssetUrlFromStoredUrl } from "../utils/uploadOrderAsset";
+import { uploadOrderAsset, buildPaymentReceiptPath } from "../utils/uploadOrderAsset";
 import { validateReceiptFile } from "../utils/receiptValidation";
 import { Icons } from "../utils/icons";
 import { StatusBadge, PaymentBadge } from "../components/ui/Badge";
 import { Pagination } from "../components/ui/Pagination";
 import { ClientFilterSelect, ClientSelect } from "../components/ui/ClientCombobox";
 import { FilterSelect } from "../components/ui/FilterSelect";
+import DesignerOrderTypeFilter, { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
 import "../components/ui/FilterSelect.css";
 import SettleCreditModal from "../components/ui/SettleCreditModal";
 import {
@@ -19,7 +20,6 @@ import {
   QUOTE_ASSIGNMENT_FIELDS,
   STATUS_OPTIONS,
   ARCHIVE_MODULES,
-  PRODUCTION_AREAS,
   getOrderStatusConfig,
   isPaymentCredit,
   isPaymentPaid,
@@ -31,11 +31,11 @@ import {
   formatDate,
   getPaymentStatusLabel,
 } from "../utils/constants";
-import { SecureImageLink } from "../components/ui/SecureImage";
-import { openOrderAssetUrl } from "../utils/fileAccess";
+import { openOrderAssetUrl, resolveOrderAssetUrl } from "../utils/fileAccess";
 import { isOrderOverdue } from "../utils/orderDeadline";
-import { QUOTE_ORDER_SELECT } from "../utils/orderListSelect";
+import { OPERATIONAL_ORDER_COLUMNS, QUOTE_ORDER_SELECT } from "../utils/orderListSelect";
 import { getProductionFiles } from "../utils/production";
+import { countDesignerGridColumns, getOrderCardPage } from "../utils/designerCardPagination";
 import { useAuth } from "../hooks/useAuth";
 import { showCreditActionFeedback } from "../utils/notifications";
 import useNotifications from "../hooks/useNotifications";
@@ -44,9 +44,6 @@ import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import NotificationCenter from "../components/NotificationCenter";
-import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule";
-import QuoteProfileModule from "../components/quote/QuoteProfileModule";
-import "../components/quote/QuoteProfileModule.css";
 import "../css-components/page-seller.css";
 import "../css-components/page-admin.css";
 import "../components/clients/AdminClientsModule.css";
@@ -74,7 +71,6 @@ import {
 // Normaliza texto a minúsculas y sin espacios para comparaciones seguras
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
 const INVOICE_PAYMENT_FIELD = "invoice_payment";
-const PAYMENT_RECEIPT_REQUIRED_MESSAGE = "Caja requiere una imagen del comprobante para marcar la orden como pagada; un número de recibo o factura no la reemplaza.";
 const CANONICAL_PAYMENT_KEY_PATTERN = /^orders\/[0-9a-f-]{36}\/payment-\d+-[a-z0-9._-]+$/;
 const CASHIER_PAYMENT_LABEL_OVERRIDES = {
   [PAYMENT_STATUS.PENDING]: "Pendiente",
@@ -146,6 +142,22 @@ const canCorrectPaidPayment = (order, userId, actorProfile) => (
   && isPaymentPaid(order?.payment_status)
   && !order?.production_authorized_at
   && !order?.production_authorized_by
+  && !order?.is_archived
+  && !order?.is_archived_admin
+  && !order?.is_archived_designer
+  && !order?.is_archived_quote
+  && !order?.is_archived_production
+  && !order?.is_archived_delivery
+  && order?.operational_status !== "blocked"
+);
+const canResolveProductionPartialPayment = (order, userId, actorProfile) => (
+  actorProfile?.role === "quote"
+  && actorProfile?.employment_status !== false
+  && !actorProfile?.deleted_at
+  && isOrderAssignedToQuote(order, userId)
+  && isPaymentPartial(order?.payment_status)
+  && [ORDER_STATUS.IN_PRODUCTION, ORDER_STATUS.IN_TERMINATION, ORDER_STATUS.IN_COMPLETED].includes(order?.status)
+  && Boolean(order?.production_authorized_at && order?.production_authorized_by)
   && !order?.is_archived
   && !order?.is_archived_admin
   && !order?.is_archived_designer
@@ -266,6 +278,111 @@ function ReturnedBadge({ compact = false }) {
   );
 }
 
+const QuoteOrderInfoPanel = memo(function QuoteOrderInfoPanel({ order, sellerName }) {
+  return (
+    <div className="pq-panel pq-info-panel">
+      <div className="pq-panel-title pq-panel-title--accent"><Icons.Clipboard /> Información de la orden</div>
+      <div className="pq-info-list">
+        <div className="pq-info-row">
+          <span className="pq-info-icon"><Icons.User /></span>
+          <div className="pq-info-content">
+            <span className="pq-info-label">Cliente</span>
+            <strong className="pq-info-value">{order.client_name || "No definido"}</strong>
+          </div>
+        </div>
+        <div className="pq-info-row">
+          <span className="pq-info-icon"><Icons.User /></span>
+          <div className="pq-info-content">
+            <span className="pq-info-label">Vendedor</span>
+            <strong className="pq-info-value">{sellerName}</strong>
+          </div>
+        </div>
+        <div className="pq-info-row">
+          <span className="pq-info-icon"><Icons.Phone /></span>
+          <div className="pq-info-content">
+            <span className="pq-info-label">Teléfono</span>
+            <strong className="pq-info-value">{order.client_contact || order.client_phone || "No definido"}</strong>
+          </div>
+        </div>
+        <div className="pq-info-row">
+          <span className="pq-info-icon"><Icons.Clipboard /></span>
+          <div className="pq-info-content">
+            <span className="pq-info-label">Tipo</span>
+            <strong className="pq-info-value">{order.order_type === "orden 911" ? "911" : "Normal"}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function QuoteOrderVoucherPreview({ order }) {
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewStatus, setPreviewStatus] = useState("loading");
+  const [previewError, setPreviewError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const previewReference = String(order?.preview_image || "").trim();
+    setPreviewUrl("");
+    setPreviewError("");
+
+    if (!previewReference) {
+      setPreviewStatus("empty");
+      return () => { active = false; };
+    }
+
+    setPreviewStatus("loading");
+    Promise.resolve(resolveOrderAssetUrl(previewReference)).then((resolvedUrl) => {
+      if (!active) return;
+      if (resolvedUrl) {
+        setPreviewUrl(resolvedUrl);
+        return;
+      }
+      setPreviewStatus("error");
+      setPreviewError("No se pudo cargar el voucher de la orden.");
+    }).catch(() => {
+      if (!active) return;
+      setPreviewStatus("error");
+      setPreviewError("No se pudo cargar el voucher de la orden.");
+    });
+
+    return () => { active = false; };
+  }, [order?.id, order?.preview_image]);
+
+  return (
+    <section className="pq-detail-preview-card" aria-label="Voucher de la orden">
+      <span className="pq-description-label pq-description-label--soft pq-detail-card-title">
+        <Icons.Eye /> Voucher de la orden
+      </span>
+      {previewUrl && (previewStatus === "loading" || previewStatus === "ready") ? (
+        <>
+          <div className={`pq-work-preview pq-voucher-image-frame${previewStatus === "ready" ? " is-ready" : ""}`}>
+            <img
+              src={previewUrl}
+              alt="Voucher de la orden"
+              className={`pq-work-preview-image${previewStatus === "loading" ? " is-loading" : ""}`}
+              onLoad={() => setPreviewStatus("ready")}
+              onError={() => {
+                setPreviewStatus("error");
+                setPreviewError("No se pudo cargar el voucher de la orden.");
+              }}
+            />
+            {previewStatus === "loading" && <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>}
+          </div>
+          {previewStatus === "ready" && <div className="pq-work-preview-actions">
+            <button type="button" className="pq-work-preview-btn" onClick={() => openOrderAssetUrl({ url: order.preview_image, fileName: getFileNameFromUrl(order.preview_image), download: false })}>
+              <Icons.Eye /> Ver completo
+            </button>
+          </div>}
+        </>
+      ) : previewStatus === "error" ? <span className="pq-preview-empty" role="alert">{previewError}</span>
+        : previewStatus === "empty" ? <span className="pq-preview-empty">No hay voucher de la orden cargado.</span>
+          : <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>}
+    </section>
+  );
+}
+
 // MODAL PARA DEVOLVER ÓRDENES AL DISEÑADOR
 // Cuando hay problemas con el diseño, la orden se devuelve al diseñador o vendedor
 // Se debe especificar el motivo de la devolución para que sepan qué corregir
@@ -288,6 +405,7 @@ export function QuoteOrderDetailModal({
   order,
   onOpenPayment,
   canCorrectPayment = false,
+  canResolveProductionPartialPaymentEligible = false,
   onAuthorizeProduction,
   authorizingProduction,
   sellerDirectory,
@@ -301,70 +419,103 @@ export function QuoteOrderDetailModal({
   onAcknowledgeReturn,
   returnAcknowledging,
 }) {
-  const [receiptState, setReceiptState] = useState({ status: "idle", key: "", url: "" });
-  const [receiptRetry, setReceiptRetry] = useState(0);
-  const receiptRequestRef = useRef(0);
-  const [loadedPreviewUrl, setLoadedPreviewUrl] = useState("");
+  const [drawerClosing, setDrawerClosing] = useState(false);
+  const drawerCloseTimeoutRef = useRef(null);
+  const focusRestoreTimeoutRef = useRef(null);
+  const drawerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const drawerIsOpen = Boolean(open && order);
 
   useEffect(() => {
-    setLoadedPreviewUrl("");
-  }, [order?.id, order?.preview_image]);
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
-    let active = true;
-    const requestId = ++receiptRequestRef.current;
-    const reference = String(order?.invoice_payment || "").trim();
-    const requestKey = `${order?.id || ""}:${reference}`;
+    setDrawerClosing(false);
+    window.clearTimeout(drawerCloseTimeoutRef.current);
+  }, [open, order?.id]);
 
-    const loadReceiptUrl = async () => {
-      if (!open || !order || !isPaymentPaid(order?.payment_status)) {
-        if (active) setReceiptState({ status: "idle", key: requestKey, url: "" });
-        return;
-      }
+  useEffect(() => () => window.clearTimeout(drawerCloseTimeoutRef.current), []);
 
-      if (!reference) {
-        if (active) setReceiptState({ status: "missing", key: requestKey, url: "" });
-        return;
-      }
+  useLayoutEffect(() => {
+    if (!drawerIsOpen) return undefined;
+    window.clearTimeout(focusRestoreTimeoutRef.current);
 
-      setReceiptState({ status: "loading", key: requestKey, url: "" });
+    const previouslyFocusedElement = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const background = drawerRef.current?.closest(".pq-root")?.querySelector(":scope > .pq-main");
+    const wasInert = Boolean(background?.inert);
+    const previousAriaHidden = background?.getAttribute("aria-hidden");
 
-      try {
-        const signedUrl = await createSignedOrderAssetUrlFromStoredUrl({
-          bucket: "payment-invoice",
-          url: reference,
-        });
-
-        if (active && requestId === receiptRequestRef.current) {
-          setReceiptState({ status: signedUrl ? "ready" : "missing", key: requestKey, url: signedUrl || "" });
-        }
-      } catch {
-        if (active && requestId === receiptRequestRef.current) {
-          setReceiptState({ status: "error", key: requestKey, url: "" });
-        }
-      }
-    };
-
-    loadReceiptUrl();
+    if (background) {
+      background.inert = true;
+      background.setAttribute("aria-hidden", "true");
+    }
+    drawerRef.current?.focus();
 
     return () => {
-      active = false;
-      if (receiptRequestRef.current === requestId) receiptRequestRef.current += 1;
+      if (background) {
+        background.inert = wasInert;
+        if (previousAriaHidden === null) background.removeAttribute("aria-hidden");
+        else background.setAttribute("aria-hidden", previousAriaHidden);
+      }
+      if (previouslyFocusedElement?.isConnected) {
+        focusRestoreTimeoutRef.current = window.setTimeout(() => {
+          if (previouslyFocusedElement.isConnected) previouslyFocusedElement.focus();
+        }, 0);
+      }
     };
-  }, [open, order?.id, order?.invoice_payment, order?.payment_status, receiptRetry]);
+  }, [drawerIsOpen]);
+
+  const handleClose = useCallback(() => {
+    if (drawerClosing) return;
+    setDrawerClosing(true);
+    const closeDelay = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0 : 220;
+    drawerCloseTimeoutRef.current = window.setTimeout(() => onCloseRef.current?.(), closeDelay);
+  }, [drawerClosing]);
+
+  const handleDrawerKeyDown = useCallback((event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      handleClose();
+      return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const focusableElements = Array.from(drawerRef.current?.querySelectorAll(
+      'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ) || []).filter(element => !element.hasAttribute("hidden") && element.getAttribute("aria-hidden") !== "true");
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+    const activeElement = document.activeElement;
+
+    if (!firstElement) {
+      event.preventDefault();
+      drawerRef.current?.focus();
+    } else if (event.shiftKey && (activeElement === firstElement || activeElement === drawerRef.current)) {
+      event.preventDefault();
+      lastElement.focus();
+    } else if (!event.shiftKey && activeElement === lastElement) {
+      event.preventDefault();
+      firstElement.focus();
+    }
+  }, [handleClose]);
 
   if (!open || !order) return null;
 
   const productionFiles = getProductionFiles(order);
-  const unclassifiedProductionFiles = productionFiles.filter((file) => !file.production_area_code).length;
-  const productionFilesReadyForAuthorization = productionFiles.length > 0 && productionFiles.every((file) => (
+  const assetRole = order.order_design_type === "EXTERNAL_DESING" ? "client_source" : "internal_deliverable";
+  const authorizationFiles = productionFiles.filter((file) => file.design_asset_role === assetRole);
+  const productionFilesReadyForAuthorization = authorizationFiles.length > 0 && authorizationFiles.every((file) => (
     Boolean(file?.production_area_code)
-    && Array.isArray(file?.material_names)
-    && file.material_names.length > 0
-    && Boolean(String(file?.termination_name || "").trim())
   ));
+  const productionFilesAuthorizationBlocker = authorizationFiles.length === 0
+    ? "Agrega al menos un archivo de producción para continuar."
+    : "Completa el área de producción de cada archivo para continuar.";
   const createdAt = new Date(order.created_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" });
-  const canManagePayment = isQuoteEditable(order) || canCorrectPayment;
+  const canManagePayment = isQuoteEditable(order) || canCorrectPayment || canResolveProductionPartialPaymentEligible;
   const canReturnToDesigner = isOrderStatus(order?.status, ORDER_STATUS.IN_QUOTE) && !isPaymentPaid(order?.payment_status) && !order?.is_archived_quote;
   const isAuthorizationContextVisible = Boolean(onAuthorizeProduction)
     && isOrderStatus(order?.status, ORDER_STATUS.IN_QUOTE)
@@ -383,34 +534,44 @@ export function QuoteOrderDetailModal({
   const showPaymentAuthorizationBlocker = isAuthorizationContextVisible
     && productionFilesReadyForAuthorization
     && !isPaymentEligibleForAuthorization;
-  const receiptRequestKey = `${order?.id || ""}:${String(order?.invoice_payment || "").trim()}`;
-  const visibleReceiptState = receiptState.key === receiptRequestKey
-    ? receiptState
-    : { status: open && isPaymentPaid(order?.payment_status) ? (String(order?.invoice_payment || "").trim() ? "loading" : "missing") : "idle", url: "" };
-  const receiptUrl = isPaymentPaid(order?.payment_status) && visibleReceiptState.status === "ready"
-    ? visibleReceiptState.url
-    : "";
   const returnedReason = String(order?.return_reason || "").trim();
   const paymentStatus = normalizePaymentStatus(order.payment_status);
-  const hasKnownPaymentStatus = Object.prototype.hasOwnProperty.call(PAYMENT_COLORS, paymentStatus);
   const invoiceNumber = String(order.invoice_number || "").trim();
-  const PaymentStatusIcon = {
-    [PAYMENT_STATUS.PENDING]: Icons.Clock,
-    [PAYMENT_STATUS.PAID]: Icons.CheckCircle,
-    [PAYMENT_STATUS.PARTIAL]: Icons.Money,
-    [PAYMENT_STATUS.CREDIT]: Icons.Receipt,
-  }[paymentStatus];
 
   return (
-    <div className="pq-overlay" onClick={event => event.target === event.currentTarget && onClose()}>
-      <div className="pq-modal">
+    <div
+      className={`pq-overlay pq-order-detail-drawer-overlay${drawerClosing ? " is-closing" : ""}`}
+      onClick={event => event.target === event.currentTarget && handleClose()}
+    >
+      <div
+        ref={drawerRef}
+        className={`pq-modal pq-order-detail-drawer${drawerClosing ? " is-closing" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pq-order-detail-title"
+        tabIndex={-1}
+        onKeyDown={handleDrawerKeyDown}
+      >
         <div className="pq-modal-header">
-          <div>
-            <span className="pq-modal-kicker">Detalle de caja</span>
-            <h2 className="pq-modal-title">Orden #{order.id?.slice(0, 8).toUpperCase()}</h2>
+          <div className="pq-order-detail-header-content">
+            <div className="pq-order-detail-heading">
+              <span className="pq-modal-kicker">Detalle de caja</span>
+              <h2 className="pq-modal-title" id="pq-order-detail-title">Orden #{order.id?.slice(0, 8).toUpperCase()}</h2>
+            </div>
+            <div className="pq-order-detail-header-summary" aria-label="Resumen de la orden">
+              <StatusBadge status={order.status} className="pq-badge" order={order} />
+              {Object.hasOwn(PAYMENT_COLORS, paymentStatus)
+                ? <PaymentBadge status={order.payment_status} labelOverride={getPaymentStatusLabel(order.payment_status)} className="pq-badge" />
+                : <span className="pq-badge pq-payment-status-unknown">{getPaymentStatusLabel(order.payment_status)}</span>}
+              {isReturnedOrder(order) && <ReturnedBadge />}
+              <span className="pq-flow-date"><Icons.Clock /> {createdAt}</span>
+              <span className={`pq-order-detail-invoice-code${invoiceNumber ? "" : " pq-order-detail-invoice-code--empty"}`}>
+                <Icons.FileText /> {invoiceNumber || "Sin registrar"}
+              </span>
+            </div>
           </div>
-          <button className="pq-icon-btn" onClick={onClose} aria-label="Cerrar detalle">
-            <Icons.X />
+          <button className="ps-modal-close pq-order-detail-close" onClick={handleClose} aria-label="Cerrar detalle">
+            <Icons.Close />
           </button>
         </div>
 
@@ -421,38 +582,6 @@ export function QuoteOrderDetailModal({
             onAcknowledge={onAcknowledgeReturn}
             acknowledging={returnAcknowledging}
           />
-          <div className="pq-flow-summary">
-            <StatusBadge status={order.status} className="pq-badge" order={order} />
-            <PaymentBadge status={order.payment_status} className="pq-badge" />
-            {isReturnedOrder(order) && <ReturnedBadge />}
-            <span className="pq-flow-date"><Icons.Clock /> {createdAt}</span>
-            {(canManagePayment || canReturnToDesigner || receiptUrl) && (
-              <div className="pq-flow-actions" role="group" aria-label="Acciones de la orden">
-                {canManagePayment && (
-                  <button type="button" className="pq-btn pq-btn-primary pq-manage-payment-btn" onClick={() => onOpenPayment?.(order)}>
-                    <Icons.Receipt /> Gestionar pago
-                  </button>
-                )}
-                {canReturnToDesigner && (
-                  <button type="button" className="pq-btn pq-btn-return" onClick={() => onOpenReturnModal?.(order)}>
-                    <Icons.ArrowLeft />
-                    {`Devolver al ${getReturnTargetLabel(order)}`}
-                  </button>
-                )}
-                {receiptUrl && (
-                  <a
-                    className="pq-btn pq-btn-secondary"
-                    href={receiptUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Icons.FileText /> Ver comprobante de facturación
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-
           <OrderReviewCard
             pendingReview={pendingReview}
             onAcknowledge={onAcknowledgeReview}
@@ -461,168 +590,10 @@ export function QuoteOrderDetailModal({
           />
 
           <div className="pq-detail-grid">
-            <div className="pq-panel pq-info-panel">
-              <div className="pq-panel-title pq-panel-title--accent"><Icons.Clipboard /> Información de la orden</div>
-              <div className="pq-info-list">
-                <div className="pq-info-row">
-                  <span className="pq-info-icon"><Icons.User /></span>
-                  <div className="pq-info-content">
-                    <span className="pq-info-label">Cliente</span>
-                    <strong className="pq-info-value">{order.client_name || "No definido"}</strong>
-                  </div>
-                </div>
-
-                <div className="pq-info-row">
-                  <span className="pq-info-icon"><Icons.User /></span>
-                  <div className="pq-info-content">
-                    <span className="pq-info-label">Vendedor</span>
-                    <strong className="pq-info-value">{resolveSellerName(order, sellerDirectory)}</strong>
-                  </div>
-                </div>
-
-                <div className="pq-info-row">
-                  <span className="pq-info-icon"><Icons.Phone /></span>
-                  <div className="pq-info-content">
-                    <span className="pq-info-label">Teléfono</span>
-                    <strong className="pq-info-value">{order.client_contact || order.client_phone || "No definido"}</strong>
-                  </div>
-                </div>
-
-                <div className="pq-info-row">
-                  <span className="pq-info-icon"><Icons.Clipboard /></span>
-                  <div className="pq-info-content">
-                    <span className="pq-info-label">Tipo</span>
-                    <strong className="pq-info-value">{order.order_type === "orden 911" ? "911" : "Normal"}</strong>
-                  </div>
-                </div>
-
-                {/* Materiales de la orden */}
-                <div className="pq-info-row">
-                  <span className="pq-info-icon"><Icons.Package /></span>
-                  <div className="pq-info-content">
-                    <span className="pq-info-label">Material</span>
-                    <strong className="pq-info-value">
-                      {order.material
-                        ? order.material.split(",").map(m => m.trim()).filter(Boolean).join(", ")
-                        : "No definido"}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-              <div className="pq-description-box">
-                <span className="pq-description-label"><Icons.Clipboard /> Descripción</span>
-                <p className="pq-description-text">{order.description || "Sin descripción"}</p>
-              </div>
-              <div className="pq-payment-summary">
-                <div className="pq-payment-summary-group pq-payment-summary-status">
-                  <span className="pq-payment-summary-label">
-                    {PaymentStatusIcon && <PaymentStatusIcon className="pq-payment-summary-status-icon" data-payment-status-icon={paymentStatus} aria-hidden="true" />}
-                    Estado actual
-                  </span>
-                  {hasKnownPaymentStatus ? (
-                    <PaymentBadge
-                      status={paymentStatus}
-                      labelOverride={getPaymentStatusLabel(order.payment_status)}
-                      className="pq-badge"
-                    />
-                  ) : (
-                    <span className="pq-payment-summary-badge pq-payment-summary-badge--neutral">
-                      {getPaymentStatusLabel(order.payment_status)}
-                    </span>
-                  )}
-                </div>
-                <div className="pq-payment-summary-group pq-payment-summary-invoice">
-                  <span className="pq-payment-summary-label"><Icons.FileText /> Código de facturación</span>
-                  {invoiceNumber
-                    ? <strong className="pq-payment-summary-invoice-code">{invoiceNumber}</strong>
-                    : <strong className="pq-payment-summary-invoice-empty">Sin registrar</strong>}
-                </div>
-              </div>
-            </div>
+            <QuoteOrderInfoPanel order={order} sellerName={resolveSellerName(order, sellerDirectory)} />
 
             <div className="pq-detail-visual-column">
-              <section className="pq-detail-preview-card" aria-label="Imagen de orden de trabajo">
-                <span className="pq-description-label pq-description-label--soft pq-detail-card-title">
-                  <Icons.Eye /> Imagen de orden de trabajo
-                </span>
-                {order.preview_image ? (
-                  <>
-                    <SecureImageLink
-                      url={order.preview_image}
-                      fileName={getFileNameFromUrl(order.preview_image)}
-                      className="pq-work-preview"
-                    >{(resolvedUrl) => (
-                      <img
-                        src={resolvedUrl}
-                        alt="Imagen de orden de trabajo"
-                        className="pq-work-preview-image"
-                        loading="lazy"
-                        onLoad={() => setLoadedPreviewUrl(order.preview_image)}
-                      />
-                    )}
-                    </SecureImageLink>
-                    {loadedPreviewUrl === order.preview_image && (
-                      <div className="pq-work-preview-actions">
-                        <button
-                          type="button"
-                          className="pq-work-preview-btn"
-                          onClick={() => openOrderAssetUrl({
-                            url: order.preview_image,
-                            fileName: getFileNameFromUrl(order.preview_image),
-                            download: false,
-                          })}
-                        >
-                          <Icons.Eye /> Ver completo
-                        </button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <span className="pq-preview-empty">No hay imagen de orden de trabajo cargada.</span>
-                )}
-              </section>
-
-              {productionFiles.length > 0 && (() => {
-                const areaCounts = PRODUCTION_AREAS.reduce((acc, area) => {
-                  acc[area.code] = productionFiles.filter(f => f.production_area_code === area.code).length;
-                  return acc;
-                }, {});
-                const productionAreaLabels = {
-                  digital: "Producción digital",
-                  dtf: "Producción DTF",
-                  ploteo: "Producción ploteo",
-                };
-
-                return (
-                  <section className="pq-detail-production-card" aria-label="Clasificación de producción">
-                    <div className="pq-production-status">
-                      <span className="pq-production-status-header">
-                        <Icons.Package /> Clasificación de producción
-                      </span>
-                      <div className="pq-production-area-list">
-                        {PRODUCTION_AREAS.map(area => {
-                          const count = areaCounts[area.code] || 0;
-                          const percent = productionFiles.length > 0 ? Math.round((count / productionFiles.length) * 100) : 0;
-                          return (
-                            <div className="pq-production-area-row" key={area.code}>
-                              <span className="pq-production-area-label">{productionAreaLabels[area.code] || area.label}</span>
-                              <span className="pq-production-area-count">{count} {count === 1 ? 'archivo' : 'archivos'}</span>
-                              <span className="pq-production-area-percent">{percent}%</span>
-                            </div>
-                          );
-                        })}
-                        {unclassifiedProductionFiles > 0 && (
-                          <div className="pq-production-area-row">
-                            <span className="pq-production-area-label">Pendientes</span>
-                            <span className="pq-production-area-count">{unclassifiedProductionFiles} {unclassifiedProductionFiles === 1 ? 'archivo' : 'archivos'}</span>
-                            <span className="pq-production-area-percent">{productionFiles.length > 0 ? Math.round((unclassifiedProductionFiles / productionFiles.length) * 100) : 0}%</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </section>
-                );
-              })()}
+              <QuoteOrderVoucherPreview order={order} />
             </div>
           </div>
 
@@ -633,58 +604,6 @@ export function QuoteOrderDetailModal({
             </div>
           )}
 
-            <div className="pq-panel pq-payment-panel">
-              <div className="pq-panel-title pq-panel-title--accent">Comprobante de pago</div>
-              {receiptUrl && (
-              <div className="pq-preview-block">
-                <a href={receiptUrl} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
-                  <img
-                    src={receiptUrl}
-                    alt="Comprobante de pago"
-                      style={{
-                        width: "100%",
-                        maxHeight: 200,
-                        objectFit: "contain",
-                        background: "var(--pq-surface-alt, #f5f7fb)",
-                        borderRadius: "var(--pq-radius-md)",
-                        border: "1px solid var(--pq-border)",
-                        cursor: "pointer",
-                        transition: "transform 0.2s",
-                      }}
-                    onMouseEnter={e => { e.target.style.transform = "scale(1.02)"; }}
-                    onMouseLeave={e => { e.target.style.transform = "scale(1)"; }}
-                  />
-                </a>
-                <div className="pq-payment-receipt-full-view-actions">
-                  <a
-                    href={receiptUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pq-work-preview-btn pq-receipt-preview-full-view"
-                    aria-label="Ver completo"
-                  >
-                    <Icons.Eye /> Ver completo
-                  </a>
-                </div>
-              </div>
-              )}
-              {!isPaymentPaid(order.payment_status) && (
-                <p className="pq-upload-hint">El comprobante confirmado se muestra aquí después de registrar el pago.</p>
-              )}
-              {isPaymentPaid(order.payment_status) && visibleReceiptState.status === "loading" && (
-                <p className="pq-receipt-state" role="status">Cargando comprobante de pago…</p>
-              )}
-              {isPaymentPaid(order.payment_status) && visibleReceiptState.status === "missing" && (
-                <p className="pq-receipt-state" role="status">No hay un comprobante disponible para esta orden.</p>
-              )}
-              {isPaymentPaid(order.payment_status) && visibleReceiptState.status === "error" && (
-                <div className="pq-receipt-error" role="alert">
-                  <span>No se pudo cargar el comprobante de pago.</span>
-                  <button type="button" className="pq-btn pq-btn-secondary" onClick={() => setReceiptRetry((attempt) => attempt + 1)}>
-                    Reintentar
-                  </button>
-                </div>
-              )}
               {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
                 && isPaymentProductionEligible(order.payment_status)
                 && (order.production_authorized_at || canAuthorizeProduction)
@@ -694,6 +613,27 @@ export function QuoteOrderDetailModal({
                   <span>{order.production_authorized_at ? "Producción autorizada. El responsable operativo puede continuar el envío." : "Pago validado. Caja debe autorizar la orden antes de que el responsable operativo continúe a Producción."}</span>
                 </div>
               )}
+
+          </div>
+          <div className="pq-modal-actions pq-modal-footer">
+            {/* Footer modal quote */}
+            <div className="pq-modal-primary-actions" role="group" aria-label="Acciones principales de la orden">
+              {/* // Boton para gestionar el estado de pago de la orden  */}
+              <button
+                type="button"
+                className="pq-btn pq-btn-primary pq-manage-payment-btn"
+                onClick={() => onOpenPayment?.(order)}
+                disabled={!canManagePayment}
+              >
+                <Icons.Receipt /> Gestionar pagos
+              </button>
+              {/* // Boton para ocultar el modal de detalles de la orden */}
+              {canReturnToDesigner && (
+                <button type="button" className="pq-btn pq-btn-return" onClick={() => onOpenReturnModal?.(order)}>
+                  <Icons.ArrowLeft />
+                  {`Devolver al ${getReturnTargetLabel(order)}`}
+                </button>
+              )}
               {canAuthorizeProduction && (
                 <div className="pq-payment-actions">
                   <button type="button" className="pq-btn pq-btn-primary pq-manage-payment-btn" onClick={() => onAuthorizeProduction?.(order)} disabled={authorizingProduction}>
@@ -702,27 +642,22 @@ export function QuoteOrderDetailModal({
                 </div>
               )}
               {showIncompleteProductionFilesBlocker && (
-                <div className="pq-payment-authorization-blocker" role="status">
+                <div className="pq-payment-authorization-blocker" role="status" tabIndex={0} aria-describedby={`pq-production-authorization-tooltip-${order.id}`}>
                   <button type="button" className="pq-btn pq-btn-primary pq-manage-payment-btn" disabled>
                     <Icons.Check /> Autorizar para Producción
                   </button>
-                  <span>{productionFiles.length === 0
-                    ? "Agrega al menos un archivo de producción para continuar."
-                    : "Completa el área, los materiales y la terminación de cada archivo de producción para continuar."}</span>
+                  <span className="pq-production-authorization-tooltip" id={`pq-production-authorization-tooltip-${order.id}`} role="tooltip">{productionFilesAuthorizationBlocker}</span>
                 </div>
               )}
               {showPaymentAuthorizationBlocker && (
-                <div className="pq-payment-authorization-blocker" role="status">
+                <div className="pq-payment-authorization-blocker" role="status" tabIndex={0} aria-describedby={`pq-production-authorization-tooltip-${order.id}`}>
                   <button type="button" className="pq-btn pq-btn-primary pq-manage-payment-btn" disabled>
                     <Icons.Check /> Autorizar para Producción
                   </button>
-                  <span>Para autorizar la producción, el pago debe estar Pagado, Parcial o Crédito.</span>
+                  <span className="pq-production-authorization-tooltip" id={`pq-production-authorization-tooltip-${order.id}`} role="tooltip">Para autorizar la producción, el pago debe estar Pagado, Parcial o Crédito.</span>
                 </div>
               )}
             </div>
-
-          </div>
-          <div className="pq-modal-actions pq-modal-footer">
             <button className="pq-btn pq-btn-secondary" onClick={onClose}>Cerrar</button>
           </div>
         </div>
@@ -950,7 +885,10 @@ function CreditClientDetailView({
                       key={item.id || item.order_id}
                       className="row-hover acm-client-row"
                       onClick={() => { if (item.order) onViewOrder(item.order); }}
-                      onKeyDown={(event) => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); if (item.order) onViewOrder(item.order); } }}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (["Enter", " "].includes(event.key)) { event.preventDefault(); if (item.order) onViewOrder(item.order); }
+                      }}
                       tabIndex={0}
                     >
                       <td className="td-pad pa-credit-check-cell">
@@ -1114,8 +1052,7 @@ export default function PageQuote() {
 
   // ============= ESTADOS GLOBALES DEL COMPONENTE =============
   // Estados de UI
-  const [sidebarOpen, setSidebarOpen] = useState(true); // Control del menú lateral
-  const [activeTab, setActiveTab] = useState("dashboard"); // Tab activo (dashboard, etc.)
+  const [activeTab, setActiveTab] = useState("orders");
   
   // Estados del usuario
   const [user, setUser] = useState(null); // Usuario autenticado
@@ -1125,6 +1062,9 @@ export default function PageQuote() {
   const [orders, setOrders] = useState([]); // Lista de todas las órdenes asignadas al usuario
   const [loading, setLoading] = useState(true); // Indica si se están cargando órdenes
   const [ordersLoadError, setOrdersLoadError] = useState(false);
+  const [paidTodayOrderIds, setPaidTodayOrderIds] = useState([]);
+  const [paidTodayLoading, setPaidTodayLoading] = useState(true);
+  const [paidTodayError, setPaidTodayError] = useState(false);
   const orderFetchSequenceRef = useRef(0);
   const orderFetchLoadingSequenceRef = useRef(null);
   const ordersInitializedRef = useRef(false);
@@ -1156,7 +1096,7 @@ export default function PageQuote() {
   const [filterOverdue, setFilterOverdue] = useState("all");
   const [filterArchive, setFilterArchive] = useState("all");
 
-  const [viewMode, setViewMode] = useState("table"); // Vista predeterminada: tabla
+  const [viewMode, setViewMode] = useState("cards");
   const [clients, setClients] = useState([]);
   const [clientsLoading, setClientsLoading] = useState(true);
   const [clientLinkOrder, setClientLinkOrder] = useState(null);
@@ -1164,6 +1104,7 @@ export default function PageQuote() {
   const [clientLinkLoading, setClientLinkLoading] = useState(false);
   const [accountsReceivable, setAccountsReceivable] = useState([]);
   const [accountsReceivableLoading, setAccountsReceivableLoading] = useState(true);
+  const [accountsReceivableError, setAccountsReceivableError] = useState("");
   const [creditOrders, setCreditOrders] = useState([]);
   const [creditSearch, setCreditSearch] = useState("");
   const [creditStatusFilter, setCreditStatusFilter] = useState("open");
@@ -1190,6 +1131,9 @@ export default function PageQuote() {
 
   // Paginación
   const [page, setPage] = useState(1);
+  const cardGridRef = useRef(null);
+  const [cardGridColumns, setCardGridColumns] = useState(1);
+  const previousCardGridColumnsRef = useRef(1);
 
   // Hook personalizado para notificaciones y alertas
   const notif = useNotifications(user?.id);
@@ -1245,6 +1189,7 @@ export default function PageQuote() {
 
   const fetchAccountsReceivable = useCallback(async () => {
     setAccountsReceivableLoading(true);
+    setAccountsReceivableError("");
     try {
       const { data, error } = await supabase
         .from("accounts_receivable")
@@ -1254,10 +1199,10 @@ export default function PageQuote() {
       if (error) throw error;
 
       const receivables = Array.isArray(data) ? data : [];
-      setAccountsReceivable(receivables);
 
       const orderIds = [...new Set(receivables.map(item => item.order_id).filter(Boolean))];
       if (orderIds.length === 0) {
+        setAccountsReceivable(receivables);
         setCreditOrders([]);
         return;
       }
@@ -1268,16 +1213,14 @@ export default function PageQuote() {
         .in("id", orderIds);
 
       if (creditOrdersError) {
-        console.warn("No se pudieron cargar ordenes asociadas a credito:", creditOrdersError?.message || creditOrdersError);
-        setCreditOrders([]);
-        return;
+        throw creditOrdersError;
       }
 
+      setAccountsReceivable(receivables);
       setCreditOrders(Array.isArray(creditOrderData) ? creditOrderData : []);
     } catch (error) {
       console.warn("No se pudieron cargar cuentas por cobrar para caja:", error?.message || error);
-      setAccountsReceivable([]);
-      setCreditOrders([]);
+      setAccountsReceivableError("No se pudieron cargar las cuentas por cobrar. Reintenta para actualizar los datos.");
     } finally {
       setAccountsReceivableLoading(false);
     }
@@ -1498,12 +1441,6 @@ export default function PageQuote() {
     return { ok: true, order: nextOrder };
   };
 
-  const openCreditClientRegistration = (order) => {
-    setClientLinkOrder(order);
-    setClientLinkSelection(null);
-    fetchClients();
-  };
-
   // ============= EFECTO 2: SUSCRIPCIÓN EN TIEMPO REAL Y REFRESCO =============
   // Se ejecuta cuando el user cambia
   // Este es el corazón del sistema de actualización en tiempo real:
@@ -1652,20 +1589,28 @@ export default function PageQuote() {
   }
 
   // ============= FUNCIÓN: ABRIR DETALLE DE ORDEN =============
-  // Se ejecuta cuando el usuario hace click en una orden
-  // Refresca los datos desde BD antes de abrir el modal (asegura que siempre esté actualizado)
+  // Renderiza el detalle con los datos disponibles y actualiza el registro en segundo plano.
   const handleViewOrder = async (order) => {
-    const { data } = await supabase
-      .from("orders")
-      .select(QUOTE_ORDER_SELECT)
-      .eq("id", order.id)
-      .single();
-
-    const nextOrder = data || order;
-    await syncSellerDirectory([nextOrder]);
-    setSelectedOrder(nextOrder);
+    setSelectedOrder(order);
     if (pendingNewAssignments[order.id]) {
       void newOrderAssignments.acknowledgeOrder(order.id);
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from("orders")
+        .select(OPERATIONAL_ORDER_COLUMNS)
+        .eq("id", order.id)
+        .single();
+      if (error) throw error;
+      if (!data) return;
+      const nextOrder = { ...order, ...data };
+      setSelectedOrder(current => current?.id === order.id ? nextOrder : current);
+      void syncSellerDirectory([nextOrder]).catch((sellerSyncError) => {
+        console.warn("No se pudo actualizar el vendedor del detalle de Caja:", sellerSyncError?.message || sellerSyncError);
+      });
+    } catch (error) {
+      console.warn("No se pudo actualizar el detalle de Caja; se conservan los datos de la lista:", error?.message || error);
     }
   };
 
@@ -1687,6 +1632,27 @@ export default function PageQuote() {
   const handleConfirmPaymentFromModal = async (paymentData) => {
     if (!paymentModalOrder) return { ok: false };
 
+    if (paymentData.isProductionPartialResolution) {
+      const result = await handleResolveProductionPartialPayment(paymentModalOrder, paymentData);
+      if (result?.ok) {
+        setPaymentModalOrderRemoteMissing(false);
+        setPaymentModalOrder(null);
+      }
+      return result;
+    }
+
+    if (!paymentData.isPaymentCorrection && paymentData.paymentStatus === PAYMENT_STATUS.PAID) {
+      const result = await handleSaveCashierPayment(paymentModalOrder, paymentData);
+      if (result?.ok) setPaymentModalOrder(null);
+      return result;
+    }
+
+    if (!paymentData.isPaymentCorrection) {
+      const result = await handleSaveCashierPayment(paymentModalOrder, paymentData);
+      if (result?.ok) setPaymentModalOrder(null);
+      return result;
+    }
+
     const result = await handleConfirmPayment({
       ...paymentData,
       order: paymentModalOrder,
@@ -1698,6 +1664,125 @@ export default function PageQuote() {
     }
 
     return result;
+  };
+
+  const handleAssignInvoiceCode = async (order, invoiceNumber) => {
+    if (!order?.id || !String(invoiceNumber || "").trim() || order.payment_status !== PAYMENT_STATUS.PENDING) {
+      return { ok: false, message: "El código solo puede asignarse a órdenes pendientes de pago." };
+    }
+    setPaymentSaving(true);
+    try {
+      const { data, error } = await supabase.rpc("quote_assign_invoice_code", {
+        p_order_id: order.id,
+        p_invoice_number: String(invoiceNumber).trim(),
+        p_expected_updated_at: order.updated_at,
+      });
+      if (error || !data) {
+        if (isOrderStaleError(error)) return { ok: false, code: "ORDER_STALE" };
+        const message = error?.message || "No se pudo guardar el código de facturación.";
+        notif.showActionNotification({ type: "order_cancelled", label: "Código no guardado", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
+        return { ok: false, message };
+      }
+      const nextOrder = { ...order, ...data };
+      setOrders((current) => current.map((item) => item.id === nextOrder.id ? { ...item, ...nextOrder } : item));
+      setSelectedOrder((current) => current?.id === nextOrder.id ? { ...current, ...nextOrder } : current);
+      setPaymentModalOrder((current) => current?.id === nextOrder.id ? { ...current, ...nextOrder } : current);
+      return { ok: true, order: nextOrder };
+    } catch (error) {
+      const message = error?.message || "No se pudo guardar el código de facturación.";
+      notif.showActionNotification({ type: "order_cancelled", label: "Código no guardado", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
+      return { ok: false, message };
+    } finally {
+      setPaymentSaving(false);
+    }
+  };
+
+  const handleResolveProductionPartialPayment = async (order, { paymentStatus }) => {
+    if (!canResolveProductionPartialPayment(order, user?.id, profile)
+      || ![PAYMENT_STATUS.PAID, PAYMENT_STATUS.CREDIT].includes(paymentStatus)) return { ok: false };
+
+    if (paymentStatus === PAYMENT_STATUS.CREDIT && (!order.client_id || !String(order.invoice_number || "").trim())) {
+      return { ok: false };
+    }
+
+    setPaymentSaving(true);
+    try {
+      const { data, error } = await supabase.rpc("quote_resolve_production_partial_payment_cashier", {
+        p_order_id: order.id,
+        p_target_status: paymentStatus,
+        p_expected_updated_at: order.updated_at,
+      });
+      if (error || !data) {
+        if (isOrderStaleError(error)) {
+          setPaymentModalOrderRemoteMissing(true);
+          const { data: latest } = await supabase.from("orders").select(QUOTE_ORDER_SELECT).eq("id", order.id).maybeSingle();
+          if (latest) {
+            setPaymentModalOrder(latest);
+            setSelectedOrder((current) => current?.id === latest.id ? latest : current);
+            setOrders((current) => current.map((item) => item.id === latest.id ? latest : item));
+          }
+          return { ok: false, code: "ORDER_STALE" };
+        }
+        notif.showActionNotification({ type: "order_cancelled", label: "No se pudo resolver el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message: error?.message || "La orden ya no cumple las condiciones para completar este pago." });
+        return { ok: false };
+      }
+
+      const hydratedOrder = await fetchOrderWithProductionFiles(data.id);
+      const nextOrder = mergeOrderWithProductionFiles(order, hydratedOrder || data);
+      setOrders((current) => current.map((item) => item.id === nextOrder.id ? nextOrder : item));
+      setSelectedOrder((current) => current?.id === nextOrder.id ? nextOrder : current);
+      if (paymentStatus === PAYMENT_STATUS.CREDIT) {
+        await Promise.all([fetchOrdersRef.current(user?.id, true), fetchAccountsReceivable()]);
+      }
+      return { ok: true, order: nextOrder };
+    } catch (error) {
+      const message = error?.message || "No se pudo resolver el pago. Reintenta.";
+      notif.showActionNotification({ type: "order_cancelled", label: "No se pudo resolver el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
+      return { ok: false, message };
+    } finally {
+      setPaymentSaving(false);
+    }
+  };
+
+  const handleSaveCashierPayment = async (order, { paymentStatus, invoiceNumber }) => {
+    const normalizedInvoiceNumber = String(invoiceNumber || "").trim();
+    const storedInvoiceNumber = String(order?.invoice_number || "").trim();
+    const invoiceChanged = normalizedInvoiceNumber !== storedInvoiceNumber;
+    const canAssignInvoiceWithPaid = paymentStatus === PAYMENT_STATUS.PAID
+      && order?.payment_status === PAYMENT_STATUS.PENDING
+      && order?.invoice_assignment_mode === "cashier";
+    if (!order?.id || !paymentStatus || !normalizedInvoiceNumber || (invoiceChanged && !canAssignInvoiceWithPaid)) {
+      return { ok: false, message: "Guarda primero el código de facturación antes de registrar el pago." };
+    }
+    setPaymentSaving(true);
+    try {
+      const { data, error } = await supabase.rpc("quote_save_cashier_payment", {
+        p_order_id: order.id,
+        p_invoice_number: normalizedInvoiceNumber,
+        p_payment_status: paymentStatus,
+        p_expected_updated_at: order.updated_at,
+      });
+      if (error || !data) {
+        if (isOrderStaleError(error)) return { ok: false, code: "ORDER_STALE" };
+        const message = error?.message || "No se pudo guardar el pago.";
+        notif.showActionNotification({ type: "order_cancelled", label: "No se pudo guardar el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
+        return { ok: false, message };
+      }
+
+      const hydratedOrder = await fetchOrderWithProductionFiles(data.id);
+      const nextOrder = mergeOrderWithProductionFiles(order, hydratedOrder || data);
+      setOrders((current) => current.map((item) => item.id === nextOrder.id ? mergeOrderWithProductionFiles(item, nextOrder) : item));
+      setSelectedOrder((current) => current?.id === nextOrder.id ? nextOrder : current);
+      setPaymentModalOrder((current) => current?.id === nextOrder.id ? nextOrder : current);
+      if (paymentStatus === PAYMENT_STATUS.CREDIT) await fetchAccountsReceivable();
+      return { ok: true, order: nextOrder };
+    } catch (error) {
+      const message = error?.message || "No se pudo guardar el pago.";
+      notif.showActionNotification({ type: "order_cancelled", label: "No se pudo guardar el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
+      return { ok: false, message };
+    } finally {
+      setPaymentSaving(false);
+    }
   };
 
   // ============= FUNCIÓN: CONFIRMAR PAGO DE ORDEN =============
@@ -1767,142 +1852,120 @@ export default function PageQuote() {
       return { ok: false };
     }
 
-    if (paymentStatus === PAYMENT_STATUS.PAID && !receiptFile && !persistedReceiptReference) {
-      notif.showActionNotification({
-        type: "order_cancelled",
-        label: "Comprobante requerido",
-        orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
-        message: PAYMENT_RECEIPT_REQUIRED_MESSAGE,
-      });
-      return { ok: false };
-    }
-
     setPaymentSaving(true);
+    try {
+      let invoicePaymentUrl = isPaymentCorrection ? null : (paymentStatus === PAYMENT_STATUS.PAID ? persistedReceiptReference : null);
 
-    let invoicePaymentUrl = isPaymentCorrection ? null : (paymentStatus === PAYMENT_STATUS.PAID ? persistedReceiptReference : null);
+      // PASO 1: Si hay archivo, validar formato y subir a Storage
+      if (receiptFile) {
+        // Validar que sea una imagen válida (JPG/PNG, tamaño razonable)
+        const validation = await validateReceiptFile(receiptFile);
 
-    // PASO 1: Si hay archivo, validar formato y subir a Storage
-    if (receiptFile) {
-      // Validar que sea una imagen válida (JPG/PNG, tamaño razonable)
-      const validation = await validateReceiptFile(receiptFile);
+        if (!validation.isValid) {
+          const message = validation.error || "La imagen no cumple con los requisitos. Asegurate de que sea una imagen valida.";
+          notif.showActionNotification({
+            type: "order_cancelled",
+            label: "Imagen inválida",
+            orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
+            message,
+          });
+          return { ok: false, receiptError: message, message };
+        }
 
-      if (!validation.isValid) {
-        const message = validation.error || "La imagen no cumple con los requisitos. Asegurate de que sea una imagen valida.";
-        setPaymentSaving(false);
-        notif.showActionNotification({
-          type: "order_cancelled",
-          label: "Imagen inválida",
-          orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
-          message,
-        });
-        return { ok: false, receiptError: message };
-      }
+        // Construir ruta: /order-{orderId}/payment-{timestamp}.jpg
+        const filePath = buildPaymentReceiptPath(order.id, receiptFile.name);
 
-      // Construir ruta: /order-{orderId}/payment-{timestamp}.jpg
-      const filePath = buildPaymentReceiptPath(order.id, receiptFile.name);
+        try {
+          // Subir a Storage en el bucket "payment-invoice" (compartido con módulo Admin)
+          invoicePaymentUrl = await uploadOrderAsset({
+            bucket: "payment-invoice",
+            path: filePath,
+            file: receiptFile,
+          });
 
-      try {
-        // Subir a Storage en el bucket "payment-invoice" (compartido con módulo Admin)
-        invoicePaymentUrl = await uploadOrderAsset({
-          bucket: "payment-invoice",
-          path: filePath,
-          file: receiptFile,
-        });
-
-        if (!invoicePaymentUrl) {
-          const message = "No se pudo obtener la URL de la imagen. Intentalo nuevamente.";
-          setPaymentSaving(false);
+          if (!invoicePaymentUrl) {
+            const message = "No se pudo obtener la URL de la imagen. Intentalo nuevamente.";
+            notif.showActionNotification({
+              type: "order_cancelled",
+              label: "Error al subir",
+              orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
+              message,
+            });
+            return { ok: false, receiptError: message };
+          }
+        } catch (uploadError) {
+          const message = uploadError?.message || "No se pudo subir la imagen del comprobante. Intentalo nuevamente.";
+          console.error("Error uploading image:", uploadError);
           notif.showActionNotification({
             type: "order_cancelled",
             label: "Error al subir",
             orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
             message,
           });
-          return { ok: false, receiptError: message };
+          return { ok: false, receiptError: message, message };
         }
-      } catch (uploadError) {
-        const message = uploadError?.message || "No se pudo subir la imagen del comprobante. Intentalo nuevamente.";
-        console.error("Error uploading image:", uploadError);
-        setPaymentSaving(false);
+      }
+
+      // PASO 2: Actualizar BD con nuevo estado de pago
+      // El campo "invoice_payment" es estándar y se usa en Admin también
+      const updatePayload = {
+        payment_status: paymentStatus,
+      };
+
+      if (isPaymentCorrection) {
+        updatePayload[INVOICE_PAYMENT_FIELD] = null;
+      }
+
+      if (paymentStatus === PAYMENT_STATUS.PARTIAL) {
+        updatePayload[INVOICE_PAYMENT_FIELD] = null;
+      }
+
+      // Solo incluir invoice_payment si hay URL final de pago completo
+      if (invoicePaymentUrl) {
+        updatePayload[INVOICE_PAYMENT_FIELD] = invoicePaymentUrl;
+      }
+
+      const { data: updatedOrder, error: updateError } = await supabase
+          .rpc("quote_set_order_payment", {
+            p_order_id: order.id,
+            p_payment_status: updatePayload.payment_status,
+            p_invoice_payment: updatePayload[INVOICE_PAYMENT_FIELD] || null,
+            p_expected_updated_at: order.updated_at,
+          });
+
+      // Manejar errores de actualización
+      if (updateError || !updatedOrder) {
+        if (isOrderStaleError(updateError)) return { ok: false, code: "ORDER_STALE" };
+        console.error("Error updating order:", updateError);
         notif.showActionNotification({
           type: "order_cancelled",
-          label: "Error al subir",
+          label: isPaymentCorrection ? "Error al guardar corrección" : "Error al confirmar",
           orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
-          message,
+        message: updateError?.message || "No se pudo guardar los cambios de pago. Verifica la conexión a la base de datos.",
         });
-        return { ok: false, receiptError: message };
+        return { ok: false };
       }
-    }
 
-    // PASO 2: Actualizar BD con nuevo estado de pago
-    // El campo "invoice_payment" es estándar y se usa en Admin también
-    const updatePayload = {
-      payment_status: paymentStatus,
-    };
+      const hydratedOrder = await fetchOrderWithProductionFiles(updatedOrder.id);
+      const nextOrder = mergeOrderWithProductionFiles(order, hydratedOrder || updatedOrder);
 
-    if (isPaymentCorrection) {
-      updatePayload[INVOICE_PAYMENT_FIELD] = null;
-    }
-
-    if (paymentStatus === PAYMENT_STATUS.PARTIAL) {
-      updatePayload[INVOICE_PAYMENT_FIELD] = null;
-    }
-
-    // Solo incluir invoice_payment si hay URL final de pago completo
-    if (invoicePaymentUrl) {
-      updatePayload[INVOICE_PAYMENT_FIELD] = invoicePaymentUrl;
-    }
-
-    const { data: updatedOrder, error: updateError } = await supabase
-        .rpc("quote_set_order_payment", {
-          p_order_id: order.id,
-          p_payment_status: updatePayload.payment_status,
-          p_invoice_payment: updatePayload[INVOICE_PAYMENT_FIELD] || null,
-          p_expected_updated_at: order.updated_at,
-        });
-
-    // Manejar errores de actualización
-    if (updateError || !updatedOrder) {
-      setPaymentSaving(false);
-      if (isOrderStaleError(updateError)) return { ok: false, code: "ORDER_STALE" };
-      console.error("Error updating order:", updateError);
+      setOrders(prev => prev.map(item => item.id === nextOrder.id ? mergeOrderWithProductionFiles(item, nextOrder) : item));
+      setSelectedOrder(previous => previous?.id === nextOrder.id ? mergeOrderWithProductionFiles(previous, nextOrder) : previous);
+      setPaymentModalOrder(previous => previous?.id === nextOrder.id ? mergeOrderWithProductionFiles(previous, nextOrder) : previous);
+      return { ok: true, order: nextOrder };
+    } catch (paymentError) {
+      const message = paymentError?.message || "No se pudo procesar el pago. Intenta nuevamente.";
       notif.showActionNotification({
         type: "order_cancelled",
-        label: isPaymentCorrection ? "Error al guardar corrección" : "Error al confirmar",
+        label: "Error al confirmar",
         orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
-      message: updateError?.message || "No se pudo guardar los cambios de pago. Verifica la conexión a la base de datos.",
+        message,
       });
-      return { ok: false };
+      return { ok: false, message };
+    } finally {
+      setPaymentSaving(false);
     }
-
-    const hydratedOrder = await fetchOrderWithProductionFiles(updatedOrder.id);
-    const nextOrder = mergeOrderWithProductionFiles(order, hydratedOrder || updatedOrder);
-
-    setPaymentSaving(false);
-    setOrders(prev => prev.map(item => item.id === nextOrder.id ? mergeOrderWithProductionFiles(item, nextOrder) : item));
-    setSelectedOrder(previous => previous?.id === nextOrder.id ? mergeOrderWithProductionFiles(previous, nextOrder) : previous);
-    setPaymentModalOrder(previous => previous?.id === nextOrder.id ? mergeOrderWithProductionFiles(previous, nextOrder) : previous);
-    return { ok: true, order: nextOrder };
-
   };
-
-  const handleAssignInvoiceCode = useCallback(async (order, invoiceNumber, acknowledgeLocalUpdate) => {
-    const { data, error } = await supabase.rpc("quote_assign_invoice_code", {
-      p_order_id: order.id,
-      p_invoice_number: invoiceNumber,
-      p_expected_updated_at: order.updated_at,
-    });
-    if (error || !data) {
-      const assignmentError = new Error(error?.message || "No se pudo guardar el código de facturación.");
-      if (isOrderStaleError(error)) assignmentError.code = "ORDER_STALE";
-      throw assignmentError;
-    }
-    acknowledgeLocalUpdate?.(data);
-    setOrders((previous) => previous.map((item) => item.id === data.id ? data : item));
-    setSelectedOrder((previous) => previous?.id === data.id ? data : previous);
-    setPaymentModalOrder((previous) => previous?.id === data.id ? data : previous);
-    return data;
-  }, []);
 
   const handleAuthorizeProduction = useCallback(async (order) => {
     if (!order?.id || productionAuthorizationSaving) return;
@@ -2272,15 +2335,21 @@ export default function PageQuote() {
     if (!target) return;
 
     setCreditSettlementLoading(true);
-    const { error } = await supabase.rpc("settle_credit_orders", {
-      p_order_ids: target.orderIds,
-      p_receipt_url: null,
-      p_notes: creditSettlementNotes || null,
-    });
-    setCreditSettlementLoading(false);
+    let error = null;
+    try {
+      ({ error } = await supabase.rpc("settle_credit_orders", {
+        p_order_ids: target.orderIds,
+        p_receipt_url: null,
+        p_notes: creditSettlementNotes || null,
+      }));
+    } catch (requestError) {
+      error = requestError;
+    } finally {
+      setCreditSettlementLoading(false);
+    }
 
     if (error) {
-      showCreditFeedback("error", "Crédito no cerrado", error.message || "No se pudo registrar el cierre del crédito.");
+      showCreditFeedback("error", "Crédito no cerrado", error.message || "No se pudo registrar el cierre del crédito. Reintenta.");
       return;
     }
 
@@ -2475,27 +2544,102 @@ export default function PageQuote() {
     });
   }, [orders, search, filterType, filterStatus, filterPayment, filterClient, filterSeller, filterOverdue, filterArchive, filterDate, sellerDirectory]);
 
-  const effectivePerPage = viewMode === "cards" ? 10 : PER_PAGE;
-  const totalPages = Math.ceil(filteredOrders.length / effectivePerPage) || 1;
-  const safePage = Math.min(page, totalPages);
-  const paginatedOrders = filteredOrders.slice((safePage - 1) * effectivePerPage, safePage * effectivePerPage);
+  const cardPage = useMemo(
+    () => getOrderCardPage(filteredOrders, page, cardGridColumns),
+    [filteredOrders, page, cardGridColumns],
+  );
+  const tableTotalPages = Math.ceil(filteredOrders.length / PER_PAGE) || 1;
+  const totalPages = viewMode === "cards" ? cardPage.totalPages : tableTotalPages;
+  const safePage = viewMode === "cards" ? cardPage.page : Math.min(page, totalPages);
+  const paginatedOrders = viewMode === "cards"
+    ? cardPage.pageItems
+    : filteredOrders.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
   useEffect(() => { setPage(1); }, [filteredOrders.length]);
   useEffect(() => { setPage(1); }, [viewMode]);
 
-  const activeOrdersCount = orders.filter(o => !o.is_archived_quote).length;
+  useEffect(() => {
+    if (viewMode !== "cards") return undefined;
+    const grid = cardGridRef.current;
+    if (!grid) return undefined;
+
+    const updateColumnCount = () => {
+      const nextColumns = countDesignerGridColumns(window.getComputedStyle(grid).gridTemplateColumns);
+      if (nextColumns > 0) setCardGridColumns(nextColumns);
+    };
+    updateColumnCount();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateColumnCount);
+      return () => window.removeEventListener("resize", updateColumnCount);
+    }
+    const observer = new ResizeObserver(updateColumnCount);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [viewMode, loading, ordersLoadError, filteredOrders.length, paginatedOrders.length]);
+
+  useEffect(() => {
+    if (cardGridColumns === previousCardGridColumnsRef.current) return;
+    previousCardGridColumnsRef.current = cardGridColumns;
+    setPage((currentPage) => {
+      const nextPageCount = getOrderCardPage(filteredOrders, currentPage, cardGridColumns).totalPages;
+      return Math.min(currentPage, nextPageCount);
+    });
+  }, [cardGridColumns, filteredOrders]);
+
+  const currentPaidOrderIds = useMemo(
+    () => orders.filter(order => order.payment_status === PAYMENT_STATUS.PAID).map(order => order.id).filter(Boolean),
+    [orders],
+  );
+  const currentPaidOrderIdsKey = currentPaidOrderIds.join(",");
+
+  useEffect(() => {
+    let active = true;
+    const currentPaidIds = currentPaidOrderIdsKey ? currentPaidOrderIdsKey.split(",") : [];
+    if (!user?.id || currentPaidIds.length === 0) {
+      setPaidTodayOrderIds([]);
+      setPaidTodayLoading(false);
+      setPaidTodayError(false);
+      return () => { active = false; };
+    }
+
+    const now = new Date();
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+    const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString();
+    setPaidTodayLoading(true);
+    setPaidTodayError(false);
+    supabase
+      .from("order_events")
+      .select("order_id")
+      .in("order_id", currentPaidIds)
+      .in("event_type", ["payment_confirmed", "semi_admin_payment_updated", "payment_corrected", "credit_resolved"])
+      .neq("old_payment_status", PAYMENT_STATUS.PAID)
+      .eq("new_payment_status", PAYMENT_STATUS.PAID)
+      .gte("created_at", dayStart)
+      .lt("created_at", dayEnd)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setPaidTodayOrderIds([]);
+          setPaidTodayError(true);
+          return;
+        }
+        setPaidTodayOrderIds([...new Set((data || []).map(event => event.order_id).filter(Boolean))]);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPaidTodayOrderIds([]);
+        setPaidTodayError(true);
+      })
+      .finally(() => { if (active) setPaidTodayLoading(false); });
+
+    return () => { active = false; };
+  }, [currentPaidOrderIdsKey, user?.id]);
+
   const activeOrders = useMemo(() => orders.filter(o => !o.is_archived_quote), [orders]);
   const archivedOrders = useMemo(() => orders.filter(o => o.is_archived_quote), [orders]);
   const cancelledOrders = useMemo(() => orders.filter(o => isOrderStatus(o.status, ORDER_STATUS.CANCELLED)), [orders]);
   const returnedOrders = useMemo(() => orders.filter(o => isReturnedOrder(o)), [orders]);
-  const pendingPaymentCount = orders.filter(o => o.payment_status !== "pagado" && !o.is_archived_quote).length;
-  const partialPaymentCount = orders.filter(o => isPaymentPartial(o.payment_status)).length;
-  const paidTodayCount = orders.filter(o => {
-    if (!isPaymentPaid(o.payment_status)) return false;
-    const updated = new Date(o.updated_at);
-    const now = new Date();
-    return updated.toDateString() === now.toDateString();
-  }).length;
   const initialOrdersPending = loading && !ordersInitializedRef.current;
   const initialOrdersFailed = Boolean(ordersLoadError && !ordersInitializedRef.current);
 
@@ -2504,66 +2648,39 @@ export default function PageQuote() {
     { color: "#F59E0B", bg: "#FEF3C7" },
     { color: "#10B981", bg: "#DCFCE7" },
     { color: "#8B5CF6", bg: "#EDE9FE" },
-    { color: "#F5A215", bg: "#FEF3C7" },
+    { color: "#059669", bg: "#D1FAE5" },
   ];
 
   const metrics = [
     { label: "Órdenes asignadas", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.length, icon: <Icons.Orders />, accentIdx: 0, sub: "Activas en caja", subColor: "#1E40AF" },
     { label: "Pendientes de pago", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter(order => order.payment_status !== "pagado" && !order.is_archived_quote).length, icon: <Icons.Money />, accentIdx: 1, sub: "Requieren seguimiento" },
-    { label: "Pagadas", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter(order => order.payment_status === "pagado").length, icon: <Icons.Check />, accentIdx: 2, sub: "Completadas" },
     { label: "Crédito pendiente", value: accountsReceivableLoading ? "..." : creditPendingInvoicesCount, icon: <Icons.Receipt />, accentIdx: 3, sub: "Por cobrar" },
-    { label: "Archivadas", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter(order => order.is_archived_quote).length, icon: <Icons.Archive />, accentIdx: 4, sub: "Solo consulta" },
+    { label: "Pagadas hoy", value: initialOrdersPending || paidTodayLoading ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed || paidTodayError ? "—" : paidTodayOrderIds.length, icon: <Icons.Check />, accentIdx: 4, sub: "Pagos confirmados" },
   ];
 
   function MetricCard({ icon, label, value, sub, subColor, accentIdx = 0 }) {
     const acc = CARD_ACCENTS[accentIdx];
     return (
-      <article className="pq-metric-card">
-        <div className="pq-metric-icon" style={{ background: acc.bg, color: acc.color }}>{icon}</div>
-        <div className="pq-metric-value">{value}</div>
-        <div className="pq-metric-label">{label}</div>
-        {sub && <div className="pq-metric-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
-      </article>
+      <div className="pd-metric-card pq-metric-card">
+        <div className="pd-metric-glow" style={{ background: acc.bg }} />
+        <div className="pd-metric-icon pq-metric-icon" style={{ background: acc.bg, color: acc.color }}>{icon}</div>
+        <div className="pd-metric-copy">
+          <div className="pd-metric-value pq-metric-value">{value}</div>
+          <div className="pd-metric-label pq-metric-label">{label}</div>
+          {sub && <div className="pd-metric-sub pq-metric-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
+        </div>
+      </div>
     );
   }
 
-  const getSidebarBadge = (isLoading, value) => (isLoading ? "..." : value);
-
-  const menuItems = [
-    { id: "dashboard", label: "Resumen", icon: <Icons.Dashboard /> },
-    { id: "orders", label: "Mis órdenes", icon: <Icons.Orders />, badge: initialOrdersPending ? "…" : initialOrdersFailed ? "—" : activeOrdersCount },
-    { id: "credits", label: "Créditos", icon: <Icons.Receipt />, badge: getSidebarBadge(accountsReceivableLoading, creditPendingInvoicesCount) },
-    { id: "notifications", label: "Notificaciones", icon: <Icons.Bell />, badge: notif.unreadCount },
-    { id: "profile", label: "Mi Perfil", icon: <Icons.User /> },
-  ];
-
-  const dashboardRecentOrders = orders
-    .filter(order => !order.is_archived_quote)
-    .slice(0, 5);
-
   return (
     <div className="pq-root">
-      <Sidebar
-        isOpen={sidebarOpen}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        role="Caja"
-        userName={profile?.name || "Usuario Caja"}
-        menuItems={menuItems}
-        onLogout={handleLogout}
-      />
-
       <main className="pq-main">
         <header className="pq-header">
           <div className="pq-header-left">
-            <button className="pq-icon-btn" onClick={() => setSidebarOpen(prev => !prev)}>
-              {sidebarOpen ? <Icons.ChevronLeft /> : <Icons.ChevronRight />}
-            </button>
-            <div>
-              {/* Nombre del apartado de la pantalla */}
-              <div className="pq-header-title">
-                {activeTab === "dashboard" ? "Panel Principal" : activeTab === "credits" ? "Gestión de Créditos" : activeTab === "notifications" ? "Notificaciones" : activeTab === "profile" ? "Mi Perfil" : "Mis órdenes de caja"}
-              </div>
+            <img src={Logo} alt="Logo NeonPrint" className="pq-header-logo" />
+            <div className="pq-header-brand-copy">
+              <h1 className="pq-header-title">{activeTab === "credits" ? "Créditos" : "Caja"} — {profile?.name || "Caja"}</h1>
               <div className="pq-page-date">
                 {new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
               </div>
@@ -2571,11 +2688,24 @@ export default function PageQuote() {
           </div>
 
           <div className="pq-header-actions">
+            <button
+              className={`pq-header-nav-btn${activeTab === "orders" ? " is-active" : ""}`}
+              type="button"
+              onClick={() => setActiveTab("orders")}
+              aria-current={activeTab === "orders" ? "page" : undefined}
+            >
+              <Icons.Orders /> Mis órdenes
+            </button>
+            <button
+              className={`pq-header-client-btn pq-header-credit-btn${activeTab === "credits" ? " is-active" : ""}`}
+              type="button"
+              onClick={() => setActiveTab("credits")}
+              aria-current={activeTab === "credits" ? "page" : undefined}
+            >
+              <Icons.Receipt /> Créditos
+            </button>
             <button className="pq-icon-btn" onClick={() => fetchOrdersRef.current(user?.id)} title="Recargar" aria-label="Recargar">
               <Icons.Refresh />
-            </button>
-            <button className="pq-header-client-btn" onClick={() => setActiveTab("orders")} title="Gestionar órdenes">
-              <Icons.Orders /> Gestionar Órdenes
             </button>
             <NotificationCenter
               notifications={notif.notifications}
@@ -2586,8 +2716,10 @@ export default function PageQuote() {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
-              onViewAll={() => setActiveTab("notifications")}
             />
+            <button className="pq-logout-btn" type="button" onClick={handleLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
+              <Icons.Logout />
+            </button>
           </div>
         </header>
 
@@ -2605,131 +2737,6 @@ export default function PageQuote() {
           </div>
         )}
 
-        {activeTab === "dashboard" && (
-          <section className="pq-section">
-            <div className="pq-greeting">
-              <div className="pq-greeting-copy">
-                <h2>Bienvenido, <span>{profile?.name || "Caja"}</span></h2>
-                <p>Aquí tienes el resumen de tu actividad de hoy.</p>
-                <div className="pq-greeting-badges" aria-label="Resumen de órdenes" aria-busy={initialOrdersPending}>
-                  {initialOrdersPending && <span className="pq-sr-only" role="status" aria-live="polite">Cargando resumen de órdenes...</span>}
-                  <div className="pq-greeting-count">
-                    <Icons.Orders />
-                    <strong>{initialOrdersFailed ? "—" : activeOrdersCount}</strong> Órdenes activas
-                  </div>
-                  <div className="pq-greeting-count pq-greeting-count--pending">
-                    <Icons.Money />
-                    <strong>{initialOrdersFailed ? "—" : pendingPaymentCount}</strong> Pendientes de pago
-                  </div>
-                  <div className="pq-greeting-count pq-greeting-count--partial">
-                    <Icons.Clock />
-                    <strong>{initialOrdersFailed ? "—" : partialPaymentCount}</strong> Pago parcial
-                  </div>
-                  <div className="pq-greeting-count pq-greeting-count--credit">
-                    <Icons.Receipt />
-                    <strong>{accountsReceivableLoading ? "..." : creditPendingInvoicesCount}</strong> Crédito pendiente
-                  </div>
-                  <div className="pq-greeting-count pq-greeting-count--paid-today">
-                    <Icons.Check />
-                    <strong>{initialOrdersFailed ? "—" : paidTodayCount}</strong> Pagadas hoy
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="pq-metrics-grid" aria-busy={initialOrdersPending}>
-              {initialOrdersPending && <span className="pq-sr-only" role="status" aria-live="polite">Cargando métricas de órdenes...</span>}
-              {metrics.map((m, i) => (
-                <MetricCard key={i} {...m} />
-              ))}
-            </div>
-
-            <section className="pa-panel acm-table-panel pq-recent-panel">
-              <div className="pa-panel-stripe" />
-              <div className="pa-panel-head pa-panel-head-results pq-panel-head">
-                <div>
-                  <h2>Órdenes recientes</h2>
-                  <p className="acm-panel-description">Las 5 órdenes más recientes del área de caja.</p>
-                </div>
-                <button className="pq-link-btn" onClick={() => setActiveTab("orders")}>
-                  <span>Ver todas</span>
-                  <Icons.ArrowRight />
-                </button>
-              </div>
-              <div className="ps-table-wrap pq-recent-table-wrap" aria-busy={initialOrdersPending}>
-                <table className="ps-table pq-table pq-recent-table">
-                  <thead>
-                    <tr>
-                      <th>Cliente</th>
-                      <th>Tipo de orden</th>
-                      <th>Estado</th>
-                      <th>Pago</th>
-                      <th aria-label="Acciones" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {initialOrdersPending ? (
-                      <QuoteOrderTableSkeleton rows={5} columns={5} />
-                    ) : initialOrdersFailed ? (
-                      <tr><td colSpan={5} className="ps-table-empty pq-table-empty">No se pudieron cargar las órdenes de Caja.</td></tr>
-                    ) : dashboardRecentOrders.length === 0 ? (
-                      ordersLoadError ? null : <tr><td colSpan={5} className="ps-table-empty pq-table-empty">No hay órdenes asignadas actualmente.</td></tr>
-                    ) : (
-                      dashboardRecentOrders.map(order => {
-                        return (
-                          <tr key={order.id} className="row-hover pq-order-row"
-                              onClick={() => handleViewOrder(order)}
-                              tabIndex={0}
-                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleViewOrder(order); } }}>
-                            <td className="td-pad td-name">
-                              <div className="pq-client-cell">
-                                <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
-                                <span className="pq-client-cell-main">
-                                  <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                                </span>
-                              </div>
-                            </td>
-                            <td className="td-pad td-order-type">
-                              {String(order.order_type || "normal").trim().toLowerCase() === "orden 911"
-                                ? <span className="pq-order-type-badge pq-order-type-badge--alert">911</span>
-                                : <span className="pq-order-type-badge pq-order-type-badge--normal">Normal</span>
-                              }
-                            </td>
-                            <td className="td-pad">
-                              <div className="pq-status-stack">
-                                <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                                {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
-                                {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
-                                {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
-                                {isReturnedOrder(order) && <ReturnedBadge compact />}
-                                <StatusBadge status={order.status} className="pq-badge" order={order} />
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              <PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="pq-badge" />
-                            </td>
-                            <td className="td-pad td-actions" data-row-action>
-                            <div className="table-actions" data-row-action>
-                              <button className="table-action-btn view" onClick={e => { e.stopPropagation(); handleViewOrder(order); }} title="Ver detalles">
-                                <Icons.Eye />
-                              </button>
-                              {!order.production_authorized_at && !order.production_authorized_by && (
-                                <button className="table-action-btn view" onClick={e => { e.stopPropagation(); handleOpenPayment(order); }} title="Gestionar pago" aria-label="Gestionar pago">
-                                  <Icons.Receipt />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </section>
-        )}
         {activeTab === "credits" && creditView === "list" && (
           <section className="pq-section pq-credit-section">
             <div className="pq-greeting pq-credit-greeting">
@@ -2756,6 +2763,8 @@ export default function PageQuote() {
                 <div className="pq-metric-label">Facturas saldadas</div>
               </article>
             </div>
+
+            {accountsReceivableError && <div className="pq-credit-pending-banner" role="alert">{accountsReceivableError}</div>}
 
             <div className="pp-filters pq-credit-filters">
               <label className="pp-filter-control pp-filter-search">
@@ -2840,6 +2849,7 @@ export default function PageQuote() {
                           setCreditView("detail");
                         };
                         const handleClientRowKeyDown = (event) => {
+                          if (event.target !== event.currentTarget) return;
                           if (event.key !== "Enter" && event.key !== " ") return;
                           event.preventDefault();
                           openClientDetail();
@@ -2952,161 +2962,55 @@ export default function PageQuote() {
         )}
 
         {activeTab === "orders" && (
-          <section className="pq-section">
-            <div className="pp-filters">
-              <label className="pp-filter-control pp-filter-search">
-                <Icons.Search />
-                <input
-                  type="search"
-                  placeholder="Buscar por cliente, factura, vendedor o descripción..."
-                  value={search}
-                  onChange={event => { setSearch(event.target.value); setPage(1); }}
-                />
-                {search && (
-                  <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda">
-                    <Icons.X />
-                  </button>
-                )}
-              </label>
-
-              <FilterSelect
-                icon={<Icons.FileText />}
-                value={filterType}
-                onChange={value => { setFilterType(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Todos los tipos" },
-                  { value: "normal", label: "Normal" },
-                  { value: "911", label: "911 - Urgente" },
-                ]}
-              />
-
-              <FilterSelect
-                icon={<Icons.FileText />}
-                value={filterStatus}
-                onChange={value => { setFilterStatus(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Todos los estados" },
-                  ...STATUS_OPTIONS.map(status => ({ value: status, label: getOrderStatusConfig(status).label })),
-                ]}
-              />
-
-              <FilterSelect
-                icon={<Icons.Money />}
-                value={filterPayment}
-                onChange={value => { setFilterPayment(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Pago: Todos" },
-                  ...Object.entries(PAYMENT_COLORS).map(([key, val]) => ({ value: key, label: val.label })),
-                ]}
-              />
-
-              <FilterSelect
-                icon={<Icons.Calendar />}
-                value={filterDate}
-                onChange={value => { setFilterDate(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Todas las fechas" },
-                  { value: "today", label: "Hoy" },
-                  { value: "yesterday", label: "Ayer" },
-                  { value: "3days", label: "Últimos 3 días" },
-                  { value: "7days", label: "Últimos 7 días" },
-                  { value: "month", label: "Este mes" },
-                ]}
-              />
-
-              <FilterSelect
-                icon={<Icons.Users />}
-                value={filterClient}
-                onChange={value => { setFilterClient(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Todos los clientes" },
-                  { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" },
-                  ...clients.map(c => ({ value: c.id, label: c.name })),
-                ]}
-              />
-
-              <FilterSelect
-                icon={<Icons.Users />}
-                value={filterSeller}
-                onChange={value => { setFilterSeller(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Todos los vendedores" },
-                  ...Object.entries(sellerDirectory).map(([sellerId, sellerName]) => ({ value: sellerId, label: sellerName || "Vendedor" })),
-                ]}
-              />
-
-              <FilterSelect
-                icon={<Icons.AlertCircle />}
-                value={filterOverdue}
-                onChange={value => { setFilterOverdue(value); setPage(1); }}
-                options={[
-                  { value: "all", label: "Todas las fechas de entrega" },
-                  { value: "overdue", label: "Atrasadas" },
-                ]}
-              />
-
-              <span className="pp-filters-count">{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
+          <section className="pq-section pd-dashboard-orders">
+            <div className="pd-metrics pq-metrics-grid" aria-busy={initialOrdersPending}>
+              {initialOrdersPending && <span className="pq-sr-only" role="status" aria-live="polite">Cargando métricas de órdenes...</span>}
+              {metrics.map(metric => <MetricCard key={metric.label} {...metric} />)}
             </div>
 
-            <div className="pq-workbench-panel">
+            <div className="pp-filters pq-designer-filters">
+              <div className="pd-search-row">
+                <label className="pp-filter-control pp-filter-search">
+                  <Icons.Search />
+                  <input
+                    type="search"
+                    placeholder="Buscar por cliente, factura, vendedor o descripción..."
+                    value={search}
+                    onChange={event => { setSearch(event.target.value); setPage(1); }}
+                  />
+                  {search && <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda"><Icons.X /></button>}
+                </label>
+                <span className="pp-filters-count"><Icons.Clipboard aria-hidden="true" /> {initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "�" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
+                {(search || filterType !== "all" || filterStatus !== "all" || filterPayment !== "all" || filterDate !== "all" || filterClient !== "all" || filterSeller !== "all" || filterOverdue !== "all" || filterArchive !== "all") && (
+                  <button type="button" className="pd-clear-filters" onClick={() => {
+                    setSearch(""); setFilterType("all"); setFilterStatus("all"); setFilterPayment("all"); setFilterDate("all");
+                    setFilterClient("all"); setFilterSeller("all"); setFilterOverdue("all"); setFilterArchive("all"); setPage(1);
+                  }}>Limpiar filtros</button>
+                )}
+              </div>
+              <div className="pq-order-filter-groups pp-workbench-tabs" role="group" aria-label="Filtros de órdenes">
+                <button type="button" className={filterArchive === "all" ? "active" : ""} onClick={() => { setFilterArchive("all"); setPage(1); }} aria-pressed={filterArchive === "all"}><Icons.Clipboard /><span>Todas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : orders.length}</strong></button>
+                <button type="button" className={filterArchive === "active" ? "active" : ""} onClick={() => { setFilterArchive("active"); setPage(1); }} aria-pressed={filterArchive === "active"}><Icons.Package /><span>Activas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrders.length}</strong></button>
+                <button type="button" className={filterArchive === "archived" ? "active" : ""} onClick={() => { setFilterArchive("archived"); setPage(1); }} aria-pressed={filterArchive === "archived"}><Icons.Archive /><span>Archivadas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : archivedOrders.length}</strong></button>
+                <button type="button" className={filterArchive === "cancelled" ? "active" : ""} onClick={() => { setFilterArchive("cancelled"); setPage(1); }} aria-pressed={filterArchive === "cancelled"}><Icons.Trash /><span>Canceladas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : cancelledOrders.length}</strong></button>
+                <button type="button" className={filterArchive === "returned" ? "active" : ""} onClick={() => { setFilterArchive("returned"); setPage(1); }} aria-pressed={filterArchive === "returned"}><Icons.ArrowLeft /><span>Devueltas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedOrders.length}</strong></button>
+                <DesignerOrderTypeFilter value={filterType} onChange={value => { setFilterType(value); setPage(1); }} viewportBounded />
+                <DesignerQuickFilter prefix="Estado" heading="Estado de la orden" icon={Icons.Clipboard} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...STATUS_OPTIONS.map(status => ({ value: status, label: getOrderStatusConfig(status).label }))]} value={filterStatus} onChange={value => { setFilterStatus(value); setPage(1); }} viewportBounded />
+                <DesignerQuickFilter prefix="Pago" heading="Estado del pago" icon={Icons.Money} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...Object.entries(PAYMENT_COLORS).map(([value, config]) => ({ value, label: config.label }))]} value={filterPayment} onChange={value => { setFilterPayment(value); setPage(1); }} viewportBounded />
+                <DesignerQuickFilter prefix="Fecha" heading="Filtrar por fecha" icon={Icons.Calendar} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "today", label: "Hoy" }, { value: "yesterday", label: "Ayer" }, { value: "3days", label: "Últimos 3 días" }, { value: "7days", label: "Últimos 7 días" }, { value: "month", label: "Este mes" }]} value={filterDate} onChange={value => { setFilterDate(value); setPage(1); }} viewportBounded />
+                <DesignerQuickFilter prefix="Cliente" heading="Filtrar por cliente" icon={Icons.Users} options={[{ value: "all", label: "Todos los clientes", triggerLabel: "Todos" }, { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" }, ...clients.map(client => ({ value: client.id, label: client.name }))]} value={filterClient} onChange={value => { setFilterClient(value); setPage(1); }} scrollable viewportBounded />
+                <DesignerQuickFilter prefix="Vendedor" heading="Filtrar por vendedor" icon={Icons.Users} options={[{ value: "all", label: "Todos los vendedores", triggerLabel: "Todos" }, ...Object.entries(sellerDirectory).map(([sellerId, sellerName]) => ({ value: sellerId, label: sellerName || "Vendedor" }))]} value={filterSeller} onChange={value => { setFilterSeller(value); setPage(1); }} scrollable viewportBounded />
+                <DesignerQuickFilter prefix="Entrega" heading="Fecha de entrega" icon={Icons.AlertCircle} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "overdue", label: "Atrasadas" }]} value={filterOverdue} onChange={value => { setFilterOverdue(value); setPage(1); }} viewportBounded />
+              </div>
+            </div>
+
+            <div className={`pq-workbench-panel${viewMode === "cards" ? " is-card-view" : ""}`}>
               <div className="pq-workbench-heading">
                 <div>
                   <span className="pq-workbench-kicker">Bandeja de trabajo</span>
                   <h3>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : "Órdenes activas"}</h3>
                 </div>
                 <div className="pq-workbench-tools">
-                  <div className="pq-workbench-tabs" role="tablist" aria-label="Filtro de archivo de órdenes">
-                    <button
-                      type="button"
-                      className={filterArchive === "all" ? "active" : ""}
-                      onClick={() => { setFilterArchive("all"); setPage(1); }}
-                      aria-selected={filterArchive === "all"}
-                    >
-                      <Icons.Clipboard />
-                      <span>Todas</span>
-                      <strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : orders.length}</strong>
-                    </button>
-                    <button
-                      type="button"
-                      className={filterArchive === "active" ? "active" : ""}
-                      onClick={() => { setFilterArchive("active"); setPage(1); }}
-                      aria-selected={filterArchive === "active"}
-                    >
-                      <Icons.Package />
-                      <span>Activas</span>
-                      <strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrders.length}</strong>
-                    </button>
-                    <button
-                      type="button"
-                      className={filterArchive === "archived" ? "active" : ""}
-                      onClick={() => { setFilterArchive("archived"); setPage(1); }}
-                      aria-selected={filterArchive === "archived"}
-                    >
-                      <Icons.Archive />
-                      <span>Archivadas</span>
-                      <strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : archivedOrders.length}</strong>
-                    </button>
-                    <button
-                      type="button"
-                      className={filterArchive === "cancelled" ? "active" : ""}
-                      onClick={() => { setFilterArchive("cancelled"); setPage(1); }}
-                      aria-selected={filterArchive === "cancelled"}
-                    >
-                      <Icons.Trash />
-                      <span>Canceladas</span>
-                      <strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : cancelledOrders.length}</strong>
-                    </button>
-                    <button
-                      type="button"
-                      className={filterArchive === "returned" ? "active" : ""}
-                      onClick={() => { setFilterArchive("returned"); setPage(1); }}
-                      aria-selected={filterArchive === "returned"}
-                    >
-                      <Icons.ArrowLeft />
-                      <span>Devueltas</span>
-                      <strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedOrders.length}</strong>
-                    </button>
-                  </div>
                   <div className="pq-workbench-view-toggle" aria-label="Modo de vista">
                     <button
                       type="button"
@@ -3148,7 +3052,14 @@ export default function PageQuote() {
                       ) : initialOrdersFailed ? (
                         <tr><td colSpan={6} className="ps-table-empty">No se pudieron cargar las órdenes de Caja.</td></tr>
                       ) : filteredOrders.length === 0 ? (
-                        <tr><td colSpan={6} className="ps-table-empty">No hay órdenes que coincidan con los filtros.</td></tr>
+                        <tr>
+                          <td colSpan={6} className="ps-table-empty">
+                            <div className="acm-empty-state">
+                              <Icons.Search aria-hidden="true" />
+                              <strong>No hay órdenes que coincidan con los filtros.</strong>
+                            </div>
+                          </td>
+                        </tr>
                       ) : paginatedOrders.map(order => (
                         <tr
                           key={order.id}
@@ -3156,6 +3067,7 @@ export default function PageQuote() {
                           tabIndex={0}
                           onClick={() => handleViewOrder(order)}
                           onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
                               handleViewOrder(order);
@@ -3192,7 +3104,7 @@ export default function PageQuote() {
                               <button className="table-action-btn view" onClick={event => { event.stopPropagation(); handleViewOrder(order); }} title="Ver detalles">
                                 <Icons.Eye />
                               </button>
-                              {!order.production_authorized_at && !order.production_authorized_by && (
+                              {((!order.production_authorized_at && !order.production_authorized_by) || canResolveProductionPartialPayment(order, user?.id, profile)) && (
                                 <button className="table-action-btn view" onClick={event => { event.stopPropagation(); handleOpenPayment(order); }} title="Gestionar pago" aria-label="Gestionar pago">
                                   <Icons.Receipt />
                                 </button>
@@ -3212,110 +3124,77 @@ export default function PageQuote() {
               ) : initialOrdersPending ? <QuoteOrderCardsSkeleton /> : initialOrdersFailed ? (
                 <div className="ps-cards-empty">No se pudieron cargar las órdenes de Caja.</div>
               ) : (
-                <div className="ps-cards-grid">
-                  {filteredOrders.length === 0 ? <p className="ps-table-empty">No hay órdenes que coincidan con los filtros.</p> : paginatedOrders.map(order => {
+                <div className="ps-cards-grid" ref={cardGridRef}>
+                  {filteredOrders.length === 0 ? (
+                    <div className="ps-cards-empty">
+                      <div className="acm-empty-state">
+                        <Icons.Search aria-hidden="true" />
+                        <strong>No hay órdenes que coincidan con los filtros.</strong>
+                      </div>
+                    </div>
+                  ) : paginatedOrders.map(order => {
                     const isUrgent = String(order.order_type || "").toLowerCase().includes("911");
+                    const isPaid = isPaymentPaid(order.payment_status);
+                    const assetRole = order.order_design_type === "EXTERNAL_DESING" ? "client_source" : "internal_deliverable";
+                    const authorizationFiles = getProductionFiles(order).filter(file => file.design_asset_role === assetRole);
+                    const productionFilesReady = authorizationFiles.length > 0 && authorizationFiles.every(file => (
+                      Boolean(file.production_area_code)
+                    ));
+                    const productionFilesBlocker = authorizationFiles.length === 0
+                      ? "Agrega al menos un archivo de producción para autorizar."
+                      : "Completa el área de producción de cada archivo para autorizar.";
+                    const canAuthorizeFromCard = isPaid
+                      && isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
+                      && !order.production_authorized_at && !order.production_authorized_by
+                      && !order.is_archived && !order.is_archived_admin && !order.is_archived_designer
+                      && !order.is_archived_quote && !order.is_archived_production && !order.is_archived_delivery
+                      && order.operational_status !== "blocked";
                     return (
-                    <article
-                      key={order.id}
-                      className="ps-order-card"
-                      onClick={() => handleViewOrder(order)}
-                      data-order-type={isUrgent ? "911" : "normal"}
-                    >
-                      {/* Cliente: Avatar + Nombre + ID + Badges */}
-                      <div className="ps-order-card-client">
-                        <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
-                        <span className="ps-order-card-client-main">
-                          <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                          <span className="ps-order-card-client-badges">
-                            <span className="ps-order-card-id">#{order.id?.slice(0, 8).toUpperCase()}</span>
-                            <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                            {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
-                            {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
-                            {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
-                            {isReturnedOrder(order) && <ReturnedBadge compact />}
-                          </span>
-                        </span>
-                      </div>
-
-                      {/* Tipo + Estado + Pago + Fecha */}
-                      <div className="ps-order-card-fields">
-                        <div className="ps-order-card-field">
-                          <span className="ps-order-card-field-label">Tipo</span>
-                          {isUrgent
-                            ? <span className="acm-badge danger">911</span>
-                            : <span className="acm-badge neutral">Normal</span>
-                          }
+                      <article key={order.id} className="ps-order-card" onClick={() => handleViewOrder(order)} data-order-type={isUrgent ? "911" : "normal"}>
+                        <div className="ps-order-card-header">
+                          <div className="ps-order-card-title-row">
+                            <div className="ps-order-card-header-item ps-order-card-client-item"><Icons.User className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-client-name" title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong></div>
+                            <div className="ps-order-card-header-item ps-order-card-status-item"><StatusBadge status={order.status} className="acm-badge" bordered order={order} /></div>
+                          </div>
+                          <div className="ps-order-card-id-row">
+                            <div className="ps-order-card-id-main"><Icons.Hash className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-id">Orden #{order.id?.slice(0, 8).toUpperCase()}</strong></div>
+                            <span className="ps-order-card-header-badges">
+                              <OrderReviewBadge review={pendingOrderReviews[order.id]} />
+                              {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producci�n">Lista para enviar</span>}
+                              {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
+                              {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
+                              {isReturnedOrder(order) && <ReturnedBadge compact />}
+                            </span>
+                          </div>
                         </div>
-                        <div className="ps-order-card-field">
-                          <span className="ps-order-card-field-label">Estado</span>
-                          <StatusBadge status={order.status} className="acm-badge" bordered showDot={false} order={order} />
+                        <div className="ps-order-card-fields">
+                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Users className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Vendedor</span></span><strong className="ps-order-card-value ps-order-card-seller-value" title={resolveSellerName(order, sellerDirectory)}>{resolveSellerName(order, sellerDirectory)}</strong></div></div>
+                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Package className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Tipo</span></span>{isUrgent ? <span className="acm-badge danger">911</span> : <span className="acm-badge neutral">Normal</span>}</div></div>
+                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Receipt className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Pago</span></span><PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} /></div></div>
+                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Calendar className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Fecha</span></span><span className="ps-order-card-value ps-order-card-date-value">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" })}</span></div></div>
                         </div>
-                        <div className="ps-order-card-field">
-                          <span className="ps-order-card-field-label">Pago</span>
-                          <PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} />
+                        <div className="ps-order-card-actions">
+                          <button className="card-action-btn view-text" onClick={event => { event.stopPropagation(); handleViewOrder(order); }} title="Ver orden" aria-label="Ver orden">Ver orden<Icons.Eye aria-hidden="true" /></button>
+                          <div className="ps-order-card-action-buttons">
+                            {((!order.production_authorized_at && !order.production_authorized_by) || canResolveProductionPartialPayment(order, user?.id, profile)) && <button className="card-action-btn view" onClick={event => { event.stopPropagation(); handleOpenPayment(order); }} title="Gestionar pago" aria-label="Gestionar pago"><Icons.Receipt /></button>}
+                            {canAuthorizeFromCard && <button className="card-action-btn view" onClick={event => { event.stopPropagation(); handleAuthorizeProduction(order); }} title={productionFilesReady ? "Autorizar para Producción" : productionFilesBlocker} aria-label="Autorizar para Producción" disabled={!productionFilesReady || productionAuthorizationSaving}><Icons.Send aria-hidden="true" /></button>}
+                            {canArchiveQuoteOrder(order, user?.id) && <button className="card-action-btn archive" onClick={event => { event.stopPropagation(); setArchivingOrder(order); }} title="Archivar orden" aria-label="Archivar orden"><Icons.Archived /></button>}
+                          </div>
                         </div>
-                        <div className="ps-order-card-field">
-                          <span className="ps-order-card-field-label">Fecha</span>
-                          <span className="ps-order-card-date">
-                            {new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" })}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Acciones */}
-                      <div className="ps-order-card-actions">
-                        <button className="card-action-btn view" onClick={event => { event.stopPropagation(); handleViewOrder(order); }} title="Ver detalles">
-                          <Icons.Eye />
-                        </button>
-                        {!order.production_authorized_at && !order.production_authorized_by && (
-                          <button className="card-action-btn view" onClick={event => { event.stopPropagation(); handleOpenPayment(order); }} title="Gestionar pago" aria-label="Gestionar pago">
-                            <Icons.Receipt />
-                          </button>
-                        )}
-                        {canArchiveQuoteOrder(order, user?.id) && (
-                          <button className="card-action-btn archive" onClick={event => { event.stopPropagation(); setArchivingOrder(order); }} title="Archivar orden">
-                            <Icons.Archived />
-                          </button>
-                        )}
-                      </div>
-                    </article>
+                      </article>
                     );
                   })}
                 </div>
               )}
 
-              {!initialOrdersPending && !initialOrdersFailed && <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />}
+              {!initialOrdersPending && !initialOrdersFailed && (viewMode === "cards"
+                ? <div className="pd-card-pagination pq-order-cards-pagination"><Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} /></div>
+                : <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />)}
             </div>
               </div>
           </section>
         )}
 
-        {activeTab === "profile" && (
-          <section className="pq-section">
-            <QuoteProfileModule authUser={user} fallbackProfile={profile} />
-          </section>
-        )}
-
-        {activeTab === "notifications" && (
-          <section className="pq-section">
-            <DesignerNotificationsModule
-              notifications={notif.notifications}
-              archivedNotifications={notif.archivedNotifications}
-              unreadCount={notif.unreadCount}
-              loading={notif.loading}
-              archivedLoading={notif.archivedLoading}
-              onMarkAsRead={notif.markAsRead}
-              onMarkAllAsRead={notif.markAllAsRead}
-              onArchive={notif.archive}
-              onDelete={notif.deleteNotification}
-              onDeleteAll={notif.deleteNotificationsByScope}
-              notificationSoundEnabled={notif.notificationSoundEnabled}
-              notificationSoundLoading={notif.notificationSoundLoading}
-              onNotificationSoundChange={notif.setNotificationSoundEnabled}
-            />
-          </section>
-        )}
       </main>
 
       <QuoteOrderDetailModal
@@ -3324,6 +3203,7 @@ export default function PageQuote() {
         order={selectedOrder}
         onOpenPayment={handleOpenPayment}
         canCorrectPayment={Boolean(selectedOrder && canCorrectPaidPayment(selectedOrder, user?.id, profile))}
+        canResolveProductionPartialPaymentEligible={Boolean(selectedOrder && canResolveProductionPartialPayment(selectedOrder, user?.id, profile))}
         onAuthorizeProduction={handleAuthorizeProduction}
         authorizingProduction={productionAuthorizationSaving}
         sellerDirectory={sellerDirectory}
@@ -3341,15 +3221,16 @@ export default function PageQuote() {
       <PaymentFormModal
         open={!!paymentModalOrder}
         order={paymentModalOrder}
+        showReceipt={false}
         loading={paymentSaving}
         onClose={() => { setPaymentModalOrderRemoteMissing(false); setPaymentModalOrder(null); }}
         onConfirm={handleConfirmPaymentFromModal}
-        onAssignInvoiceCode={handleAssignInvoiceCode}
+        onAssignInvoiceCode={(invoiceNumber, order) => handleAssignInvoiceCode(order, invoiceNumber)}
         remoteOrderMissing={paymentModalOrderRemoteMissing}
-        onCreditClientRequired={openCreditClientRegistration}
         canAssignInvoiceCode={Boolean(paymentModalOrder && isQuoteEditable(paymentModalOrder) && paymentModalOrder.invoice_assignment_mode === "cashier")}
-        canManagePayment={Boolean(paymentModalOrder && (isQuoteEditable(paymentModalOrder) || canCorrectPaidPayment(paymentModalOrder, user?.id, profile)))}
+        canManagePayment={Boolean(paymentModalOrder && (isQuoteEditable(paymentModalOrder) || canCorrectPaidPayment(paymentModalOrder, user?.id, profile) || canResolveProductionPartialPayment(paymentModalOrder, user?.id, profile)))}
         correctionMode={Boolean(paymentModalOrder && canCorrectPaidPayment(paymentModalOrder, user?.id, profile))}
+        productionPartialResolutionMode={Boolean(paymentModalOrder && canResolveProductionPartialPayment(paymentModalOrder, user?.id, profile))}
         hasVerifiedPaymentReceipt={hasVerifiedPaymentReceipt(paymentModalOrder)}
         nested={Boolean(selectedOrder && paymentModalOrder?.id === selectedOrder.id)}
       />

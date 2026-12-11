@@ -315,13 +315,11 @@ describe("AdminManageFilesModal", () => {
     expect(await screen.findByRole("heading", { name: "Detalles de Archivo" })).toBeInTheDocument();
     expect(uploadOrderAsset).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalledWith("admin_add_production_file_with_specifications", expect.anything());
+    expect(screen.queryByRole("combobox", { name: "Materiales" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Terminación" })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Nombre visible en seguimiento"), "Arte final");
     await user.selectOptions(screen.getByLabelText("Área de producción"), "digital");
-    await user.click(screen.getByRole("combobox", { name: "Materiales" }));
-    await user.click(screen.getByRole("option", { name: "Lona" }));
-    await user.click(screen.getByRole("button", { name: "Terminación" }));
-    await user.click(screen.getByRole("option", { name: "Mate" }));
     await user.click(screen.getByRole("button", { name: "Guardar Detalles" }));
 
     expect(screen.getByText("Arte final · arte.pdf")).toBeInTheDocument();
@@ -338,9 +336,11 @@ describe("AdminManageFilesModal", () => {
     expect(rpc).toHaveBeenCalledWith("admin_add_production_file_with_specifications", expect.objectContaining({
       p_public_label: "Arte final",
       p_area_code: "digital",
-      p_material_names: ["Lona"],
-      p_termination_name: "Mate",
+      p_material_names: [],
+      p_termination_name: null,
     }));
+    expect(screen.queryByRole("combobox", { name: "Materiales" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Terminación" })).not.toBeInTheDocument();
   }, 15000);
 
   it("shows a delete-file button on each file card", async () => {

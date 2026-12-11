@@ -62,6 +62,47 @@ describe("OrderTrackingLink", () => {
     expect(supabase.from).not.toHaveBeenCalled();
   });
 
+  it("renders a compact action that copies the customer tracking URL", async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+
+    render(<OrderTrackingLink orderId="order-compact" trackingToken="compact-token" compact />);
+    const button = screen.getByRole("button", { name: "Copiar enlace de seguimiento" });
+
+    expect(button).toHaveClass("order-tracking-link__compact-button");
+    expect(button.querySelector('[data-icon="link"]')).toBeInTheDocument();
+    expect(screen.queryByLabelText("Enlace de seguimiento para el cliente")).not.toBeInTheDocument();
+    fireEvent.click(button);
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${PUBLIC_TRACKING_ORIGIN}/track/compact-token`));
+    expect(await screen.findByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("supports an optional labeled paperclip copy action while preserving the card link icon by default", async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<OrderTrackingLink orderId="order-copy-icon" trackingToken="copy-token" compact compactLabel="Link de seguimiento" compactIcon="paperclip" />);
+
+    const copyButton = screen.getByRole("button", { name: "Link de seguimiento" });
+    expect(copyButton).toHaveTextContent("Link de seguimiento");
+    expect(copyButton.querySelector('[data-icon="paperclip"]')).toBeInTheDocument();
+    expect(screen.queryByLabelText("Enlace de seguimiento para el cliente")).not.toBeInTheDocument();
+    fireEvent.click(copyButton);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${PUBLIC_TRACKING_ORIGIN}/track/copy-token`));
+    expect(await screen.findByRole("button", { name: "Enlace copiado" })).toBeInTheDocument();
+  });
+
+  it("keeps a fixed compact action disabled when no token is supplied without fetching one", () => {
+    render(<OrderTrackingLink orderId="order-without-token" compact />);
+    const button = screen.getByRole("button", { name: "Enlace de seguimiento no disponible" });
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveClass("order-tracking-link__compact-button");
+    expect(button.querySelector('[data-icon="link"]')).toBeInTheDocument();
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
   it("does not render the previous order token while the next order token loads", async () => {
     let resolveOrderB;
     const maybeSingle = vi.fn(() => new Promise((resolve) => { resolveOrderB = resolve; }));

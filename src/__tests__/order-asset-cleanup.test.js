@@ -7,7 +7,12 @@ import {
   processOrderAssetDeletionOutbox,
 } from "../../server/order-asset-cleanup-handler.js";
 import { isAuthorizedCronRequest } from "../../api/cron/order-asset-cleanup.js";
-import { removeSupabasePrefix } from "../../server/storage-gateway.js";
+import {
+  removeR2Targets,
+  removeSupabasePrefix,
+  removeSupabaseTargets,
+} from "../../server/storage-gateway.js";
+import { getDesignerPreviewObjectPath } from "../../server/order-asset-preview.js";
 
 const readProjectFile = (path) => readFileSync(join(process.cwd(), path), "utf8");
 const serverEnv = {
@@ -131,6 +136,63 @@ describe("durable order asset cleanup", () => {
     expect(result).toEqual({ removed: 1001, errors: [] });
     expect(list.mock.calls.map(([, options]) => options.offset)).toEqual([0, 0]);
     expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it("deletes the private Supabase preview sidecar with its canonical source", async () => {
+    const orderId = "11111111-1111-4111-8111-111111111111";
+    const objectKey = `orders/${orderId}/files/design.png`;
+    const remove = vi.fn().mockResolvedValue({ error: null });
+    const supabaseAdmin = {
+      storage: { from: vi.fn(() => ({ remove })) },
+    };
+
+    await removeSupabaseTargets({
+      supabaseAdmin,
+      targets: [{ bucket: "order-docs", path: objectKey }],
+    });
+
+    expect(remove).toHaveBeenCalledWith([
+      objectKey,
+      getDesignerPreviewObjectPath({
+        orderId,
+        provider: "supabase",
+        bucket: "order-docs",
+        objectKey,
+      }),
+    ]);
+  });
+
+  it("deletes the R2 preview sidecar with its canonical source", async () => {
+    const orderId = "11111111-1111-4111-8111-111111111111";
+    const objectKey = `orders/${orderId}/design/design.png`;
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    globalThis.fetch = fetchMock;
+
+    try {
+      await removeR2Targets({
+        targets: [{ bucket: "r2-order-files", key: objectKey }],
+        env: {
+          R2_ACCOUNT_ID: "account-id",
+          R2_ACCESS_KEY_ID: "access-key",
+          R2_SECRET_ACCESS_KEY: "secret-key",
+          R2_BUCKET: "r2-order-files",
+        },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    const requestedPaths = fetchMock.mock.calls.map(([url]) => new URL(url).pathname);
+    expect(requestedPaths).toEqual([
+      `/r2-order-files/${objectKey}`,
+      `/r2-order-files/${getDesignerPreviewObjectPath({
+        orderId,
+        provider: "r2",
+        bucket: "r2-order-files",
+        objectKey,
+      })}`,
+    ]);
   });
 
   it("requires the exact CRON_SECRET and keeps the cleanup endpoint server-only", () => {

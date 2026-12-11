@@ -14,6 +14,18 @@ const getSourceSlice = (source, startToken, endToken) => {
 };
 
 describe("admin order modal consistency", () => {
+  it("keeps configured reference labels separate from physical names in active detail cards", () => {
+    const dashboard = readProjectFile("src/pages/dashboard.jsx");
+    const detailModal = readProjectFile("src/components/orders/OrderDetailModal.jsx");
+
+    expect(detailModal).toContain("(file?.url || file?.file_url) === url");
+    expect(detailModal).toContain("const physicalName = productionFile?.filename || getFileNameFromUrl(url);");
+    expect(detailModal).toContain("referenceName={referenceName}");
+    expect(dashboard).toContain("(file?.url || file?.file_url) === url");
+    expect(dashboard).toContain("referenceName: String(productionFile?.public_label ?? \"\").trim(),");
+    expect(dashboard).toContain("referenceName={file.referenceName}");
+  });
+
   it("admin and sales detail flows reuse the shared order detail modal", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
     const seller = readProjectFile("src/pages/pages-seller.jsx");
@@ -33,6 +45,9 @@ describe("admin order modal consistency", () => {
     expect(dashboard).toContain("adminActions={selectedOrder ? (");
     expect(detailModal).toContain("adminActions = null");
     expect(detailModal).toContain('aria-label="Acciones de la orden"');
+    expect(detailModal).toContain("(order.order_production_files || []).find((file) => (");
+    expect(detailModal).toContain("referenceName={referenceName}");
+    expect(detailModal).toContain("name={physicalName}");
 
     const activeDetailRender = getSourceSlice(
       dashboard,
@@ -106,5 +121,9 @@ describe("admin order modal consistency", () => {
     expect(dashboard).toContain("setSelectedOrder(order)");
     expect(adminCss).toContain(".pa-orders-panel .acm-client-row:focus-visible");
     expect(adminCss).toContain(".pa-orders-panel .acm-row-actions .table-action-btn:focus-visible");
+    expect(dashboard).toMatch(/function AdminOrderFormModal\(\{[^}]*editingOrder = null[^}]*\}\)/s);
+    expect(dashboard).toContain("(editingOrder?.order_production_files || []).find((file) => (");
+    expect(dashboard).toContain("(order.order_production_files || []).find((file) => (");
+    expect(dashboard).toContain("referenceName={referenceName}");
   });
 });

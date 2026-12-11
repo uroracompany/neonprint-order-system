@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/files.js": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
     { "source": "/api/seller-profile", "destination": "/api/profile?scope=seller" },
     { "source": "/api/designer-profile", "destination": "/api/profile?scope=designer" },
