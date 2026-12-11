@@ -60,6 +60,7 @@ import {
 import { isOrderOverdue } from "../utils/orderDeadline";
 import { PRODUCTION_ORDER_SELECT } from "../utils/orderListSelect";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
+import { OrderFileThumbnail } from "../components/designer/DesignerOrderFiles";
 
 
 const METRIC_ACCENTS = [
@@ -68,6 +69,11 @@ const METRIC_ACCENTS = [
   { color: "#059669", bg: "#ECFDF5", glow: "#ECFDF5" },
   { color: "#14532D", bg: "#DCFCE7", glow: "#DCFCE7" },
 ];
+
+const PRODUCTION_PAGE_ORDER_SELECT = [
+  PRODUCTION_ORDER_SELECT,
+  "order_files(id,provider,bucket,object_key,original_filename,content_type,status,deleted_at)",
+].join(",");
 
 function MetricCard({ icon, label, value, sub, accentIdx = 0, subColor }) {
   const acc = METRIC_ACCENTS[accentIdx];
@@ -174,6 +180,9 @@ export function OrderDetailModal({
     () => (order?.order_production_files || []).map((file) => file.id).filter(Boolean),
     [order?.order_production_files],
   );
+  const orderFileById = new Map((order?.order_files || [])
+    .filter((file) => file?.id && file.status === "uploaded" && !file.deleted_at)
+    .map((file) => [file.id, file]));
 
   const executeFileUpdate = async (fileId, nextStatus, deliveryId = null) => {
     setUpdating(true);
@@ -765,6 +774,11 @@ export function OrderDetailModal({
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       {areaFiles.map((file) => {
                         const actions = [];
+                        const orderFile = orderFileById.get(file.order_file_id);
+                        const fileUrl = orderFile
+                          ? `${orderFile.provider}://${orderFile.bucket}/${orderFile.object_key}`
+                          : file.url;
+                        const displayName = orderFile?.original_filename || file.filename || getFileNameFromUrl(file.url);
                         if (file.status !== PRODUCTION_FILE_STATUS.COMPLETED) {
                           if (file.status === PRODUCTION_FILE_STATUS.IN_TERMINATION) {
                             actions.push({
@@ -792,23 +806,29 @@ export function OrderDetailModal({
                           }
                         }
                         return (
-                          <FileCard
-                            key={file.id}
-                            name={file.filename}
-                            secondaryText={getProductionFileStatusLabel(file.status)}
-                            url={file.url}
-                            actions={actions}
-                          >
-                            {file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION && deliveryReworkNotes[file.id] && (
-                              <div className="pp-delivery-rework-notice" role="note">
-                                <strong>Requiere corrección</strong>
-                                <p>{deliveryReworkNotes[file.id].correction_note}</p>
-                                <time dateTime={deliveryReworkNotes[file.id].created_at}>
-                                  {formatDate(deliveryReworkNotes[file.id].created_at)}
-                                </time>
-                              </div>
-                            )}
-                          </FileCard>
+                          <div key={file.id} className="designer-file-tile">
+                            <OrderFileThumbnail
+                              url={fileUrl}
+                              name={displayName}
+                              type={orderFile?.content_type}
+                            />
+                            <FileCard
+                              name={displayName}
+                              secondaryText={getProductionFileStatusLabel(file.status)}
+                              url={fileUrl}
+                              actions={actions}
+                            >
+                              {file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION && deliveryReworkNotes[file.id] && (
+                                <div className="pp-delivery-rework-notice" role="note">
+                                  <strong>Requiere corrección</strong>
+                                  <p>{deliveryReworkNotes[file.id].correction_note}</p>
+                                  <time dateTime={deliveryReworkNotes[file.id].created_at}>
+                                    {formatDate(deliveryReworkNotes[file.id].created_at)}
+                                  </time>
+                                </div>
+                              )}
+                            </FileCard>
+                          </div>
                         );
                       })}
                     </div>
@@ -989,12 +1009,12 @@ export default function PageProduction() {
   const selectedOrderReview = selectedOrder ? pendingOrderReviews[selectedOrder.id] || null : null;
   const selectedTransferReceipts = selectedOrder ? pendingTransferReceipts[selectedOrder.id] || [] : [];
 
-  const refreshOrders = useCallback(async (silent = false, { reconcileSelection = false } = {}) => {
+  const refreshOrders = useCallback(async (silent = false, { reconcileSelection = false, preserveMissingOpenOrders = false } = {}) => {
     if (!user?.id) return;
     if (!silent) setLoading(true);
     const { data, error } = await supabase
       .from("orders")
-      .select(PRODUCTION_ORDER_SELECT)
+      .select(PRODUCTION_PAGE_ORDER_SELECT)
       .in("status", PRODUCTION_TRACKING_STATUS_OPTIONS)
       .order("created_at", { ascending: false });
 
@@ -1003,6 +1023,7 @@ export default function PageProduction() {
         orders: data,
         setOrders,
         setSelectedOrder,
+        preserveMissingOpenOrders,
         preserveOpenOrderState: !reconcileSelection,
       });
       const orderIds = data.map((order) => order.id).filter(Boolean);
@@ -1035,13 +1056,22 @@ export default function PageProduction() {
     refreshOrdersRef.current = refreshOrders;
   }, [refreshOrders]);
 
-  const refreshProductionOrdersSilently = useCallback(() => {
-    return refreshOrdersRef.current(true);
+  const refreshProductionOrdersSilently = useCallback((changeSet) => {
+    const changedTables = changeSet?.tables instanceof Set
+      ? [...changeSet.tables]
+      : Array.isArray(changeSet?.tables) ? changeSet.tables : [];
+    if (changedTables.length > 0 && !changedTables.some((table) => (
+      ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"].includes(table)
+    ))) return Promise.resolve();
+    return refreshOrdersRef.current(true, {
+      reconcileSelection: true,
+      preserveMissingOpenOrders: true,
+    });
   }, []);
 
-  const refreshProductionState = useCallback(() => {
+  const refreshProductionState = useCallback((changeSet) => {
     setTeamRefreshKey((value) => value + 1);
-    return refreshProductionOrdersSilently();
+    return refreshProductionOrdersSilently(changeSet);
   }, [refreshProductionOrdersSilently]);
 
   useOrdersRealtimeSync({

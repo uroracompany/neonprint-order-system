@@ -43,7 +43,9 @@ describe("designer order creation workflow", () => {
   it("connects the shared modal and designer page without changing Sales defaults", () => {
     expect(createModal).toContain('creationMode = "seller"');
     expect(createModal).toContain('creationMode === "designer" ? "cashier" : "seller"');
-    expect(createModal).toContain('"designer_create_order_with_file_specifications"');
+    expect(migration).toContain("designer_create_order_with_file_specifications");
+    expect(createModal).toContain('"designer_create_order_with_voucher"');
+    expect(createModal).not.toContain('"designer_create_order_with_file_specifications"');
     expect(createModal).toContain('creationMode === "designer" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING');
     expect(designerPage).toContain('creationMode="designer"');
     expect(designerPage).toContain('showCreateButton');

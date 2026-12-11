@@ -123,7 +123,7 @@ describe("Designer reference images", () => {
 
     expect(screen.getAllByText("Cargando imagen...").length).toBeGreaterThan(0);
     const referenceImage = await screen.findByAltText("Ref 1");
-    const previewImage = await screen.findByAltText("Imagen de orden de trabajo");
+    const previewImage = await screen.findByAltText("Voucher");
     expect(referenceImage).toHaveAttribute("src", "https://signed.example.test/seller.webp");
     expect(previewImage).toHaveAttribute("src", "https://signed.example.test/work.webp");
     expect(referenceImage).toHaveClass("is-loading");
@@ -193,7 +193,7 @@ describe("Designer reference images", () => {
     expect(screen.queryByText("Aún no hay imágenes de referencia.")).not.toBeInTheDocument();
     expect(container.querySelector(".pd-reference-empty")).not.toBeInTheDocument();
     expect(screen.getByText("(Opcional)")).toBeInTheDocument();
-    expect(screen.getAllByText("(Obligatorio)")).toHaveLength(2);
+    expect(screen.getAllByText("(Obligatorio)")).toHaveLength(1);
 
     const uploadInput = container.querySelector(".pd-reference-upload input[type=file]");
     expect(uploadInput.closest(".file-upload-zone")).toHaveClass("file-upload-zone--reference-optional");

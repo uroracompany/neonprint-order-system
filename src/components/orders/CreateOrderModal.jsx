@@ -18,6 +18,7 @@ import {
   isDeliveryDateInPast,
   isValidDateKey,
 } from "../../utils/deliveryDate";
+import "../../css-components/designer-order-creation.css";
 
 export const PHONE_PLACEHOLDER = "Seleccionar Cliente";
 
@@ -225,7 +226,7 @@ export function Modal({
   return createPortal(modalElement, document.body);
 }
 
-export function Field({ label, required, optional, hint, error, children }) {
+export function Field({ label, required, optional, hint, error, errorRole, children }) {
   return (
     <div className={`ps-field ${error ? "ps-field-error" : ""}`}>
       <label className="ps-label">
@@ -237,7 +238,7 @@ export function Field({ label, required, optional, hint, error, children }) {
       <div className={`ps-field-input-wrapper ${error ? "has-error" : ""}`}>
         {children}
       </div>
-      {error && <p className="ps-field-error-message">{error}</p>}
+      {error && <p className="ps-field-error-message" role={errorRole}>{error}</p>}
     </div>
   );
 }
@@ -915,8 +916,10 @@ export default function CreateOrderModal({
       setMissingAreaIndices([]);
       setMissingLabelIndices([]);
     }
-    if (form.design_type === "EXTERNAL_DESING" && !form.design_preview) {
-      errors.design_preview = "Debe agregar una imagen de orden de trabajo.";
+    if ((isDesignerCreate || form.design_type === "EXTERNAL_DESING") && !form.design_preview) {
+      errors.design_preview = isDesignerCreate
+        ? "Debes adjuntar el Voucher de la orden."
+        : "Debe agregar una imagen de orden de trabajo.";
     }
 
     return errors;
@@ -1098,7 +1101,7 @@ export default function CreateOrderModal({
         const createCommand = isSemiAdmin
           ? "semi_admin_create_order_with_client"
           : creationMode === "designer"
-            ? "designer_create_order_with_file_specifications"
+            ? "designer_create_order_with_voucher"
             : "create_seller_order_with_file_specifications";
         const { data: createdOrder, error: createError } = await supabase.rpc(createCommand, {
           p_idempotency_key: orderId,
@@ -1143,6 +1146,56 @@ export default function CreateOrderModal({
   };
 
   const selectedDetailsFile = detailsFileIndex === null ? null : form.design_files[detailsFileIndex];
+  const designerVoucher = (
+    <Field label="Voucher" required error={fieldErrors.design_preview} errorRole="alert"
+      hint="Adjunta el Voucher o imagen de orden de trabajo.">
+      {!form.design_preview ? (
+        <FileUploadZone
+          mode="image"
+          replaceMode
+          inputRef={previewInputRef}
+          required
+          aria-label="Subir Voucher"
+          buttonLabel="Subir Voucher"
+          hint="Voucher de la orden (PNG, JPG o WebP)"
+          onFilesAccepted={([file]) => {
+            setFieldErrors((previous) => ({ ...previous, design_preview: "" }));
+            set("design_preview", file);
+          }}
+        />
+      ) : (
+        <div className="pd-create-voucher-preview">
+          <FileUploadZone
+            mode="image"
+            replaceMode
+            inputRef={previewInputRef}
+            aria-label="Cambiar Voucher"
+            buttonLabel="Cambiar Voucher"
+            hint="PNG, JPG o WebP"
+            onFilesAccepted={([file]) => {
+              setFieldErrors((previous) => ({ ...previous, design_preview: "" }));
+              set("design_preview", file);
+            }}
+          />
+          <div className="ps-preview-card">
+            <img src={URL.createObjectURL(form.design_preview)} alt="Voucher de la orden" className="ps-preview-img-main" />
+            <div className="ps-preview-card-overlay">
+              <span className="ps-preview-card-label">Voucher</span>
+              <div className="ps-preview-card-actions">
+                <button type="button" className="ps-preview-change-btn" onClick={() => previewInputRef.current?.click()}>
+                  Cambiar Voucher
+                </button>
+                <button type="button" className="ps-preview-del-btn" aria-label="Eliminar Voucher"
+                  onClick={() => set("design_preview", null)}>
+                  <Icons.Trash />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Field>
+  );
 
   return (
     <>
@@ -1152,7 +1205,8 @@ export default function CreateOrderModal({
       title="Nueva Orden"
       stickyHeader
       hideStripe
-      className="ps-create-order-modal ps-modal-form-visual"
+      wide={isDesignerCreate}
+      className={`${isDesignerCreate ? "pd-order-create-modal " : ""}ps-create-order-modal ps-modal-form-visual`}
       footer={(
         <div className="ps-form-actions">
           <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
@@ -1174,6 +1228,8 @@ export default function CreateOrderModal({
         </div>
       )}
 
+      <div className={`pd-order-create-layout ${isDesignerCreate ? "is-designer" : ""}`}>
+      <div className="pd-order-create-fields">
       <div className="ps-form-grid">
         <div className="col-full">
           <Field label="Cliente registrado" required hint="Busca y selecciona un cliente registrado." error={fieldErrors.client_id}>
@@ -1356,7 +1412,7 @@ export default function CreateOrderModal({
               </Field>
             </div>
 
-            <div className="col-full">
+            {!isDesignerCreate && <div className="col-full">
               <Field label="Imagen de orden de trabajo" required error={fieldErrors.design_preview} hint="Imagen de orden de trabajo obligatoria">
                 {!form.design_preview ? (
                   <FileUploadZone
@@ -1396,7 +1452,7 @@ export default function CreateOrderModal({
                   </div>
                 )}
               </Field>
-            </div>
+            </div>}
           </>
         )}
 
@@ -1497,6 +1553,9 @@ export default function CreateOrderModal({
             )}
           </Field>
         </div>
+      </div>
+      </div>
+      {isDesignerCreate && <aside className="pd-order-create-voucher">{designerVoucher}</aside>}
       </div>
 
     </Modal>

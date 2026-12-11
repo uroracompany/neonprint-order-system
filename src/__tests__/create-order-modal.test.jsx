@@ -5,8 +5,12 @@ import CreateOrderModal from "../components/orders/CreateOrderModal";
 
 const draftKey = "neonprint:create-order-draft:v1:user-1";
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+const { rpc, uploadOrderAsset } = vi.hoisted(() => ({ rpc: vi.fn(), uploadOrderAsset: vi.fn() }));
 vi.mock("../../supabaseClient", () => ({ supabase: { rpc }, hasSupabaseConfig: true }));
+vi.mock("../utils/uploadOrderAsset", async (importOriginal) => ({
+  ...await importOriginal(),
+  uploadOrderAsset,
+}));
 
 const DESIGNER_BUSINESS_DATE = "2026-12-10";
 
@@ -18,7 +22,7 @@ const mockDesignerBusinessDate = (responses = [DESIGNER_BUSINESS_DATE]) => {
       dateCall += 1;
       return typeof response === "function" ? response() : { data: response, error: null };
     }
-    if (functionName === "designer_create_order_with_file_specifications") {
+    if (functionName === "designer_create_order_with_voucher") {
       return { data: { id: "order-1" }, error: null };
     }
     return { data: null, error: null };
@@ -38,6 +42,15 @@ const renderModal = (props = {}) => render(
 describe("CreateOrderModal close behavior", () => {
   beforeEach(() => {
     mockDesignerBusinessDate();
+    uploadOrderAsset.mockResolvedValue({
+      preorder: {
+        provider: "r2",
+        bucket: "order-previews",
+        objectKey: "orders/order-1/preview/voucher.jpg",
+        category: "preview",
+        reservationId: "reservation-1",
+      },
+    });
     vi.stubGlobal("requestAnimationFrame", vi.fn());
   });
 
@@ -68,13 +81,52 @@ describe("CreateOrderModal close behavior", () => {
     });
     await user.click(screen.getByText("Orden Normal"));
     await user.click(screen.getByText("Diseño Interno"));
+    const voucher = screen.getByRole("group", { name: "Subir Voucher" });
+    expect(voucher.closest(".pd-order-create-layout")).toBeInTheDocument();
+    await user.upload(voucher.querySelector('input[type="file"]'), new File(["voucher"], "voucher.jpg", { type: "image/jpeg" }));
     await user.click(screen.getByRole("button", { name: "Crear Orden" }));
 
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.objectContaining({
-      p_order: expect.objectContaining({ delivery_date: DESIGNER_BUSINESS_DATE }),
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_voucher", expect.objectContaining({
+      p_order: expect.objectContaining({
+        delivery_date: DESIGNER_BUSINESS_DATE,
+        preview_image: "r2://order-previews/orders/order-1/preview/voucher.jpg",
+      }),
+      p_asset_refs: [expect.objectContaining({
+        target: "preview",
+        bucket: "order-previews",
+        objectKey: "orders/order-1/preview/voucher.jpg",
+        category: "preview",
+        reservationId: "reservation-1",
+      })],
     })));
     expect(rpc.mock.calls.filter(([name]) => name === "designer_get_business_date")).toHaveLength(2);
     expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("requires a Voucher before creating any Designer order", async () => {
+    const user = userEvent.setup();
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+    await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
+    fireEvent.change(screen.getByLabelText(/Fecha de entrega/), { target: { value: DESIGNER_BUSINESS_DATE } });
+    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
+      target: { value: "Cartel para el local" },
+    });
+    await user.click(screen.getByText("Orden Normal"));
+    await user.click(screen.getByText("Diseño Interno"));
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Debes adjuntar el Voucher de la orden.");
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_voucher")).toBe(false);
+  });
+
+  it("keeps the seller modal narrow and without a Designer Voucher panel", () => {
+    renderModal({ creationMode: "seller" });
+    expect(screen.getByRole("dialog")).toHaveClass("narrow");
+    expect(screen.getByRole("dialog").querySelector(".pd-order-create-layout.is-designer")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Subir Voucher" })).not.toBeInTheDocument();
   });
 
   it("announces that the Designer business date is being checked while the date is blocked", async () => {
@@ -115,7 +167,7 @@ describe("CreateOrderModal close behavior", () => {
     await user.click(screen.getByRole("button", { name: "Crear Orden" }));
 
     expect(await screen.findByText("La fecha de entrega no puede ser anterior a hoy.")).toBeInTheDocument();
-    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_voucher")).toBe(false);
   });
 
   it("blocks the date and creation if the server date lookup fails, then offers retry", async () => {
@@ -134,7 +186,7 @@ describe("CreateOrderModal close behavior", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/No se pudo consultar la fecha de entrega/i);
     expect(screen.getByLabelText(/Fecha de entrega/)).toBeDisabled();
     expect(screen.getByRole("button", { name: "Crear Orden" })).toBeDisabled();
-    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_file_specifications")).toBe(false);
+    expect(rpc.mock.calls.some(([name]) => name === "designer_create_order_with_voucher")).toBe(false);
 
     shouldFail = false;
     await user.click(screen.getByRole("button", { name: /Reintentar fecha/i }));

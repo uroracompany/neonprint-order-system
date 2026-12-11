@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 import { OrderDetailModal } from "../pages/page-designer.jsx";
@@ -71,7 +71,8 @@ describe("Designer order tracker layout", () => {
     expect(within(progress).getByLabelText("Etapas de la orden")).toBeInTheDocument();
     expect(within(progress).getByText("Diseño")).toBeInTheDocument();
     expect(screen.queryByText("Cargando el flujo de la orden...")).not.toBeInTheDocument();
-    if (state.loading) expect(screen.getByText("Cargando historial...")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Historial de actividad" }));
+    if (state.loading) expect(screen.getByText("Cargando historial...")).toBeVisible();
     if (state.error) expect(screen.getByRole("alert")).toHaveTextContent(state.error);
   });
 
@@ -129,7 +130,7 @@ describe("Designer order tracker layout", () => {
     expect(within(screen.getByRole("region", { name: "Progreso de la orden" })).getByText("Pendiente")).toBeInTheDocument();
 
     const infoGrid = document.querySelector(".designer-order-modal__content-grid");
-    const review = document.querySelector(".designer-order-modal__body > .order-review-card");
+    const review = document.querySelector('[role="tabpanel"] > .order-review-card');
     const workCard = within(infoGrid).getByText("Detalles de la orden de trabajo");
     expect(infoGrid).toContainElement(workCard);
     expect(infoGrid.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

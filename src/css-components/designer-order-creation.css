@@ -1,0 +1,63 @@
+.pd-order-create-layout {
+  display: block;
+}
+
+.pd-order-create-layout.is-designer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.pd-order-create-modal.ps-modal.wide {
+  max-width: 1080px;
+}
+
+.pd-order-create-modal .ps-modal-body {
+  container-name: designer-create;
+  container-type: inline-size;
+}
+
+.pd-order-create-fields {
+  min-width: 0;
+}
+
+.pd-order-create-layout.is-designer .pd-order-create-fields .ps-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pd-order-create-voucher {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-alt);
+}
+
+.pd-create-voucher-preview {
+  display: grid;
+  gap: 12px;
+}
+
+.pd-order-create-voucher .ps-preview-img-main {
+  max-height: min(42vh, 380px);
+  object-fit: contain;
+  background: var(--surface);
+}
+
+@container designer-create (max-width: 900px) {
+  .pd-order-create-layout.is-designer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .pd-order-create-voucher {
+    margin-top: 8px;
+  }
+}
+
+@container designer-create (max-width: 560px) {
+  .pd-order-create-voucher {
+    padding: 14px;
+  }
+}
