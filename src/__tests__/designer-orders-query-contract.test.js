@@ -12,13 +12,13 @@ describe("Designer orders query contract", () => {
     expect(fetcher).toContain(".select(DESIGNER_ORDER_SELECT)");
     expect(fetcher).toContain('.eq("designer_id", userRef.current.id)');
     expect(fetcher).toContain('.order("created_at", { ascending: false })');
-    expect(fetcher).toContain("applyOrdersSnapshot({ orders: data, setOrders, setSelectedOrder })");
+    expect(fetcher).toContain("applyOrdersSnapshot({ orders: data, setOrders, setSelectedOrder, preserveOpenOrderState: false, preserveMissingOpenOrders: true }");
     expect(fetcher).not.toContain("designer_order_workbench");
     expect(fetcher).not.toContain("rpc(");
   });
 
   it("refreshes the direct query on initial load and through the shared realtime hook", () => {
     expect(source).toContain("void fetchOrders();");
-    expect(source).toContain('useOrdersRealtimeSync({ userId: user?.id, scope: "designer", refreshOrders: fetchOrders })');
+    expect(source).toContain('useOrdersRealtimeSync({ userId: user?.id, scope: "designer", refreshOrders: fetchOrders, tables: ["orders", "order_production_files", "order_production_assignments"] })');
   });
 });

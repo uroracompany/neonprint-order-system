@@ -82,7 +82,7 @@ describe("Designer OrderDetailModal preview", () => {
       preview_image: "supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/preview.webp",
     });
 
-    const preview = await screen.findByAltText("Imagen de orden de trabajo");
+    const preview = await screen.findByAltText("Voucher");
     expect(preview).toHaveAttribute("src", "https://signed.example.com/orders/order-1/preview.webp");
     expect(resolveOrderAssetUrl).toHaveBeenCalledWith("supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/preview.webp");
   });
@@ -118,9 +118,9 @@ describe("Designer OrderDetailModal preview", () => {
 
     await waitFor(() => expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2));
     resolveSecond("https://signed.example.com/orders/order-2/preview.webp");
-    expect(await screen.findByAltText("Imagen de orden de trabajo")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp");
+    expect(await screen.findByAltText("Voucher")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp");
 
     resolveFirst("https://signed.example.com/orders/order-1/preview.webp");
-    await waitFor(() => expect(screen.getByAltText("Imagen de orden de trabajo")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp"));
+    await waitFor(() => expect(screen.getByAltText("Voucher")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp"));
   });
 });
