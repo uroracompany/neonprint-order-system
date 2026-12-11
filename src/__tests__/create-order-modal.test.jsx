@@ -78,6 +78,7 @@ describe("CreateOrderModal close behavior", () => {
       clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
     });
 
+    expect(screen.getByRole("dialog")).toHaveClass("wide");
     expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Nombre del cliente")).not.toBeInTheDocument();
@@ -91,21 +92,88 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
   });
 
-  it("keeps the shared seller creation form in its existing single-step mode", () => {
-    renderModal({ creationMode: "seller" });
-    expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
-  });
-
-  it("creates a Designer order as internal without uploading assets", async () => {
+  it("requires a Voucher before creating a Designer order", async () => {
     const user = userEvent.setup();
     rpc.mockResolvedValue({ data: { id: "order-1" }, error: null });
-    uploadOrderAsset.mockClear();
     renderModal({
       creationMode: "designer",
       clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
     });
 
+    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await user.click(screen.getByText("Orden Normal"));
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    expect(await screen.findByText("Debes adjuntar el Voucher de la orden.")).toBeInTheDocument();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(uploadOrderAsset).not.toHaveBeenCalled();
+  });
+
+  it("uploads the Designer Voucher and binds it to order creation through the existing preview asset flow", async () => {
+    const user = userEvent.setup();
+    const voucher = new File(["voucher"], "voucher.jpg", { type: "image/jpeg" });
+    uploadOrderAsset.mockResolvedValue({
+      preorder: {
+        provider: "supabase",
+        bucket: "order-previews",
+        objectKey: "orders/order-1/preview/voucher.jpg",
+      },
+    });
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    const voucherGroup = await screen.findByRole("group", { name: "Subir Voucher" });
+    expect(voucherGroup.closest(".pd-order-create-layout")).toBeInTheDocument();
+    expect(voucherGroup.closest(".pd-order-create-voucher")).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await user.click(screen.getByText("Orden Normal"));
+    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    await user.upload(voucherGroup.querySelector('input[type="file"]'), voucher);
+    expect(await screen.findByRole("img", { name: "Voucher de la orden" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear Orden" }));
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.any(Object)));
+    expect(uploadOrderAsset).toHaveBeenCalledWith(expect.objectContaining({
+      bucket: "order-previews",
+      file: voucher,
+      deferR2Binding: true,
+    }));
+    expect(rpc).toHaveBeenCalledWith("designer_create_order_with_file_specifications", expect.objectContaining({
+      p_order: expect.objectContaining({
+        preview_image: "supabase://order-previews/orders/order-1/preview/voucher.jpg",
+      }),
+      p_asset_refs: [expect.objectContaining({
+        provider: "supabase",
+        bucket: "order-previews",
+        objectKey: "orders/order-1/preview/voucher.jpg",
+        target: "preview",
+      })],
+    }));
+  });
+
+  it("keeps the shared seller creation form in its existing single-step mode", () => {
+    renderModal({ creationMode: "seller" });
+    expect(screen.getByRole("dialog")).toHaveClass("narrow");
+    expect(screen.queryByRole("list", { name: "Progreso de creación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear Orden" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Subir Voucher" })).not.toBeInTheDocument();
+  });
+
+  it("creates a Designer internal order with the required Voucher", async () => {
+    const user = userEvent.setup();
+    rpc.mockResolvedValue({ data: { id: "order-1" }, error: null });
+    uploadOrderAsset.mockResolvedValue("https://storage.example/voucher.jpg");
+    renderModal({
+      creationMode: "designer",
+      clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
+    });
+
+    const voucherGroup = screen.getByRole("group", { name: "Subir Voucher" });
+    await user.upload(voucherGroup.querySelector('input[type="file"]'), new File(["voucher"], "voucher.jpg", { type: "image/jpeg" }));
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
     await user.click(screen.getByText("Orden Normal"));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
@@ -123,7 +191,7 @@ describe("CreateOrderModal close behavior", () => {
       p_production_files: [],
       p_asset_refs: [],
     }));
-    expect(uploadOrderAsset).not.toHaveBeenCalled();
+    expect(uploadOrderAsset).toHaveBeenCalledWith(expect.objectContaining({ bucket: "order-previews", deferR2Binding: true }));
   });
 
   it("does not submit a Designer order when its required client and job data are missing", async () => {

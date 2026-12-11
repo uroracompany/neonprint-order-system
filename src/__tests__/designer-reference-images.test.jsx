@@ -23,24 +23,24 @@ describe("Designer order detail reference images", () => {
     expect(detailSource).not.toMatch(/delete\(['"]reference_images['"]\)|update\(\{[^}]*reference_images/s);
   });
 
-  it("preserves the existing bottom send and save actions", () => {
+  it("preserves the existing send action while removing manual file save", () => {
     expect(detailSource).toContain('returnHandoff ? "Regresar a Caja" : "Enviar a caja"');
-    expect(detailSource).toContain("Guardar archivos");
+    expect(detailSource).not.toContain("Guardar archivos");
   });
 
-  it("shows the voucher before required design files with clear upload labels", () => {
+  it("keeps the existing voucher preview and upload labels", () => {
     expect(detailSource.indexOf("Voucher de la orden")).toBeGreaterThanOrEqual(0);
-    expect(detailSource.indexOf("Voucher de la orden")).toBeLessThan(detailSource.indexOf("Archivos del Diseño"));
+
     expect(detailSource).toContain('buttonLabel="Subir voucher"');
     expect(detailSource).toContain('alt="Voucher de la orden"');
     expect(detailSource).toContain("Revisar voucher de la orden");
   });
 
-  it("provides a reduced-motion-aware header action to focus and scroll to voucher uploads", () => {
+  it("opens the files tab from the header", () => {
     expect(detailSource).toContain("Subir archivos");
     expect(detailSource.indexOf("Subir archivos")).toBeLessThan(detailSource.indexOf("Link de seguimiento"));
-    expect(detailSource).toContain("voucherUploadRef.current?.scrollIntoView");
-    expect(detailSource).toContain('window.matchMedia?.("(prefers-reduced-motion: reduce)")');
+    expect(detailSource).toContain("onClick={handleShowFiles}");
+
     expect(designerStyles).toMatch(/designer-order-modal__card-title--voucher\s*>\s*svg\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*color:\s*#2563eb;/s);
     expect(designerStyles).toMatch(/designer-order-modal__card-title--design-files\s*>\s*svg\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/s);
   });

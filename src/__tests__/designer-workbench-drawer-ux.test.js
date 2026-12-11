@@ -16,7 +16,7 @@ describe("Designer workbench drawer UX", () => {
 
   it("provides an in-app asset review drawer for saved design assets", () => {
     expect(page).toContain("DesignerAssetReviewDrawer");
-    expect(page).toContain("Revisar archivo");
+    expect(page).toContain("onReview={setReviewAsset}");
     expect(reviewDrawer).toContain("designer-asset-review-drawer");
     expect(reviewDrawer).toContain("useSecureFileUrl(managed ? asset?.url : null");
     expect(reviewDrawer).toContain('kind === "unsupported" ? "original" : "preview"');

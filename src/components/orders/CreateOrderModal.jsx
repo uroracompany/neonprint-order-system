@@ -12,6 +12,7 @@ import { buildStorageSafeFileName, formatFileSize, uploadOrderAsset } from "../.
 import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
 import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
 import { getMinimumDeliveryDate, isDeliveryDateInPast } from "../../utils/deliveryDate";
+import "../../css-components/designer-order-creation.css";
 import OrderFormFields, { Field, PHONE_PLACEHOLDER } from "./OrderFormFields";
 
 export { Field, PHONE_PLACEHOLDER };
@@ -861,8 +862,10 @@ export default function CreateOrderModal({
       setMissingAreaIndices([]);
       setMissingLabelIndices([]);
     }
-    if (form.design_type === "EXTERNAL_DESING" && !form.design_preview) {
-      errors.design_preview = "Debe agregar una imagen de orden de trabajo.";
+    if ((isDesignerCreate || form.design_type === "EXTERNAL_DESING") && !form.design_preview) {
+      errors.design_preview = isDesignerCreate
+        ? "Debes adjuntar el Voucher de la orden."
+        : "Debe agregar una imagen de orden de trabajo.";
     }
 
     return errors;
@@ -903,7 +906,10 @@ export default function CreateOrderModal({
         const uploadedUrls = [];
         const leaveUploadedUrlsForReconciliation = () => Promise.resolve();
 
-        if (!isDesignerCreate && (form.design_files.length > 0 || form.design_preview || form.reference_images.length > 0)) {
+        const shouldUploadAssets = isDesignerCreate
+          ? Boolean(form.design_preview)
+          : (form.design_files.length > 0 || form.design_preview || form.reference_images.length > 0);
+        if (shouldUploadAssets) {
           try {
             for (let i = 0; i < form.design_files.length; i += 1) {
               const file = form.design_files[i];
@@ -1281,12 +1287,56 @@ export default function CreateOrderModal({
     </>
   );
 
+  const designerVoucher = (
+    <Field label="Voucher" required error={fieldErrors.design_preview} errorRole={fieldErrors.design_preview ? "alert" : undefined} hint="Adjunta el Voucher o imagen de orden de trabajo">
+      {!form.design_preview ? (
+        <FileUploadZone
+          mode="image"
+          replaceMode
+          inputRef={previewInputRef}
+          buttonLabel="Subir Voucher"
+          hint="Voucher de la orden (PNG, JPG...)"
+          required
+          onFilesAccepted={([file]) => {
+            setFieldErrors(previous => ({ ...previous, design_preview: "" }));
+            set("design_preview", file);
+          }}
+        />
+      ) : (
+        <div className="ps-preview-showcase">
+          <FileUploadZone
+            mode="image"
+            replaceMode
+            inputRef={previewInputRef}
+            className="file-upload-zone--hidden-picker"
+            buttonLabel="Cambiar Voucher"
+            onFilesAccepted={([file]) => {
+              setFieldErrors(previous => ({ ...previous, design_preview: "" }));
+              set("design_preview", file);
+            }}
+          />
+          <div className="ps-preview-card">
+            <img src={URL.createObjectURL(form.design_preview)} alt="Voucher de la orden" className="ps-preview-img-main" />
+            <div className="ps-preview-card-overlay">
+              <span className="ps-preview-card-label">Voucher</span>
+              <div className="ps-preview-card-actions">
+                <button type="button" className="ps-preview-change-btn" onClick={() => previewInputRef.current?.click()}>Cambiar Voucher</button>
+                <button type="button" className="ps-preview-del-btn" aria-label="Eliminar Voucher" onClick={() => set("design_preview", null)}><Icons.Trash /></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Field>
+  );
+
   return (
     <>
     <Modal
       open={open}
       onClose={handleClose}
       title="Nueva Orden"
+      wide={isDesignerCreate}
       stickyHeader
       hideStripe
       className={`ps-create-order-modal ps-modal-form-visual${isDesignerCreate ? " pd-create-order-modal" : ""}`}
@@ -1324,6 +1374,7 @@ export default function CreateOrderModal({
         showDesignType={!isDesignerCreate}
         showDesignFilesPreview={!isDesignerCreate && form.design_type === "EXTERNAL_DESING"}
         showReferenceImages={!isDesignerCreate}
+        designerVoucher={isDesignerCreate ? designerVoucher : null}
         designFilesPreview={designFilesPreview}
         referenceImages={referenceImages}
       />

@@ -708,7 +708,15 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
     && !order.is_archived
     && !order.is_archived_admin
     && order.operational_status !== "blocked";
-  if ((TERMINAL_ORDER_STATUSES.has(order.status) && !canManageSemiAdminAssets)
+  const assignedDesignerCanManageDesignFile = role === "designer"
+    && category === "design"
+    && order.designer_id === userId
+    && !order.is_archived
+    && !order.is_archived_admin
+    && !order.is_archived_designer
+    && order.operational_status !== "blocked";
+  if ((TERMINAL_ORDER_STATUSES.has(order.status)
+      && !canManageSemiAdminAssets && !assignedDesignerCanManageDesignFile)
       || order.is_archived_admin
       || order.is_archived) {
     return jsonResponse(409, { error: "No se pueden modificar archivos de una orden cerrada o archivada." });
@@ -726,6 +734,8 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
       : jsonResponse(403, { error: "Caja solo puede administrar comprobantes durante la cotizacion." });
   }
   if (role === "designer") {
+    if (assignedDesignerCanManageDesignFile) return null;
+
     return category !== "payment" && order.status === "in_Design" && order.order_design_type === "INTERNAL_DESING"
       ? null
       : jsonResponse(403, { error: "Diseño solo puede modificar archivos de diseño interno en su etapa." });
