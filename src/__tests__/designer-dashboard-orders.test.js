@@ -45,7 +45,7 @@ describe("Designer orders dashboard integration", () => {
     ["value={search}", "value={filterType}", "value={filterStatus}", "value={filterClient}"]
       .forEach((control) => expect(filters).toContain(control));
     expect(page).not.toContain("filterDate");
-    expect(page).not.toContain("filterOverdue");
+    expect(page).toContain("filterOverdue");
     expect(filters).not.toContain("<FilterSelect");
     expect(filters).not.toContain("Todas las fechas");
     expect(filters).not.toContain("Atrasadas");
