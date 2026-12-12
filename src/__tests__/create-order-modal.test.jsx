@@ -290,7 +290,6 @@ describe("CreateOrderModal close behavior", () => {
   });
 
   it("does not submit a Designer order when its required client and job data are missing", async () => {
-    const user = userEvent.setup();
     renderModal({ creationMode: "designer" });
     await waitFor(() => expect(screen.getByLabelText(/Fecha de entrega/)).not.toBeDisabled());
 

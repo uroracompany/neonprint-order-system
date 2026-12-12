@@ -9,6 +9,8 @@ vi.mock("../../supabaseClient", () => ({
     rpc: vi.fn(),
     channel: vi.fn(),
     removeChannel: vi.fn(),
+    // useNotifications also mounts useBrowserPush, which subscribes to auth changes.
+    auth: { onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })) },
   },
 }));
 

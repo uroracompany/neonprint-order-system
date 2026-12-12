@@ -33,7 +33,7 @@ import NotificationCenter from "../components/NotificationCenter";
 import { requiresOrderAssetGateway } from "../utils/fileAccess";
 import { useSecureFileUrl } from "../hooks/useSecureFileUrl";
 import { loadClients, orderMatchesClientFilter, searchClients, formatPhone } from "../utils/clients";
-import { getOrderFiles, getPreviewImage } from "../utils/orderAssets";
+import { getPreviewImage } from "../utils/orderAssets";
 import { buildProductionCatalogs } from "../utils/production";
 import SharedCreateOrderModal, { Modal } from "../components/orders/CreateOrderModal";
 import DesignerEditOrderModal from "../components/orders/DesignerEditOrderModal";
@@ -460,7 +460,7 @@ export function OrderDetailModal({
     }
 
     return participation.timeline.map((entry) => (
-      entry?.action === "Creó la orden" && entry.user_id === order.created_by
+      entry?.action === "Creó la orden" && entry.user_id === order?.created_by
         ? { ...entry, role: "design", role_label: "Diseñador" }
         : entry
     ));

@@ -164,7 +164,7 @@ describe("Designer direct catalog creation runtime", () => {
 
   it("opens the client form directly without opening order creation, then registers the client", async () => {
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Nuevo cliente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar cliente" }));
     expect(await screen.findByTestId("create-client-modal")).toBeInTheDocument();
     expect(screen.queryByTestId("create-order-modal")).not.toBeInTheDocument();
 
@@ -226,7 +226,7 @@ describe("Designer direct catalog creation runtime", () => {
 
   it("opens materials directly with active areas, inserts successfully and refreshes the order catalog", async () => {
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     expect(await screen.findByRole("dialog", { name: "Agregar material" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Impresión" })).toHaveValue("active-area");
     fillMaterialForm();
@@ -244,7 +244,7 @@ describe("Designer direct catalog creation runtime", () => {
     let resolveAreas;
     state.areaLoadPromise = new Promise((resolve) => { resolveAreas = resolve; });
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Agregar material" });
     expect(within(dialog).getByLabelText(/^Nombre del material/)).toBeInTheDocument();
@@ -262,7 +262,7 @@ describe("Designer direct catalog creation runtime", () => {
   ])("retains the form and entered values on %s errors", async (_name, error, message) => {
     state.insertError = error;
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     await screen.findByRole("dialog", { name: "Agregar material" });
     await screen.findByRole("option", { name: "Impresión" });
     fillMaterialForm();
@@ -276,7 +276,7 @@ describe("Designer direct catalog creation runtime", () => {
 
   it("recovers a failed catalog refresh after closing and reopening without changing or duplicating the inserted material", async () => {
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     await screen.findByRole("dialog", { name: "Agregar material" });
     await screen.findByRole("option", { name: "Impresión" });
     fillMaterialForm();
@@ -298,7 +298,7 @@ describe("Designer direct catalog creation runtime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog", { name: "Agregar material" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     expect(await screen.findByRole("dialog", { name: "Agregar material" })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: "Impresión" })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Nombre del material/)).toHaveValue("Lona premium");
