@@ -68,6 +68,8 @@ const createQuery = (result) => {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
     in: vi.fn(() => query),
+    or: vi.fn(() => query),
+    order: vi.fn(() => query),
     is: vi.fn(() => query),
     then: (resolve, reject) => promise.then(resolve, reject),
   };
@@ -135,11 +137,11 @@ describe("ProductionAssignmentModal", () => {
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Enviar a Producción" })).toBeDisabled();
 
-    expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role,is_active");
+    expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role");
     expect(areaQuery.eq).toHaveBeenCalledWith("is_active", true);
-    expect(profileQuery.select).toHaveBeenCalledWith("id,name,email,role,employment_status,deleted_at");
+    expect(profileQuery.select).toHaveBeenCalledWith("id,name,email,role");
     expect(profileQuery.in).toHaveBeenCalledWith("role", ["digital_producer", "ploteo_producer"]);
-    expect(profileQuery.eq).toHaveBeenCalledWith("employment_status", true);
+    expect(profileQuery.or).toHaveBeenCalledWith("employment_status.eq.true,employment_status.is.null");
     expect(profileQuery.is).toHaveBeenCalledWith("deleted_at", null);
 
     await user.selectOptions(selects[0], "digital-user");
@@ -237,7 +239,7 @@ describe("ProductionAssignmentModal", () => {
   it("shows an explicit no-active-user failure and keeps the area unavailable", async () => {
     configureSupabase({
       areas: [areaRows[0]],
-      usersResult: { data: [], error: { message: "profiles unavailable" } },
+      usersResult: { data: [], error: null },
     });
     const user = userEvent.setup();
     const { onConfirm } = renderModal({
