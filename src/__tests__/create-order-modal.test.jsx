@@ -151,7 +151,7 @@ describe("CreateOrderModal close behavior", () => {
     });
     await uploadDesignerVoucher(user);
     await waitFor(() => expect(screen.getByRole("button", { name: "Crear orden" })).toBeEnabled(), { timeout: 5000 });
-    await user.click(screen.getByRole("button", { name: "Crear orden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Crear orden" }));
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_voucher", expect.objectContaining({
       p_order: expect.objectContaining({ delivery_date: DESIGNER_BUSINESS_DATE }),
@@ -196,7 +196,7 @@ describe("CreateOrderModal close behavior", () => {
     uploadOrderAsset.mockResolvedValue("https://storage.example/voucher.png");
     await uploadDesignerVoucher(user);
     await waitFor(() => expect(screen.getByRole("button", { name: "Crear orden" })).toBeEnabled(), { timeout: 5000 });
-    await user.click(screen.getByRole("button", { name: "Crear orden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Crear orden" }));
 
     const dateError = "La fecha de entrega no puede ser anterior a hoy.";
     expect(await screen.findByText(dateError)).toBeInTheDocument();
