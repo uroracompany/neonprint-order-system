@@ -299,7 +299,6 @@ describe("PaymentFormModal Caja contract", () => {
     ["changed remote version", { updated_at: "2026-06-11T10:01:00.000Z" }],
     ["missing remote order", { remoteOrderMissing: true }],
   ])("locks controls on %s and preserves the draft", async (_label, conflictProps) => {
-    const user = userEvent.setup();
     const onConfirm = vi.fn();
     const { rerender } = renderModal({ onConfirm });
     const code = screen.getByLabelText("Código de facturación");
