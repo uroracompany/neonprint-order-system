@@ -42,14 +42,14 @@ describe("OrderFormFields compartido", () => {
     expect(screen.getByLabelText(/Telefono \/ Contacto/)).toBeDisabled();
     expect(screen.getByLabelText(/Número de Facturación/)).toHaveValue("FAC-100");
     expect(screen.getByLabelText(/Número de Facturación/)).toBeDisabled();
-    expect(screen.getByLabelText(/Descripcion del trabajo/)).toHaveValue("Letrero luminoso");
+    expect(screen.getByLabelText(/Descripción del trabajo/)).toHaveValue("Letrero luminoso");
   });
 
   it("usa las mismas tarjetas Normal/911 y de modalidad con selección controlada", () => {
     const { props } = renderFields();
 
-    const normal = screen.getByLabelText(/Orden Normal/);
-    const urgent = screen.getByLabelText(/Orden 911/);
+    const normal = screen.getByLabelText(/Normal/);
+    const urgent = screen.getByLabelText(/911—Urgente/);
     const internal = screen.getByLabelText(/Diseño Interno/);
     const external = screen.getByLabelText(/Diseño Externo/);
     expect(normal).toBeChecked();

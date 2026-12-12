@@ -83,24 +83,22 @@ describe("production file state transitions", () => {
     vi.useRealTimers();
   });
 
-  it("prefers the trimmed configured public label to the filename", () => {
+  it("shows the file name with the trimmed configured public label as detail", () => {
     const file = { ...makeFile("file-1"), filename: "source.pdf", public_label: "  Front panel  " };
     renderProductionModal({ ...baseOrder, order_production_files: [file] });
 
-    const name = screen.getByText("Front panel");
-    expect(name).toHaveAttribute("title", "Front panel");
-    expect(screen.queryByText("source.pdf")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Descargar file-1.pdf" })).toHaveAttribute("href", "https://example.com/file-1.pdf");
+    expect(screen.getByText("source.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Front panel")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Descargar source.pdf" })).toHaveAttribute("href", "https://example.com/file-1.pdf");
   });
 
-  it.each([undefined, "", "   "])("uses the fallback instead of filename when public_label is %s", (publicLabel) => {
+  it.each([undefined, "", "   "])("shows only the file name when public_label is %s", (publicLabel) => {
     const file = { ...makeFile("file-1"), filename: "source.pdf", public_label: publicLabel };
     renderProductionModal({ ...baseOrder, order_production_files: [file] });
 
-    const name = screen.getByText("Sin referencia");
-    expect(name).not.toHaveAttribute("title");
-    expect(screen.queryByText("source.pdf")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Descargar file-1.pdf" })).toHaveAttribute("href", "https://example.com/file-1.pdf");
+    expect(screen.getByText("source.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("Sin referencia")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Descargar source.pdf" })).toHaveAttribute("href", "https://example.com/file-1.pdf");
   });
 
   it("uses Sin referencia when both the configured label and filename are blank", () => {

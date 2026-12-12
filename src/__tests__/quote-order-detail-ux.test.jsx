@@ -41,6 +41,7 @@ const baseOrder = {
   preview_image: "supabase://order-previews/orders/orden-trabajo.webp",
   order_production_files: [{
     id: "production-file-1",
+    design_asset_role: "client_source",
     url: "supabase://order-docs/orders/produccion.pdf",
     production_area_code: "digital",
     material_names: ["Vinil"],
@@ -384,7 +385,7 @@ describe("experiencia del detalle de Caja", () => {
     const tooltip = blocker.querySelector('[role="tooltip"]');
     expect(blocker).toHaveAttribute("tabindex", "0");
     expect(blocker).toHaveAttribute("aria-describedby", tooltip.id);
-    expect(tooltip).toHaveTextContent(/Completa el área, los materiales y la terminación/);
+    expect(tooltip).toHaveTextContent(/Completa el área de producción de cada archivo/);
     expect(blocker.children).toHaveLength(2);
     expect(blocker.querySelector(".pq-production-authorization-tooltip")).toHaveClass("pq-production-authorization-tooltip");
     expect(quoteCss).toMatch(/\.pq-payment-authorization-blocker:focus-visible\s*\{[^}]*outline:\s*2px solid #93c5fd/s);

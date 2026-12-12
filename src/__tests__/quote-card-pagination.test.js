@@ -51,7 +51,7 @@ describe("paginación de tarjetas de Caja al estilo Diseñador", () => {
   });
 
   it("lets scoped Caja order cards shrink below 250px while capped at 340px", () => {
-    expect(quoteCss).toMatch(/\.pq-root \.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(0,\s*min\(340px,\s*100%\)\)\)[^}]*justify-content:\s*start/s);
+    expect(quoteCss).toMatch(/\.pq-root \.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(0,\s*min\(280px,\s*100%\)\)\)[^}]*justify-content:\s*start/s);
     const orderCardRule = [...quoteCss.matchAll(/\.pq-root \.ps-order-card\s*\{([^}]*)\}/g)]
       .find(([, declarations]) => /max-width:\s*340px/.test(declarations))?.[1] || "";
     expect(orderCardRule).toMatch(/max-width:\s*340px/);
@@ -75,8 +75,8 @@ describe("paginación de tarjetas de Caja al estilo Diseñador", () => {
     expect(narrowActions).toMatch(/max-width:\s*100%/);
 
     const defaultActions = [...quoteCss.matchAll(/\.pq-root \.ps-order-card-actions\s*\{([^}]*)\}/g)]
-      .find(([, declarations]) => /justify-content:\s*flex-end/.test(declarations))?.[1] || "";
+      .find(([, declarations]) => /justify-content:\s*space-between/.test(declarations))?.[1] || "";
     expect(defaultActions).toMatch(/flex-wrap:\s*wrap/);
-    expect(defaultActions).toMatch(/justify-content:\s*flex-end/);
+    expect(defaultActions).toMatch(/justify-content:\s*space-between/);
   });
 });
