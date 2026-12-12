@@ -280,7 +280,7 @@ describe("PaymentFormModal Caja contract", () => {
     renderModal({ onConfirm });
 
     const code = screen.getByLabelText("Código de facturación");
-    await user.type(code, "FAC-STALE");
+    fireEvent.change(code, { target: { value: "FAC-STALE" } });
     await user.click(screen.getByRole("button", { name: "Guardar código" }));
     await user.selectOptions(screen.getByRole("combobox"), "parcial");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
