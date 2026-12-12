@@ -130,7 +130,7 @@ describe("advanced admin order interventions", () => {
     expect(actionModalCss).not.toContain("grid-template-columns: 0.7fr 1.3fr");
     expect(productionModalCss).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(sharedModal).toContain('role="dialog"');
-    expect(paymentModal).toContain("pfm-order-summary");
+    expect(paymentModal).toContain("pfm-simple-fields");
   });
 
   it("limits the external-design case and notifies only affected users", () => {

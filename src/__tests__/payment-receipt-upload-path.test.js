@@ -34,7 +34,7 @@ describe("payment receipt upload path", () => {
   });
 
   it("keeps payment uploads on Caja's shared path helper and removes Admin payment upload routes", () => {
-    expect(gateway).toContain('=== `orders/${orderId}`');
+    expect(gateway).toContain("isCanonicalOrderAssetObjectKey");
     expect(quotePage).toContain("buildPaymentReceiptPath(order.id, receiptFile.name)");
     expect(dashboard).not.toContain("buildPaymentReceiptPath(currentOrder.id, receiptFile.name)");
     expect(dashboard).not.toContain('action: "register_payment"');
