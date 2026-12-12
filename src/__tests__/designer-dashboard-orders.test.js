@@ -48,7 +48,7 @@ describe("Designer orders dashboard integration", () => {
     expect(page).toContain("filterOverdue");
     expect(filters).not.toContain("<FilterSelect");
     expect(filters).toContain("Todas las fechas");
-    expect(filters).not.toContain("Atrasadas");
+    expect(filters).toContain("Atrasadas");
     expect(filters).toContain('className="pd-filter-toolbar-row"');
     const searchRowStart = filters.indexOf('className="pd-filter-toolbar-row"');
     const switchRowStart = filters.indexOf('className="pd-filter-switch-row"');
@@ -58,7 +58,7 @@ describe("Designer orders dashboard integration", () => {
     expect(searchRow).toContain("pp-filters-count");
     expect(switchRow).not.toContain("pp-filters-count");
     expect(filters).toContain("<DesignerOrderTypeFilter");
-    expect(filters.match(/<DesignerQuickFilter/g)).toHaveLength(2);
+    expect(filters.match(/<DesignerQuickFilter/g)).toHaveLength(3);
     expect(filters).toContain('prefix="Estado"');
     expect(filters).toContain('prefix="Cliente"');
     expect(filters).toContain("scrollable");
