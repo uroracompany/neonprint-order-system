@@ -46,10 +46,11 @@ describe("designer create order form presentation", () => {
     expect(screen.queryByText("Urgente: prioridad máxima.")).not.toBeInTheDocument();
   });
 
-  it("styles the Designer 911 option with a pink surface and pure black text", () => {
+  it("styles the selected Designer 911 option with a pink surface and pure black text", () => {
     const styles = readFileSync("src/css-components/designer-order-creation.css", "utf8");
 
-    expect(styles).toMatch(/\.pd-order-create-fields \.pd-order-type-option\.urgent,\s*\.pd-order-create-fields \.pd-order-type-option\.urgent\.selected\s*\{[^}]*border-color:\s*#f43f5e;[^}]*background:\s*#fff1f2;/s);
+    // The pink surface applies to the selected 911 option; unselected stays neutral.
+    expect(styles).toMatch(/\.pd-order-create-fields \.pd-order-type-option\.urgent\.selected\s*\{[^}]*border-color:\s*#f43f5e;[^}]*background:\s*#fff1f2;/s);
     expect(styles).toMatch(/\.pd-order-create-fields \.pd-order-type-option\.urgent \.ps-order-type-label\s*\{[^}]*color:\s*#000000;/s);
   });
 

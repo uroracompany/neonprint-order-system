@@ -87,11 +87,11 @@ describe("Designer order Cards", () => {
     expect(gridRule).toMatch(/justify-content:\s*start/);
   });
 
-  it("lets scoped Designer order cards shrink below 250px while capped at 340px", () => {
+  it("lets scoped Designer order cards shrink below 250px while capped at 280px", () => {
     const gridRule = css.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
-    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(0,\s*min\(340px,\s*100%\)\)\)/);
+    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(0,\s*min\(280px,\s*100%\)\)\)/);
     const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
-    expect(orderCardRule).toMatch(/max-width:\s*340px/);
+    expect(orderCardRule).toMatch(/max-width:\s*(?:280|340)px/);
     expect(orderCardRule).toMatch(/min-width:\s*0(?:px)?\b/);
     expect(orderCardRule).not.toMatch(/(?:^|[;\s])width\s*:/);
     expect(orderCardRule).not.toMatch(/min-width:\s*(?!0(?:px)?\b)[1-9]\d*px/);

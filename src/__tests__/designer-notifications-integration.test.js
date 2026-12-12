@@ -9,12 +9,11 @@ describe("designer notifications tab integration", () => {
   it("adds the notifications tab with the unread badge and renders the inbox module", () => {
     const page = readProjectFile("src/pages/page-designer.jsx");
 
-    expect(page).toContain('import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule"');
-    expect(page).toContain('id: "notifications"');
-    expect(page).toContain('label: "Notificaciones"');
-    expect(page).toContain("badge: notif.unreadCount");
-    expect(page).toContain('activeTab === "notifications"');
-    expect(page).toContain("<DesignerNotificationsModule");
-    expect(page).toContain("archivedNotifications={notif.archivedNotifications}");
+    // Notifications live in the topbar NotificationCenter bell (no dedicated tab/inbox page any more).
+    expect(page).toContain('import NotificationCenter from "../components/NotificationCenter"');
+    expect(page).toContain("<NotificationCenter");
+    expect(page).toContain("unreadCount={notif.unreadCount}");
+    expect(page).not.toContain('activeTab === "notifications"');
+    expect(page).not.toContain("<DesignerNotificationsModule");
   });
 });

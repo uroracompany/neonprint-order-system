@@ -13,16 +13,11 @@ function rule(selector) {
 }
 
 describe("Designer dashboard welcome and metric cards", () => {
-  it("greets the current designer above the metrics without changing metric semantics", () => {
+  it("keeps the metric semantics (the welcome banner was removed from the dashboard)", () => {
     const dashboardStart = page.indexOf('{activeTab === "dashboard" && (');
     const dashboard = page.slice(dashboardStart, page.indexOf("</main>", dashboardStart));
-    const greetingIndex = dashboard.indexOf('className="pd-dashboard-welcome"');
-    const metricsIndex = dashboard.indexOf('className="pd-metrics"');
-    expect(greetingIndex).toBeGreaterThanOrEqual(0);
-    expect(metricsIndex).toBeGreaterThan(greetingIndex);
-    expect(dashboard).toContain("Bienvenido,");
-    expect(dashboard).toContain("{displayName}");
-    expect(dashboard).toContain("Aquí tienes el resumen de tus órdenes de diseño.");
+    expect(dashboard).not.toContain('className="pd-dashboard-welcome"');
+    expect(dashboard).toContain('className="pd-metrics"');
     expect(page).toContain('<div className="pd-metric-copy">');
     expect(page).toContain('label: "Órdenes activas"');
     expect(page).toContain('label: "En caja"');
