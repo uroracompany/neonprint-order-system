@@ -154,9 +154,7 @@ const openPaidPaymentModal = async (id) => {
   expect(paymentStatus).toBeEnabled();
   fireEvent.change(paymentStatus, { target: { value: "pagado" } });
   expect(paymentStatus).toHaveValue("pagado");
-  await within(modal).findByText("Comprobante de pago");
-  const receipt = new File(["receipt"], "receipt.png", { type: "image/png" });
-  fireEvent.change(modal.querySelector(".pfm-receipt-section input[type='file']"), { target: { files: [receipt] } });
+  // One-step Caja payment: no receipt is uploaded, the paid status is saved with the invoice code.
   await waitFor(() => expect(within(modal).getByRole("button", { name: "Guardar cambios" })).toBeEnabled());
 };
 
@@ -234,33 +232,23 @@ describe("Caja order loading recovery", () => {
     expect(screen.queryByRole("heading", { name: "Orden #CREDIT-K" })).not.toBeInTheDocument();
   });
 
-  it("clears paid-payment loading when receipt revalidation rejects", async () => {
-    await openPaidPaymentModal("paid-validation-reject");
-    paymentReceiptMocks.validate.mockRejectedValueOnce(new Error("receipt validation rejected"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("receipt validation rejected");
-    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
-  });
-
-  it("clears paid-payment loading when receipt storage upload rejects", async () => {
-    paymentReceiptMocks.upload.mockRejectedValueOnce(new Error("receipt upload rejected"));
-    await openPaidPaymentModal("paid-upload-reject");
-
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("receipt upload rejected");
-    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
-  });
-
-  it("clears paid-payment loading when guarded payment RPC rejects", async () => {
+  it("clears paid-payment loading when the cashier payment RPC rejects", async () => {
     await openPaidPaymentModal("paid-rpc-reject");
-    rpcResponses.quote_set_order_payment = Promise.reject(new Error("payment RPC rejected"));
+    rpcResponses.quote_save_cashier_payment = Promise.reject(new Error("payment RPC rejected"));
 
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("payment RPC rejected");
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
+  });
+
+  it("clears paid-payment loading when the cashier payment RPC returns an error", async () => {
+    await openPaidPaymentModal("paid-rpc-error");
+    rpcResponses.quote_save_cashier_payment = { data: null, error: { message: "payment RPC failed" } };
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("payment RPC failed");
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
   });
 
@@ -343,13 +331,11 @@ describe("Caja order loading recovery", () => {
     expect(document.querySelectorAll(".pd-quick-filter-trigger").length).toBeGreaterThan(1);
     const metricLabels = [...document.querySelectorAll(".pq-metrics-grid .pd-metric-label")].map((label) => label.textContent.trim());
     expect(metricLabels).toEqual(["Órdenes asignadas", "Pendientes de pago", "Crédito pendiente", "Pagadas hoy"]);
-    const metricSpacer = document.querySelector(".pq-metric-grid-spacer");
-    expect(metricSpacer).toHaveAttribute("aria-hidden", "true");
-    expect(metricSpacer.textContent.trim()).toBe("");
-    expect(metricSpacer.querySelectorAll("button, input, select, a")).toHaveLength(0);
-    const metrics = [...document.querySelectorAll(".pq-metrics-grid > .pd-metric-card, .pq-metrics-grid > .pq-metric-grid-spacer")];
-    expect(metrics.map((metric) => metric.classList.contains("pq-metric-grid-spacer") ? "spacer" : metric.querySelector(".pd-metric-label")?.textContent.trim())).toEqual([
-      "Órdenes asignadas", "Pendientes de pago", "spacer", "Crédito pendiente", "Pagadas hoy",
+    // The four metric cards fill the grid directly (the layout spacer was removed).
+    expect(document.querySelector(".pq-metric-grid-spacer")).toBeNull();
+    const metrics = [...document.querySelectorAll(".pq-metrics-grid > .pd-metric-card")];
+    expect(metrics.map((metric) => metric.querySelector(".pd-metric-label")?.textContent.trim())).toEqual([
+      "Órdenes asignadas", "Pendientes de pago", "Crédito pendiente", "Pagadas hoy",
     ]);
     expect(document.querySelector(".ps-order-card-header")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Órdenes recientes" })).toBeNull();

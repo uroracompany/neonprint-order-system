@@ -181,7 +181,8 @@ describe("PaymentFormModal Caja contract", () => {
     await user.selectOptions(status, "pagado");
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText("Código de facturación"), "FAC-001");
-    await user.click(screen.getByRole("button", { name: "Guardar código" }));
+    // With "Pagado" the code is saved together with the payment (no separate "Guardar código" button).
+    expect(screen.queryByRole("button", { name: "Guardar código" })).not.toBeInTheDocument();
     expect(save).toBeDisabled(); // paid still requires payment evidence
 
     await user.selectOptions(status, "credito");
