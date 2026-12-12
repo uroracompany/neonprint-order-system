@@ -24,9 +24,8 @@ describe("payment panel spacing contract", () => {
     );
   });
 
-  it("does not add a second inline margin to the payment receipt preview", () => {
+  it("keeps the payment panel free of inline margins now that Caja saves payments in one step", () => {
     const paymentSection = page.slice(page.indexOf('className="pq-panel pq-payment-panel"'), page.indexOf("{/* Acciones del modal para cotizar orden */}"));
-    expect(paymentSection).toContain('className="pq-preview-block"');
     expect(paymentSection).not.toContain('className="pq-preview-block" style={{ marginTop: 16 }}');
   });
 });

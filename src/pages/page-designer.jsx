@@ -52,7 +52,7 @@ import { canEditDesignerFullOrder, getActiveDesignerFiles } from "../utils/desig
 import { countDesignerGridColumns, getDesignerCardPage } from "../utils/designerCardPagination";
 import DesignerOrderFiles from "../components/designer/DesignerOrderFiles";
 import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetReviewDrawer";
-import { getOrderDeadlineState } from "../utils/orderDeadline";
+import { getOrderDeadlineState, isOrderOverdue } from "../utils/orderDeadline";
 
 const EDITED_ORDERS_STORAGE_KEY = "pd_edited_orders";
 const PER_PAGE = 15;
@@ -1019,6 +1019,7 @@ export default function PageDesigner() {
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterClient, setFilterClient] = useState("all");
+  const [filterOverdue, setFilterOverdue] = useState("all");
   const [filterArchive, setFilterArchive] = useState("all");
   const [clients, setClients] = useState([]);
   const [clientsLoading, setClientsLoading] = useState(false);
@@ -1591,14 +1592,15 @@ export default function PageDesigner() {
       const matchesType = filterType === "all" || (filterType === "911" ? order.order_type === "orden 911" : order.order_type !== "orden 911");
       const matchesStatus = filterStatus === "all" || isOrderStatus(order.status, filterStatus);
       const matchesClient = orderMatchesClientFilter(order, filterClient);
+      const matchesOverdue = filterOverdue === "all" || isOrderOverdue(order);
       const matchesArchive = filterArchive === "all" ||
         (filterArchive === "active" && !order.is_archived_designer) ||
         (filterArchive === "archived" && order.is_archived_designer) ||
         (filterArchive === "cancelled" && isOrderStatus(order.status, ORDER_STATUS.CANCELLED)) ||
         (filterArchive === "returned" && isReturnedOrder(order));
-      return matchesSearch && matchesType && matchesStatus && matchesClient && matchesArchive;
+      return matchesSearch && matchesType && matchesStatus && matchesClient && matchesOverdue && matchesArchive;
     });
-  }, [filterArchive, filterClient, filterStatus, filterType, orders, search]);
+  }, [filterArchive, filterClient, filterOverdue, filterStatus, filterType, orders, search]);
   const cardPage = useMemo(
     () => getDesignerCardPage(filteredOrders, page, cardGridColumns),
     [cardGridColumns, filteredOrders, page],
@@ -1808,11 +1810,12 @@ export default function PageDesigner() {
     setFilterType("all");
     setFilterStatus("all");
     setFilterClient("all");
+    setFilterOverdue("all");
     setFilterArchive("all");
     setPage(1);
   };
   const hasDesignerActiveFilters = Boolean(
-    search.trim() || filterType !== "all" || filterStatus !== "all" || filterClient !== "all" || filterArchive !== "all"
+    search.trim() || filterType !== "all" || filterStatus !== "all" || filterClient !== "all" || filterOverdue !== "all" || filterArchive !== "all"
   );
 
   return (
@@ -2014,6 +2017,17 @@ export default function PageDesigner() {
                     value={filterClient}
                     onChange={v => { setFilterClient(v); setPage(1); }}
                     scrollable
+                  />
+                  <DesignerQuickFilter
+                    prefix="Entrega"
+                    heading="Fecha de entrega"
+                    icon={Icons.AlertCircle}
+                    options={[
+                      { value: "all", label: "Todas las fechas", triggerLabel: "Todas" },
+                      { value: "overdue", label: "Atrasadas" },
+                    ]}
+                    value={filterOverdue}
+                    onChange={v => { setFilterOverdue(v); setPage(1); }}
                   />
                   </div>
                 </div>
