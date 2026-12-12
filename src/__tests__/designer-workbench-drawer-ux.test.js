@@ -18,11 +18,11 @@ describe("Designer workbench drawer UX", () => {
   it("provides an in-app asset review drawer for saved design assets", () => {
     expect(page).toContain("DesignerAssetReviewDrawer");
     expect(page).toContain("<DesignerOrderFiles");
-    expect(orderFiles).toContain('title: "Ver archivo"');
-    expect(orderFiles).toContain("onReview?.({ url: asset.url, name, type: file?.mime_type })");
+    expect(orderFiles).toContain("onReview?.({ url: file.url, name: file.name })");
+    expect(orderFiles).toContain("aria-label={`Ver ${file.name}`}");
     expect(reviewDrawer).toContain("designer-asset-review-drawer");
-    expect(reviewDrawer).toContain("useSecureFileUrl(managed ? asset?.url : null");
-    expect(reviewDrawer).toContain('kind === "unsupported" ? "original" : "preview"');
+    expect(reviewDrawer).toContain("useSecureFileUrl(managed ? asset?.url : null, { download: false, variant })");
+    expect(reviewDrawer).toContain('kind === "unsupported" || fallbackToOriginal ? "original" : "preview"');
   });
 
   it("keeps category semantics and clears secondary filters only on explicit request", () => {

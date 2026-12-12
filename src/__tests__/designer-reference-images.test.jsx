@@ -25,22 +25,23 @@ describe("Designer order detail reference images", () => {
 
   it("preserves the existing bottom send and save actions", () => {
     expect(detailSource).toContain('returnHandoff ? "Regresar a Caja" : "Enviar a caja"');
-    expect(detailSource).toContain("Guardar archivos");
+    // Files autosave now, so there is no explicit "Guardar archivos" action.
+    expect(detailSource).not.toContain("Guardar archivos");
   });
 
   it("shows the voucher before required design files with clear upload labels", () => {
-    expect(detailSource.indexOf("Voucher de la orden")).toBeGreaterThanOrEqual(0);
-    expect(detailSource.indexOf("Voucher de la orden")).toBeLessThan(detailSource.indexOf("Archivos del Diseño"));
-    expect(detailSource).toContain('buttonLabel="Subir voucher"');
-    expect(detailSource).toContain('alt="Voucher de la orden"');
-    expect(detailSource).toContain("Revisar voucher de la orden");
+    // The voucher lives in the information tab; design files are managed in their own "Archivos" tab.
+    expect(detailSource).toContain('id="designer-order-voucher-title"');
+    expect(detailSource).toContain('alt="Vista previa del Voucher"');
+    expect(detailSource).toContain('aria-label="Ver Voucher en grande"');
+    expect(detailSource).toContain('"Reemplazar voucher"');
+    expect(detailSource).toContain('"Agregar voucher"');
   });
 
   it("provides a reduced-motion-aware header action to focus and scroll to voucher uploads", () => {
     expect(detailSource).toContain("Subir archivos");
     expect(detailSource.indexOf("Subir archivos")).toBeLessThan(detailSource.indexOf("Link de seguimiento"));
-    expect(detailSource).toContain("voucherUploadRef.current?.scrollIntoView");
-    expect(detailSource).toContain('window.matchMedia?.("(prefers-reduced-motion: reduce)")');
+    expect(detailSource).toContain("onClick={handleShowFiles}");
     expect(designerStyles).toMatch(/designer-order-modal__card-title--voucher\s*>\s*svg\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*color:\s*#2563eb;/s);
     expect(designerStyles).toMatch(/designer-order-modal__card-title--design-files\s*>\s*svg\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/s);
   });

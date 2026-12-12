@@ -37,7 +37,7 @@ describe("Designer workbench drawer UX", () => {
     expect(detailSource).toMatch(/footer=\{\s*\([\s\S]*?className="designer-order-modal__footer"[\s\S]*?Enviar a caja[\s\S]*?\)\s*\}/);
     expect(detailSource).not.toMatch(/designer-order-modal__body[\s\S]*?className="designer-order-modal__footer"/);
     expect(detailSource).toContain('returnHandoff ? "Regresar a Caja" : "Enviar a caja"');
-    expect(detailSource).toContain("disabled={!canSendToQuotation || quotationSending || saving}");
+    expect(detailSource).toContain("disabled={!canSendToQuotation || quotationSending}");
     expect(detailSource).toContain("filesBusy");
     expect(detailSource).not.toContain("Guardar archivos");
   });
@@ -50,9 +50,9 @@ describe("Designer workbench drawer UX", () => {
   });
 
   it("styles only the voucher upload icon larger and blue", () => {
-    expect(detailSource).toContain('className="file-upload-zone--designer-voucher"');
-    expect(designerStyles).toMatch(/\.designer-order-detail-drawer \.file-upload-zone--designer-voucher \.file-upload-zone__icon\s*\{[^}]*color:\s*#1d4ed8;/s);
-    expect(designerStyles).toMatch(/\.designer-order-detail-drawer \.file-upload-zone--designer-voucher \.file-upload-zone__icon svg\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px;[^}]*color:\s*#1d4ed8;/s);
-    expect(designerStyles).toMatch(/\.designer-order-detail-drawer \.file-upload-zone--designer-voucher\s*\{[^}]*min-height:\s*190px;/s);
+    // The voucher no longer uses an upload zone: it is a preview card with replace/add actions.
+    expect(detailSource).toContain("designer-order-detail-voucher__preview");
+    expect(detailSource).not.toContain("file-upload-zone--designer-voucher");
+    expect(designerStyles).toMatch(/designer-order-modal__card-title--voucher\s*>\s*svg\s*\{[^}]*color:\s*#2563eb;/s);
   });
 });

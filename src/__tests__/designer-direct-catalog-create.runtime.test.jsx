@@ -126,7 +126,7 @@ vi.mock("../components/orders/CreateOrderModal", () => ({
     </div>
     : null,
   ProductionFileDetailsModal: () => null,
-  Modal: ({ open, title, children }) => open ? <div role="dialog" aria-label={title}>{children}</div> : null,
+  Modal: ({ open, title, children, footer }) => open ? <div role="dialog" aria-labelledby="mock-modal-title"><div id="mock-modal-title">{title}</div>{children}{footer}</div> : null,
   Field: ({ label, children }) => <label>{label}{children}</label>,
 }));
 vi.mock("../components/ui/CreateClientModal", () => ({
@@ -142,6 +142,9 @@ vi.mock("../components/ui/CreateClientModal", () => ({
 import PageDesigner from "../pages/page-designer";
 
 const renderDesigner = () => render(<PageDesigner />);
+
+// The header action and the modal submit share the "Agregar material" label; the modal renders last.
+const submitMaterial = () => screen.getAllByRole("button", { name: "Agregar material" }).at(-1);
 
 const fillMaterialForm = () => {
   fireEvent.change(screen.getByLabelText(/^Nombre del material/), { target: { value: "Lona premium" } });
@@ -188,7 +191,7 @@ describe("Designer direct catalog creation runtime", () => {
 
     renderDesigner();
 
-    expect(await screen.findByRole("dialog", { name: "Orden #ORDER-AS" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: /^Orden #ORDER-AS/ })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(state.routeSearch).toBe("");
   });
@@ -230,7 +233,7 @@ describe("Designer direct catalog creation runtime", () => {
     expect(await screen.findByRole("dialog", { name: "Agregar material" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Impresión" })).toHaveValue("active-area");
     fillMaterialForm();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
+    fireEvent.click(submitMaterial());
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Agregar material" })).not.toBeInTheDocument());
     expect(state.insertedMaterials).toEqual([{ name: "Lona premium", production_area_code: "active-area" }]);
@@ -266,7 +269,7 @@ describe("Designer direct catalog creation runtime", () => {
     await screen.findByRole("dialog", { name: "Agregar material" });
     await screen.findByRole("option", { name: "Impresión" });
     fillMaterialForm();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
+    fireEvent.click(submitMaterial());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText(/^Nombre del material/)).toHaveValue("Lona premium");
@@ -281,7 +284,7 @@ describe("Designer direct catalog creation runtime", () => {
     await screen.findByRole("option", { name: "Impresión" });
     fillMaterialForm();
     state.failNextMaterialRead = true;
-    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
+    fireEvent.click(submitMaterial());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("El material ya se guardó");
     expect(state.insertedMaterials).toHaveLength(1);

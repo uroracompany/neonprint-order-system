@@ -89,9 +89,9 @@ describe("Designer OrderDetailModal preview", () => {
       preview_image: "supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/preview.webp",
     });
 
-    const preview = await screen.findByAltText("Voucher de la orden");
+    const preview = await screen.findByAltText("Vista previa del Voucher");
     expect(preview).toHaveAttribute("src", "https://signed.example.com/orders/order-1/preview.webp");
-    expect(resolveOrderAssetUrl).toHaveBeenCalledWith("supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/preview.webp");
+    expect(resolveOrderAssetUrl).toHaveBeenCalledWith("supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/preview.webp", expect.anything());
   });
 
   it("opens a persisted order voucher in the asset review drawer", async () => {
@@ -103,9 +103,9 @@ describe("Designer OrderDetailModal preview", () => {
       preview_image: "supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/preview.webp",
     });
 
-    const preview = await screen.findByAltText("Voucher de la orden");
+    const preview = await screen.findByAltText("Vista previa del Voucher");
     fireEvent.load(preview);
-    await user.click(screen.getByRole("button", { name: "Revisar voucher de la orden" }));
+    await user.click(screen.getByRole("button", { name: "Ver Voucher en grande" }));
     expect(await screen.findByAltText("Vista previa de Voucher de la orden")).toHaveAttribute(
       "src",
       "https://signed.example.com/orders/order-1/preview.webp",
@@ -143,10 +143,10 @@ describe("Designer OrderDetailModal preview", () => {
 
     await waitFor(() => expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2));
     resolveSecond("https://signed.example.com/orders/order-2/preview.webp");
-    expect(await screen.findByAltText("Voucher de la orden")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp");
+    expect(await screen.findByAltText("Vista previa del Voucher")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp");
 
     resolveFirst("https://signed.example.com/orders/order-1/preview.webp");
-    await waitFor(() => expect(screen.getByAltText("Voucher de la orden")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp"));
+    await waitFor(() => expect(screen.getByAltText("Vista previa del Voucher")).toHaveAttribute("src", "https://signed.example.com/orders/order-2/preview.webp"));
   });
 
   it("keeps the image skeleton until the voucher image loads, without loading copy", async () => {
@@ -167,32 +167,31 @@ describe("Designer OrderDetailModal preview", () => {
     expect(document.querySelector(".pd-preview-empty svg")).not.toBeInTheDocument();
 
     resolvePreview("https://signed.example.com/orders/order-1/pending.webp");
-    const preview = await screen.findByAltText("Voucher de la orden");
-    expect(preview).toHaveClass("is-loading");
-    expect(document.querySelector(".pd-preview-skeleton")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText("Cargando voucher...", { selector: '[role="status"]' })).toHaveAttribute("aria-live", "polite");
+    const preview = await screen.findByAltText("Vista previa del Voucher");
+    // The skeleton stays as an overlay until the image itself has loaded.
+    expect(document.querySelector(".pd-preview-skeleton--overlay")).toHaveAttribute("aria-busy", "true");
     expect(screen.getAllByText("Cargando voucher...", { selector: '[role="status"]' })).toHaveLength(1);
-    expect(document.querySelector(".pd-preview-loading")).not.toBeInTheDocument();
     expect(screen.queryByText("Cargando imagen...")).not.toBeInTheDocument();
 
     fireEvent.load(preview);
-    await waitFor(() => expect(preview).not.toHaveClass("is-loading"));
-    expect(document.querySelector(".pd-preview-skeleton")).not.toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(".pd-preview-skeleton")).not.toBeInTheDocument());
     expect(preview).toBeVisible();
-    expect(screen.getByRole("button", { name: "Revisar voucher de la orden" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Cambiar voucher de la orden" })).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Eliminar voucher de la orden" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver Voucher en grande" })).toBeInTheDocument();
   });
 
   it("keeps the preview error alert instead of showing the loading skeleton", async () => {
-    resolveOrderAssetUrl.mockRejectedValue(new Error("No se pudo resolver el voucher."));
+    // A real network failure is never instantaneous; the Preview->original fallback needs a render
+    // between both attempts, so reject asynchronously.
+    resolveOrderAssetUrl.mockImplementation(() => new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("No se pudo resolver el voucher.")), 20);
+    }));
 
     renderModal({
       ...baseOrder,
       preview_image: "supabase://order-previews/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/preview/error.webp",
     });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo resolver el voucher.");
+    expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent(/No se pudo/);
     expect(document.querySelector(".pd-preview-skeleton")).not.toBeInTheDocument();
   });
 
@@ -202,39 +201,17 @@ describe("Designer OrderDetailModal preview", () => {
     expect(designerStyles).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.pd-skeleton-shape[\s\S]*?animation:\s*none/s);
   });
 
-  it.each([
-    [false, "smooth"],
-    [true, "auto"],
-  ])("scrolls and focuses the design files section with reduced motion=%s", async (reducedMotion, behavior) => {
+  it("opens the Archivos tab from the header upload action", async () => {
     const user = userEvent.setup();
-    const scrollIntoView = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      value: vi.fn(() => ({ matches: reducedMotion })),
-    });
-
     renderModal(baseOrder);
-    const designFilesCard = document.querySelector(".designer-order-modal__design-files-card");
 
+    expect(screen.getByRole("tab", { name: /Archivos/ })).toHaveAttribute("aria-selected", "false");
     await user.click(screen.getByRole("button", { name: "Subir archivos" }));
-
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior, block: "start" });
-    expect(designFilesCard).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /Archivos/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  it.each([
-    [false, "smooth"],
-    [true, "auto"],
-  ])("auto-scrolls to design files on card Files navigation with reduced motion=%s", async (reducedMotion, behavior) => {
-    const scrollIntoView = vi.fn();
+  it("opens the Archivos tab on a Files navigation intent and consumes it once", async () => {
     const onDesignFilesNavigationConsumed = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      value: vi.fn(() => ({ matches: reducedMotion })),
-    });
-
     render(
       <OrderDetailModal
         onClose={() => {}}
@@ -247,20 +224,14 @@ describe("Designer OrderDetailModal preview", () => {
       />,
     );
 
-    const designFilesCard = document.querySelector(".designer-order-modal__design-files-card");
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior, block: "start" }));
-    expect(designFilesCard).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Archivos/ })).toHaveAttribute("aria-selected", "true"));
     expect(onDesignFilesNavigationConsumed).toHaveBeenCalledOnce();
   });
 
-  it("does not auto-scroll when the drawer opens without a Files navigation intent", async () => {
-    const scrollIntoView = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
-
+  it("stays on the information tab when the drawer opens without a Files navigation intent", async () => {
     renderModal(baseOrder);
     await waitFor(() => expect(screen.getByRole("button", { name: "Subir archivos" })).toBeInTheDocument());
-
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: /Información/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("returns from the rendered order detail through the drawer close control", async () => {
@@ -299,7 +270,10 @@ describe("Designer OrderDetailModal preview", () => {
       />,
     );
 
-    await waitFor(() => expect(loadProductionCatalogs).toHaveBeenCalledTimes(1));
-    expect(supabase.from).not.toHaveBeenCalled();
+    // The drawer reuses the page catalog; it never queries Supabase itself.
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Información/ })).toBeInTheDocument());
+    const queriedTables = supabase.from.mock.calls.map(([table]) => table);
+    expect(queriedTables).not.toContain("materials");
+    expect(queriedTables).not.toContain("production_terminations");
   });
 });

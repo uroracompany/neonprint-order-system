@@ -4,51 +4,37 @@ import { describe, expect, it } from "vitest";
 const designerSource = readFileSync("src/pages/page-designer.jsx", "utf8");
 
 describe("designer production file detail action labels", () => {
-  it("evaluates pending file label and area and keeps the existing details modal action", () => {
-    expect(designerSource).toContain('fileDetailsTarget?.type === "pending"');
-    expect(designerSource).toContain("publicLabel: pendingFileLabels[fileDetailsTarget.index] || \"\"");
-    expect(designerSource).toContain("areaCode: pendingFileAreas[fileDetailsTarget.index] || \"\"");
-    expect(designerSource).toContain('const actionLabel = isComplete ? "Editar" : "Detalles";');
-    expect(designerSource).toContain('setFileDetailsTarget({ type: "pending", index: i, file })');
-    expect(designerSource).toContain("ariaLabel: actionName");
-    expect(designerSource).toContain("referenceName={pendingFileLabels[i]}");
-    expect(designerSource).toContain("name={file.name}");
+  it("shows the tracking label and production area of every file inline instead of a details modal", () => {
+    const files = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
+    expect(files).toContain("Nombre de referencia");
+    expect(files).toContain("Área de producción");
+    expect(files).toContain("Responsable asignado");
+    expect(designerSource).toContain("<DesignerOrderFiles");
+    expect(designerSource).not.toContain("<ProductionFileDetailsModal");
   });
 
-  it("evaluates saved label and area and retains the saved-file details callback", () => {
-    expect(designerSource).toContain("fileDetailsTarget?.file?.productionFile");
-    expect(designerSource).toContain("publicLabel: fileDetailsTarget.file.productionFile.public_label || \"\"");
-    expect(designerSource).toContain("areaCode: fileDetailsTarget.file.productionFile.production_area_code || \"\"");
-    expect(designerSource).toContain('setFileDetailsTarget({ type: "saved", file })');
-    expect(designerSource.match(/const isComplete = Boolean\(/g)).toHaveLength(2);
-    expect(designerSource.match(/const actionLabel = isComplete \? "Editar" : "Detalles";/g)).toHaveLength(2);
-    expect(designerSource).toContain("referenceName={file.productionFile?.public_label || file.referenceName}");
+  it("evaluates saved label and area from the production-file row and merges the physical file name", () => {
     expect(designerSource).toContain("if (configuredReference) existing.referenceName = configuredReference;");
     expect(designerSource).toContain("const physicalFileName = sourceFile?.filename || sourceFile?.original_filename;");
     expect(designerSource).toContain("if (physicalFileName) existing.name = physicalFileName;");
-    expect(designerSource).toContain("const productionFilesByUrl = new Map(");
-    expect(designerSource).toContain("productionFilesByUrl.get(file.url)");
-    expect(designerSource).toContain("getOrderFiles(order).forEach((url) => addFile(url, getFileNameFromUrl(url)))");
+    expect(designerSource).toContain("productionFile.public_label");
+    expect(designerSource).toContain("productionFile.production_area_code");
   });
 
-  it("limits Designer file completeness to tracking label and active production area", () => {
-    expect(designerSource).toContain("designerMode");
-    expect(designerSource).toContain("Boolean(file.productionFile?.public_label?.trim())");
-    expect(designerSource).toContain("Boolean(file.productionFile?.production_area_code)");
-    expect(designerSource).not.toContain("file.productionFile?.material_names?.some");
-    expect(designerSource).not.toContain("Boolean(file.productionFile?.termination_name?.trim())");
-    expect(designerSource).toContain("Boolean(pendingFileLabels[index]?.trim())");
-    expect(designerSource).not.toContain("pendingFileMaterials[index]?.length > 0");
-    expect(designerSource).not.toContain("pendingFileTerminations[index]?.trim()");
-    expect(designerSource).toContain("<ProductionFileDetailsModal");
-    expect(designerSource).toMatch(/<ProductionFileDetailsModal[\s\S]*?designerMode/);
+  it("limits Designer file completeness to tracking label, active production area and assigned responsible", () => {
+    const completeness = designerSource.match(/const hasConfiguredDesignerFile = \([\s\S]*?\n};/)[0];
+    expect(completeness).toContain("public_label");
+    expect(completeness).toContain("production_area_code");
+    expect(completeness).toContain("assigned_to");
+    expect(completeness).not.toMatch(/material_names|termination_name/);
   });
 
   it("omits unused fields when Designer saves label and area so the RPC preserves history", () => {
-    expect(designerSource).toContain("public_label: details.publicLabel");
-    expect(designerSource).toContain("production_area_code: details.areaCode");
-    expect(designerSource).not.toContain("material_names: details.materialNames");
-    expect(designerSource).not.toContain("termination_name: details.terminationName");
+    const files = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
+    expect(files).toContain("p_public_label: value.name.trim() || null");
+    expect(files).toContain("p_area_code: value.area || null");
+    expect(files).not.toContain("material_names");
+    expect(files).not.toContain("termination_name");
   });
 
   it("keeps Designer-to-Caja and Production eligibility at tracking label and area", () => {

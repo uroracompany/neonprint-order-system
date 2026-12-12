@@ -168,7 +168,7 @@ describe("Designer order tracker layout", () => {
       />,
     );
 
-    expect(screen.getByRole("dialog", { name: `Orden #${order.id.slice(0, 8).toUpperCase()}` })).toHaveClass("designer-order-detail-drawer");
+    expect(screen.getByRole("dialog", { name: new RegExp(`^Orden #${order.id.slice(0, 8).toUpperCase()}`) })).toHaveClass("designer-order-detail-drawer");
     expect(screen.queryByRole("button", { name: "Volver a órdenes" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cerrar modal" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));

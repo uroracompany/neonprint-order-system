@@ -50,6 +50,8 @@ const order = {
   created_at: "2026-08-29T10:00:00.000Z",
   updated_at: "2026-08-29T10:00:00.000Z",
   status: ORDER_STATUS.IN_DESIGN,
+  designer_id: "designer-1",
+  order_design_type: "INTERNAL_DESING",
   client_name: "Cliente de prueba",
   client_contact: "8090000000",
   description: "Orden de prueba",
@@ -57,15 +59,29 @@ const order = {
   order_type: "normal",
   seller_name: "Vendedor de prueba",
   preview_image: "https://example.test/preview.webp",
-  order_file_url: JSON.stringify(["https://example.test/archivo.pdf"]),
+  order_file_url: JSON.stringify(["supabase://order-docs/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/archivo.pdf"]),
+  order_files: [{
+    id: "of-1",
+    order_id: "57aacf7a-0e05-4dd0-9f97-77911fd03bd9",
+    provider: "supabase",
+    bucket: "order-docs",
+    object_key: "orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/archivo.pdf",
+    original_filename: "archivo.pdf",
+    category: "design",
+    status: "uploaded",
+    deleted_at: null,
+  }],
   order_production_files: [{
     id: "63b8ab44-3ece-4dc8-8f3c-4f8dd13f6053",
     order_id: "57aacf7a-0e05-4dd0-9f97-77911fd03bd9",
-    url: "https://example.test/archivo.pdf",
+    order_file_id: "of-1",
+    url: "supabase://order-docs/orders/57aacf7a-0e05-4dd0-9f97-77911fd03bd9/archivo.pdf",
+    public_label: "Banner",
+    production_area_code: "ploteo",
   }],
 };
 
-function renderModal(nextOrder = order, onRefresh = vi.fn()) {
+function renderModal(nextOrder = order, onRefresh = vi.fn(), currentUserId = "designer-1") {
   return {
     onRefresh,
     ...render(
@@ -77,6 +93,7 @@ function renderModal(nextOrder = order, onRefresh = vi.fn()) {
         onRefresh={onRefresh}
         onSendToQuotation={() => {}}
         quotationSending={false}
+        currentUserId={currentUserId}
       />,
     ),
   };
@@ -98,35 +115,33 @@ describe("Designer OrderDetailModal file removal", () => {
   it("removes only the selected persisted file through the versioned designer RPC", async () => {
     const { onRefresh } = renderModal();
 
-    expect(document.querySelector(".designer-order-modal__design-files-card h4")).toHaveTextContent("(Obligatorio)");
-    expect(screen.getByRole("button", { name: /Subir archivos/ })).toBeInTheDocument();
-    expect(screen.getByText(/Los archivos de diseño y el voucher se guardarán/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTitle("Eliminar archivo"));
+    fireEvent.click(screen.getByRole("tab", { name: /Archivos/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar archivo.pdf" }));
 
     await waitFor(() => {
-      expect(rpc).toHaveBeenCalledWith("designer_remove_order_file", {
+      expect(rpc).toHaveBeenCalledWith("designer_mutate_order_file", expect.objectContaining({
         p_order_id: order.id,
+        p_action: "remove",
         p_file_id: order.order_production_files[0].id,
-        p_expected_updated_at: order.updated_at,
-      });
+        p_order_file_id: "of-1",
+      }));
     });
     expect(window.confirm).not.toHaveBeenCalled();
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Archivo eliminado de la orden correctamente.")).toBeInTheDocument();
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
   });
 
-  it("does not offer removal after the order leaves Diseño", async () => {
-    const { container } = renderModal({ ...order, status: ORDER_STATUS.IN_QUOTE });
-    await screen.findByText("Archivos guardados (1)");
+  it("keeps removal available to the assigned Designer after the order leaves Diseño", async () => {
+    renderModal({ ...order, status: ORDER_STATUS.IN_QUOTE });
 
-    expect(screen.getByRole("heading", { name: /Archivos del Diseño/ })).not.toHaveTextContent("(Obligatorio)");
-    expect(screen.queryByTitle("Eliminar archivo")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Subir archivos/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Esta orden está en modo lectura según su estado actual/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Los archivos ya no se pueden modificar después de enviarse a caja/)).not.toBeInTheDocument();
-    expect(container.querySelector(".pd-upload-area-disabled")).not.toBeInTheDocument();
-    expect(screen.getByText("Archivos guardados (1)")).toBeInTheDocument();
-    expect(screen.getByTitle("Revisar archivo archivo.pdf")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Archivos/ }));
+    expect(await screen.findByRole("button", { name: "Eliminar archivo.pdf" })).toBeEnabled();
+  });
+
+  it("does not offer removal to a different Designer", async () => {
+    renderModal(order, vi.fn(), "another-designer");
+
+    fireEvent.click(screen.getByRole("tab", { name: /Archivos/ }));
+    expect(await screen.findByRole("button", { name: "Ver archivo.pdf" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar archivo.pdf" })).not.toBeInTheDocument();
   });
 });

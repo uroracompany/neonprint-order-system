@@ -59,22 +59,18 @@ describe("mapWithConcurrency", () => {
     expect(calls).toEqual([0, 1]);
   });
 
-  it("uploads immediately, shows progress, then commits the canonical file through the details modal", () => {
+  it("uploads each file immediately, shows progress, then registers it through the versioned RPC", () => {
     const source = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
-    const stageUpload = source.indexOf("uploadOrderAsset({");
-    const awaitUpload = source.indexOf("await stage(task)");
-    const mutation = source.indexOf('supabase.rpc("designer_mutate_order_file"');
+    const upload = source.indexOf("uploadOrderAsset({");
+    const mutation = source.indexOf('rpc("designer_mutate_order_file", { p_order_id: orderId, p_action: "add"');
 
-    expect(source).toContain("for (const job of jobs) void stage(job)");
-    expect(source).toContain("onProgress: (progress) => update({ status: \"uploading\", progress })");
-    expect(source).toContain("uploadOrderAsset({");
-    expect(awaitUpload).toBeGreaterThan(stageUpload);
-    expect(mutation).toBeGreaterThan(awaitUpload);
-    expect(source).toContain("<progress aria-label=\"Progreso de subida\"");
-    expect(source).toContain("<ProductionFileDetailsModal");
-    expect(source).toContain("onSave={(details) => mutate(current, details)}");
-    expect(source).toContain("p_public_label: details.publicLabel ?? null");
-    expect(source).toContain('title: "Eliminar archivo"');
-    expect(source).toContain("buttonLabel=\"Reemplazar\"");
+    expect(source).toContain("for (const job of jobs) {");
+    expect(source).toContain("onProgress: (progress) => setUploading(");
+    expect(upload).toBeGreaterThan(-1);
+    expect(mutation).toBeGreaterThan(upload);
+    expect(source).toContain("p_order_file_id: uploaded.fileId");
+    expect(source).toContain('p_action: "remove"');
+    expect(source).toContain('p_action: "replace"');
+    expect(source).toContain("Reemplazar archivo");
   });
 });
