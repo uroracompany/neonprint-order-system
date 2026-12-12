@@ -1,9 +1,24 @@
+import { useEffect, useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DesignerAssetPreview from "../components/designer/DesignerAssetPreview";
 import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetReviewDrawer";
 import { getDesignerPreviewKind } from "../components/designer/designerAssetPreviewUtils";
 import * as secureFileUrlHook from "../hooks/useSecureFileUrl";
+
+// A real resolution is asynchronous: it reports loading after each variant change and then fails.
+// The drawer relies on that transition to leave its Preview->original fallback state.
+function mockFailingResolution(openInNewTab) {
+  vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockImplementation((_url, { variant } = {}) => {
+    const [state, setState] = useState({ loading: true, error: null });
+    useEffect(() => {
+      setState({ loading: true, error: null });
+      const timer = setTimeout(() => setState({ loading: false, error: new Error("Preview unavailable") }), 10);
+      return () => clearTimeout(timer);
+    }, [variant]);
+    return { resolvedUrl: null, ...state, refresh: vi.fn(), openInNewTab };
+  });
+}
 
 describe("Designer asset preview", () => {
   afterEach(() => {
@@ -55,13 +70,7 @@ describe("Designer asset preview", () => {
 
   it("keeps the gateway-only original action available when managed preview resolution fails", async () => {
     const openInNewTab = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockReturnValue({
-      resolvedUrl: null,
-      loading: false,
-      error: new Error("Preview unavailable"),
-      refresh: vi.fn(),
-      openInNewTab,
-    });
+    mockFailingResolution(openInNewTab);
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(null);
 
     render(
@@ -80,13 +89,7 @@ describe("Designer asset preview", () => {
 
   it("keeps the gateway-only original action available when managed PDF preview resolution fails", async () => {
     const openInNewTab = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockReturnValue({
-      resolvedUrl: null,
-      loading: false,
-      error: new Error("Preview unavailable"),
-      refresh: vi.fn(),
-      openInNewTab,
-    });
+    mockFailingResolution(openInNewTab);
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(null);
 
     render(

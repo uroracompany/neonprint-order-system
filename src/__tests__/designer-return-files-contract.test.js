@@ -32,17 +32,17 @@ describe("designer return-to-design file hydration contract", () => {
     expect(selectBlock).not.toContain("invoice_payment");
   });
 
-  it("rehydrates legacy, production and active manifest files once in source order", () => {
+  it("rehydrates production and active manifest files once in source order, ignoring legacy URLs without a catalog row", () => {
     expect(rehydrationBlock).toContain("const seenUrls = new Map()");
     expect(rehydrationBlock).toContain("const existingIndex = seenUrls.get(normalizedUrl)");
     expect(rehydrationBlock).toContain("if (configuredReference) existing.referenceName = configuredReference");
-    expect(rehydrationBlock).toContain("getOrderFiles(order).forEach");
-    expect(rehydrationBlock).toContain("order?.order_production_files || []");
+    expect(rehydrationBlock).not.toContain("getOrderFiles(order).forEach");
     expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(order?.order_production_files || [])");
     expect(rehydrationBlock).toContain("file?.order_id === order?.id && file?.url");
+    expect(rehydrationBlock).toContain("canonicalRefs.has(file.url)");
     expect(rehydrationBlock).toContain("file.filename || getFileNameFromUrl(file.url)");
     expect(rehydrationBlock).toContain("order?.order_files || []");
-    expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(order?.order_files || [])");
+    expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(activeCatalogFiles)");
     expect(rehydrationBlock).toContain('["design", "production"].includes(file.category)');
     expect(rehydrationBlock).toContain("getOrderFileAssetRef(file)");
     expect(rehydrationBlock).toContain("file.original_filename || getFileNameFromUrl(assetRef)");
@@ -61,7 +61,9 @@ describe("designer return-to-design file hydration contract", () => {
   it("rejects inactive, deleted and financial manifest rows from the designer file list", () => {
     expect(rehydrationBlock).toContain('file?.status === "uploaded"');
     expect(rehydrationBlock).toContain("!file.deleted_at");
-    expect(rehydrationBlock).toContain('file.bucket !== "payment-invoice"');
+    // Only design/production categories in the operational bucket are listed: payment/invoice rows never match.
+    expect(rehydrationBlock).toContain('["design", "production"].includes(file.category)');
+    expect(rehydrationBlock).toContain('file.bucket === "order-docs"');
     expect(rehydrationBlock).not.toContain('category === "payment"');
   });
 

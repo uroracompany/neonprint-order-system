@@ -35,11 +35,9 @@ describe("designer operational order editing", () => {
 
   it("renders editable fields only in the design stage and keeps the Caja asset requirements", () => {
     expect(designerPage).toContain("const canEditDesignerAssets = isOrderStatus(order.status, ORDER_STATUS.IN_DESIGN)");
-    expect(designerPage).toContain('value={orderFields.description}');
-    expect(designerPage).toContain('value={orderFields.material}');
-    expect(designerPage).toContain('value={orderFields.termination_type}');
-    expect(designerPage).toContain('value={orderFields.delivery_date}');
+    // Order fields are edited in DesignerEditOrderModal; the drawer only gates assets and the Caja handoff.
+    expect(designerPage).not.toContain("value={orderFields.description}");
     expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets");
-    expect(designerPage).toContain("persistedFilesAreConfigured");
+    expect(designerPage).toContain("const hasConfiguredFile = hasConfiguredDesignerFile(order);");
   });
 });

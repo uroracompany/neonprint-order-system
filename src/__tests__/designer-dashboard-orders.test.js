@@ -13,8 +13,8 @@ const workbench = dashboard.slice(workbenchStart);
 describe("Designer orders dashboard integration", () => {
   it("derives archive counters only from values initialized before the counters", () => {
     expect(page).toContain("const activeOrdersCountTab = activeDesignerOrders.length;");
-    expect(page).toContain("const archivedOrdersCount = orders.filter((order) => order.is_archived_designer).length;");
-    expect(page).toContain("const cancelledOrdersCount = orders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.CANCELLED)).length;");
+    expect(page).toContain("const archivedOrdersCount = useMemo(() => orders.filter((order) => order.is_archived_designer).length, [orders]);");
+    expect(page).toContain("const cancelledOrdersCount = useMemo(() => orders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.CANCELLED)).length, [orders]);");
     expect(page).not.toContain("const activeOrders = useMemo(");
     expect(page).not.toContain("const archivedOrders = useMemo(");
     expect(page).not.toContain("const cancelledOrders = useMemo(");
@@ -74,7 +74,7 @@ describe("Designer orders dashboard integration", () => {
       .forEach((control) => expect(filters).toContain(control));
     expect(workbench).toContain("<Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />");
     expect(workbench).toContain("setEditingOrder(order)");
-    expect(workbench).toContain("setSendingToQuotation(order)");
+    expect(workbench).toContain("handleOpenSendToQuotation(order)");
     expect(workbench).toContain("handleOpenProductionAssignment(order)");
     expect(workbench).toContain("handleOpenArchiveOrder(order)");
     expect(workbench).toContain("<OrdersLoadError onRetry={fetchOrders} />");

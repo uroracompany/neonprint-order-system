@@ -36,7 +36,7 @@ describe("Designer participation history access contract", () => {
     expect(designerPage.match(/useOrderParticipation\(/g)).toHaveLength(1);
     expect(designerPage).toContain("OrderParticipationTimelineContent");
     expect(designerPage).toContain("OrderTrackingLink");
-    expect(designerPage).toContain("entry?.action === \"Creó la orden\" && entry.user_id === order.created_by");
+    expect(designerPage).toContain("entry?.action === \"Creó la orden\" && entry.user_id === order?.created_by");
     expect(designerPage).toContain("{ ...entry, role: \"design\", role_label: \"Diseñador\" }");
     expect(designerPage).toContain("FLOW_STEPS.filter((step) => step.key !== ORDER_STATUS.PENDING)");
   });
