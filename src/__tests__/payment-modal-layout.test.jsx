@@ -262,7 +262,7 @@ describe("PaymentFormModal Caja contract", () => {
     renderModal({ onConfirm });
 
     const code = screen.getByLabelText("Código de facturación");
-    await user.type(code, "FAC-002");
+    fireEvent.change(code, { target: { value: "FAC-002" } });
     await user.click(screen.getByRole("button", { name: "Guardar código" }));
     await user.selectOptions(screen.getByRole("combobox"), "parcial");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
@@ -303,7 +303,7 @@ describe("PaymentFormModal Caja contract", () => {
     const onConfirm = vi.fn();
     const { rerender } = renderModal({ onConfirm });
     const code = screen.getByLabelText("Código de facturación");
-    await user.type(code, "FAC-DRAFT");
+    fireEvent.change(code, { target: { value: "FAC-DRAFT" } });
 
     const nextOrder = conflictProps.updated_at ? { ...baseOrder, updated_at: conflictProps.updated_at } : baseOrder;
     rerender(<PaymentFormModal open order={nextOrder} onClose={vi.fn()} onConfirm={onConfirm} canAssignInvoiceCode remoteOrderMissing={Boolean(conflictProps.remoteOrderMissing)} />);

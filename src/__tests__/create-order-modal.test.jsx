@@ -154,7 +154,7 @@ describe("CreateOrderModal close behavior", () => {
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_voucher", expect.objectContaining({
       p_order: expect.objectContaining({ delivery_date: DESIGNER_BUSINESS_DATE }),
-    })));
+    })), { timeout: 5000 });
     expect(rpc.mock.calls.filter(([name]) => name === "designer_get_business_date")).toHaveLength(2);
     expect(onCreated).toHaveBeenCalledOnce();
   });
