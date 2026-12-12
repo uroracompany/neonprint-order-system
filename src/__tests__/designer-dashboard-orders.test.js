@@ -47,7 +47,7 @@ describe("Designer orders dashboard integration", () => {
     expect(page).not.toContain("filterDate");
     expect(page).toContain("filterOverdue");
     expect(filters).not.toContain("<FilterSelect");
-    expect(filters).not.toContain("Todas las fechas");
+    expect(filters).toContain("Todas las fechas");
     expect(filters).not.toContain("Atrasadas");
     expect(filters).toContain('className="pd-filter-toolbar-row"');
     const searchRowStart = filters.indexOf('className="pd-filter-toolbar-row"');
