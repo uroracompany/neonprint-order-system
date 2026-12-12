@@ -15,7 +15,8 @@ describe("Designer loading skeleton contracts", () => {
     const dashboardEnd = page.indexOf("\n          )}", dashboardStart);
     expect(dashboardEnd).toBeGreaterThan(dashboardStart);
     const dashboard = page.slice(dashboardStart, dashboardEnd);
-    const metricDefinitions = page.slice(page.indexOf("const metrics = ["), page.indexOf("const effectivePerPage"));
+    const metricsStart = page.indexOf("const metrics = [");
+    const metricDefinitions = page.slice(metricsStart, page.indexOf("\n  ];", metricsStart));
 
     expect((metricDefinitions.match(/label:/g) || [])).toHaveLength(4);
     expect(metricDefinitions).toContain("className=\"pd-skeleton-metric\"");
