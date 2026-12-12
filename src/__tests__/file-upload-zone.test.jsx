@@ -38,6 +38,127 @@ describe("FileUploadZone", () => {
     clickSpy.mockRestore();
   });
 
+  it("enfoca la zona con un clic y abre el selector con doble clic", () => {
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click");
+    const { container } = render(
+      <FileUploadZone
+        mode="image"
+        doubleClickToSelect
+        buttonLabel="Pega o arrastra tu voucher aquí"
+        onFilesAccepted={vi.fn()}
+      >
+        <span>Pega o arrastra tu voucher aquí</span>
+      </FileUploadZone>
+    );
+
+    const zone = screen.getByRole("button", { name: "Pega o arrastra tu voucher aquí" });
+    fireEvent.click(zone);
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect(zone).toHaveFocus();
+    fireEvent.doubleClick(zone);
+
+    const clickCount = clickSpy.mock.calls.length;
+    clickSpy.mockRestore();
+    expect(clickCount).toBe(1);
+    expect(container.querySelector(".file-upload-zone__button")).not.toBeInTheDocument();
+    expect(container.querySelector(".file-upload-zone__icon")).not.toBeInTheDocument();
+  });
+
+  it("expone el estado inválido y el mensaje asociado en la zona accesible", () => {
+    render(
+      <>
+        <FileUploadZone
+          mode="image"
+          doubleClickToSelect
+          aria-label="Voucher de la orden"
+          ariaInvalid
+          aria-describedby="voucher-error"
+          onFilesAccepted={vi.fn()}
+        />
+        <p id="voucher-error">Debes adjuntar el Voucher de la orden.</p>
+      </>
+    );
+
+    const zone = screen.getByRole("button", { name: "Voucher de la orden" });
+    expect(zone).toHaveAttribute("aria-invalid", "true");
+    expect(zone).toHaveAttribute("aria-describedby", "voucher-error");
+  });
+
+  it("abre el selector con Enter y Espacio como alternativa de teclado", () => {
+    const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click");
+    render(
+      <FileUploadZone
+        mode="image"
+        doubleClickToSelect
+        buttonLabel="Pega o arrastra tu voucher aquí"
+        onFilesAccepted={vi.fn()}
+      >
+        <span>Pega o arrastra tu voucher aquí</span>
+      </FileUploadZone>
+    );
+
+    const zone = screen.getByRole("button", { name: "Pega o arrastra tu voucher aquí" });
+    fireEvent.keyDown(zone, { key: "Enter" });
+    fireEvent.keyDown(zone, { key: " " });
+
+    const clickCount = clickSpy.mock.calls.length;
+    clickSpy.mockRestore();
+    expect(clickCount).toBe(2);
+  });
+
+  it("conserva la carga por pegado en la variante clickeable", () => {
+    const onFilesAccepted = vi.fn();
+    render(
+      <FileUploadZone mode="image" doubleClickToSelect onFilesAccepted={onFilesAccepted}>
+        <span>Voucher</span>
+      </FileUploadZone>
+    );
+
+    fireEvent.paste(screen.getByRole("button"), {
+      clipboardData: { files: [imageFile()] },
+    });
+
+    expect(onFilesAccepted).toHaveBeenCalledWith(
+      [expect.any(File)],
+      expect.objectContaining({ source: "paste", showError: expect.any(Function) })
+    );
+  });
+
+  it("conserva la carga por arrastre en la variante clickeable", () => {
+    const onFilesAccepted = vi.fn();
+    render(
+      <FileUploadZone mode="image" doubleClickToSelect onFilesAccepted={onFilesAccepted}>
+        <span>Voucher</span>
+      </FileUploadZone>
+    );
+    const zone = screen.getByRole("button");
+
+    fireEvent.dragOver(zone, { dataTransfer: { files: [imageFile()] } });
+    fireEvent.drop(zone, { dataTransfer: { files: [imageFile()] } });
+
+    expect(onFilesAccepted).toHaveBeenCalledWith(
+      [expect.any(File)],
+      expect.objectContaining({ source: "drop", showError: expect.any(Function) })
+    );
+  });
+
+  it("mantiene la validacion de imagenes en la variante clickeable", () => {
+    const onFilesAccepted = vi.fn();
+    const onError = vi.fn();
+    const { container } = render(
+      <FileUploadZone mode="image" doubleClickToSelect onFilesAccepted={onFilesAccepted} onError={onError}>
+        <span>Voucher</span>
+      </FileUploadZone>
+    );
+
+    fireEvent.change(container.querySelector("input[type='file']"), {
+      target: { files: [new File(["pdf"], "documento.pdf", { type: "application/pdf" })] },
+    });
+
+    expect(onFilesAccepted).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining("no es una imagen"), { source: "picker" });
+  });
+
   it("acepta archivo valido desde paste", () => {
     const onFilesAccepted = vi.fn();
     render(<FileUploadZone mode="image" buttonLabel="Subir imagen" onFilesAccepted={onFilesAccepted} />);
@@ -311,6 +432,27 @@ describe("FileUploadZone", () => {
     const zone = screen.getByRole("group", { name: "Cambiar recibo" });
     expect(zone).toHaveClass("is-error");
     expect(screen.getAllByText("No se pudo subir")).toHaveLength(1);
+  });
+
+  it("keeps a hidden picker out of keyboard and accessibility flow but announces its visible error", () => {
+    const props = {
+      mode: "image",
+      className: "file-upload-zone--hidden-picker",
+      buttonLabel: "Cambiar recibo",
+      onFilesAccepted: vi.fn(),
+    };
+    const { container, rerender } = render(<FileUploadZone {...props} />);
+    const zone = container.querySelector(".file-upload-zone--hidden-picker");
+    const button = zone.querySelector(".file-upload-zone__button");
+
+    expect(zone).toHaveAttribute("aria-hidden", "true");
+    expect(zone).toHaveAttribute("tabindex", "-1");
+    expect(button).toHaveAttribute("tabindex", "-1");
+
+    rerender(<FileUploadZone {...props} externalError="No se pudo subir" externalErrorKey={1} />);
+
+    expect(zone).not.toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo subir");
   });
 
   it("replaceMode reemplaza la preview", () => {

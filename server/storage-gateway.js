@@ -708,7 +708,15 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
     && !order.is_archived
     && !order.is_archived_admin
     && order.operational_status !== "blocked";
-  if ((TERMINAL_ORDER_STATUSES.has(order.status) && !canManageSemiAdminAssets)
+  const assignedDesignerCanManageDesignFile = role === "designer"
+    && category === "design"
+    && order.designer_id === userId
+    && !order.is_archived
+    && !order.is_archived_admin
+    && !order.is_archived_designer
+    && order.operational_status !== "blocked";
+  if ((TERMINAL_ORDER_STATUSES.has(order.status)
+      && !canManageSemiAdminAssets && !assignedDesignerCanManageDesignFile)
       || order.is_archived_admin
       || order.is_archived) {
     return jsonResponse(409, { error: "No se pueden modificar archivos de una orden cerrada o archivada." });
@@ -726,6 +734,8 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
       : jsonResponse(403, { error: "Caja solo puede administrar comprobantes durante la cotizacion." });
   }
   if (role === "designer") {
+    if (assignedDesignerCanManageDesignFile) return null;
+
     return category !== "payment" && order.status === "in_Design" && order.order_design_type === "INTERNAL_DESING"
       ? null
       : jsonResponse(403, { error: "Diseño solo puede modificar archivos de diseño interno en su etapa." });
@@ -775,6 +785,18 @@ const reserveOrderAsset = async ({ supabaseAdmin, orderId, provider, bucket, obj
     return { fileRecord: existing };
   }
   const { data: fileRecord, error } = await supabaseAdmin.from("order_files").insert(record).select("*").single();
+  if (error?.code === "23505") {
+    // A concurrent identical request reserved this path first: treat it as the
+    // same reservation when it belongs to the same order and actor.
+    const { data: winner } = await supabaseAdmin
+      .from("order_files").select("*")
+      .eq("provider", provider).eq("bucket", bucket).eq("object_key", objectKey)
+      .maybeSingle();
+    if (winner && winner.order_id === orderId && winner.uploaded_by === userId && winner.status !== "uploaded") {
+      return { fileRecord: winner };
+    }
+    return { conflict: true };
+  }
   return { fileRecord, error };
 };
 
@@ -815,6 +837,19 @@ const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, pr
     })
     .select("*")
     .single();
+  if (error?.code === "23505") {
+    // A concurrent identical request (e.g. a client retry while the first call is
+    // still running) reserved this path first: reuse it if it matches.
+    const { data: winner } = await supabaseAdmin
+      .from("order_asset_preupload_reservations").select("*")
+      .eq("provider", provider).eq("bucket", bucket).eq("object_key", objectKey)
+      .maybeSingle();
+    if (winner && winner.status === "reserved" && winner.actor_id === userId
+      && winner.order_id === orderId && winner.idempotency_key === idempotencyKey) {
+      return { reservation: winner };
+    }
+    return { conflict: true };
+  }
   return { reservation, error };
 };
 

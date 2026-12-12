@@ -5,18 +5,21 @@ import { describe, expect, it } from "vitest";
 const page = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
 const styles = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
 const reviewDrawer = readFileSync(resolve("src/components/designer/DesignerAssetReviewDrawer.jsx"), "utf8");
+const orderFiles = readFileSync(resolve("src/components/designer/DesignerOrderFiles.jsx"), "utf8");
 
 describe("Designer workbench drawer UX", () => {
   it("opens order details in a right-side dialog while keeping the order list mounted", () => {
     expect(page).toContain('designer-order-detail-drawer${drawerClosing ? " is-closing" : ""}');
     expect(page).toContain("selectedOrder && (");
-    expect(styles).toMatch(/\.designer-order-detail-drawer-overlay\s*\{[^}]*justify-content:\s*flex-end/s);
+    expect(styles).toMatch(/\.ps-modal-overlay\.designer-order-detail-drawer-overlay\s*\{[^}]*justify-content:\s*flex-end/s);
     expect(styles).toMatch(/\.ps-modal\.designer-order-detail-drawer\s*\{[^}]*height:\s*100dvh/s);
   });
 
   it("provides an in-app asset review drawer for saved design assets", () => {
     expect(page).toContain("DesignerAssetReviewDrawer");
-    expect(page).toContain("Revisar archivo");
+    expect(page).toContain("<DesignerOrderFiles");
+    expect(orderFiles).toContain('title: "Ver archivo"');
+    expect(orderFiles).toContain("onReview?.({ url: asset.url, name, type: file?.mime_type })");
     expect(reviewDrawer).toContain("designer-asset-review-drawer");
     expect(reviewDrawer).toContain("useSecureFileUrl(managed ? asset?.url : null");
     expect(reviewDrawer).toContain('kind === "unsupported" ? "original" : "preview"');

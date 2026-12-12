@@ -22,18 +22,35 @@ export default function MaterialFormModal({
   saving = false,
 }) {
   const isReady = Boolean(name.trim() && areaCode);
+  const isCreating = !editingMaterial;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={editingMaterial ? "Editar material" : "Agregar material"}
+      stickyHeader={isCreating}
       closeOnBackdrop
       closeOnEscape={false}
       hideStripe
-      className="ps-file-details-modal"
+      className={`ps-file-details-modal${isCreating ? " ps-modal-form-visual" : ""}`}
       overlayClassName="ps-file-details-overlay"
-      headerContent={<h3 className="ps-file-details-title">{editingMaterial ? "Editar material" : "Agregar material"}</h3>}
+      headerContent={!isCreating ? <h3 className="ps-file-details-title">Editar material</h3> : null}
+      footer={isCreating ? (
+        <div className="ps-form-actions">
+          <button type="button" className="ps-btn-cancel" onClick={onClose} disabled={saving}>Cancelar</button>
+          <button
+            type="button"
+            className="ps-btn-submit"
+            onClick={onSave}
+            disabled={!isReady || saving}
+          >
+            {saving ? <><span className="ps-btn-spinner" /> Guardando...</> : (
+              <>{editingMaterial ? <Icons.Check aria-hidden="true" /> : <Icons.Plus aria-hidden="true" />} {insertedAwaitingRefresh ? "Reintentar actualización" : editingMaterial ? "Guardar cambios" : "Agregar material"}</>
+            )}
+          </button>
+        </div>
+      ) : null}
     >
       <div className="ps-file-details-content">
         {error && <p className="ps-form-error-banner" role="alert">{error}</p>}
@@ -77,18 +94,20 @@ export default function MaterialFormModal({
             El material ya se guardó. Reintenta para actualizar el catálogo.
           </p>
         )}
-        <div className="ps-form-actions ps-file-details-actions">
-          <button type="button" className="ps-btn-cancel ps-file-details-btn-cancel" onClick={onClose} disabled={saving}>Cancelar</button>
-          <button
-            type="button"
-            className="ps-btn-submit ps-file-details-btn-save"
-            onClick={onSave}
-            disabled={!isReady || saving}
-          >
-            <Icons.Check />
-            {saving ? "Guardando..." : insertedAwaitingRefresh ? "Reintentar actualización" : editingMaterial ? "Guardar cambios" : "Agregar material"}
-          </button>
-        </div>
+        {!isCreating && (
+          <div className="ps-form-actions ps-file-details-actions">
+            <button type="button" className="ps-btn-cancel ps-file-details-btn-cancel" onClick={onClose} disabled={saving}>Cancelar</button>
+            <button
+              type="button"
+              className="ps-btn-submit ps-file-details-btn-save"
+              onClick={onSave}
+              disabled={!isReady || saving}
+            >
+              <Icons.Check />
+              {saving ? "Guardando..." : insertedAwaitingRefresh ? "Reintentar actualización" : "Guardar cambios"}
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );

@@ -1616,7 +1616,12 @@
 }
 
 .ps-create-order-modal.pd-create-order-modal {
-  min-height: min(700px, calc(100dvh - 40px));
+  height: auto;
+  max-height: calc(100dvh - 40px);
+}
+
+.ps-create-order-modal.pd-create-order-modal .ps-modal-body {
+  overflow-y: auto;
 }
 
 .ps-create-order-modal .ps-modal-footer {

@@ -77,6 +77,7 @@ export default function EditOrderModal({
     delivery_date: "",
   });
   const [existingFiles, setExistingFiles] = useState([]);
+  const [clientLookupVisible, setClientLookupVisible] = useState(false);
   const [existingFileRows, setExistingFileRows] = useState([]);
   const [existingFileReplacements, setExistingFileReplacements] = useState({});
   const [newFiles, setNewFiles] = useState([]);
@@ -918,6 +919,7 @@ export default function EditOrderModal({
   return (
     <>
     <OrderEditModalShell
+      clientLookupVisible={clientLookupVisible}
       open={open}
       onClose={onClose}
       title={assetsOnly ? `Gestionar archivos #${order?.id?.slice(0, 8).toUpperCase()}` : `Editar Orden #${order?.id?.slice(0, 8).toUpperCase()}`}
@@ -932,7 +934,7 @@ export default function EditOrderModal({
             <span className="ps-form-section-num">1</span> Datos del cliente
           </div>
           <div className="ps-form-grid">
-            <div className="col-full">
+            <div className="col-full client-field-focus">
               <Field label="Cliente registrado" required error={fieldErrors.client_id} hint="Selecciona el cliente registrado de esta orden.">
                 <ClientSelect
                   clients={clients}
@@ -941,6 +943,7 @@ export default function EditOrderModal({
                   onSelect={applySelectedClient}
                   onSearch={onClientSearch}
                   placeholder="Seleccionar cliente registrado"
+                  onMenuVisibilityChange={setClientLookupVisible}
                   disabled={lockClientIdentity}
                 />
               </Field>

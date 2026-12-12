@@ -57,7 +57,7 @@ describe("Designer order tracker layout", () => {
   it.each([
     ["pending", { timeline: [], loading: true, error: null }],
     ["failed", { timeline: [], loading: false, error: "Historial no disponible" }],
-  ])("keeps participation history collapsed and reveals its %s state on request", (_state, state) => {
+  ])("keeps participation history in its tab and reveals the %s state when selected", (_state, state) => {
     Object.assign(participationState, state);
 
     render(
@@ -75,12 +75,14 @@ describe("Designer order tracker layout", () => {
     const progress = screen.getByRole("region", { name: "Progreso de la orden" });
     expect(within(progress).getByLabelText("Etapas de la orden")).toBeInTheDocument();
     expect(within(progress).getByText("Diseño")).toBeInTheDocument();
-    const historyToggle = screen.getByRole("button", { name: "Ver historial de participación" });
-    expect(historyToggle).toHaveAttribute("aria-expanded", "false");
-    expect(historyToggle).toHaveAttribute("aria-controls", "designer-order-participation-history");
-    expect(document.getElementById("designer-order-participation-history")).toHaveAttribute("aria-hidden", "true");
-    fireEvent.click(historyToggle);
-    expect(historyToggle).toHaveAttribute("aria-expanded", "true");
+    const historyTab = screen.getByRole("tab", { name: "Historial" });
+    const historyPanel = document.getElementById(historyTab.getAttribute("aria-controls"));
+    expect(screen.getByRole("tab", { name: "Información" })).toHaveAttribute("aria-selected", "true");
+    expect(historyTab).toHaveAttribute("aria-selected", "false");
+    expect(historyPanel).toHaveAttribute("hidden");
+    fireEvent.click(historyTab);
+    expect(historyTab).toHaveAttribute("aria-selected", "true");
+    expect(historyPanel).not.toHaveAttribute("hidden");
     if (state.loading) expect(screen.getByText("Cargando historial...")).toBeInTheDocument();
     if (state.error) expect(screen.getByRole("alert")).toHaveTextContent(state.error);
   });
@@ -100,17 +102,18 @@ describe("Designer order tracker layout", () => {
     );
 
     const progress = screen.getByRole("region", { name: "Progreso de la orden" });
-    const summary = screen.getByLabelText("Resumen de la orden");
-    const dialog = screen.getByRole("dialog", { name: `Orden #${order.id.slice(0, 8).toUpperCase()}` });
+    const orderStatus = screen.getByRole("group", { name: "Estado actual de la orden" });
+    const dialog = screen.getByRole("dialog", { name: new RegExp(`Orden #${order.id.slice(0, 8).toUpperCase()}`) });
     const headerAction = within(dialog.querySelector(".ps-modal-header")).getByRole("button", { name: "Link de seguimiento" });
     const writeText = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
 
-    expect(progress.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(orderStatus).toBeInTheDocument();
+    expect(screen.queryByLabelText("Resumen de la orden")).not.toBeInTheDocument();
     expect(within(progress).getByLabelText("Etapas de la orden")).toBeInTheDocument();
     expect(within(progress).getByText("Diseño")).toBeInTheDocument();
     expect(screen.queryByText("Seguimiento de la orden")).not.toBeInTheDocument();
-    expect(headerAction.querySelector('[data-icon="paperclip"]')).toBeInTheDocument();
+    expect(headerAction.querySelector('[data-icon="link"]')).toBeInTheDocument();
     expect(dialog.querySelector("input[aria-label='Enlace de seguimiento para el cliente']")).toBeNull();
     expect(within(dialog).queryByRole("region", { name: "Enlace para el cliente" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Enlace de seguimiento para el cliente")).not.toBeInTheDocument();
@@ -123,13 +126,13 @@ describe("Designer order tracker layout", () => {
     expect(designerDetailSource).not.toContain("setOrderFields");
     expect(designerDetailSource).not.toMatch(/updateData\.(description|material|termination_type|delivery_date)/);
     expect(designerDetailSource).not.toContain("authorizationBadge=");
-    expect(designerDetailSource).toContain("Guardar archivos");
+    expect(designerDetailSource).toContain("<DesignerOrderFiles");
     expect(designerDetailSource).toContain("isReturnedOrder(order) && <ReturnedBadge />");
     expect(designerDetailSource).toContain('order.description || "Sin descripción"');
     expect(designerDetailSource).toContain('order.material || "No especificado"');
   });
 
-  it("reveals the empty participation message only after opening the history disclosure", () => {
+  it("reveals the empty participation message only after opening the history tab", () => {
     Object.assign(participationState, { timeline: [], loading: false, error: null });
     render(
       <OrderDetailModal
@@ -141,11 +144,13 @@ describe("Designer order tracker layout", () => {
       />,
     );
 
-    const toggle = screen.getByRole("button", { name: "Ver historial de participación" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveAttribute("aria-controls", "designer-order-participation-history");
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const tab = screen.getByRole("tab", { name: "Historial" });
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
+    expect(tab).toHaveAttribute("aria-selected", "false");
+    expect(panel).toHaveAttribute("hidden");
+    fireEvent.click(tab);
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(panel).not.toHaveAttribute("hidden");
     expect(screen.getByText("Sin registros de participación aún.")).toBeInTheDocument();
   });
 
@@ -198,7 +203,7 @@ describe("Designer order tracker layout", () => {
     expect(within(screen.getByRole("region", { name: "Progreso de la orden" })).getByText("Pendiente")).toBeInTheDocument();
 
     const infoGrid = document.querySelector(".designer-order-modal__content-grid");
-    const review = document.querySelector(".designer-order-modal__body > .order-review-card");
+    const review = document.querySelector(".designer-order-modal__body [role='tabpanel'][id$='-panel-information'] .order-review-card");
     const workCard = within(infoGrid).getByRole("heading", { name: "Trabajo" });
     expect(infoGrid).toContainElement(workCard);
     expect(screen.queryByText("Detalles de la orden de trabajo")).not.toBeInTheDocument();
@@ -218,10 +223,13 @@ describe("Designer order tracker layout", () => {
     expect(designerStyles).not.toContain(".designer-order-modal__tracking");
   });
 
-  it("separates the participation history disclosure from the summary while keeping its gutters", () => {
-    const historyDisclosure = designerStyles.match(/\.designer-order-modal__history-disclosure\s*\{([^}]*)\}/)?.[1] || "";
+  it("places participation history in an accessible tab and keeps its section gutters", () => {
+    const historySection = designerStyles.match(/\.designer-order-modal__history\s*\{([^}]*)\}/)?.[1] || "";
 
-    expect(historyDisclosure).toMatch(/margin:\s*var\(--designer-order-modal-section-gap,\s*16px\) var\(--designer-order-modal-section-gutter,\s*20px\) 18px/);
+    expect(designerDetailSource).toContain('role="tablist"');
+    expect(designerDetailSource).toContain('["history", "Historial"]');
+    expect(historySection).toContain("margin-left: var(--designer-order-modal-section-gutter, 20px)");
+    expect(historySection).toContain("margin-right: var(--designer-order-modal-section-gutter, 20px)");
   });
 
   it("matches Sales tracker geometry and uses responsive Sales-like information rows", () => {
@@ -252,7 +260,7 @@ describe("Designer order tracker layout", () => {
 
     render(<OrderDetailModal order={designerCreatedOrder} designerFiles={[]} onClose={() => {}} onRefresh={() => Promise.resolve()} onSendToQuotation={() => {}} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Ver historial de participación" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Historial" }));
 
     const entries = document.querySelectorAll(".participation-entry");
     expect(within(entries[0]).getByText("Diseñador")).toBeInTheDocument();
@@ -275,7 +283,7 @@ describe("Designer order tracker layout", () => {
 
     render(<OrderDetailModal order={order} designerFiles={[]} onClose={() => {}} onRefresh={() => Promise.resolve()} onSendToQuotation={() => {}} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Ver historial de participación" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Historial" }));
 
     const creationEntry = document.querySelector(".participation-entry");
     expect(within(creationEntry).getByText("Vendedor")).toBeInTheDocument();
@@ -290,11 +298,13 @@ describe("Designer order tracker layout", () => {
 
     render(<OrderDetailModal order={{ ...order, status }} designerFiles={[]} onClose={() => {}} onRefresh={() => Promise.resolve()} onSendToQuotation={() => {}} />);
 
-    const statusBadge = screen.getByLabelText("Resumen de la orden").querySelector(".designer-order-modal__summary-badge");
-    const dot = statusBadge.querySelector(".designer-order-modal__summary-badge-dot");
+    const statusGroup = screen.getByRole("group", { name: "Estado actual de la orden" });
+    const statusBadge = statusGroup.querySelector(".acm-badge");
+    const dot = statusBadge.querySelector(".acm-badge-dot");
     expect(statusBadge).toHaveTextContent(expectedConfig.label);
     expect(dot).toHaveStyle({ width: "5px", height: "5px", borderRadius: "50%", flex: "0 0 auto" });
     expect(dot.style.background).toBe(expectedDot.style.background);
-    expect(designerStyles).toMatch(/\.designer-order-modal__summary-badge,\s*\.designer-order-modal__work-status\s*\{[^}]*gap:\s*5px;/s);
+    expect(statusGroup).toHaveTextContent(expectedConfig.label);
+    expect(designerStyles).toMatch(/\.designer-order-detail-drawer \.ps-modal-title\s*\{[^}]*display:\s*flex;/s);
   });
 });

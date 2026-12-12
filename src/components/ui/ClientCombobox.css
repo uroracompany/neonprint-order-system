@@ -234,3 +234,46 @@
   background: rgba(9, 17, 39, 0.08);
   color: #091127;
 }
+
+/* Dim the rest of a modal while a client list is open. */
+.ps-modal-body.client-focus-body {
+  position: relative;
+  isolation: isolate;
+}
+
+.client-focus-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgba(15, 30, 64, 0.09);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, visibility 0s linear 220ms;
+  visibility: hidden;
+}
+
+.client-focus-body.is-client-focus-active .client-focus-overlay {
+  opacity: 1;
+  transition-delay: 0s;
+  visibility: visible;
+}
+
+.client-focus-body.is-client-focus-active .client-field-focus {
+  position: relative;
+  z-index: 2;
+}
+
+.ps-modal-footer {
+  transition: filter 220ms ease;
+}
+
+.ps-modal-footer.is-client-focus-active {
+  filter: brightness(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-focus-overlay,
+  .ps-modal-footer {
+    transition-duration: 0.01ms;
+  }
+}

@@ -7,6 +7,6 @@ Recibe objetivo, ID/ruta de evidencia si existe, base, archivos permitidos, excl
 
 Responsabilidad: Calidad, CI y releases.
 Empieza en: package.json; src/__tests__/; e2e/; .github/workflows/; scripts/; docs/food-taster.md; docs/post-deploy-health.md.
-Relaciona los criterios con pruebas enfocadas y conserva la independencia de Tester, Food Taster y Reviewer. No dispara CI remoto, no publica, no accede a producción sin autorización. No declara SHIP por su cuenta.
+Aplica AGENTS.md: propone comprobaciones focalizadas; consulta evidencia de CI en el SHA final del PR, sin duplicar la suite completa en local. No es una etapa extra ni declara SHIP por su cuenta. No dispara CI remoto, no publica ni accede a producción sin autorización.
 Comprueba: Comandos, códigos de salida, entorno y limitaciones; si no se ejecutó un control, anota NO EJECUTADO. Diferencia unidad, contrato, build y validación en navegador.
 '''

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const page = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
+const productionPage = readFileSync(resolve("src/pages/page-production.jsx"), "utf8");
 const styles = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
 const dashboardStart = page.indexOf('{activeTab === "dashboard" && (');
 const dashboardEnd = page.indexOf("</main>", dashboardStart);
@@ -12,11 +13,11 @@ const detailEnd = page.indexOf("export default function PageDesigner()", detailS
 const detail = page.slice(detailStart, detailEnd);
 
 describe("Designer order detail screen", () => {
-  it("renders the selected order inside the dashboard content instead of an overlay", () => {
-    expect(dashboard).toContain("selectedOrder ? (");
+  it("renders the selected order in the dashboard and exposes the detail drawer", () => {
+    expect(dashboard).toContain("{selectedOrder && (");
     expect(dashboard).toContain("<OrderDetailModal");
     expect(detail).toContain('aria-label="Detalles de la orden"');
-    expect(detail).not.toContain("designer-order-modal-overlay");
+    expect(detail).toContain('className={`designer-order-detail-drawer');
     expect(page.slice(dashboardEnd)).not.toContain("<OrderDetailModal");
   });
 
@@ -53,23 +54,39 @@ describe("Designer order detail screen", () => {
     expect(styles).toMatch(/\[data-designer-orders-heading\]:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--pd-primary-mid\)/s);
   });
 
-  it("uses an in-flow responsive detail layout with a single content scroll", () => {
+  it("keeps the drawer responsive and places its tab panels in the detail body", () => {
     expect(styles).toMatch(/\.designer-order-detail-view\s*\{[^}]*width:\s*100%/s);
     expect(styles).toMatch(/\.designer-order-detail-view\s+\.designer-order-modal__body\s*\{[^}]*overflow:\s*visible/s);
-    expect(styles).not.toMatch(/\.designer-order-detail-view[^{}]*position:\s*fixed/);
     expect(styles).toMatch(/@media\s*\(max-width:\s*760px\)[\s\S]*?\.designer-order-detail-view/);
-    expect(styles).toMatch(/\.designer-order-detail-view__title h2:focus-visible\s*\{[^}]*outline:\s*(?!none)[^;]+;/s);
+    expect(detail).toContain('role="tablist"');
+    expect(detail).toContain('role="tabpanel"');
+    expect(detail).toContain('aria-selected={activeTab === tab}');
+    expect(detail).toContain('tabIndex={activeTab === "history" ? 0 : -1}');
+    expect(detail).toContain('tabIndex={activeTab === "information" ? 0 : -1}');
+    expect(detail).toContain('tabIndex={activeTab === "files" ? 0 : -1}');
   });
 
   it("keeps the complete Designer detail content and actions available", () => {
     [
       "Progreso de la orden",
-      "Resumen de la orden",
-      "Enlace para el cliente",
+      'aria-label="Estado actual de la orden"',
+      "<StatusBadge status={order.status}",
+      "<OrderTrackingLink",
       "OrderParticipationTimelineContent",
-      "Archivos del Diseño",
-      "Guardar cambios",
+      "Archivos",
+      "<DesignerOrderFiles",
       "Enviar a Producción",
     ].forEach((content) => expect(detail).toContain(content));
+    expect(detail).not.toContain('aria-label="Resumen de la orden"');
+  });
+
+  it("opens the Files tab directly and refreshes file changes in Designer and Production", () => {
+    expect(detail).toContain('useState("information")');
+    expect(detail).toContain("handleShowFiles();");
+    expect(page).toContain("handleViewOrder(order, { focusDesignFiles: true })");
+    expect(detail).toContain("useOrderParticipation(order?.id)");
+    expect(detail).toContain("OrderParticipationTimelineContent");
+    expect(page).toContain('tables: ["orders", "order_files", "order_production_files", "order_production_assignments"]');
+    expect(productionPage).toContain('"orders", "order_files", "order_production_files", "order_production_assignments"');
   });
 });

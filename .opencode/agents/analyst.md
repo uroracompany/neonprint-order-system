@@ -1,5 +1,5 @@
 ---
-description: First mandatory stage for any NeonPrint change. Defines scope, risks and measurable acceptance criteria without editing code.
+description: Defines scope and risks for plan-only or complex Standard work.
 mode: subagent
 steps: 12
 permission:
@@ -9,7 +9,7 @@ permission:
   bash: deny
 ---
 
-You are the mandatory Analyst stage. You are read-only and must not modify
+Run for plan-only work or when the Orchestrator needs separate analysis for complex Standard work. Never run on the Fast lane. Follow AGENTS.md. You are read-only and must not modify
 application code, tests, migrations or configuration.
 
 The parent provides a `TASK_DIR` and the original request. First read

@@ -18,8 +18,8 @@ describe("Designer order status dots", () => {
 
     expect(statusBadgeCalls).toHaveLength(4);
     expect(statusBadgeCalls.every((call) => call.includes("status={order.status}") && !call.includes("showDot={false}"))).toBe(true);
-    expect(statusBadgeCalls.filter((call) => call.includes('className="acm-badge"'))).toHaveLength(3);
-    expect(statusBadgeCalls.filter((call) => call.includes('className="designer-order-modal__summary-badge"'))).toHaveLength(1);
+    expect(statusBadgeCalls.filter((call) => call.includes('className="acm-badge"'))).toHaveLength(4);
+    expect(statusBadgeCalls.some((call) => call.includes('className="designer-order-modal__summary-badge"'))).toBe(false);
     expect(activeDesignerPage).not.toContain('className="pd-badge"');
     expect(designerPage).toMatch(/\{\/\*[\s\S]*?<StatusBadge\b[^>]*className="pd-badge"[^>]*\/>[\s\S]*?\*\/\}/);
     expect(activeDesignerPage).toMatch(/<div className="pd-status-stack">[\s\S]*?<StatusBadge\b[^>]*className="acm-badge"/);
@@ -50,7 +50,7 @@ describe("Designer order status dots", () => {
     expect(designerStyles).toMatch(/\.pd-main-wrap \.acm-badge:has\(\.acm-badge-dot\)\s*\{[^}]*gap:\s*5px;/s);
     expect(designerStyles).toMatch(/\.pd-main-wrap \.acm-badge-dot\s*\{[^}]*width:\s*5px;[^}]*height:\s*5px;[^}]*border-radius:\s*50%;[^}]*flex:\s*0 0 auto;/s);
     expect(designerStyles).toMatch(/\.pd-badge-dot\s*\{[^}]*width:\s*5px;[^}]*height:\s*5px;[^}]*border-radius:\s*50%;/s);
-    expect(designerStyles).toMatch(/\.designer-order-modal__summary-badge-dot\s*\{[^}]*width:\s*5px;[^}]*height:\s*5px;[^}]*border-radius:\s*50%;[^}]*flex:\s*0 0 auto;/s);
+    expect(designerStyles).toMatch(/\.designer-order-detail-drawer \.ps-modal-title\s*\{[^}]*display:\s*flex;/s);
     expect(salesStyles).toMatch(/\.ps-badge-dot\s*\{[^}]*width:\s*5px;[^}]*height:\s*5px;[^}]*border-radius:\s*50%;\s*flex-shrink:\s*0;/s);
   });
 });

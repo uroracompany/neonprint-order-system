@@ -1933,6 +1933,21 @@ select.pd-input,
 /* Delivery now follows the compact Designer workbench layout. */
 .dlv-root {
   background: #edf2fa;
+  /* page-designer.css also defines .pd-root as a column; once that sheet is loaded it wins over
+     page-delivery.css by order. Pin the row layout so the viewport height reaches .pd-content. */
+  flex-direction: row;
+}
+
+/* .pd-main must be allowed to shrink below its content (min-height:auto would let it grow past
+   100vh, and .pd-root's overflow:hidden would then clip the page instead of .pd-content scrolling). */
+.dlv-root > .pd-main {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dlv-root .pd-content.dlv-content {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .dlv-topbar {

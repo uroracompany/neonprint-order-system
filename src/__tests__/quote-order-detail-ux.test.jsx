@@ -200,6 +200,14 @@ describe("experiencia del detalle de Caja", () => {
     expect(screen.getByRole("status", { name: "Cargando voucher de la orden..." })).toBeInTheDocument();
   });
 
+  it("contiene el skeleton del voucher en su propio marco para que no cubra todo el drawer", () => {
+    renderDetail({});
+    const skeleton = screen.getByRole("status", { name: "Cargando voucher de la orden..." });
+    // The skeleton is position:absolute, so it must live inside a relative frame within the voucher card.
+    expect(skeleton.closest(".pq-voucher-image-frame")).not.toBeNull();
+    expect(skeleton.closest(".pq-detail-preview-card")).not.toBeNull();
+  });
+
   it("muestra el skeleton del voucher hasta que la imagen realmente carga", async () => {
     let resolveAsset;
     fileAccessMocks.resolveOrderAssetUrl.mockImplementation(() => new Promise((resolve) => { resolveAsset = resolve; }));

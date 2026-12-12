@@ -26,11 +26,12 @@ describe("order-wide Delivery rework context", () => {
     expect(migration).toContain("'delivery_rework_return_confirmed'");
   });
 
-  it("shows the durable badge and return context in Production while keeping own-file correction separate", () => {
+  it("shows the durable rework badge and the correction note once on its file", () => {
     expect(productionPage).toContain('rpc("get_active_delivery_rework_context"');
     expect(productionPage).toContain("Devuelta por entrega");
-    expect(productionPage).toContain("Contexto de devolución");
     expect(productionPage).toContain("Requiere corrección");
+    expect(productionPage).not.toContain("returnedFiles.map");
+    expect(productionPage).not.toContain("{item.reason}");
     expect(productionPage).toContain('lockedDeliveryId={reworkHandoff?.returning_delivery_id || ""}');
   });
 });

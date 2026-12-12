@@ -5,6 +5,7 @@ import { getStoragePathFromPublicUrl } from '../utils/uploadOrderAsset';
 const DEFAULT_EXPIRES_IN = 600;
 const SIGNED_URL_REFRESH_MARGIN_MS = 30_000;
 const urlCache = new Map();
+const pendingUrlResolutions = new Map();
 
 const normalizeExpiresIn = (value) => Math.max(60, Math.min(Number(value) || DEFAULT_EXPIRES_IN, DEFAULT_EXPIRES_IN));
 const getCacheKey = (assetRef, { expiresIn, download, variant }) => `${assetRef}:${expiresIn}:${download}:${variant}`;
@@ -25,6 +26,26 @@ const saveCachedEntry = (cacheKey, url, expiresIn) => {
   };
   urlCache.set(cacheKey, entry);
   return entry;
+};
+
+const resolveAndCacheUrl = (assetRef, cacheKey, expiresIn, download, variant) => {
+  const cached = getCachedEntry(cacheKey);
+  if (cached) return Promise.resolve(cached);
+
+  const pending = pendingUrlResolutions.get(cacheKey);
+  if (pending) return pending;
+
+  const request = resolveOrderAssetUrl(assetRef, { expiresIn, download, variant })
+    .then((resolved) => {
+      if (!resolved) throw new Error("No se pudo resolver el archivo.");
+      return saveCachedEntry(cacheKey, resolved, expiresIn);
+    })
+    .finally(() => {
+      if (pendingUrlResolutions.get(cacheKey) === request) pendingUrlResolutions.delete(cacheKey);
+    });
+
+  pendingUrlResolutions.set(cacheKey, request);
+  return request;
 };
 
 export const getSecureUrlRefreshDelay = (expiresIn = DEFAULT_EXPIRES_IN) => Math.max(1_000, normalizeExpiresIn(expiresIn) * 1_000 - SIGNED_URL_REFRESH_MARGIN_MS);
@@ -59,10 +80,8 @@ export function useSecureFileUrl(url, options = {}) {
     if (cached) { setResolvedUrl(cached.url); setError(null); setLoading(false); setCacheEntry({ cacheKey, expiresAt: cached.expiresAt }); return; }
     setLoading(true); setError(null);
     try {
-      const resolved = await resolveOrderAssetUrl(assetRef, { expiresIn, download, variant });
-      if (!resolved) throw new Error('No se pudo resolver el archivo.');
+      const entry = await resolveAndCacheUrl(assetRef, cacheKey, expiresIn, download, variant);
       if (requestId !== requestIdRef.current) return;
-      const entry = saveCachedEntry(cacheKey, resolved, expiresIn);
       setResolvedUrl(entry.url); setCacheEntry({ cacheKey, expiresAt: entry.expiresAt });
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
@@ -92,9 +111,9 @@ export async function resolveBatchSecureUrls(urls, options = {}) {
       const cacheKey = getCacheKey(urlToResolve, { expiresIn, download, variant });
       const cached = getCachedEntry(cacheKey);
       if (cached) { results.set(originalUrl, cached.url); return; }
-      try { const resolved = await resolveOrderAssetUrl(urlToResolve, { expiresIn, download, variant }); if (resolved) { results.set(originalUrl, saveCachedEntry(cacheKey, resolved, expiresIn).url); } else { results.set(originalUrl, null); } } catch { results.set(originalUrl, null); } }));
+      try { const entry = await resolveAndCacheUrl(urlToResolve, cacheKey, expiresIn, download, variant); results.set(originalUrl, entry.url); } catch { results.set(originalUrl, null); } }));
   }
   return results;
 }
 
-export function clearSecureUrlCache() { urlCache.clear(); }
+export function clearSecureUrlCache() { urlCache.clear(); pendingUrlResolutions.clear(); }

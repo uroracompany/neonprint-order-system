@@ -9,6 +9,7 @@ import NotificationCenter from "../components/NotificationCenter";
 import ProductionProfileModule from "../components/production/ProductionProfileModule";
 import ProductionFileTransferModal from "../components/production/ProductionFileTransferModal";
 import FileCard from "../components/FileCard";
+import { OrderFileThumbnail } from "../components/designer/DesignerOrderFiles";
 import { useAuth } from "../hooks/useAuth";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
@@ -69,6 +70,11 @@ const METRIC_ACCENTS = [
   { color: "#059669", bg: "#ECFDF5", glow: "#ECFDF5" },
   { color: "#14532D", bg: "#DCFCE7", glow: "#DCFCE7" },
 ];
+
+const PRODUCTION_PAGE_ORDER_SELECT = [
+  PRODUCTION_ORDER_SELECT,
+  "order_files(id,provider,bucket,object_key,original_filename,content_type,status,deleted_at)",
+].join(",");
 
 function MetricCard({ icon, label, value, sub, accentIdx = 0, subColor }) {
   const acc = METRIC_ACCENTS[accentIdx];
@@ -475,6 +481,7 @@ export function OrderDetailModal({
       .from("delivery_rework_event_items")
       .select("production_file_id, correction_note, created_at")
       .eq("recipient_id", currentUserId)
+      .is("cancelled_at", null)
       .in("production_file_id", productionFileIds)
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
@@ -508,6 +515,9 @@ export function OrderDetailModal({
   const isExternal = order?.order_design_type === "EXTERNAL_DESING";
   const areaCode = getProductionAreaForRole(producerRole);
   const areaFiles = filterProductionFilesForRole(order, producerRole, currentUserId);
+  const orderFileById = new Map((order?.order_files || [])
+    .filter((orderFile) => orderFile.status === "uploaded" && !orderFile.deleted_at)
+    .map((orderFile) => [orderFile.id, orderFile]));
   const areaSummary = getProductionSummary(areaFiles);
   const referenceImageUrls = getReferenceImages(order);
   const hasAreaFiles = areaFiles.length > 0;
@@ -516,7 +526,6 @@ export function OrderDetailModal({
     || file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION
   ));
   const teamCompleted = teamProgress.filter((item) => item.summary_status === PRODUCTION_FILE_STATUS.COMPLETED).length;
-  const returnedFiles = Array.isArray(reworkHandoff?.returned_files) ? reworkHandoff.returned_files : [];
 
   return (<>
     <Modal
@@ -620,19 +629,6 @@ export function OrderDetailModal({
                   <p>Esta orden permanece identificada como devuelta hasta que se reenvíe a la misma persona de entrega.</p>
                 </div>
               </div>
-              {returnedFiles.length > 0 && (
-                <div className="pp-delivery-rework-reasons">
-                  <strong>Contexto de devolución</strong>
-                  <ul>
-                    {returnedFiles.map((item) => (
-                      <li key={item.production_file_id || `${item.filename}-${item.returned_at}`}>
-                        <span>{item.filename || "Archivo de producción"}</span>
-                        <p>{item.reason}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </section>
           )}
 
@@ -931,8 +927,12 @@ export function OrderDetailModal({
                     <p style={{ fontSize: 12, fontWeight: 600, color: "#1E40AF", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
                       <Icons.Brush /> Diseño del cliente
                     </p>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className="designer-file-grid">
                       {areaFiles.map((file) => {
+                        const orderFile = orderFileById.get(file.order_file_id);
+                        const orderFilePreviewUrl = orderFile?.provider && orderFile?.bucket && orderFile?.object_key
+                          ? `${orderFile.provider}://${orderFile.bucket}/${orderFile.object_key}`
+                          : null;
                         const actions = [];
                         const displayedStatus = fileStatusOverrides[file.id] ?? file.status;
                         const fileUpdating = inFlightFileIds.has(file.id);
@@ -974,30 +974,38 @@ export function OrderDetailModal({
                           ? displayedStatus
                           : PRODUCTION_FILE_STATUS.PENDING;
                         return (
-                          <FileCard
-                            key={file.id}
-                            name={getFileNameFromUrl(file.url)}
-                            referenceName={referenceName}
-                            nameTitle={referenceName || undefined}
-                            secondaryText={(
-                              <>
-                                <span className={`pp-file-status-marker pp-file-status--${statusTone}`} aria-hidden="true" />
-                                <span>Estado actual: {getProductionFileStatusLabel(displayedStatus)}</span>
-                              </>
-                            )}
-                            url={file.url}
-                            actions={actions}
-                          >
-                            {file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION && deliveryReworkNotes[file.id] && (
-                              <div className="pp-delivery-rework-notice" role="note">
-                                <strong>Requiere corrección</strong>
-                                <p>{deliveryReworkNotes[file.id].correction_note}</p>
-                                <time dateTime={deliveryReworkNotes[file.id].created_at}>
-                                  {formatDate(deliveryReworkNotes[file.id].created_at)}
-                                </time>
-                              </div>
-                            )}
-                          </FileCard>
+                          <div key={file.id} className="designer-file-tile">
+                            <OrderFileThumbnail key={orderFilePreviewUrl || file.url}
+                              url={orderFilePreviewUrl || file.url}
+                              name={orderFile?.original_filename || file.filename || getFileNameFromUrl(file.url)}
+                              type={orderFile?.content_type}
+                            />
+                            <FileCard
+                              name={orderFile?.original_filename || file.filename || getFileNameFromUrl(file.url)}
+                              referenceName={orderFile?.original_filename || file.filename || referenceName}
+                              nameTitle={orderFile?.original_filename || file.filename || referenceName || undefined}
+                              detailText={referenceName && referenceName !== (orderFile?.original_filename || file.filename)
+                                ? referenceName : undefined}
+                              secondaryText={(
+                                <>
+                                  <span className={`pp-file-status-marker pp-file-status--${statusTone}`} aria-hidden="true" />
+                                  <span>Estado actual: {getProductionFileStatusLabel(displayedStatus)}</span>
+                                </>
+                              )}
+                              url={file.url}
+                              actions={actions}
+                            >
+                              {file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION && deliveryReworkNotes[file.id] && (
+                                <div className="pp-delivery-rework-notice" role="note">
+                                  <strong>Requiere corrección</strong>
+                                  <p>{deliveryReworkNotes[file.id].correction_note}</p>
+                                  <time dateTime={deliveryReworkNotes[file.id].created_at}>
+                                    {formatDate(deliveryReworkNotes[file.id].created_at)}
+                                  </time>
+                                </div>
+                              )}
+                            </FileCard>
+                          </div>
                         );
                       })}
                     </div>
@@ -1147,7 +1155,7 @@ export default function PageProduction() {
     if (!silent) setLoading(true);
     const { data, error } = await supabase
       .from("orders")
-      .select(PRODUCTION_ORDER_SELECT)
+      .select(PRODUCTION_PAGE_ORDER_SELECT)
       .in("status", PRODUCTION_TRACKING_STATUS_OPTIONS)
       .order("created_at", { ascending: false });
 
@@ -1194,7 +1202,7 @@ export default function PageProduction() {
       ? [...changeSet.tables]
       : Array.isArray(changeSet?.tables) ? changeSet.tables : [];
     if (changedTables.length > 0 && !changedTables.some((table) => (
-      ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"].includes(table)
+      ["orders", "order_files", "order_production_files", "order_production_assignments", "order_production_user_archives"].includes(table)
     ))) return Promise.resolve();
     return refreshOrdersRef.current(true, {
       reconcileSelection: true,
@@ -1236,7 +1244,7 @@ export default function PageProduction() {
     userId: user?.id,
     scope: "production",
     refreshOrders: refreshProductionState,
-    tables: ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"],
+    tables: ["orders", "order_files", "order_production_files", "order_production_assignments", "order_production_user_archives"],
   });
 
   const handleArchiveOrder = (order) => {

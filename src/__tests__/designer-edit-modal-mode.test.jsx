@@ -3,9 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DesignerEditOrderModal from "../components/orders/DesignerEditOrderModal";
 
-const { from, rpc, uploadOrderAsset } = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), uploadOrderAsset: vi.fn() }));
+const { from, rpc, uploadOrderAsset, resolveOrderAssetUrl } = vi.hoisted(() => ({
+  from: vi.fn(),
+  rpc: vi.fn(),
+  uploadOrderAsset: vi.fn(),
+  resolveOrderAssetUrl: vi.fn(),
+}));
 vi.mock("../../supabaseClient", () => ({ supabase: { from, rpc } }));
 vi.mock("../utils/uploadOrderAsset", () => ({ uploadOrderAsset }));
+vi.mock("../utils/fileAccess", () => ({ resolveOrderAssetUrl }));
 
 const client = { id: "client-42", name: "Neon Client", phone: "8295551234" };
 const alternateClient = { id: "client-99", name: "Cliente alternativo", phone: "8095559988" };
@@ -71,13 +77,14 @@ describe("DesignerEditOrderModal por modalidad", () => {
     }));
     rpc.mockResolvedValue({ data: internalOrder, error: null });
     uploadOrderAsset.mockReset();
+    resolveOrderAssetUrl.mockResolvedValue("https://cdn.test/voucher.png");
   });
 
   it("reuses the New Order shell and only shows editable order data", async () => {
     renderEditor();
 
     const dialog = await screen.findByRole("dialog", { name: /Editar orden #A1B2C3D4/i });
-    expect(dialog).toHaveClass("ps-modal", "narrow", "ps-create-order-modal", "ps-modal-form-visual");
+    expect(dialog).toHaveClass("ps-modal", "wide", "ps-create-order-modal", "ps-modal-form-visual", "pd-create-order-modal");
     expect(dialog.querySelector(".ps-modal-header")).toHaveClass("ps-modal-header");
     expect(dialog.querySelector(".ps-modal-header")).toHaveClass("is-sticky");
     expect(dialog.querySelector(".ps-modal-stripe")).toBeNull();
@@ -85,6 +92,7 @@ describe("DesignerEditOrderModal por modalidad", () => {
     expect(footer).toBeInTheDocument();
     expect(footer).toContainElement(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(footer).toContainElement(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+    expect(footer.querySelector(".pd-create-order-readiness")).toHaveTextContent("Todos los campos están listos para guardar.");
     expect(within(dialog).getByRole("button", { name: "Guardar cambios" })).toHaveAttribute("form", "designer-full-order-edit-form");
     expect(dialog.querySelector(".ps-modal-body .ps-form-actions")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Cliente registrado" })).toBeInTheDocument();
@@ -92,18 +100,22 @@ describe("DesignerEditOrderModal por modalidad", () => {
     expect(within(dialog).queryByLabelText(/Nombre del cliente/)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Telefono \/ Contacto/)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Número de Facturación/)).not.toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/Descripcion del trabajo/)).toHaveValue(internalOrder.description);
-    expect(within(dialog).getByLabelText(/Orden Normal/)).toBeChecked();
+    expect(within(dialog).getByLabelText(/Descripción del trabajo/)).toHaveValue(internalOrder.description);
+    expect(within(dialog).getByLabelText("Normal")).toBeChecked();
     expect(within(dialog).queryByLabelText(/Diseño Interno/)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Diseño Externo/)).not.toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "Por definir" })).not.toBeChecked();
     expect(within(dialog).getByLabelText(/Fecha de entrega/)).toHaveValue(internalOrder.delivery_date);
+    expect(within(dialog).queryByText("(opcional)")).not.toBeInTheDocument();
+    expect(dialog.querySelector("[data-testid='designer-order-create-layout']")).toBeInTheDocument();
+    expect(within(dialog).getByRole("complementary", { name: /Voucher de la orden/ })).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Material")).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Terminación")).not.toBeInTheDocument();
 
     expect(within(dialog).queryByText("Archivos activos")).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Agregar archivos de diseño")).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Cambiar voucher" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Eliminar Voucher" })).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Agregar imágenes de referencia")).not.toBeInTheDocument();
   });
 
@@ -111,8 +123,8 @@ describe("DesignerEditOrderModal por modalidad", () => {
     const user = userEvent.setup();
     renderEditor();
     await screen.findByRole("dialog");
-    await user.clear(screen.getByLabelText(/Descripcion del trabajo/));
-    await user.type(screen.getByLabelText(/Descripcion del trabajo/), "Descripción corregida");
+    await user.clear(screen.getByLabelText(/Descripción del trabajo/));
+    await user.type(screen.getByLabelText(/Descripción del trabajo/), "Descripción corregida");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_update_full_order", expect.objectContaining({
@@ -162,7 +174,7 @@ describe("DesignerEditOrderModal por modalidad", () => {
     expect(within(dialog).queryByLabelText(/Diseño Interno/)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Diseño Externo/)).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Agregar archivos de diseño")).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Cambiar voucher" })).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Agregar imágenes de referencia")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
 

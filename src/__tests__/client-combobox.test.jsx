@@ -92,8 +92,9 @@ describe("client order controls", () => {
     expect(screen.queryByText("Cargando clientes...")).not.toBeInTheDocument();
   });
 
-  it("no muestra el dropdown hasta que haya resultados", async () => {
+  it("ofrece Agregar cuando una búsqueda de cliente termina sin coincidencias", async () => {
     const onSearch = vi.fn().mockResolvedValue([]);
+    const onAddNewClient = vi.fn();
 
     render(
       <ClientNameAutocomplete
@@ -102,6 +103,7 @@ describe("client order controls", () => {
         onChange={() => {}}
         onSearch={onSearch}
         onSelect={() => {}}
+        onAddNewClient={onAddNewClient}
         placeholder="Nombre del cliente"
       />
     );
@@ -116,8 +118,9 @@ describe("client order controls", () => {
     // Al escribir, se dispara la búsqueda pero aún no hay resultados
     fireEvent.change(input, { target: { value: "X" } });
     await waitFor(() => expect(onSearch).toHaveBeenLastCalledWith("X"));
-    // Sigue sin haber dropdown porque la búsqueda devolvió []
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Agregar" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    expect(onAddNewClient).toHaveBeenCalledWith("X");
   });
 
   it("el autocomplete muestra sugerencias y permite seleccionar con Enter", async () => {

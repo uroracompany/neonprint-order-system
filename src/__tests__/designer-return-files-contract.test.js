@@ -25,7 +25,9 @@ describe("designer return-to-design file hydration contract", () => {
     expect(selectBlock).toContain('"order_file_url"');
     expect(selectBlock).toContain('"preview_image"');
     expect(selectBlock).toContain('"reference_images"');
-    expect(selectBlock).toContain("order_files(id, provider, bucket, object_key, original_filename, content_type, category, status, deleted_at, uploaded_by)");
+    // order_id is required: getCanonicalDesignerFileForUrl matches catalog files by order_id, and without it
+    // "Enviar a caja" stays disabled because no stored file is ever considered canonical.
+    expect(selectBlock).toContain("order_files(id, order_id, provider, bucket, object_key, original_filename, content_type, category, status, deleted_at, uploaded_by)");
     expect(selectBlock).toContain("order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)");
     expect(selectBlock).not.toContain("invoice_payment");
   });

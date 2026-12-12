@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "../../../supabaseClient";
-import { PRODUCTION_AREAS } from "../../utils/constants";
+import { loadActiveProducers, loadProductionAreaOptions } from "../../utils/productionAssignmentOptions";
 import { getParticipatingProductionAreaCodes, getProductionFiles, hasUnclassifiedProductionFiles } from "../../utils/production";
 import { Icons } from "../../utils/icons";
 import "../../css-components/page-quote.css";
@@ -26,15 +25,23 @@ export default function ProductionAssignmentModal({ open, onClose, onConfirm, or
     let active = true;
     setAssignments({}); setError(""); setLoadingOptions(true);
     (async () => {
-      const { data: areaData } = await supabase.from("production_areas").select("code,label,producer_role,is_active").eq("is_active", true);
-      const source = Array.isArray(areaData) && areaData.length ? areaData.map((item) => ({ code: item.code, label: item.label, role: item.producer_role })) : PRODUCTION_AREAS;
-      const nextAreas = source.filter((item) => participating.includes(item.code));
-      const roles = [...new Set(nextAreas.map((item) => item.role).filter(Boolean))];
-      const userResult = roles.length ? await supabase.from("profiles").select("id,name,email,role,employment_status,deleted_at").in("role", roles).eq("employment_status", true).is("deleted_at", null) : { data: [] };
-      if (!active) return;
-      setAreas(nextAreas); setUsers(userResult.data || []); setLoadingOptions(false);
-      if (unclassified) setError("Clasifica todos los archivos antes de continuar.");
-      else if (!nextAreas.length) setError("La orden no tiene archivos clasificados para producción.");
+      try {
+        const source = await loadProductionAreaOptions();
+        const nextAreas = source.filter((item) => participating.includes(item.code));
+        const roles = [...new Set(nextAreas.map((item) => item.role).filter(Boolean))];
+        const nextUsers = await loadActiveProducers(roles);
+        if (!active) return;
+        setAreas(nextAreas); setUsers(nextUsers);
+        if (unclassified) setError("Clasifica todos los archivos antes de continuar.");
+        else if (!nextAreas.length) setError("La orden no tiene archivos clasificados para producción.");
+      } catch {
+        if (active) {
+          setAreas([]); setUsers([]);
+          setError("No se pudieron cargar las áreas y sus responsables.");
+        }
+      } finally {
+        if (active) setLoadingOptions(false);
+      }
     })();
     return () => { active = false; };
   }, [open, participating, unclassified]);

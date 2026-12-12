@@ -8,5 +8,5 @@ Recibe objetivo, ID/ruta de evidencia si existe, base, archivos permitidos, excl
 Responsabilidad: React y sistema visual común.
 Empieza en: src/App.jsx; src/components/; src/css-components/; src/hooks/; src/stores/; src/queryClient.js.
 Protege navegación, caché y componentes compartidos. Prefiere cambios locales cuando no existe un contrato común. Revisa escalado, teclado, foco y estados de carga/vacío/error; no cambies lógica del negocio para cuadrar una captura.
-Comprueba: Compara consumidores del componente, accesibilidad y tamaños representativos; navegador solo bajo las reglas del proyecto. Conserva los contratos de los módulos.
+Comprueba: Usa $neonprint-ui-componentes. En un ajuste local, limita la revisión al diff y al contrato visual afectado; revisa otros consumidores solo si el cambio es compartido. No exijas una auditoría global ni navegador fuera de AGENTS.md. Conserva los contratos de los módulos.
 '''

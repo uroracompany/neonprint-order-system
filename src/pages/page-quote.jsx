@@ -378,7 +378,13 @@ function QuoteOrderVoucherPreview({ order }) {
         </>
       ) : previewStatus === "error" ? <span className="pq-preview-empty" role="alert">{previewError}</span>
         : previewStatus === "empty" ? <span className="pq-preview-empty">No hay voucher de la orden cargado.</span>
-          : <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>}
+          : (
+            // The skeleton is absolutely positioned (see .pq-voucher-image-frame): it needs its own
+            // relative frame, otherwise it anchors to the drawer and covers the whole panel.
+            <div className="pq-work-preview pq-voucher-image-frame">
+              <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>
+            </div>
+          )}
     </section>
   );
 }

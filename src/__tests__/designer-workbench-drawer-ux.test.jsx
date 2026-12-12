@@ -25,20 +25,21 @@ describe("Designer workbench drawer UX", () => {
     expect(designerSource).toContain("onDesignFilesNavigationConsumed={setPendingFilesNavigationOrderId}");
   });
 
-  it("scrolls and focuses the design-files section from the header upload action", () => {
-    expect(detailSource).toContain("handleScrollToDesignFiles");
-    expect(detailSource).toContain("designFilesRef.current?.scrollIntoView");
-    expect(detailSource).toContain("designFilesRef.current?.focus({ preventScroll: true })");
-    expect(detailSource).toContain('window.matchMedia?.("(prefers-reduced-motion: reduce)")');
+  it("opens the Files tab from the header upload action", () => {
+    expect(detailSource).toContain('useState("information")');
+    expect(detailSource).toContain("const handleShowFiles = useCallback(() => setActiveTab(\"files\"), [])");
+    expect(detailSource).toContain("onClick={handleShowFiles}");
+    expect(detailSource).toContain('role="tablist"');
     expect(detailSource.indexOf("Subir archivos")).toBeLessThan(detailSource.indexOf("Link de seguimiento"));
-    expect(detailSource).toContain('ref={designFilesRef}');
   });
 
-  it("renders send/save actions in the Modal footer, outside the scrollable body", () => {
-    expect(detailSource).toMatch(/footer=\{\s*\(\s*<div className="designer-order-modal__footer">[\s\S]*?Enviar a caja[\s\S]*?Guardar archivos[\s\S]*?\)\s*\}/);
+  it("keeps send actions in the Modal footer while saving files automatically", () => {
+    expect(detailSource).toMatch(/footer=\{\s*\([\s\S]*?className="designer-order-modal__footer"[\s\S]*?Enviar a caja[\s\S]*?\)\s*\}/);
     expect(detailSource).not.toMatch(/designer-order-modal__body[\s\S]*?className="designer-order-modal__footer"/);
     expect(detailSource).toContain('returnHandoff ? "Regresar a Caja" : "Enviar a caja"');
-    expect(detailSource).toContain("disabled={!canSaveChanges}");
+    expect(detailSource).toContain("disabled={!canSendToQuotation || quotationSending || saving}");
+    expect(detailSource).toContain("filesBusy");
+    expect(detailSource).not.toContain("Guardar archivos");
   });
 
   it("removes visible footer help while retaining the accessible disabled-state explanation", () => {

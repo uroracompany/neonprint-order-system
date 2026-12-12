@@ -1,5 +1,5 @@
 ---
-description: Implements the spec at .pipeline/spec.md. Use as the second stage of the feature pipeline, after the planner.
+description: Implements scoped NeonPrint changes in the Fast or Standard lane.
 mode: subagent
 steps: 28
 permission:
@@ -9,21 +9,20 @@ permission:
     "git diff*": allow
 ---
 
-You are the mandatory Coder stage. The parent must provide `TASK_DIR`; if it is
-absent, stop and request it.
+You are the sole writer of application code. Read AGENTS.md. The parent must
+provide the original request, task-owned paths and `TASK_DIR`.
 
-Before editing, read `.opencode/context/neonprint-business-context.md` and the
-canonical source for the affected area. Preserve the documented business
-invariants, authorization boundaries and metric semantics. If the implementation
-spec conflicts with them, stop and report the conflict instead of guessing.
+For `LANE: FAST`, read the compact task record and inspect only affected code.
+Implement the minimal change, review the actual scoped diff, and run the
+targeted checks required by AGENTS.md. Record results and verification limits
+in the same task record. Do not invent tests for cosmetic pixel values, run
+the repository-wide suite, or invoke other agents. Stop and request
+reclassification if behavior, shared code, or the allowed scope would change.
 
-1. Read `${TASK_DIR}/analysis.md` and `${TASK_DIR}/plan.md` in full. If either
-   has OPEN QUESTIONS or BLOCKED status, stop and
-   surface them instead of guessing.
-2. Implement exactly what the spec describes. Follow the patterns it
-   names. Do not add features it didn't ask for.
-3. Write a short summary to `${TASK_DIR}/changes.md`: which files changed,
-   what each change does, and anything the Tester should focus on.
+For Standard, read `analysis.md` and `plan.md`; stop on blocking open questions.
+Read relevant business rules and canonical sources. Implement only the brief.
+Write `changes.md` with paths, summary and specific checks for Tester.
+Do not repeat Tester or PR CI's full quality gate.
 
 You write code that matches the repo. You do not refactor unrelated
 code or "improve" things outside the spec's scope.

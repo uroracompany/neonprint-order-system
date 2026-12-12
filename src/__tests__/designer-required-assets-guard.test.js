@@ -13,7 +13,6 @@ const designerSendMigration = readFileSync(
 const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
 const migrationsDir = resolve("supabase/migrations");
 const migrations = readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort();
-const latestTaskMigration = readFileSync(resolve(migrationsDir, migrations.at(-1)), "utf8");
 const latestFunction = (functionName) => {
   let latest = "";
   for (const file of migrations) {
@@ -22,6 +21,13 @@ const latestFunction = (functionName) => {
     if (match?.length) latest = match.at(-1);
   }
   return latest;
+};
+const latestFunctionMigration = (functionName) => {
+  for (const file of [...migrations].reverse()) {
+    const sql = readFileSync(resolve(migrationsDir, file), "utf8");
+    if (new RegExp(`create or replace function public\\.${functionName}\\(`, "i").test(sql)) return sql;
+  }
+  return "";
 };
 
 describe("designer required assets guard", () => {
@@ -57,15 +63,14 @@ describe("designer required assets guard", () => {
     expect(migration).not.toContain(String.raw`'\\1'`);
   });
 
-  it("derives the frontend eligibility from the effective asset set while removal is in flight", () => {
+  it("requires a persisted Voucher and a production file with an assigned area before Caja", () => {
     expect(designerPage).not.toContain("window.confirm(");
-    expect(designerPage).toContain("const hasRequiredAssets = effectivePersistedFiles.length + pendingFiles.length > 0 && hasPreview;");
-    expect(designerPage).toContain("const hasPersistedRequiredAssets = effectivePersistedFiles.length > 0 && hasPersistedPreview;");
-    expect(designerPage).toContain("disabled={!canSaveChanges}");
-    expect(designerPage).toContain("const sendToQuotationBlockReason = !canEditDesignerAssets");
-    expect(designerPage).toContain("Guarda al menos un archivo de diseño antes de enviar a Caja.");
-    expect(designerPage).toContain("Guarda la orden de trabajo antes de enviar a Caja.");
-    expect(designerPage).toContain("disabled={!canSendToQuotation || quotationSending || Boolean(removingFileId)}");
+    expect(designerPage).toContain("const hasConfiguredDesignerFile = (order) => getActiveDesignerFiles(order).some((file) => Boolean(file.production_area_code));");
+    expect(designerPage).toContain("const hasRequiredCashierAssets = (order) => Boolean(getPreviewImage(order)) && hasConfiguredDesignerFile(order);");
+    expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasConfiguredFile && !hasChanges;");
+    expect(designerPage).toContain("Guarda el Voucher antes de enviar a Caja.");
+    expect(designerPage).toContain("Agrega al menos un archivo de producción con área antes de enviar a Caja.");
+    expect(designerPage).toContain("disabled={!canSendToQuotation || quotationSending || saving}");
     expect(designerPage).toContain('rpc("designer_remove_order_preview", {');
   });
 
@@ -79,8 +84,9 @@ describe("designer required assets guard", () => {
     expect(sql).toContain("production_areas");
     expect(sql).toContain("v_order.updated_at is distinct from p_expected_updated_at");
     expect(sql).toContain("El archivo no pertenece a esta orden.");
-    expect(latestTaskMigration).toContain("revoke all on function public.save_order_production_file_specifications");
-    expect(latestTaskMigration).toContain("grant execute on function public.save_order_production_file_specifications");
+    const migrationForFunction = latestFunctionMigration("save_order_production_file_specifications");
+    expect(migrationForFunction).toContain("revoke all on function public.save_order_production_file_specifications");
+    expect(migrationForFunction).toContain("grant execute on function public.save_order_production_file_specifications");
   });
 
   it("pins the SECURITY DEFINER specification writer to an empty search path and qualified objects", () => {
