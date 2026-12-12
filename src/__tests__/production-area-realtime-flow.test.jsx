@@ -39,6 +39,7 @@ vi.mock("../../supabaseClient", () => ({
         select: vi.fn(() => query),
         eq: vi.fn(() => query),
         in: vi.fn(() => query),
+        is: vi.fn(() => query),
         order: vi.fn(() => query),
         single: vi.fn(async () => ({ data: { name: "Operador" }, error: null })),
         then: (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject),
@@ -128,7 +129,7 @@ function ProductionQueueHarness({ role, userId, initialSelectedOrder = initialOr
     userId,
     scope: "production",
     refreshOrders,
-    tables: ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"],
+    tables: ["orders", "order_files", "order_production_files", "order_production_assignments", "order_production_user_archives"],
   });
 
   const visibleOrders = filterProductionOrdersForRoleParticipation(orders, role, userId);
@@ -183,7 +184,7 @@ describe("Production area ownership realtime flow", () => {
     );
     await flushSubscription();
 
-    const productionModals = document.querySelectorAll(".pp-modal");
+    const productionModals = document.querySelectorAll('[role="dialog"]');
     const digitalQueue = within(productionModals[0]);
     const ploteoQueue = within(productionModals[1]);
     expect(digitalQueue.getByText("digital-existing.pdf")).toBeInTheDocument();

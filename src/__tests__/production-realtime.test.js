@@ -35,7 +35,7 @@ describe("realtime de produccion", () => {
     expect(source).toContain("setSelectedOrder(patchOrder)");
     expect(source).toContain("onFileStatusCommitted={handleFileStatusCommitted}");
     expect(source).toContain("useOrdersRealtimeSync({");
-    expect(source).toContain('tables: ["orders", "order_production_files", "order_production_assignments", "order_production_user_archives"]');
+    expect(source).toContain('tables: ["orders", "order_files", "order_production_files", "order_production_assignments", "order_production_user_archives"]');
     expect(source).toContain("setTeamRefreshKey((value) => value + 1)");
     expect(sharedHook).toContain("registerRealtimeListener");
     expect(sharedHook).not.toContain('addEventListener("focus"');

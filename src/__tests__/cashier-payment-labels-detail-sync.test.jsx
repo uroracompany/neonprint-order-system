@@ -20,10 +20,10 @@ describe("etiquetas de pago y sincronización de detalle en Caja", () => {
     expect(screen.getByText("Parcial")).toBeInTheDocument();
   });
 
-  it("confina las etiquetas compactas a las tres representaciones de listado", () => {
+  it("confina las etiquetas compactas a las dos representaciones de listado", () => {
     const compactBadge = 'labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]}';
-    expect(quote.split(compactBadge)).toHaveLength(4);
-    expect(quote).toContain('<PaymentBadge status={order.payment_status} className="pq-badge" />');
+    expect(quote.split(compactBadge)).toHaveLength(3);
+    expect(quote).toContain('<PaymentBadge status={order.payment_status} labelOverride={getPaymentStatusLabel(order.payment_status)} className="pq-badge" />');
   });
 
   it("hidrata y combina la orden pagada antes de actualizar el detalle anidado", () => {
