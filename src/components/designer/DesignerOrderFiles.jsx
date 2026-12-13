@@ -78,7 +78,7 @@ const rpc = async (name, args) => {
 const getProductionFile = (file) => file.productionFile || file;
 const fileKey = (file) => getProductionFile(file).id || file.url;
 
-export default function DesignerOrderFiles({ orderId, files = [], areaAssignments = [], visible = true, editable = false, refresh, onReview, onBusyChange }) {
+export default function DesignerOrderFiles({ orderId, files = [], areaAssignments = [], visible = true, editable = false, refresh, onReview, onBusyChange, onActivityChange }) {
   const [areas, setAreas] = useState([]);
   const [producers, setProducers] = useState([]);
   const [uploading, setUploading] = useState([]);
@@ -232,6 +232,8 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
   const configuredCount = useMemo(() => files.filter(isValid).length, [files, drafts, areas, producers, areaAssignments]);
   const blockSend = busy || (editable && (files.length === 0 || configuredCount !== files.length || Boolean(loadError)));
   useEffect(() => { onBusyChange?.(blockSend); }, [blockSend, onBusyChange]);
+  // `blockSend` also covers "missing/unconfigured files"; `busy` is only a real upload/save in progress.
+  useEffect(() => { onActivityChange?.(busy); }, [busy, onActivityChange]);
   const emptyContent = <div className="designer-file-drop-copy"><Icons.Upload /><strong>Pega o arrastra tus archivos aquí</strong><span>Haz doble clic para elegir archivos desde tu ordenador.</span></div>;
 
   if (!visible) return null;
