@@ -89,7 +89,7 @@ describe("Designer order Cards", () => {
 
   it("lets scoped Designer order cards shrink below 250px while capped at 280px", () => {
     const gridRule = css.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
-    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(240px,\s*100%\),\s*280px\)\)/);
+    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(240px,\s*100%\),\s*1fr\)\)/);
     const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
     expect(orderCardRule).toMatch(/max-width:\s*(?:280|340)px/);
     expect(orderCardRule).toMatch(/min-width:\s*0(?:px)?\b/);

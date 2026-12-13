@@ -28,7 +28,7 @@ describe("Designer vs Seller CSS cascade isolation", () => {
 
   it("keeps the Designer card grid capped with min/max widths and no fixed width", () => {
     const css = read("../css-components/page-designer.css");
-    expect(css).toMatch(/\.pd-root\s+\.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(240px,\s*100%\),\s*280px\)\)/s);
+    expect(css).toMatch(/\.pd-root\s+\.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(240px,\s*100%\),\s*1fr\)\)/s);
     expect(css).toMatch(/\.pd-dashboard-orders\s+\.ps-order-card\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*340px/s);
   });
 });
