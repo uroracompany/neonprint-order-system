@@ -3824,7 +3824,7 @@ label.pd-upload-btn {
 /* ── Grid Container ─────────────────────────────────────────────── */
 .pd-root .ps-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 280px));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   justify-content: start;
   gap: 20px;
   padding: 0 20px 20px;
