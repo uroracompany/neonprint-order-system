@@ -149,6 +149,29 @@ rerun required verification for the actual release candidate.
 - A reviewer must compare the original request, plan, evidence and actual
   `git diff`, not merely accept passing tests.
 
+## Environments and project conventions
+
+- Local development runs against the staging Supabase project
+  (`docs/environments.md`, `docs/staging-setup.md`). Never point `.env.local`
+  at production; keep `NEONPRINT_DEV_STRICT=1` and verify with `npm run env:check`.
+- Database changes are applied and verified in staging before production.
+  `supabase/baseline/` bootstraps a new environment; `supabase/migrations/`
+  holds changes only.
+- Vercel Preview must never use production data: keep
+  `ENFORCE_PREVIEW_ISOLATION=1` in the Preview scope.
+- Edge functions that authenticate internally declare `verify_jwt = false` in
+  `supabase/config.toml` (`browser-push`, `purge-old-orders`), matching production.
+- Architecture reference: `docs/architecture.md`. A change that alters an
+  architectural decision adds or supersedes an ADR in `docs/adr/` in the same PR.
+- Realtime subscriptions go through `src/utils/realtimeCoordinator.js`; do not
+  call `supabase.channel(...)` directly in components (ADR-0003).
+- In new code, errors shown to users go through `toUserMessage`
+  (`src/utils/userFacingError.js`) instead of rendering raw `error.message`.
+- Date-only values (`YYYY-MM-DD`) are displayed with `toDisplayDate`
+  (`src/utils/constants.js`), never `new Date("YYYY-MM-DD")`.
+- New CSS selectors carry their screen or component prefix; do not add global
+  rules to page stylesheets (ADR-0004).
+
 ## Commit and remote synchronization on explicit request
 
 Commit and remote synchronization are never automatic. When the user explicitly
