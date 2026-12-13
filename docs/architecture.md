@@ -1,0 +1,126 @@
+# Arquitectura de NeonPrint
+
+Mapa del sistema tal como está hoy (verificado en el código el 2026-12-13). Describe
+lo que existe, no lo que se desea; las mejoras están en
+`.opencode/plans/20261213-architecture-staging-quality.md`. Las decisiones vigentes
+están en [`docs/adr/`](adr/README.md). Reglas de negocio: `.opencode/context/neonprint-business-context.md`.
+
+## 1. Vista general
+
+```text
+Navegador (React 19 + Vite 7, JavaScript)
+ ├─ supabase-js (clave publicable) ──────────► Supabase: Auth, Postgres (RLS + RPC), Realtime
+ └─ fetch /api/* (Bearer token) ──► Vercel Functions (api/*.js)
+                                      └─ server/*-handler.js ──► Supabase (service role) y Cloudflare R2
+Supabase pg_cron ──► Edge Functions: browser-push, purge-old-orders
+Vercel Cron (03:00) ─► /api/cron/order-asset-cleanup
+```
+
+| Capa | Tecnología | Dónde |
+|---|---|---|
+| Interfaz | React 19, react-router 7, TanStack Query, Tailwind 4 + CSS por página | `src/` |
+| API | Vercel Functions que delegan en handlers | `api/`, `server/` |
+| Datos | Supabase (Postgres, RLS, RPC, Realtime) | `supabase/migrations` (208) |
+| Archivos | Supabase Storage y Cloudflare R2 | `server/storage-gateway.js` |
+| Tareas | Vercel Cron y `pg_cron` + Edge Functions | `vercel.json`, `supabase/functions/` |
+| Calidad | Vitest (jsdom), ESLint, Playwright, Food Taster | `src/__tests__`, `e2e/`, `.github/workflows/` |
+
+No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
+`src/stores` existen vacíos.
+
+## 2. Frontend (`src/`)
+
+- **Entrada:** `main.jsx` → `App.jsx`. Proveedores: `AuthProvider` (`src/contexts/`), TanStack Query (`queryClient.js`).
+- **Rutas** (`App.jsx`), cada pantalla protegida con `ProtectedRoute allowed={[roles]}`:
+
+| Ruta | Pantalla | Roles |
+|---|---|---|
+| `/` | Lobby (inicio de sesión) | público |
+| `/track/:token` | Seguimiento público | público |
+| `/dashboard` | `dashboard.jsx` (Administración y KPIs) | `admin` |
+| `/page-seller` | `pages-seller.jsx` | `seller`, `semi_admin` |
+| `/designer` | `page-designer.jsx` | `designer` |
+| `/quote` | `page-quote.jsx` (Caja) | `quote` |
+| `/production` | `page-production.jsx` | `digital_producer`, `dtf_producer`, `ploteo_producer` |
+| `/delivery` | `page-delivery.jsx` | `delivery` |
+
+- **Cada rol es una pantalla grande** (`dashboard.jsx` ≈5 700 líneas; `page-quote.jsx` ≈3 300), con componentes de apoyo en `src/components/<rol>/`.
+- **Acceso a datos:** los componentes y páginas llaman a `supabase.from/rpc` directamente (≈18 archivos de `components`/`pages`, 30 en total en `src`). No existe capa intermedia.
+- **Claves de caché:** `src/utils/queryKeys.js` solo cubre KPI; el resto de las consultas define su clave en el sitio.
+- **Tiempo real:** `src/utils/realtimeCoordinator.js` agrupa suscripciones Supabase Realtime, junta cambios (100 ms), descarta duplicados (750 ms) y reconcilia al volver a la pestaña o recuperar conexión. Lo usan `useOrdersRealtimeSync` y `useFlowTrackerRealtime`.
+- **Errores al usuario:** `src/utils/userFacingError.js` (`toUserMessage`) convierte errores técnicos en un mensaje claro con referencia.
+- **Fechas civiles:** `toDisplayDate` en `src/utils/constants.js` para valores `YYYY-MM-DD`.
+- **Estilos:** CSS por página en `src/css-components/` (p. ej. `page-kpi.css` ≈11 000 líneas) más Tailwind 4 desde `index.css`.
+
+## 3. Backend (`api/` y `server/`)
+
+Cada archivo de `api/` es una función Vercel que aplica `rateLimit` y delega en un handler.
+
+| Función | Handlers (`server/`) |
+|---|---|
+| `api/admin.js` | usuarios (listar, crear, actualizar, estado), órdenes, detalle y rendimiento de empleados, resumen operativo |
+| `api/profile.js` | un handler por rol, elegido por `?scope=` (seller, designer, quote, production, delivery, admin) |
+| `api/seller-orders.js` | `seller-order-actions-handler.js` |
+| `api/kpi-data.js` | `kpi-data-handler.js` |
+| `api/files.js` | `storage-gateway.js` (timeout 60 s) |
+| `api/tracking.js` | `public-tracking-handler.js` |
+| `api/change-user-password.js`, `api/get-user-email.js` | `requireAdmin` |
+| `api/cron/order-asset-cleanup.js` | limpieza y reconciliación de archivos |
+
+`vercel.json` reescribe `/api/<rol>-profile` a `/api/profile?scope=<rol>` y envía el resto a `index.html`.
+
+**Autorización:** el handler valida el Bearer token con Supabase Auth, lee `profiles.role` y comprueba estado activo (`server/auth-middleware.js`); solo entonces usa la `service_role`. La autoridad es siempre `profiles.role`, nunca `user_metadata`.
+
+## 4. Datos (Supabase)
+
+- **Esquemas:** `public` (tablas de negocio y RPC), `private` (funciones internas `SECURITY DEFINER`, p. ej. creación de órdenes con archivos), `storage`.
+- **Migraciones:** `supabase/migrations/` (208) sirven solo para cambios; no contienen las tablas base. Para crear un entorno desde cero se usa `supabase/baseline/` (ver [`docs/environments.md`](environments.md)).
+- **Seguridad:** RLS en las tablas y RPC `SECURITY DEFINER` para las operaciones sensibles. Escrituras críticas (crear orden, enviar a Producción, resolver pagos) van por RPC.
+- **Referencia:** `production_areas` (digital, dtf, ploteo) y `order_workflow_policies` (plazos por estado y prioridad).
+
+## 5. Flujo de una orden
+
+```text
+Pending → in_Design → in_Quote → in_Production → in_Termination → in_Completed → in_Delivered
+                                                                         (cancelled es terminal)
+```
+
+| Etapa en la interfaz | Estado | Rol que actúa |
+|---|---|---|
+| Creación | `in_Design` (la orden de prueba creada por Diseñador en staging entró aquí) | `seller` o `designer` |
+| Diseño | `in_Design` | `designer` |
+| Caja | `in_Quote` | `quote` (registra el pago y autoriza Producción) |
+| Producción | `in_Production` | productor del área asignada (`digital`, `dtf`, `ploteo`) |
+| Terminación | `in_Termination` | productor |
+| Completada | `in_Completed` | productor → asignación a `delivery` |
+| Entrega | `in_Delivered` | `delivery` |
+
+`admin` ve y puede intervenir en todas las etapas. Los valores canónicos están en `ORDER_STATUS` (`src/utils/constants.js`).
+
+## 6. Archivos
+
+`order_files` es el registro canónico. `STORAGE_PROVIDER` decide el destino: `supabase` (por defecto), `r2`, o `hybrid` (a R2 solo los archivos de `order-docs` por encima de `R2_UPLOAD_THRESHOLD_MB`). `payment-invoice` es privado y se entrega con URL firmada. Ver [ADR-0002](adr/0002-almacenamiento-hibrido-supabase-r2.md).
+
+## 7. Tareas programadas
+
+| Tarea | Origen | Efecto |
+|---|---|---|
+| `order-asset-cleanup` | Vercel Cron, 03:00 | procesa la cola de borrado y reconcilia archivos huérfanos |
+| `browser-push` | `pg_cron` → Edge Function | envía notificaciones push |
+| `purge-old-orders` | `pg_cron` → Edge Function | purga órdenes antiguas (probar siempre con `dry_run: true`) |
+| `purge-expired-notifications-daily` | `pg_cron` | limpia notificaciones vencidas |
+
+## 8. Entornos y despliegue
+
+- **Producción:** proyecto Supabase de producción y un proyecto Vercel. **Staging:** proyecto Supabase aparte (`docs/staging-setup.md`).
+- **CI:** `food-taster.yml` (lint, pruebas, build y smoke con Playwright) corre en cada PR; `post-deploy-health.yml` valida producción tras desplegar.
+- **Puerta de calidad:** `main` exige `Quality checks` y `Food Taster gate`. Detalle en [`docs/food-taster.md`](food-taster.md) y [`docs/environments.md`](environments.md).
+
+## 9. Deuda conocida
+
+Medida el 2026-12-13; el detalle y las prioridades están en el plan.
+
+- Pantallas y handlers monolíticos (`dashboard.jsx`, `page-quote.jsx`, `kpi-data-handler.js` ≈4 250 líneas).
+- Sin capa de datos en el front y sin verificación de tipos, cobertura mínima ni límites entre módulos.
+- Advisors de Supabase: 128 funciones `SECURITY DEFINER` ejecutables por `authenticated`, 17 por `anon`, 45 claves foráneas sin índice.
+- Node 22 en CI frente a Node 24 en Vercel.
