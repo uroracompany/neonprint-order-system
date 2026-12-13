@@ -99,9 +99,9 @@ describe("Designer card pagination", () => {
     expect(designerPage).toContain("currentPage > cardPage.totalPages ? cardPage.totalPages : currentPage");
     expect(designerPage).toContain("setFilterStatus(v); setPage(1)");
     expect(designerPage).toContain("setFilterClient(v); setPage(1)");
-    expect(designerStyles).toMatch(/\.ps-cards-grid\s*\{[^}]*repeat\(auto-fill,\s*minmax\(0,\s*min\(280px,\s*100%\)\)\)[^}]*justify-content:\s*start/s);
+    expect(designerStyles).toMatch(/\.ps-cards-grid\s*\{[^}]*repeat\(auto-fill,\s*minmax\(min\(240px,\s*100%\),\s*280px\)\)[^}]*justify-content:\s*start/s);
     const gridRule = designerStyles.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
-    expect(gridRule).toContain("min(280px, 100%)");
+    expect(gridRule).toContain("minmax(min(240px, 100%), 280px)");
     expect(designerStyles).toMatch(/@media\s*\(max-width:\s*768px\)\s*\{\s*\.pd-root\s+\.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*1fr/s);
   });
 
