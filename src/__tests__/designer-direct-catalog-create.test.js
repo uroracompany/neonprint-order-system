@@ -32,7 +32,9 @@ describe("designer direct client and material creation", () => {
     expect(page).toContain('.from("production_areas").select("code,label").eq("is_active", true)');
     expect(page).toContain("normalizedName.length < 2");
     expect(page).toContain("if (!activeArea)");
-    expect(page).toContain('.from("materials").insert({');
+    expect(page).toContain('from "../services/materialsService"');
+    expect(page).toContain("await createMaterial({");
+    expect(page).not.toContain('.from("materials")');
     expect(page).toContain("production_area_code: activeArea.code");
   });
 

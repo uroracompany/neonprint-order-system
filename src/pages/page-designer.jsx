@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useId } from "react";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import { supabase } from "../../supabaseClient";
+import { listMaterialCatalog, createMaterial } from "../services/materialsService";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "../css-components/page-seller.css";
 import "../components/clients/AdminClientsModule.css";
@@ -1149,7 +1150,7 @@ export default function PageDesigner() {
     setClientsLoading(true);
     const request = (async () => {
       const [materialsResult, terminationsResult, loadedClients] = await Promise.all([
-        supabase.from("materials").select("name,production_area_code").not("production_area_code", "is", null).order("name"),
+        listMaterialCatalog(),
         supabase.from("production_terminations").select("name,production_area_code").order("name"),
         loadClients(supabase),
       ]);
@@ -1392,7 +1393,7 @@ export default function PageDesigner() {
     setMaterialError("");
     try {
       if (!materialInsertedAwaitingRefresh) {
-        const { error } = await supabase.from("materials").insert({
+        const { error } = await createMaterial({
           name: normalizedName,
           production_area_code: activeArea.code,
         });

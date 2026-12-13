@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { supabase } from "../../supabaseClient";
+import { listMaterialCatalog, createMaterial } from "../services/materialsService";
 import { useNavigate } from "react-router-dom";
 import "../css-components/page-seller.css";
 import "../css-components/page-production.css";
@@ -681,7 +682,7 @@ export default function PageSeller() {
     catalogsStartedRef.current = true;
     setClientsLoading(true);
     Promise.all([
-      supabase.from("materials").select("name,production_area_code").not("production_area_code", "is", null).order("name"),
+      listMaterialCatalog(),
       supabase.from("production_terminations").select("name,production_area_code").order("name"),
       supabase.from("production_areas").select("code,label").eq("is_active", true).order("label"),
       loadClients(supabase),
@@ -716,16 +717,12 @@ export default function PageSeller() {
     setMaterialFormSaving(true);
     setMaterialFormError("");
     try {
-      const { error } = await supabase.from("materials").insert({ name, production_area_code: materialFormAreaCode });
+      const { error } = await createMaterial({ name, production_area_code: materialFormAreaCode });
       if (error) {
         if (error.code === "23505") throw new Error("Ya existe un material con ese nombre en esta área.");
         throw error;
       }
-      const { data: materialsData } = await supabase
-        .from("materials")
-        .select("name,production_area_code")
-        .not("production_area_code", "is", null)
-        .order("name");
+      const { data: materialsData } = await listMaterialCatalog();
       const { data: terminationsData } = await supabase
         .from("production_terminations")
         .select("name,production_area_code")

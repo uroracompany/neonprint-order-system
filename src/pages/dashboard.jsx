@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
+import { listMaterialNames, listMaterialsForAdmin, createMaterial, updateMaterial, deleteMaterial } from "../services/materialsService";
 import Sidebar from "../components/Sidebar";
 import CreateOrderModal, { Field, Modal } from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
@@ -332,7 +333,7 @@ function OrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onSubmit
   const [simpleMaterials, setSimpleMaterials] = useState([]);
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from("materials").select("name").order("name");
+      const { data } = await listMaterialNames();
       setSimpleMaterials(data || []);
     };
     if (open) load();
@@ -729,7 +730,7 @@ function AdminOrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onS
   const [adminMaterials, setAdminMaterials] = useState([]);
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase.from("materials").select("name").order("name");
+      const { data } = await listMaterialNames();
       setAdminMaterials(data || []);
     };
     if (open) load();
@@ -1994,7 +1995,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     setMaterialsLoading(true);
     try {
       const [materialsResult, terminationsResult, areasResult] = await Promise.all([
-        supabase.from("materials").select("id,name,production_area_code,created_at,updated_at").order("name", { ascending: true }),
+        listMaterialsForAdmin(),
         supabase.from("production_terminations").select("id,name,production_area_code,created_at,updated_at").order("name", { ascending: true }),
         supabase.from("production_areas").select("code,label").eq("is_active", true).order("label", { ascending: true }),
       ]);
@@ -3085,15 +3086,10 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     }
     try {
       if (editingMaterial) {
-        const { error } = await supabase
-          .from("materials")
-          .update({ name, production_area_code, updated_at: new Date().toISOString() })
-          .eq("id", editingMaterial.id);
+        const { error } = await updateMaterial(editingMaterial.id, { name, production_area_code });
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from("materials")
-          .insert({ name, production_area_code });
+        const { error } = await createMaterial({ name, production_area_code });
         if (error) {
           if (error.code === "23505") {
             setMaterialFormError("Ya existe un material con ese nombre.");
@@ -3117,7 +3113,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     if (!materialToDelete) return;
     setMaterialDeleteLoading(true);
     try {
-      const { error } = await supabase.from("materials").delete().eq("id", materialToDelete.id);
+      const { error } = await deleteMaterial(materialToDelete.id);
       if (error) throw error;
       setMaterialToDelete(null);
       fetchMaterials();
