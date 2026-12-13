@@ -255,6 +255,7 @@ describe("CreateOrderModal close behavior", () => {
     });
 
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
 
     expect(screen.getByRole("button", { name: "Crear orden" })).toBeDisabled();
@@ -272,6 +273,7 @@ describe("CreateOrderModal close behavior", () => {
     });
 
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
     await uploadDesignerVoucher(user);
     // The voucher upload resolves asynchronously; click only once the button is enabled so
@@ -313,6 +315,7 @@ describe("CreateOrderModal close behavior", () => {
     });
 
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
     expect(screen.getByRole("button", { name: "Crear orden" })).toBeDisabled();
     expect(document.querySelector(".pd-create-order-readiness")).toHaveTextContent("cliente");
