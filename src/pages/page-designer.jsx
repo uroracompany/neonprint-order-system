@@ -53,6 +53,7 @@ import { countDesignerGridColumns, getDesignerCardPage } from "../utils/designer
 import DesignerOrderFiles from "../components/designer/DesignerOrderFiles";
 import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetReviewDrawer";
 import { getOrderDeadlineState, isOrderOverdue } from "../utils/orderDeadline";
+import { getDesignerNextAction } from "../utils/designerNextAction";
 
 const EDITED_ORDERS_STORAGE_KEY = "pd_edited_orders";
 const PER_PAGE = 15;
@@ -70,6 +71,20 @@ const hasConfiguredDesignerFile = (order) => {
       && productionFile.production_area_code
       && assignments.some((assignment) => assignment.production_area_code === productionFile.production_area_code && assignment.assigned_to));
   });
+};
+// Same rules as hasConfiguredDesignerFile, but counted per file so the next-action banner can say how many
+// files still miss their name, production area or responsible.
+const getDesignerFileConfigStats = (order) => {
+  const files = getDesignerFilesFromOrder(order);
+  const assignments = order?.order_production_assignments || [];
+  const productionFiles = order?.order_production_files || [];
+  const unconfigured = files.filter((file) => {
+    const productionFile = productionFiles.find((row) => row.order_id === order?.id && row.url === file.url);
+    return !(productionFile && String(productionFile.public_label || "").trim()
+      && productionFile.production_area_code
+      && assignments.some((assignment) => assignment.production_area_code === productionFile.production_area_code && assignment.assigned_to));
+  }).length;
+  return { total: files.length, unconfigured };
 };
 const hasRequiredCashierAssets = (order) => Boolean(getPreviewImage(order)) && hasConfiguredDesignerFile(order);
 const DESIGNER_ORDER_SELECT = [
@@ -421,6 +436,7 @@ export function OrderDetailModal({
   const [previewVariant, setPreviewVariant] = useState("preview");
   const [previewFallbackPending, setPreviewFallbackPending] = useState(false);
   const [filesBusy, setFilesBusy] = useState(false);
+  const [filesSaving, setFilesSaving] = useState(false);
 
   const handleShowFiles = useCallback(() => setActiveTab("files"), []);
   useEffect(() => {
@@ -637,11 +653,35 @@ export function OrderDetailModal({
   const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasConfiguredFile && !hasChanges;
   const canManageVoucher = Boolean(canEditFiles && onEditOrder && canEditDesignerFullOrder(order, currentUserId));
   const deadlineState = getOrderDeadlineState(order);
-  const deadlineNotice = deadlineState.isOverdue
-    ? `Entrega vencida hace ${deadlineState.daysOverdue} ${deadlineState.daysOverdue === 1 ? "día" : "días"}`
-    : order.delivery_date
-      ? `Fecha de entrega: ${new Date(`${String(order.delivery_date).slice(0, 10)}T12:00:00`).toLocaleDateString("es-DO")}`
-      : "Asigna un área de producción para habilitar el envío a Caja.";
+  const isAssignedDesigner = Boolean(currentUserId && currentUserId === order.designer_id);
+  const quoteStageWait = !canRouteToProduction && isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
+    ? (!isPaymentProductionEligible(order.payment_status)
+      ? "payment"
+      : !(order.production_authorized_at && order.production_authorized_by) ? "authorization" : "files")
+    : null;
+  const nextAction = getDesignerNextAction({
+    canAct: canEditFiles,
+    isBlocked: isAssignedDesigner && !order.is_archived_designer && order.operational_status === "blocked",
+    stage: canEditDesignerAssets ? "design" : showProductionAction ? "quote" : "other",
+    overdueDays: deadlineState.daysOverdue,
+    hasVoucher: hasPersistedPreview,
+    files: getDesignerFileConfigStats(order),
+    filesBusy: filesSaving,
+    hasPendingReview: Boolean(pendingReview),
+    isReturned: isReturnedOrder(order),
+    returnReason: returnedReason,
+    canSendToCashier: canSendToQuotation,
+    canRouteToProduction,
+    quoteWait: showProductionAction ? quoteStageWait : null,
+  });
+  const nextActionHandlers = {
+    files: { run: handleShowFiles },
+    voucher: canManageVoucher ? { run: () => onEditOrder(order) } : null,
+    "send-cashier": { run: () => (returnHandoff ? onReturnToCashier?.(returnHandoff) : onSendToQuotation?.(order)), disabled: !canSendToQuotation || quotationSending },
+    "send-production": { run: () => onOpenProductionAssignment(order), disabled: !canRouteToProduction || productionActionLoading },
+    "acknowledge-review": onAcknowledgeReview ? { run: onAcknowledgeReview, disabled: reviewAcknowledging } : null,
+  };
+  const nextActionHandler = nextAction?.cta ? nextActionHandlers[nextAction.cta.target] : null;
   const openVoucherPreview = () => {
     if (!persistedPreviewRef) return;
     setReviewAsset({ url: persistedPreviewRef, name: "Voucher de la orden", type: "image", variant: previewVariant, centered: true, ...previewDimensions });
@@ -792,13 +832,22 @@ export function OrderDetailModal({
             </div>
           </section>
 
-          {canEditFiles && !hasConfiguredFile && (
-            <section className="designer-order-detail-missing-files" role="status" aria-label="Archivos de producción pendientes">
+          {nextAction && (
+            <section
+              className={`designer-order-detail-missing-files designer-order-detail-next-action is-${nextAction.tone}`}
+              role={nextAction.tone === "danger" ? "alert" : "status"}
+              aria-label="Siguiente acción de la orden"
+              data-next-action={nextAction.id}
+            >
               <div className="designer-order-detail-missing-files__copy">
-                <strong>Falta subir y configurar archivos para enviar a caja</strong>
-                <span>{deadlineNotice}</span>
+                <strong>{nextAction.title}</strong>
+                <span>{nextAction.detail}</span>
               </div>
-              <button type="button" onClick={handleShowFiles}>Ir a Archivos</button>
+              {nextAction.cta && nextActionHandler && (
+                <button type="button" onClick={nextActionHandler.run} disabled={Boolean(nextActionHandler.disabled)}>
+                  {nextAction.cta.target === "send-cashier" && returnHandoff ? "Regresar a Caja" : nextAction.cta.label}
+                </button>
+              )}
             </section>
           )}
 
@@ -980,6 +1029,7 @@ export function OrderDetailModal({
               refresh={onRefresh}
               onReview={setReviewAsset}
               onBusyChange={setFilesBusy}
+              onActivityChange={setFilesSaving}
             />
           </div>
           </div>
