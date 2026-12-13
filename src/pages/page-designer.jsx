@@ -2204,7 +2204,7 @@ export default function PageDesigner() {
                             </div>
                             <div className="ps-order-card-header-item ps-order-card-status-item">
                               <Icons.Clock className="ps-order-card-icon" aria-hidden="true" />
-                              <StatusBadge status={order.status} className="acm-badge" bordered order={order} />
+                              <StatusBadge status={order.status} className="acm-badge" bordered />
                             </div>
                           </div>
                           <div className="ps-order-card-id-row">
@@ -2256,7 +2256,10 @@ export default function PageDesigner() {
                             <Icons.Calendar className="ps-order-card-icon" aria-hidden="true" />
                             <div className="ps-order-card-field-content">
                               <span className="ps-order-card-field-label">Entrega</span>
-                              <span className="ps-order-card-value ps-order-card-delivery">
+                              <span
+                                className={`ps-order-card-value ps-order-card-delivery${isOrderOverdue(order) ? " is-overdue" : ""}`}
+                                title={isOrderOverdue(order) ? `Entrega vencida hace ${getOrderDeadlineState(order).daysOverdue} ${getOrderDeadlineState(order).daysOverdue === 1 ? "día" : "días"}` : undefined}
+                              >
                                 {order.delivery_date
                                   ? new Date(`${String(order.delivery_date).slice(0, 10)}T12:00:00`).toLocaleDateString("es-DO")
                                   : <><Icons.AlertCircle aria-hidden="true" /><span>Sin fecha</span></>}
@@ -2267,7 +2270,7 @@ export default function PageDesigner() {
 
                         <div className="ps-order-card-actions">
                           <button className="card-action-btn view-text" data-designer-order-open={order.id} onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }} title="Ver orden" aria-label="Ver orden">
-                            Ver orden
+                            <span className="ps-order-card-view-label">Ver orden</span>
                             <Icons.Eye aria-hidden="true" />
                           </button>
                           <div className="ps-order-card-action-buttons">
