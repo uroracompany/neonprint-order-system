@@ -414,3 +414,9 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.browser-push]
 verify_jwt = false
+
+# purge-old-orders se autentica por dentro (service role o ORDER_PURGE_CRON_SECRET).
+# pg_cron la llama con ese secreto, que no es un JWT: con verify_jwt activo el
+# gateway lo rechaza con 401 antes de llegar a la funcion. Igual que en produccion.
+[functions.purge-old-orders]
+verify_jwt = false
