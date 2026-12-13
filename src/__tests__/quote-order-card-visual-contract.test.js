@@ -17,7 +17,10 @@ describe("tarjetas de órdenes de Caja", () => {
   it("matches Designer's view button sizing and typography", () => {
     const quoteButton = latestRule(".pq-root .ps-order-card-actions .card-action-btn.view-text");
     const designerButton = latestRule(".ps-order-card-actions .card-action-btn.view-text", designerCss);
-    const designerDashboardButton = latestRule(".pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text", designerCss);
+    // The narrow-card @container override also targets this selector (label hidden, icon-only),
+    // so check the base declaration across every rule for the selector, not only the last one.
+    const designerDashboardButton = [...designerCss.matchAll(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{([^}]*)\}/g)]
+      .map((match) => match[1]).join("\n");
 
     for (const declaration of ["min-width: 86px", "padding: 0 12px", "font-weight: 700"]) {
       expect(quoteButton).toContain(declaration);
