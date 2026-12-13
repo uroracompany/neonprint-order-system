@@ -36,7 +36,17 @@ describe("Delivery and Sales responsive UI contracts", () => {
     const deliveryPage = readProjectFile("src/pages/page-delivery.jsx");
     expect(deliveryPage).toContain('rpc("delivery_mark_order_delivered"');
     expect(deliveryPage).toContain('rpc("delivery_return_completed_files_to_production"');
-    expect(sellerPage).toContain("<StatusBadge status={o.status} order={o} />");
+    expect(sellerPage).toContain('<StatusBadge status={o.status} order={o} labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined} />');
     expect(sellerPage).toContain("<StatusBadge status={o.payment_status} type=\"payment\" />");
+  });
+
+  it("stacks Delivery identity above badges when an alert makes the card header too dense", () => {
+    expect(deliveryCss).toContain("@container (max-width: 380px) {");
+    expect(deliveryCss).toContain(".dlv-root .pd-order-card-header:has(.pd-new-order-badge)");
+    expect(deliveryCss).toContain(".dlv-root .pd-order-card-header:has(.pd-returned-production-badge)");
+  });
+
+  it("aligns Delivery card badges to the same top edge", () => {
+    expect(deliveryCss).toMatch(/\.dlv-root \.pd-order-card-badges \{\s*align-items: flex-start;/);
   });
 });

@@ -210,8 +210,8 @@ describe("Food Taster GitHub App Check Run controller", () => {
     expect(qualityJob).toContain("run: npm run lint");
     expect(qualityJob).toContain("run: npm run test -- --maxWorkers=2");
     expect(qualityJob).toContain("run: npm run build");
-    expect(qualityJob).toContain("https://food-taster.invalid");
-    expect(qualityJob).toContain("food-taster-placeholder");
+    expect(qualityJob).toContain("https://food-taster-project.supabase.co");
+    expect(qualityJob).toContain("sb_publishable_food_taster_placeholder");
     const previewJob = trustedWorkflow.match(/\n  preview-smoke:\n([\s\S]*?)\n  publish-food-taster-gate:/)?.[1];
     expect(previewJob).toBeTruthy();
     expect(previewJob).toMatch(/permissions:\n      contents: read\n      pull-requests: read\n      statuses: read\n    steps:/);

@@ -19,34 +19,37 @@ describe("Caja order loading skeleton contract", () => {
 
   it("preserves the agreed structural skeleton sizes and accessible announcements", () => {
     expect(quotePage).toContain("function QuoteOrderTableSkeleton({ rows, columns })");
-    expect(quotePage).toContain('<QuoteOrderTableSkeleton rows={5} columns={5} />');
     expect(quotePage).toContain("<QuoteOrderTableSkeleton rows={PER_PAGE} columns={6} />");
     expect(quotePage).toContain("Array.from({ length: 10 }");
     expect(quotePage).toContain('role="status" aria-live="polite">Cargando órdenes...');
+    expect(quotePage).toContain("<QuoteOrderCardsSkeleton />");
     expect(quotePage).toContain('aria-hidden="true"');
-    expect(quotePage).toContain("!initialOrdersPending && !initialOrdersFailed && <Pagination");
+    expect(quotePage).toContain("!initialOrdersPending && !initialOrdersFailed && (viewMode === \"cards\"");
   });
 
   it("keeps initial error and empty branches distinct and does not touch credits", () => {
     expect(quotePage).toContain("initialOrdersFailed ? (");
     expect(quotePage).toContain("No se pudieron cargar las órdenes de Caja.");
-    expect(quotePage).toContain("No hay órdenes asignadas actualmente.");
     expect(quotePage).toContain("No hay órdenes que coincidan con los filtros.");
-    expect(quotePage).toContain('badge: getSidebarBadge(accountsReceivableLoading, creditPendingInvoicesCount)');
     expect(quotePage).toContain('value: accountsReceivableLoading ? "..." : creditPendingInvoicesCount');
   });
 
-  it("shows summary badge counts directly while loading and dashes only after an initial failure", () => {
-    const badgeStart = quotePage.indexOf('<div className="pq-greeting-badges"');
-    const metricsStart = quotePage.indexOf('<div className="pq-metrics-grid"', badgeStart);
-    const badgeMarkup = quotePage.slice(badgeStart, metricsStart);
+  it("renders the filtered empty message with a decorative search icon in both order views", () => {
+    expect((quotePage.match(/<strong>No hay órdenes que coincidan con los filtros\.<\/strong>/g) || [])).toHaveLength(2);
+    expect((quotePage.match(/<Icons\.Search aria-hidden="true" \/>/g) || [])).toHaveLength(2);
+    expect(quotePage).toContain('<div className="ps-cards-empty">');
+    expect(quotePage).toContain('<div className="acm-empty-state">');
+    expect(quotePage).not.toContain("No hay �rdenes que coincidan con los filtros.");
+  });
 
-    expect(badgeMarkup).toContain('<strong>{initialOrdersFailed ? "—" : activeOrdersCount}</strong>');
-    expect(badgeMarkup).toContain('<strong>{initialOrdersFailed ? "—" : pendingPaymentCount}</strong>');
-    expect(badgeMarkup).toContain('<strong>{initialOrdersFailed ? "—" : partialPaymentCount}</strong>');
-    expect(badgeMarkup).toContain('<strong>{accountsReceivableLoading ? "..." : creditPendingInvoicesCount}</strong>');
-    expect(badgeMarkup).toContain('<strong>{initialOrdersFailed ? "—" : paidTodayCount}</strong>');
-    expect(badgeMarkup).not.toContain("QuoteSkeletonLine");
+  it("shows metric skeletons while loading and dashes only after an initial failure", () => {
+    const metricsStart = quotePage.indexOf('{ label: "Órdenes asignadas"');
+    const metricsEnd = quotePage.indexOf("];", metricsStart);
+    const metrics = quotePage.slice(metricsStart, metricsEnd);
+
+    expect(metrics).toContain('initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" />');
+    expect(metrics).toContain('initialOrdersFailed ? "—"');
+    expect(metrics).toContain('accountsReceivableLoading ? "..." : creditPendingInvoicesCount');
     expect(quotePage).toContain('<QuoteSkeletonLine className="pq-skeleton-counter" />');
   });
 

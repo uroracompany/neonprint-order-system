@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -6,7 +6,29 @@ const migration = readFileSync(
   resolve("supabase/migrations/20260829155534_designer_required_assets_guard.sql"),
   "utf8",
 );
+const designerSendMigration = readFileSync(
+  resolve("supabase/migrations/20261207112943_designer_file_specs_from_voucher.sql"),
+  "utf8",
+);
 const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
+const migrationsDir = resolve("supabase/migrations");
+const migrations = readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort();
+const latestFunction = (functionName) => {
+  let latest = "";
+  for (const file of migrations) {
+    const sql = readFileSync(resolve(migrationsDir, file), "utf8");
+    const match = sql.match(new RegExp(`create or replace function public\\.${functionName}\\([\\s\\S]*?\\n\\$\\$;`, "gi"));
+    if (match?.length) latest = match.at(-1);
+  }
+  return latest;
+};
+const latestFunctionMigration = (functionName) => {
+  for (const file of [...migrations].reverse()) {
+    const sql = readFileSync(resolve(migrationsDir, file), "utf8");
+    if (new RegExp(`create or replace function public\\.${functionName}\\(`, "i").test(sql)) return sql;
+  }
+  return "";
+};
 
 describe("designer required assets guard", () => {
   it("keeps preview removal versioned and routed through the durable cleanup outbox", () => {
@@ -41,12 +63,57 @@ describe("designer required assets guard", () => {
     expect(migration).not.toContain(String.raw`'\\1'`);
   });
 
-  it("derives the frontend eligibility from the effective asset set while removal is in flight", () => {
+  it("requires a persisted Voucher and a production file with an assigned area before Caja", () => {
     expect(designerPage).not.toContain("window.confirm(");
-    expect(designerPage).toContain("canEditDesignerAssets && hasConfiguredDesignerFile(order) && !hasChanges");
-    expect(designerPage).toContain("Agrega al menos un archivo de producción con área antes de enviar a Caja.");
-    expect(designerPage).not.toContain("Guardar archivos");
-    expect(designerPage).toContain('rpc("designer_send_order_to_quote_with_files", {');
-    expect(designerPage).toContain('rpc("designer_remove_order_preview", {');
+    expect(designerPage).toContain("const hasConfiguredDesignerFile = (order) => {");
+    expect(designerPage).toContain("productionFile.production_area_code");
+    expect(designerPage).toContain("const hasRequiredCashierAssets = (order) => Boolean(getPreviewImage(order)) && hasConfiguredDesignerFile(order);");
+    expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasConfiguredFile && !hasChanges;");
+    expect(designerPage).toContain("Guarda el Voucher antes de enviar a Caja.");
+    expect(designerPage).toContain("Configura el nombre de referencia, área y responsable de todos los archivos antes de enviar a Caja.");
+    expect(designerPage).toContain("disabled={!canSendToQuotation || quotationSending}");
+  });
+
+  it("allows omitted file metadata while preserving assigned Designer, area, lock and version guards", () => {
+    const sql = latestFunction("save_order_production_file_specifications");
+    expect(sql).toContain("v_actor in (v_order.created_by, v_order.seller_id, v_order.designer_id, v_order.quote_id)");
+    expect(sql).toContain("v_order.status in ('in_Production', 'in_Termination', 'in_Completed', 'in_Delivered', 'cancelled')");
+    expect(sql).toMatch(/material_names = case[\s\S]*?when coalesce\(cardinality\(v_materials\), 0\) = 0 then material_names/);
+    expect(sql).toMatch(/termination_name = case[\s\S]*?when v_termination is null then termination_name/);
+    expect(sql).not.toContain("v_allow_missing_specs");
+    expect(sql).toContain("production_areas");
+    expect(sql).toContain("v_order.updated_at is distinct from p_expected_updated_at");
+    expect(sql).toContain("El archivo no pertenece a esta orden.");
+    const migrationForFunction = latestFunctionMigration("save_order_production_file_specifications");
+    expect(migrationForFunction).toContain("revoke all on function public.save_order_production_file_specifications");
+    expect(migrationForFunction).toContain("grant execute on function public.save_order_production_file_specifications");
+  });
+
+  it("pins the SECURITY DEFINER specification writer to an empty search path and qualified objects", () => {
+    const sql = latestFunction("save_order_production_file_specifications");
+    expect(sql).toContain("set search_path = ''");
+    expect(sql).toContain("public.normalize_production_material_names");
+    expect(sql).toContain("public.refresh_order_file_specification_summary");
+    expect(sql).not.toContain("set search_path = public");
+  });
+
+  it("requires a non-empty tracking label from the existing or incoming file value", () => {
+    const sql = latestFunction("save_order_production_file_specifications");
+    expect(sql).toMatch(/nullif\(trim\(coalesce\(v_public_label, v_existing_public_label\)\), ''\) is null/);
+    expect(sql).toMatch(/select public_label into v_existing_public_label[\s\S]*?where order_id = p_order_id and url = v_url/);
+  });
+
+  it("keeps Caja eligibility guarded by voucher, owned uploaded files, tracking name, and area only", () => {
+    const sql = latestFunction("designer_send_order_to_quote");
+    expect(sql).toContain("role = 'designer'");
+    expect(sql).toContain("v_order.designer_id is distinct from v_actor");
+    expect(sql).toContain("v_order.status <> 'in_Design'");
+    expect(sql).toContain("preview_image");
+    expect(sql).toContain("production_area_code");
+    expect(sql).toContain("public_label");
+    expect(sql).toContain("order_production_files");
+    expect(sql).not.toMatch(/material_names|termination_name/);
+    expect(designerSendMigration).toContain("revoke all on function public.designer_send_order_to_quote");
+    expect(designerSendMigration).toContain("grant execute on function public.designer_send_order_to_quote");
   });
 });

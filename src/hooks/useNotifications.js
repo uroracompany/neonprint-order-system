@@ -8,6 +8,7 @@ import {
   isArchivedNotification,
 } from "../utils/notifications";
 import { playNotificationSound, unlockNotificationSound } from "../utils/notificationSound";
+import useBrowserPush from "./useBrowserPush";
 
 // ============= HOOK USENOTIFICATIONS =============
 // Este hook gestiona todo el sistema de notificaciones de la aplicación
@@ -57,6 +58,7 @@ const removeNotificationById = (items, id) =>
   items.filter((notification) => notification.id !== id);
 
 export default function useNotifications(userId) {
+  const browserPush = useBrowserPush(userId);
   // ============= ESTADOS =============
   const [notifications, setNotifications] = useState([]); // Todas las notificaciones del usuario
   const [archivedNotifications, setArchivedNotifications] = useState([]);
@@ -621,6 +623,7 @@ export default function useNotifications(userId) {
     deleteNotificationsByScope,
     dismissToast,
     showActionNotification,
+    ...browserPush,
     refresh: fetchNotifications,
     refreshArchived: fetchArchivedNotifications,
   };

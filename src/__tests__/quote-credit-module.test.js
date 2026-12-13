@@ -6,12 +6,11 @@ import { describe, expect, it } from "vitest";
 const readProjectFile = (path) => readFileSync(join(process.cwd(), path), "utf8");
 
 describe("modulo de creditos en caja", () => {
-  it("agrega el apartado de creditos al sidebar de caja con contador precargado", () => {
+  it("agrega el acceso a creditos al header de caja y conserva su carga", () => {
     const quote = readProjectFile("src/pages/page-quote.jsx");
 
-    expect(quote).toContain('id: "credits"');
-    expect(quote).toContain('label: "Créditos"');
-    expect(quote).toContain("badge: getSidebarBadge(accountsReceivableLoading, creditPendingInvoicesCount)");
+    expect(quote).toContain('onClick={() => setActiveTab("credits")}');
+    expect(quote).toContain('<Icons.Receipt /> Créditos');
     expect(quote).toContain("fetchAccountsReceivable();");
     expect(quote).toContain("fetchCreditCustomReminders();");
     expect(quote).toContain('table: "accounts_receivable"');
@@ -44,6 +43,7 @@ describe("modulo de creditos en caja", () => {
     expect(quote).toContain("El cliente ya no tiene órdenes a crédito pendientes.");
     expect(quote).toContain("Describe la razón del recordatorio antes de continuar.");
     expect(quote).toContain("Selecciona una fecha antes de continuar.");
+    expect(quote).toContain("if (event.target !== event.currentTarget) return;");
     expect(migration).toContain("Solo Caja puede crear recordatorios de crédito.");
     expect(migration).toContain("interval '30 days'");
   });

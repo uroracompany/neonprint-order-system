@@ -175,6 +175,7 @@ Antes de activar en produccion:
 ## Pendientes tecnicos conocidos
 
 - Aplicar y verificar las migraciones contra Supabase remoto cuando haya CLI, MCP autenticado o conexion SQL directa.
+- Activar Web Push en produccion. El codigo local ya incluye la migracion [`20261204175028_designer_operational_edits_and_browser_push.sql`](supabase/migrations/20261204175028_designer_operational_edits_and_browser_push.sql) y la Edge Function [`browser-push`](supabase/functions/browser-push/); falta configurar los secretos VAPID y el token de despacho en Supabase/Vault, asegurar que Vault tenga `project_url` (actualizarlo si ya existe), desplegar la funcion, aplicar la migracion y verificar suscripciones, entregas, deduplicacion, cron y limpieza de endpoints expirados. Seguir [la guia de configuracion](docs/browser-push-setup.md) y no guardar credenciales en el repositorio. La aplicacion no requiere otro cambio de codigo conocido por ahora; la entrega depende tambien de HTTPS, compatibilidad del navegador y permiso concedido por cada usuario.
 - Reducir el bundle principal con code splitting para paginas grandes.
 - Resolver warnings restantes de `react-hooks/exhaustive-deps`.
 - Dividir `dashboard.jsx` y `pages-seller.jsx` en componentes/hooks mas pequenos.

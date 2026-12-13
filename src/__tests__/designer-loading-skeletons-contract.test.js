@@ -10,15 +10,21 @@ const notifications = read("src/components/designer/DesignerNotificationsModule.
 const notificationsCss = read("src/components/designer/DesignerNotificationsModule.css");
 
 describe("Designer loading skeleton contracts", () => {
-  it("renders four dashboard counters, four metrics and five recent rows while orders load", () => {
-    const dashboard = page.slice(page.indexOf('{activeTab === "dashboard" && ('), page.indexOf('{activeTab === "orders" && ('));
-    const metricDefinitions = page.slice(page.indexOf("const metrics = ["), page.indexOf("const effectivePerPage"));
+  it("renders dashboard metrics and keeps loading skeletons only in the workbench", () => {
+    const dashboardStart = page.indexOf('{activeTab === "dashboard" && (');
+    const dashboardEnd = page.indexOf("\n          )}", dashboardStart);
+    expect(dashboardEnd).toBeGreaterThan(dashboardStart);
+    const dashboard = page.slice(dashboardStart, dashboardEnd);
+    const metricsStart = page.indexOf("const metrics = [");
+    const metricDefinitions = page.slice(metricsStart, page.indexOf("\n  ];", metricsStart));
 
-    expect((dashboard.match(/className="pd-greeting-count/g) || [])).toHaveLength(4);
-    expect((dashboard.match(/className="pd-skeleton-counter/g) || []).length).toBeGreaterThanOrEqual(4);
     expect((metricDefinitions.match(/label:/g) || [])).toHaveLength(4);
+    expect(metricDefinitions).toContain("className=\"pd-skeleton-metric\"");
+    expect(metricDefinitions).toContain("initialOrdersFailed ? \"—\" :");
+    expect(dashboard).toContain("Cargando métricas de órdenes...");
     expect(dashboard).toContain('aria-busy={initialOrdersPending}');
-    expect(dashboard).toContain("<DesignerOrderTableSkeleton rows={5} columns={5}");
+    expect(dashboard).not.toContain("DesignerRecentOrderCardsSkeleton");
+    expect(dashboard).not.toContain("pd-recent-section");
   });
 
   it("renders fifteen six-column table rows and ten cards, with initial error/retry and quiet refresh", () => {
@@ -37,7 +43,12 @@ describe("Designer loading skeleton contracts", () => {
     expect(handler.indexOf("setSelectedOrder(order)")).toBeLessThan(handler.indexOf("void supabase"));
     expect(handler).toContain("requestId !== detailRequestRef.current");
     expect(handler).toContain("current?.id === order.id ? data : current");
-    expect(page).toContain("detailRequestRef.current += 1; setSelectedOrder(null);");
+    const returnHandlerStart = page.indexOf("const handleReturnToOrderList = useCallback(");
+    const returnHandlerEnd = page.indexOf("const handleViewOrder", returnHandlerStart);
+    const returnHandler = page.slice(returnHandlerStart, returnHandlerEnd);
+    expect(returnHandler).toContain("detailRequestRef.current += 1;");
+    expect(returnHandler).toContain("setSelectedOrder(null);");
+    expect(returnHandler).toContain("scrollContainer.scrollTop = detailScrollPositionRef.current;");
     expect(page).toContain("participation.loading ? <DesignerHistorySkeleton />");
     expect(page).toContain('sectionClassName="designer-order-modal__history"');
     expect(designerCss).toContain(".designer-order-modal__history.pd-history-skeleton");
@@ -64,3 +75,4 @@ describe("Designer loading skeleton contracts", () => {
     expect(notificationsCss).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });
+

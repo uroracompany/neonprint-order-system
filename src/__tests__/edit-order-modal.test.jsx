@@ -198,6 +198,8 @@ describe("EditOrderModal seller hydration", () => {
 
     await user.upload(uploadInput, file);
 
+    expect(screen.getByText("Sin referencia")).toBeInTheDocument();
+    expect(screen.queryByText("banner.pdf")).not.toBeInTheDocument();
     const detailsButton = screen.getByRole("button", { name: "Detalles de banner.pdf" });
     expect(detailsButton).not.toHaveClass("fc-file-action-attention");
     expect(detailsButton).toHaveAttribute("title", "Detalles de banner.pdf");
@@ -210,13 +212,13 @@ describe("EditOrderModal seller hydration", () => {
 
     await user.type(screen.getByLabelText("Nombre visible en seguimiento"), "Banner principal");
     await user.selectOptions(screen.getByLabelText("Área de producción"), "ploteo");
-    await user.click(screen.getByRole("combobox", { name: "Materiales" }));
-    await user.click(screen.getByRole("option", { name: "Lona" }));
-    await user.click(screen.getByRole("button", { name: "Terminación" }));
-    await user.click(screen.getByRole("option", { name: "Mate" }));
+    expect(screen.queryByRole("combobox", { name: "Materiales" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Terminación" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Guardar Detalles" }));
 
     expect(screen.queryByRole("heading", { name: "Detalles de Archivo" })).not.toBeInTheDocument();
+    expect(screen.getByText("Banner principal")).toBeInTheDocument();
+    expect(screen.queryByText("banner.pdf")).not.toBeInTheDocument();
     expect(screen.getByText("Seguimiento: Banner principal")).toBeInTheDocument();
     const editButton = screen.getByRole("button", { name: "Editar detalles de banner.pdf" });
     expect(editButton).toHaveTextContent("Editar");
@@ -257,6 +259,9 @@ describe("EditOrderModal seller hydration", () => {
       }],
     };
     renderModal(orderWithProductionFile);
+    expect(screen.getByText("Etiqueta actual", { selector: ".fc-file-name" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Descargar actual.pdf" })).toHaveAttribute("href", "https://assets.example.test/actual.pdf");
+    expect(screen.queryByText("actual.pdf")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reemplazar" }));
     const replacementInput = screen.getByLabelText("Seleccionar archivo de reemplazo");
 
@@ -269,9 +274,12 @@ describe("EditOrderModal seller hydration", () => {
     expect(await screen.findByRole("heading", { name: "Detalles de Archivo" })).toBeInTheDocument();
     expect(screen.getByLabelText("Nombre visible en seguimiento")).toHaveValue("Etiqueta actual");
     expect(screen.getByLabelText("Área de producción")).toHaveValue("ploteo");
+    expect(screen.queryByRole("combobox", { name: "Materiales" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Terminación" })).not.toBeInTheDocument();
     const detailsDialog = screen.getByRole("heading", { name: "Detalles de Archivo" }).closest('[role="dialog"]');
     await user.click(within(detailsDialog).getByRole("button", { name: "Cerrar modal" }));
-    expect(screen.getByText("nuevo.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Etiqueta actual", { selector: ".fc-file-name" })).toBeInTheDocument();
+    expect(screen.queryByText("nuevo.pdf")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Editar detalles" }));
     expect(screen.getByLabelText("Nombre visible en seguimiento")).toHaveValue("Etiqueta actual");
   });
@@ -320,7 +328,8 @@ describe("EditOrderModal seller hydration", () => {
     await screen.findByAltText("Imagen de orden de trabajo");
 
     const addFiles = screen.getByRole("group", { name: "Agregar archivos" });
-    const existingFile = screen.getByText("La Oracion.pdf");
+    const existingFile = screen.getByText("Sin referencia");
+    expect(screen.queryByText("La Oracion.pdf")).not.toBeInTheDocument();
     const workOrderLabel = screen.getByText("Imagen de orden de trabajo", { selector: ".ps-label" });
 
     expect(addFiles.compareDocumentPosition(existingFile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -343,7 +352,8 @@ describe("EditOrderModal seller hydration", () => {
     };
     renderModal(designOrder, { assetsOnly: true });
 
-    const existingFile = screen.getByText("La Oracion.pdf");
+    const existingFile = screen.getByText("Sin referencia");
+    expect(screen.queryByText("La Oracion.pdf")).not.toBeInTheDocument();
     const addFiles = screen.getByRole("group", { name: "Agregar archivos" });
 
     expect(existingFile.compareDocumentPosition(addFiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -370,6 +380,32 @@ describe("EditOrderModal seller hydration", () => {
     expect(resolveOrderAssetUrl).toHaveBeenCalledWith("supabase://order-previews/orders/order-1/preview.webp");
   });
 
+  it("keeps the work-order image repair controls available when its secure preview cannot be resolved", async () => {
+    resolveOrderAssetUrl.mockRejectedValue(new Error("No se pudo firmar la imagen."));
+    renderModal({
+      ...completeOrder,
+      preview_image: "supabase://order-previews/orders/order-1/preview.webp",
+    }, { assetsOnly: true });
+
+    expect(await screen.findByRole("status")).toHaveTextContent("No se pudo firmar la imagen.");
+    expect(screen.getByRole("button", { name: "Reemplazar imagen de orden de trabajo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Eliminar imagen de orden de trabajo" })).toBeEnabled();
+    expect(screen.queryByAltText("Imagen de orden de trabajo")).not.toBeInTheDocument();
+  });
+
+  it("keeps unresolved work-order controls visible but disabled while a Semi-Admin asset is protected", async () => {
+    resolveOrderAssetUrl.mockRejectedValue(new Error("No se pudo firmar la imagen."));
+    renderModal({
+      ...completeOrder,
+      status: "in_Production",
+      preview_image: "supabase://order-previews/orders/order-1/preview.webp",
+    }, { assetsOnly: true, semiAdminVariant: true, isSemiAdmin: true });
+
+    await screen.findByRole("status");
+    expect(screen.getByRole("button", { name: "Reemplazar imagen de orden de trabajo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Eliminar imagen de orden de trabajo" })).toBeDisabled();
+  });
+
   it("resolves one or several persisted reference images through the shared asset gateway", async () => {
     const references = [
       "supabase://order-docs/orders/order-1/ref-images/first.webp",
@@ -381,8 +417,8 @@ describe("EditOrderModal seller hydration", () => {
 
     expect(await screen.findByAltText("first.webp")).toHaveAttribute("src", "https://signed.example.test/first.webp");
     expect(await screen.findByAltText("second.webp")).toHaveAttribute("src", "https://signed.example.test/second.webp");
-    expect(resolveOrderAssetUrl).toHaveBeenCalledWith(references[0], { expiresIn: 600, download: false });
-    expect(resolveOrderAssetUrl).toHaveBeenCalledWith(references[1], { expiresIn: 600, download: false });
+    expect(resolveOrderAssetUrl).toHaveBeenCalledWith(references[0], { expiresIn: 600, download: false, variant: "original" });
+    expect(resolveOrderAssetUrl).toHaveBeenCalledWith(references[1], { expiresIn: 600, download: false, variant: "original" });
   });
 
   it("preserves persisted reference images when saving without asset changes", async () => {

@@ -13,9 +13,10 @@ const fileCardSource = fs.readFileSync(
 );
 
 describe("Diseño: detalles de archivos", () => {
-  it("usa FileCard para administrar archivos en su pestaña", () => {
+  it("administra los archivos en su pestaña con filas editables propias (autoguardado)", () => {
     expect(designerSource).toContain("<DesignerOrderFiles");
-    expect(panel).toContain("<FileCard");
+    expect(panel).toContain("designer-file-row");
+    expect(panel).toContain("Nombre de referencia");
   });
 
   it("expone el estado pendiente como clase y atributo accesible del botón", () => {

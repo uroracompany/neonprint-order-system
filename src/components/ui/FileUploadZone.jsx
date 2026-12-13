@@ -70,8 +70,11 @@ export default function FileUploadZone({
   existingCount = 0,
   inputRef: externalInputRef,
   required = false,
+  doubleClickToSelect = false,
+  children = null,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
+  ariaInvalid = false,
 }) {
   const inputId = useId();
   const inputRef = useRef(null);
@@ -84,6 +87,8 @@ export default function FileUploadZone({
   const label = buttonLabel || (mode === "image" ? "Subir imagen" : "Subir archivos");
   const Icon = mode === "image" ? Icons.Image : Icons.Upload;
   const isCompact = variant === "compact";
+  const isHiddenPicker = className.split(/\s+/).includes("file-upload-zone--hidden-picker");
+  const isPickerAvailable = doubleClickToSelect && !isHiddenPicker;
 
   useEffect(() => () => {
     if (errorTimerRef.current) {
@@ -200,12 +205,30 @@ export default function FileUploadZone({
     <div
       ref={zoneRef}
       className={classes}
-      tabIndex={disabled ? -1 : 0}
-      role="group"
+      tabIndex={disabled || isHiddenPicker ? -1 : 0}
+      role={isPickerAvailable ? "button" : "group"}
       aria-label={ariaLabel || label}
-      aria-required={required || undefined}
+      aria-disabled={disabled || undefined}
+      aria-invalid={ariaInvalid || undefined}
+      aria-hidden={isHiddenPicker && !localError ? true : undefined}
+      aria-required={required && !isPickerAvailable ? true : undefined}
       aria-describedby={ariaDescribedBy}
-      onClick={() => zoneRef.current?.focus()}
+      onClick={(event) => {
+        if (event.target === inputRef.current) return;
+        if (disabled || isHiddenPicker) return;
+        zoneRef.current?.focus();
+      }}
+      onDoubleClick={() => {
+        if (!isPickerAvailable || disabled) return;
+        openPicker();
+      }}
+      onKeyDown={(event) => {
+        if (!isPickerAvailable || disabled) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openPicker();
+        }
+      }}
       onFocus={() => setIsFocused(true)}
       onBlur={() => {
         setIsFocused(false);
@@ -252,22 +275,31 @@ export default function FileUploadZone({
           event.target.value = "";
         }}
       />
-      {!isCompact && <div className="file-upload-zone__icon"><Icon /></div>}
-      <button
-        type="button"
-        className="file-upload-zone__button"
-        disabled={disabled}
-        aria-describedby={ariaDescribedBy}
-        onClick={(event) => {
-          event.stopPropagation();
-          openPicker();
-        }}
-      >
-        {isCompact && <Icon aria-hidden="true" />}
-        {label}
-      </button>
-      {hint && <span className="file-upload-zone__hint">{hint}</span>}
-      {localError && <span className="file-upload-zone__error">{localError}</span>}
+      {children || (
+        <>
+          {!isCompact && <div className="file-upload-zone__icon"><Icon /></div>}
+          <button
+            type="button"
+            className="file-upload-zone__button"
+            tabIndex={isHiddenPicker ? -1 : undefined}
+            disabled={disabled}
+            aria-describedby={ariaDescribedBy}
+            onClick={(event) => {
+              event.stopPropagation();
+              openPicker();
+            }}
+          >
+            {isCompact && <Icon aria-hidden="true" />}
+            {label}
+          </button>
+          {hint && <span className="file-upload-zone__hint">{hint}</span>}
+        </>
+      )}
+      {localError && (
+        <span className="file-upload-zone__error" role={isHiddenPicker ? "alert" : undefined}>
+          {localError}
+        </span>
+      )}
     </div>
   );
 }

@@ -218,7 +218,13 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).toContain("const visibleOrdersLoadIdRef = useRef(0);");
     expect(sellerPage).toContain("const visibleOrdersLoadingRef = useRef(false);");
     expect(sellerPage).toContain("visibleOrdersLoadingRef.current = true;");
-    expect(sellerPage).toContain("if (visibleOrdersLoadingRef.current) return;");
+    expect(sellerPage).not.toContain("if (visibleOrdersLoadingRef.current) return;");
+    expect(sellerPage).toContain("pendingSellerRealtimeChangesRef.current.set(key, {");
+    expect(sellerPage).toContain("pendingSellerRealtimeChangesRef.current.clear();");
+    expect(sellerPage).toContain("sellerRealtimeDrainRef.current = refreshSellerOrdersSilently;");
+    expect(sellerPage).toContain("sellerRealtimeDrainRef.current?.({");
+    expect(sellerPage).toContain("tables: new Set(queuedChanges.map((change) => change.table)),");
+    expect(sellerPage).toContain("changes: queuedChanges,");
     expect(sellerPage).toContain('console.warn("No se pudo refrescar ordenes en segundo plano:"');
   });
 

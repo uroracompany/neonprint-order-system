@@ -166,7 +166,8 @@ export default function Lobby() {
   const clearMsg = () => { setMessage(null); setFieldErr(false); };
   const navigate = useNavigate();
   const location = useLocation();
-  const { user: authUser, profile: authProfile, authError } = useAuth();
+  const { user: authUser, profile: authProfile, authError, initialLoading, loading: authLoading, mfaLevel, hasVerifiedMfaFactor } = useAuth();
+  const suppressRestoredRedirect = useRef(Boolean(location.state?.loginNotice));
 
   useEffect(() => {
     if (!pendingNavigation) return;
@@ -225,9 +226,19 @@ export default function Lobby() {
   useEffect(() => {
     const loginNotice = location.state?.loginNotice;
     if (!loginNotice) return;
+    suppressRestoredRedirect.current = true;
     setMessage({ type: "error", text: getAuthFeedbackMessage(loginNotice) });
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state?.loginNotice, navigate]);
+
+  useEffect(() => {
+    if (suppressRestoredRedirect.current || location.state?.loginNotice || loading || pendingNavigation || (initialLoading ?? authLoading)) return;
+    if (!authUser?.id || !authProfile || authError || authProfile.employment_status === false || authProfile.deleted_at) return;
+    const route = ROLE_ROUTES[authProfile.role];
+    if (!route) return;
+    if (authProfile.role === "admin" && (!mfaLevel || typeof hasVerifiedMfaFactor !== "boolean" || (hasVerifiedMfaFactor && mfaLevel !== "aal2"))) return;
+    navigate(route, { replace: true });
+  }, [authError, authLoading, authProfile, authUser?.id, hasVerifiedMfaFactor, initialLoading, loading, location.state?.loginNotice, mfaLevel, navigate, pendingNavigation]);
 
   const getCaptchaToken = async () => {
     if (!captchaConfig || !captchaNodeRef.current) return "";

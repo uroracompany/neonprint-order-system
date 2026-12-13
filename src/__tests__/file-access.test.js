@@ -34,6 +34,19 @@ describe("file access", () => {
     }));
   });
 
+  it("requests only the preview variant when preparing a managed preview", async () => {
+    adminApiFetch.mockResolvedValue({ response: { ok: true }, result: { url: "https://signed.example.com/preview.webp" } });
+
+    await expect(resolveOrderAssetUrl("r2://order-files/orders/order-1/files/design.tiff", { variant: "preview" }))
+      .resolves.toBe("https://signed.example.com/preview.webp");
+
+    expect(adminApiFetch).toHaveBeenCalledWith("/api/files", expect.objectContaining({
+      action: "resolve-download",
+      assetRef: "r2://order-files/orders/order-1/files/design.tiff",
+      variant: "preview",
+    }));
+  });
+
   it("reserves a browser destination before resolving a protected download", async () => {
     const destination = { opener: "parent", location: { assign: vi.fn() }, close: vi.fn() };
     const open = vi.spyOn(window, "open").mockReturnValue(destination);

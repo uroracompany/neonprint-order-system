@@ -108,8 +108,9 @@ describe("registered client order enforcement", () => {
     expect(admin).toContain("onClientToSelectConsumed={() => setClientToSelectInOrderForm(null)}");
     expect(createOrderModal).toContain("Debes seleccionar un cliente registrado.");
     expect(createOrderModal).toContain("client_id: form.client_id");
-    expect(createOrderModal).toContain("value={form.client_name} readOnly disabled");
-    expect(createOrderModal).toContain("value={form.client_phone} readOnly disabled");
+    const orderFormFields = readProjectFile("src/components/orders/OrderFormFields.jsx");
+    expect(orderFormFields).toContain('value={values.client_name || ""} readOnly disabled');
+    expect(orderFormFields).toMatch(/value=\{values\.client_phone[^}]*\}[^>]*readOnly disabled/);
   });
 
   it("shared create order flow keeps sales upload, production, and audit defaults for admin", () => {

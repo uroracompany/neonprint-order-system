@@ -1,3 +1,4 @@
+// Database connection configuration for Supabase PostgreSQL
 const { Pool } = require('pg');
 
 const pool = new Pool({

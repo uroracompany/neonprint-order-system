@@ -7,6 +7,7 @@ const read = (file) => readFileSync(resolve(file), "utf8");
 describe("invoice assignment mode contract", () => {
   const migration = read("supabase/migrations/20260921143000_invoice_assignment_mode_and_cashier_guards.sql");
   const createOrder = read("src/components/orders/CreateOrderModal.jsx");
+  const orderFormFields = read("src/components/orders/OrderFormFields.jsx");
   const paymentModal = read("src/components/ui/PaymentFormModal.jsx");
   const quotePage = read("src/pages/page-quote.jsx");
   const sharedSelect = read("src/utils/orderListSelect.js");
@@ -17,8 +18,11 @@ describe("invoice assignment mode contract", () => {
     expect(migration).toContain("check (invoice_assignment_mode in ('seller', 'cashier'))");
     expect(migration).toContain("set invoice_assignment_mode = 'seller'");
     expect(createOrder).toContain('invoice_assignment_mode: "seller"');
-    expect(createOrder).toContain('event.target.checked ? "cashier" : "seller"');
-    expect(createOrder).toContain("Asignar código de facturación en Caja");
+    expect(createOrder).toContain('invoice_assignment_mode: creationMode === "designer" ? "cashier" : "seller"');
+    expect(createOrder).toContain("<OrderFormFields");
+    expect(orderFormFields).toContain('checked={values.invoice_assignment_mode === "cashier"}');
+    expect(orderFormFields).toContain('event.target.checked ? "cashier" : "seller"');
+    expect(orderFormFields).toContain("Asignar código de facturación en Caja");
     expect(sharedSelect).toContain('"invoice_assignment_mode"');
   });
 

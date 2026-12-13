@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { OrderDetailModal } from "../pages/page-production.jsx";
 import { ORDER_STATUS, PRODUCTION_FILE_STATUS } from "../utils/constants";
 import { supabase } from "../../supabaseClient";
@@ -57,6 +59,26 @@ const baseOrder = {
   order_design_type: "INTERNAL_DESING",
 };
 
+const productionPageSource = readFileSync(resolve("src/pages/page-production.jsx"), "utf8");
+const productionStyles = readFileSync(resolve("src/css-components/page-production.css"), "utf8");
+const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+
+const stubFilesFocusAnimation = () => {
+  const frame = { callbacks: [] };
+  const scrollIntoView = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", vi.fn((callback) => {
+    const id = 40 + frame.callbacks.length + 1;
+    frame.callbacks.push({ id, callback });
+    return id;
+  }));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: scrollIntoView,
+  });
+  return { frame, scrollIntoView };
+};
+
 const makeFile = (id, area, status = PRODUCTION_FILE_STATUS.IN_TERMINATION) => ({
   id,
   url: `https://example.com/${id}.pdf`,
@@ -67,21 +89,125 @@ const makeFile = (id, area, status = PRODUCTION_FILE_STATUS.IN_TERMINATION) => (
 
 const renderProductionModal = (order, props = {}) => render(
   <OrderDetailModal
-    onClose={() => {}}
+    onClose={props.onClose || (() => {})}
     order={order}
     producerRole="ploteo_producer"
     onUpdateStatus={() => {}}
+    onFileStatusCommitted={props.onFileStatusCommitted}
     reworkHandoffsReady={props.reworkHandoffsReady ?? false}
+    focusFilesOnOpen={props.focusFilesOnOpen}
+    onFilesNavigationConsumed={props.onFilesNavigationConsumed}
   />
 );
 
 describe("Production last pending file confirmation", () => {
   beforeEach(() => {
     supabase.rpc.mockReset();
+    supabase.rpc.mockResolvedValue({ data: [], error: null });
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalScrollIntoView) {
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: originalScrollIntoView });
+    } else {
+      delete HTMLElement.prototype.scrollIntoView;
+    }
     vi.clearAllMocks();
+  });
+
+  it("focuses and scrolls the populated files region once, then consumes its navigation intent", async () => {
+    const { frame, scrollIntoView } = stubFilesFocusAnimation();
+    const onFilesNavigationConsumed = vi.fn();
+
+    renderProductionModal({
+      ...baseOrder,
+      order_production_files: [makeFile("file-focus", "ploteo")],
+    }, { focusFilesOnOpen: true, onFilesNavigationConsumed });
+
+    const target = await screen.findByRole("region", { name: "Archivos Adjuntos" });
+    await waitFor(() => expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2));
+    act(() => frame.callbacks.at(-1)?.callback(0));
+
+    expect(target).toHaveAttribute("tabindex", "-1");
+    expect(target).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    expect(onFilesNavigationConsumed).toHaveBeenCalledWith(baseOrder.id);
+  });
+
+  it("provides the same focused destination when the files section is empty", async () => {
+    const { frame, scrollIntoView } = stubFilesFocusAnimation();
+    const onFilesNavigationConsumed = vi.fn();
+
+    renderProductionModal({ ...baseOrder, order_production_files: [] }, {
+      focusFilesOnOpen: true,
+      onFilesNavigationConsumed,
+    });
+
+    const target = await screen.findByRole("region", { name: "Archivos Adjuntos" });
+    expect(screen.getByText("No hay archivos disponibles para tu area en esta orden.")).toBeInTheDocument();
+    await waitFor(() => expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2));
+    act(() => frame.callbacks.at(-1)?.callback(0));
+
+    expect(target).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    expect(onFilesNavigationConsumed).toHaveBeenCalledWith(baseOrder.id);
+  });
+
+  it("does not jump to files on an ordinary order open", async () => {
+    const { scrollIntoView } = stubFilesFocusAnimation();
+
+    renderProductionModal({
+      ...baseOrder,
+      order_production_files: [makeFile("file-normal-open", "ploteo")],
+    });
+
+    const target = await screen.findByRole("region", { name: "Archivos Adjuntos" });
+
+    expect(window.requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(target).not.toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("exposes a paperclip shortcut that opens a card order with files-focus intent", () => {
+    const actionStart = productionPageSource.indexOf('<div className="pp-order-card-action-buttons">');
+    const actionEnd = productionPageSource.indexOf("\n                            </div>", actionStart);
+    const actions = productionPageSource.slice(actionStart, actionEnd);
+
+    expect(actionStart).toBeGreaterThanOrEqual(0);
+    expect(actionEnd).toBeGreaterThan(actionStart);
+    expect(actions).toContain('type="button"');
+    expect(actions).toContain("<Icons.Paperclip />");
+    expect(actions).toContain("event.stopPropagation()");
+    expect(actions).toContain("handleViewOrder(order, { focusFiles: true })");
+    expect(productionPageSource).toContain("focusFilesOnOpen={focusFilesOrderId === selectedOrder?.id}");
+    expect(productionPageSource).toContain("onFilesNavigationConsumed");
+  });
+
+  it("uses a reserved accessible skeleton for the Production voucher and scopes Poppins to its drawer", () => {
+    expect(productionPageSource).toContain("loadingFallback={(");
+    expect(productionPageSource).toContain('className="pp-production-voucher-skeleton" role="status" aria-busy="true"');
+    expect(productionStyles).toMatch(/\.ps-modal\.production-order-detail-drawer\s*\{[^}]*font-family:\s*'Poppins',\s*sans-serif/s);
+    expect(productionStyles).toMatch(/\.production-order-detail-drawer\s+button,[\s\S]*?font-family:\s*inherit/s);
+    expect(productionStyles).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.pp-production-voucher-skeleton::before[\s\S]*?animation:\s*none/s);
+  });
+
+  it("stacks the Production voucher and files grid at narrow widths", () => {
+    expect(productionPageSource).toContain('className={`pp-production-voucher-files-grid${order.preview_image && areaFiles.length > 0 ? " pp-production-voucher-files-grid--split" : ""}`}');
+    expect(productionPageSource).not.toContain('gridTemplateColumns: order.preview_image && areaFiles.length > 0');
+    expect(productionStyles).toMatch(/\.pp-production-voucher-files-grid\s*\{[^}]*grid-template-columns:\s*1fr/s);
+    expect(productionStyles).toMatch(/\.pp-production-voucher-files-grid--split\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+    expect(productionStyles).toMatch(/@media\s*\(max-width:\s*768px\)[\s\S]*?\.pp-production-voucher-files-grid--split\s*\{[^}]*grid-template-columns:\s*1fr/s);
+  });
+
+  it("cancels pending files focus when the detail modal unmounts", async () => {
+    stubFilesFocusAnimation();
+    const { unmount } = renderProductionModal({ ...baseOrder, order_production_files: [] }, { focusFilesOnOpen: true });
+    await waitFor(() => expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2));
+
+    unmount();
+
+    expect(window.cancelAnimationFrame).toHaveBeenCalledWith(42);
   });
 
   it("does not show the modal when another order file is still pending", async () => {
@@ -117,12 +243,14 @@ describe("Production last pending file confirmation", () => {
   });
 
   it("opens delivery assignment modal after confirming last file, then completes on assign", async () => {
+    const onClose = vi.fn();
+    const onFileStatusCommitted = vi.fn();
     supabase.rpc.mockImplementation(async (fnName) => {
       if (fnName === "will_complete_production_order") {
         return { data: true, error: null };
       }
       if (fnName === "update_production_file_status") {
-        return { data: { id: "file-1" }, error: null };
+        return { data: { ...makeFile("file-1", "ploteo", PRODUCTION_FILE_STATUS.COMPLETED), order_id: baseOrder.id }, error: null };
       }
       return { data: null, error: null };
     });
@@ -132,7 +260,7 @@ describe("Production last pending file confirmation", () => {
       order_production_files: [
         makeFile("file-1", "ploteo"),
       ],
-    }, { reworkHandoffsReady: true });
+    }, { reworkHandoffsReady: true, onClose, onFileStatusCommitted });
 
     fireEvent.click(screen.getByTitle("Marcar completado"));
 
@@ -157,6 +285,38 @@ describe("Production last pending file confirmation", () => {
         p_delivery_id: "delivery-user-1",
       });
     });
+    expect(onFileStatusCommitted).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "file-1", status: PRODUCTION_FILE_STATUS.COMPLETED, order_id: baseOrder.id }),
+      { reconcileOrder: true },
+    );
+    expect(document.querySelector(".production-order-detail-drawer")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("rolls back a failed final-file write after Delivery assignment and keeps retry context open", async () => {
+    supabase.rpc.mockImplementation(async (fnName) => {
+      if (fnName === "will_complete_production_order") return { data: true, error: null };
+      if (fnName === "update_production_file_status") return { data: null, error: new Error("write failed") };
+      return { data: null, error: null };
+    });
+    const onClose = vi.fn();
+
+    renderProductionModal({
+      ...baseOrder,
+      order_production_files: [makeFile("file-1", "ploteo")],
+    }, { reworkHandoffsReady: true, onClose });
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar completado" }));
+    await screen.findByText(/Finalizar orden/i);
+    fireEvent.click(screen.getByText("Confirmar y completar orden"));
+    await screen.findByRole("combobox");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "delivery-user-1" } });
+    fireEvent.click(screen.getByText("Asignar Orden"));
+
+    expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
+    expect(screen.getByText("Estado actual: En terminacion")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Marcar completado" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("keeps delivery assignment blocked when handoff readiness is not verified", async () => {
@@ -177,6 +337,26 @@ describe("Production last pending file confirmation", () => {
     expect(await screen.findByText("No se pudo verificar la devolución de esta orden. Actualiza e intenta nuevamente.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(supabase.rpc).not.toHaveBeenCalledWith("update_production_file_status", expect.anything());
+  });
+
+  it("cancels final-file confirmation without writing or leaving the file locked", async () => {
+    supabase.rpc.mockImplementation(async (fnName) => {
+      if (fnName === "will_complete_production_order") return { data: true, error: null };
+      return { data: null, error: null };
+    });
+
+    renderProductionModal({
+      ...baseOrder,
+      order_production_files: [makeFile("file-1", "ploteo")],
+    }, { reworkHandoffsReady: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar completado" }));
+    await screen.findByText(/Finalizar orden/i);
+    fireEvent.click(screen.getByText("Cancelar"));
+
+    expect(screen.queryByText(/Finalizar orden/i)).not.toBeInTheDocument();
+    expect(supabase.rpc).not.toHaveBeenCalledWith("update_production_file_status", expect.anything());
+    expect(screen.getByRole("button", { name: "Marcar completado" })).toBeEnabled();
   });
 
   it("only shows confirmation modal for the last pending file among several", async () => {

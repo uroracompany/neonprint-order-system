@@ -25,20 +25,24 @@ describe("designer return-to-design file hydration contract", () => {
     expect(selectBlock).toContain('"order_file_url"');
     expect(selectBlock).toContain('"preview_image"');
     expect(selectBlock).toContain('"reference_images"');
-    expect(selectBlock).toContain("order_files(id, provider, bucket, object_key, original_filename, content_type, category, status, deleted_at, uploaded_by)");
-    expect(selectBlock).toContain("order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name)");
+    // order_id is required: getCanonicalDesignerFileForUrl matches catalog files by order_id, and without it
+    // "Enviar a caja" stays disabled because no stored file is ever considered canonical.
+    expect(selectBlock).toContain("order_files(id, order_id, provider, bucket, object_key, original_filename, content_type, category, status, deleted_at, uploaded_by)");
+    expect(selectBlock).toContain("order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)");
     expect(selectBlock).not.toContain("invoice_payment");
   });
 
-  it("rehydrates legacy, production and active manifest files once in source order", () => {
-    expect(rehydrationBlock).toContain("const seenUrls = new Set()");
-    expect(rehydrationBlock).toContain("getOrderFiles(order).forEach");
-    expect(rehydrationBlock).toContain("order?.order_production_files || []");
+  it("rehydrates production and active manifest files once in source order, ignoring legacy URLs without a catalog row", () => {
+    expect(rehydrationBlock).toContain("const seenUrls = new Map()");
+    expect(rehydrationBlock).toContain("const existingIndex = seenUrls.get(normalizedUrl)");
+    expect(rehydrationBlock).toContain("if (configuredReference) existing.referenceName = configuredReference");
+    expect(rehydrationBlock).not.toContain("getOrderFiles(order).forEach");
     expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(order?.order_production_files || [])");
     expect(rehydrationBlock).toContain("file?.order_id === order?.id && file?.url");
-    expect(rehydrationBlock).toContain("file.filename || file.public_label || getFileNameFromUrl(file.url)");
+    expect(rehydrationBlock).toContain("canonicalRefs.has(file.url)");
+    expect(rehydrationBlock).toContain("file.filename || getFileNameFromUrl(file.url)");
     expect(rehydrationBlock).toContain("order?.order_files || []");
-    expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(order?.order_files || [])");
+    expect(rehydrationBlock).toContain("sortDesignerFilesByStableKey(activeCatalogFiles)");
     expect(rehydrationBlock).toContain('["design", "production"].includes(file.category)');
     expect(rehydrationBlock).toContain("getOrderFileAssetRef(file)");
     expect(rehydrationBlock).toContain("file.original_filename || getFileNameFromUrl(assetRef)");
@@ -51,13 +55,15 @@ describe("designer return-to-design file hydration contract", () => {
     expect(page).not.toContain("getOrderFiles(order).length + (orderFiles?.[order.id]?.length || 0)");
 
     const countExpressions = page.match(/\(orderFiles\?\.\[order\.id\] \|\| getDesignerFilesFromOrder\(order\)\)\.length/g) || [];
-    expect(countExpressions).toHaveLength(3);
+    expect(countExpressions).toHaveLength(2);
   });
 
   it("rejects inactive, deleted and financial manifest rows from the designer file list", () => {
     expect(rehydrationBlock).toContain('file?.status === "uploaded"');
     expect(rehydrationBlock).toContain("!file.deleted_at");
-    expect(rehydrationBlock).toContain('file.bucket !== "payment-invoice"');
+    // Only design/production categories in the operational bucket are listed: payment/invoice rows never match.
+    expect(rehydrationBlock).toContain('["design", "production"].includes(file.category)');
+    expect(rehydrationBlock).toContain('file.bucket === "order-docs"');
     expect(rehydrationBlock).not.toContain('category === "payment"');
   });
 
@@ -69,3 +75,4 @@ describe("designer return-to-design file hydration contract", () => {
     expect(semiAdminReturnBlock).not.toMatch(/(?:delete|update|insert\s+into)\s+public\.order_(?:files|production_files)/i);
   });
 });
+

@@ -71,8 +71,56 @@
 }
 
 .pp-modal .fc-file-meta {
-  color: #1E40AF;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border: 1px solid #BFDBFE;
+  border-radius: 999px;
+  background: #EFF6FF;
+  color: #1E3A8A;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.pp-modal .fc-file-meta:has(.pp-file-status--pending) {
+  color: #4B5563;
+  background: #F3F4F6;
+  border-color: #D1D5DB;
+}
+
+.pp-modal .fc-file-meta:has(.pp-file-status--in_production) {
+  color: #1D4ED8;
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+.pp-modal .fc-file-meta:has(.pp-file-status--in_termination) {
+  color: #92400E;
+  background: #FFFBEB;
+  border-color: #FDE68A;
+}
+
+.pp-modal .fc-file-meta:has(.pp-file-status--completed) {
+  color: #166534;
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+}
+
+.pp-modal .pp-file-status-marker {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .fc-file-secondary {
@@ -286,5 +334,32 @@
 
   .fc-file-extra {
     padding: 10px;
+  }
+
+  .pp-modal .fc-file-main {
+    flex-wrap: wrap;
+  }
+
+  .pp-modal .fc-file-actions {
+    display: flex;
+    flex: 1 1 calc(100% - 46px);
+    flex-wrap: wrap;
+    width: calc(100% - 46px);
+    min-width: 0;
+    margin-left: 46px;
+    align-self: flex-start;
+  }
+
+  .pp-modal .fc-file-action {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 32px;
+    height: auto;
+    padding: 5px 8px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

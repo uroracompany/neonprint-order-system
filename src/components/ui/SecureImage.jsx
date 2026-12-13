@@ -34,7 +34,7 @@ export function SecureImage({ url, alt, className, onLoad, onError, compact = fa
 /**
  * Componente para enlace a imagen segura (abre en nueva pestaña con resolución)
  */
-export function SecureImageLink({ url, fileName, children, className, ...props }) {
+export function SecureImageLink({ url, fileName, children, className, loadingFallback, ...props }) {
   const { resolvedUrl, loading, error, openInNewTab } = useSecureFileUrl(url);
   
   const handleClick = (e) => {
@@ -42,7 +42,7 @@ export function SecureImageLink({ url, fileName, children, className, ...props }
     openInNewTab(fileName);
   };
   
-  if (loading) return (
+  if (loading) return loadingFallback ?? (
     <span className={`secure-image-loading ${className || ''}`} aria-busy="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 16px', background: '#f5f5f5', borderRadius: '6px' }}>
       <Icons.Refresh aria-hidden="true" className="spinning" style={{ width: '16px', height: '16px', animation: 'spin 1s linear infinite' }} />
       <span>Cargando...</span>

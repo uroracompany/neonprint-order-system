@@ -126,12 +126,21 @@ export function ClientSelect({
   disabled = false,
   minSearchLength = 1,
   onAddNewClient,
+  ariaLabel,
+  ariaInvalid = false,
+  ariaDescribedBy,
+  onMenuVisibilityChange,
 }) {
   const listboxId = useId();
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
+  const menuVisible = Boolean(open && !disabled);
+
+  useEffect(() => {
+    onMenuVisibilityChange?.(menuVisible);
+  }, [menuVisible, onMenuVisibilityChange]);
 
   const selectedClient = useMemo(
     () => clients.find((client) => client.id === value) || null,
@@ -194,6 +203,9 @@ export function ClientSelect({
         type="button"
         className={`client-select-trigger ${open ? "is-open" : ""} ${selectedClient ? "has-selection" : ""}`}
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid ? "true" : undefined}
+        aria-describedby={ariaDescribedBy}
         aria-expanded={open}
         aria-controls={listboxId}
         onClick={() => setOpen((current) => !current)}
@@ -263,12 +275,19 @@ export function ClientNameAutocomplete({
   value,
   onChange,
   onSelect,
+  onAddNewClient,
   onSearch,
   placeholder = "Nombre del cliente",
   className = "",
   inputClassName = "",
+  inputId,
   disabled = false,
   minSearchLength = 1,
+  loading = false,
+  ariaLabel,
+  onMenuVisibilityChange,
+  ariaInvalid = false,
+  ariaDescribedBy,
 }) {
   const listboxId = useId();
   const ref = useRef(null);
@@ -276,7 +295,7 @@ export function ClientNameAutocomplete({
   const [query, setQuery] = useState(value || "");
   const [activeIndex, setActiveIndex] = useState(-1);
 
-  const { visibleClients } = useClientLookup({
+  const { visibleClients, searching, searchError, pendingSearch } = useClientLookup({
     clients,
     onSearch,
     query,
@@ -284,6 +303,17 @@ export function ClientNameAutocomplete({
     minSearchLength,
     showAllWhenEmpty: false,
   });
+  const isLoading = loading || searching || pendingSearch;
+  const trimmedQuery = query.trim();
+  const menuVisible = Boolean(
+    open
+    && !disabled
+    && (visibleClients.length > 0 || isLoading || searchError || trimmedQuery.length >= minSearchLength)
+  );
+
+  useEffect(() => {
+    onMenuVisibilityChange?.(menuVisible);
+  }, [menuVisible, onMenuVisibilityChange]);
 
   useEffect(() => {
     if (!open) setQuery(value || "");
@@ -317,6 +347,13 @@ export function ClientNameAutocomplete({
     onChange?.(nextValue);
   };
 
+  const handleAddNewClient = () => {
+    const nextQuery = query.trim();
+    if (!nextQuery || !onAddNewClient) return;
+    setOpen(false);
+    onAddNewClient(nextQuery);
+  };
+
   const handleKeyDown = (event) => {
     if (event.key === "Escape") {
       setOpen(false);
@@ -341,6 +378,7 @@ export function ClientNameAutocomplete({
     <div className={`client-name-autocomplete ${className}`} ref={ref}>
       <input
         className={inputClassName}
+        id={inputId}
         value={value}
         onFocus={() => {
           setQuery(value || "");
@@ -351,22 +389,40 @@ export function ClientNameAutocomplete({
         disabled={disabled}
         placeholder={placeholder}
         autoComplete="off"
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
+        aria-autocomplete="list"
         role="combobox"
         aria-expanded={open}
-        aria-controls={listboxId}
+        aria-controls={visibleClients.length > 0 ? listboxId : undefined}
         aria-activedescendant={activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
       />
 
-      {open && !disabled && visibleClients.length > 0 && (
-        <div className="client-lookup-menu client-name-menu" id={listboxId} role="listbox">
-          <ClientSuggestionList
-            clients={visibleClients}
-            value={null}
-            activeIndex={activeIndex}
-            onActiveIndexChange={setActiveIndex}
-            onSelect={selectClient}
-            listboxId={listboxId}
-          />
+      {menuVisible && (
+        <div className="client-lookup-menu client-name-menu">
+          {isLoading ? (
+            <ClientLookupState loading>Cargando clientes...</ClientLookupState>
+          ) : visibleClients.length > 0 ? (
+            <div id={listboxId} role="listbox">
+              <ClientSuggestionList
+                clients={visibleClients}
+                value={null}
+                activeIndex={activeIndex}
+                onActiveIndexChange={setActiveIndex}
+                onSelect={selectClient}
+                listboxId={listboxId}
+              />
+            </div>
+          ) : (
+            <ClientLookupState>{searchError || "No se encontraron clientes."}</ClientLookupState>
+          )}
+          {onAddNewClient && trimmedQuery.length >= minSearchLength && !isLoading && !searchError && visibleClients.length === 0 && (
+            <button type="button" className="client-lookup-add-new" onClick={handleAddNewClient}>
+              <span className="client-lookup-add-new-icon"><Icons.Plus /></span>
+              Agregar
+            </button>
+          )}
         </div>
       )}
     </div>

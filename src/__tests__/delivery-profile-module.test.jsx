@@ -80,8 +80,8 @@ describe("DeliveryProfileModule", () => {
   it("reserva las métricas del panel para la pestaña Delivery", () => {
     const pageSource = readFileSync(resolve("src/pages/page-delivery.jsx"), "utf8");
 
-    expect(pageSource).toContain('{activeTab === "dashboard" && (\n            <div className="pd-summary-grid">');
-    expect(pageSource).toContain('profile: "Mi Perfil"');
+    // Delivery is a single view: the metrics grid is rendered directly in the page content.
+    expect(pageSource).toContain('<div className="pd-summary-grid dlv-summary-grid">');
     expect(pageSource).toContain('.in("status", DELIVERY_STATUS_OPTIONS)\n      .eq("delivery_id", user.id)');
     expect(pageSource).toContain('rpc("delivery_mark_order_delivered"');
     expect(deliveryProfileHandler).toContain('allowedRoles: ["delivery", "digital_producer", "dtf_producer", "ploteo_producer", "admin"]');

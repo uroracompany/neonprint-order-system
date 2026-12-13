@@ -74,4 +74,37 @@ describe("useOrderParticipation", () => {
     await act(async () => resolveOld({ data: [{ action: "old order" }], error: null }));
     expect(result.current.timeline).toEqual([{ action: "new order" }]);
   });
+
+  it("coalesces realtime bursts and cancels a pending refresh when unmounted", async () => {
+    vi.useFakeTimers();
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { unmount } = renderHook(() => useOrderParticipation("order-3"));
+
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(rpc).toHaveBeenCalledTimes(1);
+
+      const channelInstance = channel.mock.results[0].value;
+      const callbacks = channelInstance.on.mock.calls.map(([, , callback]) => callback);
+      act(() => callbacks.forEach((callback) => callback()));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(rpc).toHaveBeenCalledTimes(2);
+
+      act(() => callbacks[0]());
+      unmount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(rpc).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
 });

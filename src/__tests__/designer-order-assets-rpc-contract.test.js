@@ -11,8 +11,9 @@ const page = fs.readFileSync(
 describe("designer order asset command contract", () => {
   it("loads and sends the current optimistic-lock version required by the RPC", () => {
     expect(page).toMatch(/const DESIGNER_ORDER_SELECT = \[[\s\S]*?"updated_at"/);
-    expect(page).toMatch(
-      /designer_update_order_with_file_specifications", \{[\s\S]*?p_order_id: order\.id,[\s\S]*?p_expected_updated_at: orderUpdatedAt \|\| order\.updated_at,[\s\S]*?p_changes: \{ preview_image: url \},[\s\S]*?p_new_production_files: \[\]/,
-    );
+    // Voucher/order edits now go through DesignerEditOrderModal, which sends the loaded version.
+    const editModal = fs.readFileSync(path.resolve(process.cwd(), "src/components/orders/DesignerEditOrderModal.jsx"), "utf8");
+    expect(editModal).toContain("p_expected_updated_at: order.updated_at");
+    expect(editModal).toContain("p_changes: changes");
   });
 });

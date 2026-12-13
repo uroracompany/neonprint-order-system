@@ -44,11 +44,11 @@ describe("contrato de UX integrada", () => {
     expect(assign).not.toContain('background: "#F9FAFB", border: "1px solid #E5E7EB"');
   });
 
-  it("expone el mismo retorno Diseño a Ventas en recientes, tabla completa y tarjetas", () => {
+  it("expone el mismo retorno Diseño a Ventas en tabla completa y tarjetas", () => {
     const designer = read("src/pages/page-designer.jsx");
     const occurrences = designer.match(/canDesignerReturnInternalOrderToSales\(order, user\?\.id\)/g) || [];
 
-    expect(occurrences).toHaveLength(3);
+    expect(occurrences).toHaveLength(2);
     expect(designer).toContain('targetOverride="sales"');
     expect(designer).toContain("setReturningToSales(order)");
   });

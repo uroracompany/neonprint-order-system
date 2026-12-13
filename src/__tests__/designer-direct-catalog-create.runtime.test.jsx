@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   failNextMaterialRead: false,
   areaLoadPromise: null,
   insertedMaterials: [],
+  orders: [],
+  routeSearch: "",
   fromCalls: [],
   showActionNotification: vi.fn(),
   authUser: { id: "designer-1", email: "designer@example.test" },
@@ -48,13 +50,16 @@ vi.mock("../../supabaseClient", () => ({
             state.failNextMaterialRead = false;
             return Promise.resolve({ data: null, error: { code: "08006", message: "temporary read failure" } }).then(resolve, reject);
           }
-          const data = table === "materials"
+          const data = table === "orders"
+            ? state.orders
+            : table === "materials"
             ? state.insertedMaterials
             : table === "production_areas"
               ? [{ code: "active-area", label: "Impresión" }]
               : [];
           return Promise.resolve({ data, error: null }).then(resolve, reject);
         },
+        single: vi.fn(async () => ({ data: state.orders[0] || null, error: null })),
       };
       return query;
     }),
@@ -62,7 +67,16 @@ vi.mock("../../supabaseClient", () => ({
   },
 }));
 
-vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => vi.fn(),
+  useSearchParams: () => [
+    new URLSearchParams(state.routeSearch),
+    (next) => {
+      const resolved = typeof next === "function" ? next(new URLSearchParams(state.routeSearch)) : next;
+      state.routeSearch = resolved.toString();
+    },
+  ],
+}));
 vi.mock("../hooks/useAuth", () => ({
   useAuth: () => ({ user: state.authUser, profile: state.authProfile, signOut: vi.fn() }),
 }));
@@ -112,7 +126,7 @@ vi.mock("../components/orders/CreateOrderModal", () => ({
     </div>
     : null,
   ProductionFileDetailsModal: () => null,
-  Modal: ({ open, title, children }) => open ? <div role="dialog" aria-label={title}>{children}</div> : null,
+  Modal: ({ open, title, children, footer }) => open ? <div role="dialog" aria-labelledby="mock-modal-title"><div id="mock-modal-title">{title}</div>{children}{footer}</div> : null,
   Field: ({ label, children }) => <label>{label}{children}</label>,
 }));
 vi.mock("../components/ui/CreateClientModal", () => ({
@@ -129,6 +143,9 @@ import PageDesigner from "../pages/page-designer";
 
 const renderDesigner = () => render(<PageDesigner />);
 
+// The header action and the modal submit share the "Agregar material" label; the modal renders last.
+const submitMaterial = () => screen.getAllByRole("button", { name: "Agregar material" }).at(-1);
+
 const fillMaterialForm = () => {
   fireEvent.change(screen.getByLabelText(/^Nombre del material/), { target: { value: "Lona premium" } });
   fireEvent.change(screen.getByLabelText(/^Área de producción/), { target: { value: "active-area" } });
@@ -140,6 +157,8 @@ describe("Designer direct catalog creation runtime", () => {
     state.failNextMaterialRead = false;
     state.areaLoadPromise = null;
     state.insertedMaterials = [];
+    state.orders = [];
+    state.routeSearch = "";
     state.fromCalls = [];
     state.showActionNotification.mockClear();
   });
@@ -148,7 +167,7 @@ describe("Designer direct catalog creation runtime", () => {
 
   it("opens the client form directly without opening order creation, then registers the client", async () => {
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Nuevo cliente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar cliente" }));
     expect(await screen.findByTestId("create-client-modal")).toBeInTheDocument();
     expect(screen.queryByTestId("create-order-modal")).not.toBeInTheDocument();
 
@@ -158,6 +177,45 @@ describe("Designer direct catalog creation runtime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nueva orden" }));
     expect(await screen.findByTestId("create-order-modal")).toHaveTextContent("Cliente nuevo");
     expect(screen.getByTestId("create-order-modal")).toHaveTextContent('"clientToSelect":null');
+  });
+
+  it("opens a notification deep link only for an order assigned to the signed-in designer", async () => {
+    state.orders = [{
+      id: "order-assigned-1",
+      designer_id: "designer-1",
+      client_name: "Cliente asignado",
+      status: "in_Design",
+      created_at: "2026-12-10T10:00:00.000Z",
+    }];
+    state.routeSearch = "orderId=order-assigned-1";
+
+    renderDesigner();
+
+    expect(await screen.findByRole("dialog", { name: /^Orden #ORDER-AS/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(state.routeSearch).toBe("");
+  });
+
+  it.each([
+    ["missing", [], "order-missing-1"],
+    ["unassigned", [{
+      id: "order-other-designer-1",
+      designer_id: "designer-2",
+      client_name: "Orden ajena",
+      status: "in_Design",
+      created_at: "2026-12-10T10:00:00.000Z",
+    }], "order-other-designer-1"],
+  ])("shows a fallback for a %s notification order without opening its detail", async (_kind, orders, orderId) => {
+    state.orders = orders;
+    state.routeSearch = `orderId=${orderId}`;
+
+    renderDesigner();
+
+    const fallbackAlert = await screen.findByRole("alert");
+    expect(fallbackAlert).toHaveTextContent("No se pudo abrir la orden desde el aviso");
+    expect(fallbackAlert).toHaveClass("pd-alert", "pd-alert-error");
+    expect(screen.queryByRole("dialog", { name: /^Orden #/ })).not.toBeInTheDocument();
+    expect(state.routeSearch).toBe("");
   });
 
   it("keeps client creation from the order selector and preselects the created client", async () => {
@@ -171,11 +229,11 @@ describe("Designer direct catalog creation runtime", () => {
 
   it("opens materials directly with active areas, inserts successfully and refreshes the order catalog", async () => {
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     expect(await screen.findByRole("dialog", { name: "Agregar material" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Impresión" })).toHaveValue("active-area");
     fillMaterialForm();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
+    fireEvent.click(submitMaterial());
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Agregar material" })).not.toBeInTheDocument());
     expect(state.insertedMaterials).toEqual([{ name: "Lona premium", production_area_code: "active-area" }]);
@@ -189,7 +247,7 @@ describe("Designer direct catalog creation runtime", () => {
     let resolveAreas;
     state.areaLoadPromise = new Promise((resolve) => { resolveAreas = resolve; });
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Agregar material" });
     expect(within(dialog).getByLabelText(/^Nombre del material/)).toBeInTheDocument();
@@ -207,11 +265,11 @@ describe("Designer direct catalog creation runtime", () => {
   ])("retains the form and entered values on %s errors", async (_name, error, message) => {
     state.insertError = error;
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     await screen.findByRole("dialog", { name: "Agregar material" });
     await screen.findByRole("option", { name: "Impresión" });
     fillMaterialForm();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
+    fireEvent.click(submitMaterial());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText(/^Nombre del material/)).toHaveValue("Lona premium");
@@ -221,12 +279,12 @@ describe("Designer direct catalog creation runtime", () => {
 
   it("recovers a failed catalog refresh after closing and reopening without changing or duplicating the inserted material", async () => {
     renderDesigner();
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     await screen.findByRole("dialog", { name: "Agregar material" });
     await screen.findByRole("option", { name: "Impresión" });
     fillMaterialForm();
     state.failNextMaterialRead = true;
-    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
+    fireEvent.click(submitMaterial());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("El material ya se guardó");
     expect(state.insertedMaterials).toHaveLength(1);
@@ -243,7 +301,7 @@ describe("Designer direct catalog creation runtime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog", { name: "Agregar material" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Crear materiales" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar material" }));
     expect(await screen.findByRole("dialog", { name: "Agregar material" })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: "Impresión" })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Nombre del material/)).toHaveValue("Lona premium");

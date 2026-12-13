@@ -2,25 +2,21 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
-import { ClientSelect } from "../ui/ClientCombobox";
 import TrackingNameCombobox from "../ui/TrackingNameCombobox";
 import FileUploadZone from "../ui/FileUploadZone";
 import FileCard from "../FileCard";
 import { ORDER_STATUS, PRODUCTION_AREAS } from "../../utils/constants";
 import { serializeReferenceImages } from "../../utils/orderAssets";
 import { buildProductionFileRows, isProductionFileDetailsComplete } from "../../utils/production";
+import { mapWithConcurrency } from "../../utils/async";
 import { buildStorageSafeFileName, formatFileSize, uploadOrderAsset } from "../../utils/uploadOrderAsset";
 import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
 import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
-import {
-  getMinimumDeliveryDate,
-  isDeliveryDateBeforeBusinessDate,
-  isDeliveryDateInPast,
-  isValidDateKey,
-} from "../../utils/deliveryDate";
+import { getMinimumDeliveryDate, isDeliveryDateInPast, isDeliveryDateBeforeBusinessDate, isValidDateKey } from "../../utils/deliveryDate";
+import OrderFormFields, { Field, PHONE_PLACEHOLDER } from "./OrderFormFields";
 import "../../css-components/designer-order-creation.css";
 
-export const PHONE_PLACEHOLDER = "Seleccionar Cliente";
+export { Field, PHONE_PLACEHOLDER };
 
 const EMPTY_FORM = {
   design_file_areas: [],
@@ -47,6 +43,8 @@ const EMPTY_FORM = {
 const getInitialForm = (creationMode = "seller") => ({
   ...EMPTY_FORM,
   invoice_assignment_mode: creationMode === "designer" ? "cashier" : "seller",
+  design_type: creationMode === "designer" ? "INTERNAL_DESING" : "",
+  order_type: creationMode === "designer" ? "orden normal" : "",
 });
 
 const ORDER_DRAFT_STORAGE_PREFIX = "neonprint:create-order-draft:v1";
@@ -105,12 +103,17 @@ export function Modal({
   wide,
   stickyHeader = false,
   className = "",
+  bodyClassName = "",
+  bodyOverlay = null,
+  footerClassName = "",
   closeOnBackdrop = false,
   closeOnEscape = false,
   hideStripe = false,
   overlayClassName = "",
   headerContent = null,
+  headerActions = null,
   footer = null,
+  returnFocusFallback = null,
 }) {
   const titleId = useId();
   const overlayRef = useRef(null);
@@ -132,6 +135,9 @@ export function Modal({
 
     const modalId = modalIdRef.current;
     const previousActiveElement = document.activeElement;
+    const fallbackFocusElement = typeof returnFocusFallback === "string"
+      ? previousActiveElement?.closest?.(".pq-root")?.querySelector(returnFocusFallback) || null
+      : returnFocusFallback;
     acquireModalLayer(modalId);
 
     const focusCloseButton = window.requestAnimationFrame(() => {
@@ -180,11 +186,12 @@ export function Modal({
       window.cancelAnimationFrame(focusCloseButton);
       document.removeEventListener("keydown", handleKeyDown);
       releaseModalLayer(modalId);
-      if (previousActiveElement && typeof previousActiveElement.focus === "function") {
-        previousActiveElement.focus({ preventScroll: true });
+      const focusTarget = previousActiveElement?.isConnected ? previousActiveElement : fallbackFocusElement;
+      if (focusTarget?.isConnected && typeof focusTarget.focus === "function") {
+        focusTarget.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, [open, returnFocusFallback]);
 
   if (!open) return null;
 
@@ -215,32 +222,19 @@ export function Modal({
           ) : (
             <span id={titleId} className="ps-modal-title">{title}</span>
           )}
+          {headerActions && <div className="ps-modal-header-actions">{headerActions}</div>}
           <button ref={closeButtonRef} type="button" className="ps-modal-close" onClick={handleCloseClick} aria-label="Cerrar modal"><Icons.Close /></button>
         </div>
-        <div className="ps-modal-body">{children}</div>
-        {footer && <div className="ps-modal-footer">{footer}</div>}
+        <div className={`ps-modal-body ${bodyClassName}`.trim()}>
+          {bodyOverlay}
+          {children}
+        </div>
+        {footer && <div className={`ps-modal-footer ${footerClassName}`.trim()}>{footer}</div>}
       </div>
     </div>
   );
 
   return createPortal(modalElement, document.body);
-}
-
-export function Field({ label, required, optional, hint, error, errorRole, children }) {
-  return (
-    <div className={`ps-field ${error ? "ps-field-error" : ""}`}>
-      <label className="ps-label">
-        {label}
-        {required && <span className="ps-label-req">*</span>}
-        {optional && <span className="ps-label-opt">(opcional)</span>}
-      </label>
-      {hint && <p className="ps-field-hint">{hint}</p>}
-      <div className={`ps-field-input-wrapper ${error ? "has-error" : ""}`}>
-        {children}
-      </div>
-      {error && <p className="ps-field-error-message" role={errorRole}>{error}</p>}
-    </div>
-  );
 }
 
 export function ProductionAreaSelect({ value, onChange, className = "ps-form-input", isError, disabled = false, ariaLabelledBy }) {
@@ -619,17 +613,19 @@ export function ProductionFileDetailsModal({
   open,
   fileName,
   value,
-  catalog = {},
   onClose,
   onSave,
   saving = false,
   orderId = null,
   fileKey = "",
   lockArea = false,
+  designerMode = false,
+  renderExtraFields,
   overlayClassName = "ps-file-details-overlay",
 }) {
   const [draft, setDraft] = useState(value || {});
   const [errors, setErrors] = useState({});
+  const productionAreaLabelId = useId();
   const incomingValueRef = useRef(value);
 
   useEffect(() => {
@@ -642,8 +638,6 @@ export function ProductionFileDetailsModal({
     setDraft({
       publicLabel: incomingValue?.publicLabel || "",
       areaCode: incomingValue?.areaCode || "",
-      materialNames: incomingValue?.materialNames || [],
-      terminationName: incomingValue?.terminationName || "",
     });
     setErrors({});
   }, [open, fileKey]);
@@ -651,23 +645,17 @@ export function ProductionFileDetailsModal({
   const update = (key, nextValue) => setDraft((current) => ({ ...current, [key]: nextValue }));
   const handleSave = async () => {
     const nextErrors = {};
-    const materialNames = (draft.materialNames || [])
-      .map((name) => String(name || "").trim())
-      .filter(Boolean);
     if (!draft.publicLabel?.trim()) nextErrors.publicLabel = "Indica el nombre visible en seguimiento.";
     if (!draft.areaCode) nextErrors.areaCode = "Selecciona el área de producción.";
-    if (!materialNames.length) nextErrors.materials = "Selecciona al menos un material.";
-    if (!draft.terminationName?.trim()) nextErrors.terminationName = "Selecciona o escribe una terminación.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     try {
-      await onSave?.({
+      const details = {
         publicLabel: draft.publicLabel.trim(),
         areaCode: draft.areaCode,
-        materialNames,
-        terminationName: draft.terminationName.trim(),
-      });
+      };
+      await onSave?.(details);
       onClose?.();
     } catch (error) {
       setErrors({ form: error?.message || "No se pudieron guardar los detalles del archivo." });
@@ -698,25 +686,39 @@ export function ProductionFileDetailsModal({
             disabled={saving}
           />
         </Field>
-        <ProductionFileSpecifications
-          areaCode={draft.areaCode}
-          materialNames={draft.materialNames}
-          terminationName={draft.terminationName}
-          catalog={catalog}
-          isError={Boolean(errors.areaCode || errors.materials || errors.terminationName)}
-          areaDisabled={!draft.publicLabel?.trim() || lockArea}
-          materialsDisabled={!draft.publicLabel?.trim() || !draft.areaCode}
-          terminationDisabled={!draft.publicLabel?.trim() || !draft.areaCode}
-          onAreaChange={(value) => update("areaCode", value)}
-          onMaterialsChange={(value) => update("materialNames", value)}
-          onTerminationChange={(value) => update("terminationName", value)}
-          onAreaSpecificationsChange={(nextSpecifications) => setDraft((current) => ({ ...current, ...nextSpecifications }))}
-        />
-        {(errors.areaCode || errors.materials || errors.terminationName) && (
+        {designerMode ? (
+          <div className="production-file-meta ps-production-file-fields">
+            <label className="production-file-field">
+              <span id={productionAreaLabelId} className="production-file-field-label">Área de producción</span>
+              <ProductionAreaSelect
+                value={draft.areaCode}
+                isError={Boolean(errors.areaCode)}
+                disabled={!draft.publicLabel?.trim() || lockArea}
+                ariaLabelledBy={productionAreaLabelId}
+                onChange={(value) => update("areaCode", value)}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="production-file-meta ps-production-file-fields">
+            <label className="production-file-field">
+              <span id={productionAreaLabelId} className="production-file-field-label">Área de producción</span>
+              <ProductionAreaSelect
+                value={draft.areaCode}
+                isError={Boolean(errors.areaCode)}
+                disabled={!draft.publicLabel?.trim() || lockArea}
+                ariaLabelledBy={productionAreaLabelId}
+                onChange={(value) => update("areaCode", value)}
+              />
+            </label>
+          </div>
+        )}
+        {errors.areaCode && (
           <p className="ps-field-error-message" role="alert">
-            {errors.areaCode || errors.materials || errors.terminationName}
+            {errors.areaCode}
           </p>
         )}
+        {renderExtraFields?.({ areaCode: draft.areaCode })}
         <div className="ps-form-actions ps-file-details-actions">
           <button type="button" className="ps-btn-cancel ps-file-details-btn-cancel" onClick={onClose} disabled={saving}>Cancelar</button>
           <button type="button" className="ps-btn-submit ps-file-details-btn-save" onClick={handleSave} disabled={saving}>
@@ -750,45 +752,85 @@ export default function CreateOrderModal({
   catalogError = "",
   onRetryCatalogs,
 }) {
+  const designerVoucherErrorId = useId().replace(/:/g, "");
   const fileInputRef = useRef(null);
   const previewInputRef = useRef(null);
   const refImagesInputRef = useRef(null);
 
   const [form, setForm] = useState(() => getInitialForm(creationMode));
+  const [clientLookupVisible, setClientLookupVisible] = useState(false);
+  const [designerVoucherUrl, setDesignerVoucherUrl] = useState("");
+  const [loadedDesignerVoucherFile, setLoadedDesignerVoucherFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [businessDate, setBusinessDate] = useState("");
-  const [businessDateLoading, setBusinessDateLoading] = useState(false);
-  const [businessDateError, setBusinessDateError] = useState(false);
+  const [designerBusinessDateKey, setDesignerBusinessDateKey] = useState("");
+  const [designerBusinessDateLoading, setDesignerBusinessDateLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const fieldErrorsRef = useRef(fieldErrors);
+  fieldErrorsRef.current = fieldErrors;
   const [missingLabelIndices, setMissingLabelIndices] = useState([]);
   const [missingAreaIndices, setMissingAreaIndices] = useState([]);
   const [pendingDetailsIndices, setPendingDetailsIndices] = useState([]);
   const [detailsFileIndex, setDetailsFileIndex] = useState(null);
+  const isDesignerCreate = creationMode === "designer";
+  const designerVoucherFile = open && isDesignerCreate ? form.design_preview : null;
+  const designerVoucherImageLoaded = Boolean(designerVoucherFile && loadedDesignerVoucherFile === designerVoucherFile);
+  const designerMissingRequirements = [];
+
+  if (isDesignerCreate) {
+    if (!form.client_id || !form.client_name.trim() || !form.client_phone.trim()) {
+      designerMissingRequirements.push("cliente");
+    }
+    if (!form.description.trim()) designerMissingRequirements.push("descripción");
+    if (!form.order_type) designerMissingRequirements.push("tipo de orden");
+
+    const deliveryDateReady = Boolean(form.indefinido) || (
+      Boolean(designerBusinessDateKey)
+      && Boolean(form.delivery_date)
+      && isValidDateKey(form.delivery_date)
+      && !isDeliveryDateBeforeBusinessDate(form.delivery_date, designerBusinessDateKey)
+    );
+    if (!deliveryDateReady) designerMissingRequirements.push("fecha de entrega o Por definir");
+    if (!form.design_preview) designerMissingRequirements.push("Voucher");
+  }
+  const designerRequirementsReady = designerMissingRequirements.length === 0
+    && !designerBusinessDateLoading
+    && Boolean(designerBusinessDateKey);
+
+  useEffect(() => {
+    setLoadedDesignerVoucherFile(null);
+    if (!designerVoucherFile) {
+      setDesignerVoucherUrl("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(designerVoucherFile);
+    setDesignerVoucherUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [designerVoucherFile]);
   // A retry after an uncertain network response must address the same command.
   const createRequestIdRef = useRef(null);
   const businessDateRequestRef = useRef(0);
-  const isDesignerCreate = creationMode === "designer";
 
   const loadDesignerBusinessDate = useCallback(async () => {
     const requestId = ++businessDateRequestRef.current;
-    setBusinessDateLoading(true);
-    setBusinessDateError(false);
-
+    setDesignerBusinessDateLoading(true);
+    setDesignerBusinessDateKey("");
     try {
       const { data, error: dateError } = await supabase.rpc("designer_get_business_date");
-      if (requestId !== businessDateRequestRef.current) return null;
-      if (dateError || !isValidDateKey(data)) throw new Error("Invalid business date");
-      setBusinessDate(data);
+      if (dateError || !isValidDateKey(data)) throw new Error("BUSINESS_DATE_UNAVAILABLE");
+      if (requestId === businessDateRequestRef.current) {
+        setDesignerBusinessDateKey(data);
+        setError("");
+      }
       return data;
     } catch {
       if (requestId === businessDateRequestRef.current) {
-        setBusinessDate("");
-        setBusinessDateError(true);
+        setDesignerBusinessDateKey("");
+        setError("No se pudo consultar la fecha de entrega. Revisa la conexión e inténtalo de nuevo.");
       }
       return null;
     } finally {
-      if (requestId === businessDateRequestRef.current) setBusinessDateLoading(false);
+      if (requestId === businessDateRequestRef.current) setDesignerBusinessDateLoading(false);
     }
   }, []);
 
@@ -810,24 +852,39 @@ export default function CreateOrderModal({
 
   useEffect(() => {
     if (!open || !isDesignerCreate) {
-      setBusinessDate("");
-      setBusinessDateLoading(false);
-      setBusinessDateError(false);
+      businessDateRequestRef.current += 1;
+      setDesignerBusinessDateKey("");
+      setDesignerBusinessDateLoading(false);
       return;
     }
     loadDesignerBusinessDate();
     return () => { businessDateRequestRef.current += 1; };
-  }, [isDesignerCreate, loadDesignerBusinessDate, open, userId]);
+  }, [isDesignerCreate, loadDesignerBusinessDate, open]);
 
   const set = (key, value) => {
     setForm(previous => ({ ...previous, [key]: value }));
-    if (fieldErrors[key]) {
+    const errorKey = key === "indefinido" ? "delivery_date" : key;
+    if (fieldErrors[errorKey]) {
       setFieldErrors(previous => {
         const next = { ...previous };
-        delete next[key];
+        delete next[errorKey];
         return next;
       });
+      setError("");
     }
+  };
+
+  const handleDesignerClientQueryChange = (query) => {
+    setForm(previous => ({ ...previous, client_id: null, client_name: query, client_phone: "" }));
+    const hadClientError = Boolean(fieldErrors.client_id || fieldErrors.client_name || fieldErrors.client_phone);
+    setFieldErrors(previous => {
+      const next = { ...previous };
+      delete next.client_id;
+      delete next.client_name;
+      delete next.client_phone;
+      return next;
+    });
+    if (hadClientError) setError("");
   };
 
   const applySelectedClient = useCallback((client) => {
@@ -840,12 +897,19 @@ export default function CreateOrderModal({
     if (fields.client_phone) fields.client_phone = formatPhone(fields.client_phone);
 
     setForm(previous => ({ ...previous, ...fields }));
+    const hadClientError = Boolean(
+      fieldErrorsRef.current.client_id
+      || fieldErrorsRef.current.client_name
+      || fieldErrorsRef.current.client_phone
+    );
     setFieldErrors(previous => {
       const next = { ...previous };
+      delete next.client_id;
       delete next.client_name;
       delete next.client_phone;
       return next;
     });
+    if (hadClientError) setError("");
   }, []);
 
   useEffect(() => {
@@ -854,7 +918,7 @@ export default function CreateOrderModal({
     onClientToSelectConsumed?.();
   }, [applySelectedClient, clientToSelect, onClientToSelectConsumed, open]);
 
-  const validateForm = (currentBusinessDate) => {
+  const validateForm = (businessDateKey) => {
     const errors = {};
     if (!form.client_id) {
       errors.client_id = "Debes seleccionar un cliente registrado.";
@@ -880,8 +944,11 @@ export default function CreateOrderModal({
     if (!form.indefinido && !form.delivery_date) {
       errors.delivery_date = "Selecciona una fecha de entrega o marca 'Por definir'.";
     }
+    if (isDesignerCreate && !form.indefinido && form.delivery_date && !isValidDateKey(form.delivery_date)) {
+      errors.delivery_date = "La fecha de entrega no es válida. Selecciona otra fecha o marca 'Por definir'.";
+    }
     if (!form.indefinido && (isDesignerCreate
-      ? isDeliveryDateBeforeBusinessDate(form.delivery_date, currentBusinessDate)
+      ? isDeliveryDateBeforeBusinessDate(form.delivery_date, businessDateKey)
       : isDeliveryDateInPast(form.delivery_date))) {
       errors.delivery_date = "La fecha de entrega no puede ser anterior a hoy.";
     }
@@ -899,16 +966,9 @@ export default function CreateOrderModal({
       setMissingAreaIndices(missingAreas);
       setMissingLabelIndices(missingLabels);
 
-      const missingSpecifications = form.design_file_areas
-        .map((_, index) => (
-          !form.design_file_materials[index]?.some((name) => String(name || "").trim()) || !form.design_file_terminations[index]?.trim() ? index : -1
-        ))
-        .filter(index => index !== -1);
-
       const messages = [];
       if (missingAreas.length > 0) messages.push("un tipo de producción");
       if (missingLabels.length > 0) messages.push("un nombre de representación");
-      if (missingSpecifications.length > 0) messages.push("materiales y terminación");
       if (messages.length > 0) {
         errors.design_files = `Cada archivo debe tener ${messages.join(" y ")}.`;
       }
@@ -926,17 +986,28 @@ export default function CreateOrderModal({
   };
 
   const handleSubmit = async () => {
-    if (loading || (isDesignerCreate && (businessDateLoading || !businessDate))) return;
-    const currentBusinessDate = isDesignerCreate ? await loadDesignerBusinessDate() : null;
-    if (isDesignerCreate && !currentBusinessDate) return;
-    const errors = validateForm(currentBusinessDate);
+    let businessDateKey = designerBusinessDateKey;
+    if (isDesignerCreate) {
+      businessDateKey = await loadDesignerBusinessDate();
+      if (!businessDateKey) return;
+    }
+    const errors = validateForm(businessDateKey);
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setError("Por favor, corrige los errores en el formulario.");
+      setError(isDesignerCreate
+        ? "Revisa los campos marcados en rojo e inténtalo de nuevo."
+        : "Por favor, corrige los errores en el formulario.");
       requestAnimationFrame(() => {
-        const el = document.querySelector(".ps-field-error");
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const el = document.querySelector(isDesignerCreate
+          ? ".pd-create-order-modal .ps-field-error"
+          : ".ps-field-error");
+        el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        if (errors.client_id || errors.client_name || errors.client_phone) {
+          document.querySelector(isDesignerCreate ? '[aria-label="Cliente"]' : '[aria-label="Cliente registrado"]')?.focus();
+        } else {
+          el?.querySelector('input:not([type="file"]), textarea, [role="radio"], [role="button"]')?.focus();
+        }
       });
       return;
     }
@@ -960,10 +1031,12 @@ export default function CreateOrderModal({
         const uploadedUrls = [];
         const leaveUploadedUrlsForReconciliation = () => Promise.resolve();
 
-        if (form.design_files.length > 0 || form.design_preview || form.reference_images.length > 0) {
+        if (form.design_preview || (!isDesignerCreate && (form.design_files.length > 0 || form.reference_images.length > 0))) {
+          // Design files, preview and reference images are independent, so they
+          // upload at the same time instead of one after another.
+          const uploadDesignFiles = async () => {
           try {
-            for (let i = 0; i < form.design_files.length; i += 1) {
-              const file = form.design_files[i];
+            await mapWithConcurrency(form.design_files, 3, async (file, i) => {
               const fileName = buildStorageSafeFileName(file, `${i}-`);
               const uploadedAsset = await uploadOrderAsset({
                 bucket: "order-docs",
@@ -984,13 +1057,21 @@ export default function CreateOrderModal({
                     ? `r2://${preorder.bucket}/${preorder.objectKey}`
                     : null;
               }
-            }
-          } catch {
+            });
+          } catch (error) {
             await leaveUploadedUrlsForReconciliation();
-            throw new Error("Error al subir los archivos. Verifica que no sean demasiado grandes y que tu conexión esté estable.");
+            console.error("No se pudieron subir los archivos de diseño", {
+              stage: error?.stage || "unknown",
+              provider: error?.provider || "unknown",
+              status: error?.status || null,
+              code: error?.code || "UPLOAD_FAILED",
+            });
+            throw new Error(error?.message || "No se pudieron subir los archivos de diseño. Inténtalo nuevamente.");
           }
+          };
 
-          if (form.design_preview) {
+          const uploadPreview = async () => {
+            if (!form.design_preview) return;
             try {
               const fileName = buildStorageSafeFileName(form.design_preview, "preview-");
               const uploadedPreview = await uploadOrderAsset({
@@ -1021,11 +1102,14 @@ export default function CreateOrderModal({
               if (/size|grande|large/i.test(message)) {
                 throw new Error("La imagen de previsualización es demasiado grande. Máximo 10MB.");
               }
-              throw new Error("Error al subir la imagen de previsualización. Verifica el formato y el tamaño.");
+              throw new Error(isDesignerCreate
+                ? "No se pudo subir el Voucher. Verifica el formato y el tamaño e inténtalo nuevamente."
+                : "Error al subir la imagen de previsualización. Verifica el formato y el tamaño.");
             }
-          }
+          };
 
-          if (form.reference_images.length > 0) {
+          const uploadRefs = async () => {
+            if (form.reference_images.length === 0) return;
             try {
               const validation = validateReferenceImages(form.reference_images);
               if (!validation.valid) {
@@ -1057,7 +1141,9 @@ export default function CreateOrderModal({
               await leaveUploadedUrlsForReconciliation();
               throw new Error("Error al subir las imágenes de referencia. Verifica que no sean demasiado grandes.");
             }
-          }
+          };
+
+          await Promise.all([uploadDesignFiles(), uploadPreview(), uploadRefs()]);
         }
 
         const payload = {
@@ -1081,6 +1167,9 @@ export default function CreateOrderModal({
           created_by: userId,
         };
 
+        if (isDesignerCreate && !previewUrl) {
+          throw new Error("No se pudo preparar el Voucher. Intenta subirlo nuevamente.");
+        }
         if (previewUrl) payload.preview_image = previewUrl;
         if (refImageUrls.length > 0) payload.reference_images = serializeReferenceImages(refImageUrls);
 
@@ -1140,203 +1229,14 @@ export default function CreateOrderModal({
   };
 
   const handleClose = () => {
-    businessDateRequestRef.current += 1;
     resetForm();
     onClose();
   };
 
   const selectedDetailsFile = detailsFileIndex === null ? null : form.design_files[detailsFileIndex];
-  const designerVoucher = (
-    <Field label="Voucher" required error={fieldErrors.design_preview} errorRole="alert"
-      hint="Adjunta el Voucher o imagen de orden de trabajo.">
-      {!form.design_preview ? (
-        <FileUploadZone
-          mode="image"
-          replaceMode
-          inputRef={previewInputRef}
-          required
-          aria-label="Subir Voucher"
-          buttonLabel="Subir Voucher"
-          hint="Voucher de la orden (PNG, JPG o WebP)"
-          onFilesAccepted={([file]) => {
-            setFieldErrors((previous) => ({ ...previous, design_preview: "" }));
-            set("design_preview", file);
-          }}
-        />
-      ) : (
-        <div className="pd-create-voucher-preview">
-          <FileUploadZone
-            mode="image"
-            replaceMode
-            inputRef={previewInputRef}
-            aria-label="Cambiar Voucher"
-            buttonLabel="Cambiar Voucher"
-            hint="PNG, JPG o WebP"
-            onFilesAccepted={([file]) => {
-              setFieldErrors((previous) => ({ ...previous, design_preview: "" }));
-              set("design_preview", file);
-            }}
-          />
-          <div className="ps-preview-card">
-            <img src={URL.createObjectURL(form.design_preview)} alt="Voucher de la orden" className="ps-preview-img-main" />
-            <div className="ps-preview-card-overlay">
-              <span className="ps-preview-card-label">Voucher</span>
-              <div className="ps-preview-card-actions">
-                <button type="button" className="ps-preview-change-btn" onClick={() => previewInputRef.current?.click()}>
-                  Cambiar Voucher
-                </button>
-                <button type="button" className="ps-preview-del-btn" aria-label="Eliminar Voucher"
-                  onClick={() => set("design_preview", null)}>
-                  <Icons.Trash />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </Field>
-  );
 
-  return (
+  const designFilesPreview = (
     <>
-    <Modal
-      open={open}
-      onClose={handleClose}
-      title="Nueva Orden"
-      stickyHeader
-      hideStripe
-      wide={isDesignerCreate}
-      className={`${isDesignerCreate ? "pd-order-create-modal " : ""}ps-create-order-modal ps-modal-form-visual`}
-      footer={(
-        <div className="ps-form-actions">
-          <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
-          <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading || (isDesignerCreate && (businessDateLoading || !businessDate))}>
-            {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
-          </button>
-        </div>
-      )}
-    >
-      {error && <div className="ps-form-error">{error}</div>}
-      {catalogError && (
-        <div className="ps-form-error" role="alert">
-          <span>{catalogError}</span>
-          {onRetryCatalogs && (
-            <button type="button" className="ps-btn-cancel" onClick={onRetryCatalogs}>
-              Reintentar
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className={`pd-order-create-layout ${isDesignerCreate ? "is-designer" : ""}`}>
-      <div className="pd-order-create-fields">
-      <div className="ps-form-grid">
-        <div className="col-full">
-          <Field label="Cliente registrado" required hint="Busca y selecciona un cliente registrado." error={fieldErrors.client_id}>
-            <ClientSelect
-              clients={clients}
-              loading={clientsLoading}
-              value={form.client_id}
-              onSelect={applySelectedClient}
-              onSearch={onClientSearch}
-              onAddNewClient={onAddNewClient}
-              disabled={clientFieldDisabled}
-              placeholder="Seleccionar cliente registrado"
-            />
-          </Field>
-        </div>
-        <div className="col-full">
-          <Field label="Nombre del cliente" required error={fieldErrors.client_name}>
-            <input className="ps-form-input" placeholder="Seleccionar cliente"
-              value={form.client_name} readOnly disabled />
-          </Field>
-        </div>
-        <div className="col-full">
-          <Field label="Telefono / Contacto" required hint="Se completa desde el cliente registrado" error={fieldErrors.client_phone}>
-            <div className="ps-input-icon-wrap">
-              <span className="ps-input-icon"><Icons.Phone /></span>
-                <input className="ps-form-input with-icon" placeholder={PHONE_PLACEHOLDER}
-                value={form.client_phone} readOnly disabled maxLength="12" />
-            </div>
-          </Field>
-        </div>
-        <div className="col-full">
-          <Field
-            label="Número de Facturación"
-            required={form.invoice_assignment_mode !== "cashier"}
-            hint={creationMode === "designer"
-              ? "Caja asignará el código antes de completar el pago."
-              : (form.invoice_assignment_mode === "cashier" ? "Caja asignará el código antes de completar el pago." : undefined)}
-            error={fieldErrors.invoice_number}
-          >
-            <input className="ps-form-input" placeholder="Ej: FAC-001-2024"
-              value={form.invoice_number}
-              onChange={event => set("invoice_number", event.target.value)}
-              disabled={creationMode === "designer" || form.invoice_assignment_mode === "cashier"}
-            />
-          </Field>
-          {creationMode !== "designer" && (
-            <label className="ps-invoice-assignment-toggle">
-              <input
-                type="checkbox"
-                checked={form.invoice_assignment_mode === "cashier"}
-                onChange={(event) => {
-                  const nextMode = event.target.checked ? "cashier" : "seller";
-                  set("invoice_assignment_mode", nextMode);
-                  if (nextMode === "cashier") set("invoice_number", "");
-                }}
-              />
-              <span>Asignar código de facturación en Caja</span>
-            </label>
-          )}
-        </div>
-        <div className="col-full">
-          <Field label="Descripcion del trabajo" required error={fieldErrors.description}>
-            <textarea className="ps-form-input textarea" placeholder="Describe el trabajo solicitado por el cliente..."
-              value={form.description} onChange={event => set("description", event.target.value)} />
-          </Field>
-        </div>
-
-        <div className="col-full">
-          <Field label="Tipo de orden" required error={fieldErrors.order_type}>
-            <div className="ps-order-type-group">
-              {[
-                { val: "orden normal", label: "Orden Normal", desc: "Flujo estándar de produccion" },
-                { val: "orden 911", label: "Orden 911", desc: "Urgente — prioridad maxima", urgent: true },
-              ].map(opt => (
-                <label key={opt.val} className={`ps-order-type-card ${form.order_type === opt.val ? "selected" : ""} ${opt.urgent ? "urgent" : ""}`}>
-                  <input type="radio" name="order_type" value={opt.val}
-                    checked={form.order_type === opt.val}
-                    onChange={() => set("order_type", opt.val)}
-                    style={{ display: "none" }} />
-                  <div className="ps-order-type-label">{opt.label}</div>
-                  <div className="ps-order-type-desc">{opt.desc}</div>
-                </label>
-              ))}
-            </div>
-          </Field>
-        </div>
-
-        <div className="col-full">
-          <Field label="Tipo de diseño" required error={fieldErrors.design_type}>
-            <div className="ps-order-type-group">
-              {[
-                { val: "INTERNAL_DESING", label: "Diseño Interno", desc: "El diseño lo realiza NeonPrint" },
-                { val: "EXTERNAL_DESING", label: "Diseño Externo", desc: "El cliente entrega su diseño" },
-              ].map(opt => (
-                <label key={opt.val} className={`ps-order-type-card ${form.design_type === opt.val ? "selected" : ""}`}>
-                  <input type="radio" name="design_type" value={opt.val}
-                    checked={form.design_type === opt.val}
-                    onChange={() => set("design_type", opt.val)}
-                    style={{ display: "none" }} />
-                  <div className="ps-order-type-label">{opt.label}</div>
-                  <div className="ps-order-type-desc">{opt.desc}</div>
-                </label>
-              ))}
-            </div>
-          </Field>
-        </div>
-
         {form.design_type === "EXTERNAL_DESING" && (
           <>
             <div className="col-full">
@@ -1369,8 +1269,6 @@ export default function CreateOrderModal({
                       const isComplete = isProductionFileDetailsComplete({
                         publicLabel: form.design_file_labels[index],
                         areaCode: form.design_file_areas[index],
-                        materialNames: form.design_file_materials[index],
-                        terminationName: form.design_file_terminations[index],
                       });
                       const actionLabel = isComplete ? "Editar" : "Detalles";
                       const actionName = `${actionLabel} ${isComplete ? "detalles de" : "de"} ${file.name}`;
@@ -1378,6 +1276,8 @@ export default function CreateOrderModal({
                       <div key={`${file.name}-${index}`} className={missingLabelIndices.includes(index) || missingAreaIndices.includes(index) ? "ps-file-missing" : ""}>
                         <FileCard
                           name={file.name}
+                          referenceName={form.design_file_labels[index]}
+                          nameTitle={String(form.design_file_labels[index] ?? "").trim() || undefined}
                           secondaryText={formatFileSize(file.size)}
                           detailText={form.design_file_labels[index] ? `Seguimiento: ${form.design_file_labels[index]}` : "Seguimiento pendiente"}
                           actions={[{
@@ -1412,7 +1312,7 @@ export default function CreateOrderModal({
               </Field>
             </div>
 
-            {!isDesignerCreate && <div className="col-full">
+            <div className="col-full">
               <Field label="Imagen de orden de trabajo" required error={fieldErrors.design_preview} hint="Imagen de orden de trabajo obligatoria">
                 {!form.design_preview ? (
                   <FileUploadZone
@@ -1452,51 +1352,15 @@ export default function CreateOrderModal({
                   </div>
                 )}
               </Field>
-            </div>}
+            </div>
           </>
         )}
 
-        <div className="col-full">
-          <Field label="Fecha de entrega" optional error={fieldErrors.delivery_date}>
-            {isDesignerCreate && businessDateLoading && (
-              <span role="status">Verificando fecha de entrega…</span>
-            )}
-            {isDesignerCreate && businessDateError && (
-              <div className="ps-form-error" role="alert">
-                <span>No se pudo consultar la fecha de entrega. Revisa la conexión e inténtalo de nuevo.</span>
-                <button type="button" className="ps-btn-cancel" onClick={loadDesignerBusinessDate}>
-                  Reintentar fecha
-                </button>
-              </div>
-            )}
-            <div className="ps-date-row">
-              <div className="ps-input-icon-wrap" style={{ flex: 1 }}>
-                <span className="ps-input-icon"><Icons.Calendar /></span>
-                <input
-                  className="ps-form-input with-icon"
-                  type="date"
-                  aria-label="Fecha de entrega"
-                  aria-busy={isDesignerCreate && businessDateLoading ? true : undefined}
-                  value={form.delivery_date}
-                  min={isDesignerCreate ? businessDate || undefined : getMinimumDeliveryDate()}
-                  disabled={form.indefinido || (isDesignerCreate && (businessDateLoading || !businessDate))}
-                  onChange={event => set("delivery_date", event.target.value)}
-                  style={{ opacity: form.indefinido ? 0.4 : 1 }}
-                />
-              </div>
-              <label className="ps-indefinido-check" style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", userSelect: "none", whiteSpace: "nowrap" }}>
-                <input
-                  type="checkbox"
-                  checked={form.indefinido}
-                  onChange={event => set("indefinido", event.target.checked)}
-                  style={{ width: "16px", height: "16px", margin: 0, cursor: "pointer" }}
-                />
-                <span style={{ fontSize: "13px", color: "#64748b" }}>Por definir</span>
-              </label>
-            </div>
-          </Field>
-        </div>
 
+    </>
+  );
+  const referenceImages = (
+    <>
         <div className="col-full">
           <Field label="Imágenes de referencia" hint="Sube imágenes de referencia para la orden (opcional)">
             <FileUploadZone
@@ -1553,11 +1417,154 @@ export default function CreateOrderModal({
             )}
           </Field>
         </div>
-      </div>
-      </div>
-      {isDesignerCreate && <aside className="pd-order-create-voucher">{designerVoucher}</aside>}
-      </div>
 
+    </>
+  );
+
+  return (
+    <>
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="Nueva Orden"
+      wide={isDesignerCreate}
+      stickyHeader
+      hideStripe
+      className={`ps-create-order-modal ps-modal-form-visual${isDesignerCreate ? " pd-create-order-modal" : ""}`}
+      bodyClassName={`client-focus-body${clientLookupVisible ? " is-client-focus-active" : ""}`}
+      bodyOverlay={<div className="client-focus-overlay" aria-hidden="true" />}
+      footerClassName={clientLookupVisible ? "is-client-focus-active" : ""}
+      footer={(
+        isDesignerCreate ? (
+          <div className="pd-create-order-footer">
+            <p className="pd-create-order-readiness" role="status" aria-live="polite">
+              {designerMissingRequirements.length > 0
+                ? `Falta: ${designerMissingRequirements.join(", ")}`
+                : designerBusinessDateKey
+                  ? "Todo listo para crear la orden."
+                  : "Verificando la fecha de entrega…"}
+            </p>
+            <div className="ps-form-actions">
+              <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
+              <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading || !designerRequirementsReady}>
+                {loading ? (
+                  <><span className="ps-btn-spinner" /> Guardando...</>
+                ) : (
+                  <><Icons.Plus aria-hidden="true" /> Crear orden</>
+                )}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="ps-form-actions">
+            <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
+            <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
+              {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
+            </button>
+          </div>
+        )
+      )}
+    >
+      {error && <div className="ps-form-error" role="alert">
+        <span>{error}</span>
+        {isDesignerCreate && !designerBusinessDateKey && <button type="button" className="ps-btn-cancel" onClick={loadDesignerBusinessDate} disabled={designerBusinessDateLoading}>Reintentar fecha</button>}
+      </div>}
+      {catalogError && (
+        <div className="ps-form-error" role="alert">
+          <span>{catalogError}</span>
+          {onRetryCatalogs && <button type="button" className="ps-btn-cancel" onClick={onRetryCatalogs}>Reintentar</button>}
+        </div>
+      )}
+      <OrderFormFields
+        mode="create"
+        creationMode={creationMode}
+        values={form}
+        minDeliveryDate={isDesignerCreate ? designerBusinessDateKey : getMinimumDeliveryDate()}
+        deliveryDateDisabled={isDesignerCreate && !designerBusinessDateKey}
+        deliveryDateLoading={isDesignerCreate && designerBusinessDateLoading}
+        onChange={set}
+        onSelectClient={applySelectedClient}
+        onClientLookupVisibilityChange={setClientLookupVisible}
+        onClientQueryChange={handleDesignerClientQueryChange}
+        clients={clients}
+        clientsLoading={clientsLoading}
+        onClientSearch={onClientSearch}
+        onAddNewClient={onAddNewClient}
+        clientFieldDisabled={clientFieldDisabled}
+        fieldErrors={fieldErrors}
+        showClientDetails={!isDesignerCreate}
+        showInvoiceNumber={!isDesignerCreate}
+        showDesignType={!isDesignerCreate}
+        showDesignFilesPreview={!isDesignerCreate && form.design_type === "EXTERNAL_DESING"}
+        showReferenceImages={!isDesignerCreate}
+        designerVoucher={isDesignerCreate ? (
+          <Field
+            label="Voucher"
+            required
+            error={fieldErrors.design_preview}
+            errorId={designerVoucherErrorId}
+          >
+            <FileUploadZone
+              mode="image"
+              replaceMode
+              doubleClickToSelect
+              inputRef={previewInputRef}
+              className={[
+                "file-upload-zone--designer-voucher",
+                designerVoucherFile ? "file-upload-zone--hidden-picker" : "",
+              ].filter(Boolean).join(" ")}
+              buttonLabel="Pega o arrastra tu voucher aquí"
+              required={!designerVoucherFile}
+              ariaInvalid={Boolean(fieldErrors.design_preview)}
+              aria-describedby={fieldErrors.design_preview ? designerVoucherErrorId : undefined}
+              aria-label="Voucher de la orden. Pega (Ctrl+V) o arrastra una imagen aquí. Doble clic para elegir un archivo. Formatos JPG, PNG, WebP, GIF, HEIC o HEIF; máximo 10 MB."
+              onFilesAccepted={([file]) => {
+                if (!file) return;
+                setFieldErrors(previous => ({ ...previous, design_preview: "" }));
+                if (fieldErrors.design_preview) setError("");
+                set("design_preview", file);
+              }}
+            >
+              <img src="/images/designer-voucher-upload.png" alt="" draggable="false" className="pd-voucher-upload-illustration" />
+              <span className="pd-voucher-upload-copy">Pega (Ctrl+V) o arrastra tu voucher aquí</span>
+              <span className="pd-voucher-upload-details">Imágenes JPG, PNG, WebP, GIF, HEIC o HEIF · máx. 10 MB · doble clic para elegir</span>
+            </FileUploadZone>
+            {designerVoucherFile && (
+              <div className="ps-preview-card">
+                <div className="pd-voucher-preview-stage" aria-busy={!designerVoucherImageLoaded}>
+                  {!designerVoucherImageLoaded && (
+                    <div className="pd-voucher-preview-skeleton" aria-hidden="true">
+                      <span className="pd-voucher-skeleton-paper" />
+                    </div>
+                  )}
+                  {designerVoucherUrl && (
+                    <img
+                      src={designerVoucherUrl}
+                      alt="Voucher de la orden"
+                      className={`ps-preview-img-main${designerVoucherImageLoaded ? " is-loaded" : ""}`}
+                      onLoad={() => setLoadedDesignerVoucherFile(designerVoucherFile)}
+                      onError={() => setLoadedDesignerVoucherFile(designerVoucherFile)}
+                    />
+                  )}
+                </div>
+                <div className="ps-preview-card-overlay">
+                  <div className="ps-preview-card-actions">
+                    <button type="button" className="ps-preview-change-btn" onClick={() => previewInputRef.current?.click()}>
+                      <Icons.Refresh aria-hidden="true" />
+                      Cambiar voucher
+                    </button>
+                    <button type="button" className="ps-preview-del-btn" aria-label="Eliminar Voucher" onClick={() => set("design_preview", null)}>
+                      <Icons.Trash aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Field>
+        ) : null}
+        designFilesPreview={designFilesPreview}
+        referenceImages={referenceImages}
+      />
     </Modal>
     <ProductionFileDetailsModal
       open={Boolean(selectedDetailsFile)}
@@ -1566,8 +1573,6 @@ export default function CreateOrderModal({
       value={selectedDetailsFile ? {
         publicLabel: form.design_file_labels[detailsFileIndex] || "",
         areaCode: form.design_file_areas[detailsFileIndex] || "",
-        materialNames: form.design_file_materials[detailsFileIndex] || [],
-        terminationName: form.design_file_terminations[detailsFileIndex] || "",
       } : null}
       catalog={productionCatalog}
       onClose={() => setDetailsFileIndex(null)}
@@ -1576,8 +1581,6 @@ export default function CreateOrderModal({
         if (index === null) return;
         set("design_file_labels", form.design_file_labels.map((label, currentIndex) => currentIndex === index ? details.publicLabel : label));
         set("design_file_areas", form.design_file_areas.map((area, currentIndex) => currentIndex === index ? details.areaCode : area));
-        set("design_file_materials", form.design_file_materials.map((materials, currentIndex) => currentIndex === index ? details.materialNames : materials));
-        set("design_file_terminations", form.design_file_terminations.map((termination, currentIndex) => currentIndex === index ? details.terminationName : termination));
         setMissingLabelIndices([]);
         setMissingAreaIndices([]);
         setFieldErrors(previous => ({ ...previous, design_files: "" }));

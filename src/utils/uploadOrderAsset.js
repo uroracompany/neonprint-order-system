@@ -213,6 +213,16 @@ const markR2UploadFailed = async ({ orderId, fileId }) => {
   }
 };
 
+// initiate-upload is idempotent (same path => same reservation), so a transient
+// 5xx/network failure is retried once instead of failing the whole upload.
+const initiateUploadWithRetry = async (payload) => {
+  let output = await adminApiFetch("/api/files", payload);
+  if (!output.response.ok && (output.response.status === 0 || output.response.status >= 500)) {
+    output = await adminApiFetch("/api/files", payload);
+  }
+  return output;
+};
+
 export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = false, returnMetadata = false, onProgress }) => {
   if (!bucket || !path || !file) {
     throw new Error("Faltan parametros requeridos: bucket, path, file");
@@ -226,7 +236,7 @@ export const uploadOrderAsset = async ({ bucket, path, file, deferR2Binding = fa
     const orderId = getOrderIdFromStoragePath(path);
 
     if (orderId && orderId !== "new") {
-      const { response, result } = await adminApiFetch("/api/files", {
+      const { response, result } = await initiateUploadWithRetry({
         action: "initiate-upload",
         orderId,
         idempotencyKey: orderId,

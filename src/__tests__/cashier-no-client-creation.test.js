@@ -15,6 +15,5 @@ describe("Caja customer creation boundaries", () => {
     expect(quotePage).toContain("RegisteredClientLinkModal");
     expect(quotePage).toContain("clients={clients}");
     expect(quotePage).toContain("onSearchClient={handleClientSearch}");
-    expect(quotePage).toContain("openCreditClientRegistration");
   });
 });

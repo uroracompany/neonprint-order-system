@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules']),
+  globalIgnores(['dist', 'node_modules', '.opencode/runs/**/isolated-node_modules-*']),
   {
     files: ['src/__tests__/**/*.{js,jsx}'],
     languageOptions: {

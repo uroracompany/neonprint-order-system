@@ -56,7 +56,7 @@ export const OPERATIONAL_ORDER_COLUMNS = [
 
 export const PRODUCTION_ORDER_SELECT = [
   OPERATIONAL_ORDER_COLUMNS,
-  "order_production_files(id,order_id,url,filename,production_area_code,status,assigned_to,created_by,updated_by,started_at,in_termination_at,completed_at,created_at,updated_at,public_label,order_file_id,material_names,termination_name)",
+  "order_production_files(id,order_id,url,filename,production_area_code,status,assigned_to,created_by,updated_by,started_at,in_termination_at,completed_at,created_at,updated_at,public_label,order_file_id,material_names,termination_name,design_asset_role)",
   "order_production_assignments(id,order_id,production_area_code,assigned_to,assigned_by,created_at,updated_at)",
   "order_production_user_archives(order_id,user_id,archived_at)",
 ].join(",");
@@ -70,6 +70,6 @@ export const DELIVERY_ORDER_SELECT = [
 
 export const QUOTE_ORDER_SELECT = [
   OPERATIONAL_ORDER_COLUMNS,
-  "order_production_files(id,order_id,url,filename,public_label,production_area_code,material_names,termination_name,status,updated_at)",
+  "order_production_files(id,order_id,url,filename,public_label,production_area_code,material_names,termination_name,status,updated_at,design_asset_role)",
   "order_files(id,provider,bucket,object_key,category,status,deleted_at,content_type,payment_image_verified_at)",
 ].join(",");

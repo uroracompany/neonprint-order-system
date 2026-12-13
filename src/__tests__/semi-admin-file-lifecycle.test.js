@@ -71,6 +71,6 @@ describe("SemiAdmin file lifecycle contract", () => {
     expect(modal).toContain("disabled={!canMutateStandaloneAsset}");
     expect(modal).toContain("lockArea={Boolean(selectedExistingDetailsFile");
     expect(detailsModal).toContain("lockArea = false");
-    expect(detailsModal).toContain("areaDisabled={!draft.publicLabel?.trim() || lockArea}");
+    expect(detailsModal).toContain("disabled={!draft.publicLabel?.trim() || lockArea}");
   });
 });

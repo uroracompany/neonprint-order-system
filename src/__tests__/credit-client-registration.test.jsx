@@ -24,26 +24,19 @@ describe("registro de cliente desde credito en cotizacion", () => {
     vi.restoreAllMocks();
   });
 
-  it("muestra la accion inline sin abrir automaticamente el modal de cliente", () => {
-    const source = readProjectFile("src/pages/page-quote.jsx");
-
+  it("bloquea el credito sin cliente registrado explicando el motivo en el modal de pago", () => {
     const paymentModal = readProjectFile("src/components/ui/PaymentFormModal.jsx");
 
-    expect(source).toContain("const openCreditClientRegistration = (order) => {");
-    expect(source).toContain("setClientLinkOrder(order)");
-    expect(source).toContain("onCreditClientRequired={openCreditClientRegistration}");
-    expect(source).toContain("open={!!clientLinkOrder}");
-    expect(paymentModal).toContain("onClick={() => onCreditClientRequired(order)}");
-    expect(paymentModal).toContain("Vincular cliente");
+    expect(paymentModal).toContain("const creditIsEligible = paymentStatus !== PAYMENT_STATUS.CREDIT || Boolean(order.client_id && hasRequiredInvoice);");
+    expect(paymentModal).toContain("Para aprobar crédito, la orden debe tener un cliente registrado.");
   });
 
-  it("vincula un cliente registrado sin aprobar credito automaticamente", () => {
+  it("vincula un cliente registrado existente sin aprobar credito automaticamente", () => {
     const source = readProjectFile("src/pages/page-quote.jsx");
 
     expect(source).toContain("function RegisteredClientLinkModal");
     expect(source).toContain("ClientSelect");
-    expect(source).toContain("setClientLinkOrder(order)");
-    expect(source).toContain("client_id: clientLinkSelection.id");
+    expect(source).toContain("p_client_id: clientLinkSelection.id");
     expect(source).toContain("setOrders(prev => prev.map(item => item.id === linkedOrder.id ? linkedOrder : item))");
     expect(source).toContain("setSelectedOrder(linkedOrder)");
     expect(source).not.toContain("await applyCreditToOrder(linkedOrder)");

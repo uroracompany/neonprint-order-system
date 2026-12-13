@@ -18,7 +18,8 @@ describe("uploadOrderAsset diagnostics", () => {
   });
 
   it("identifies initiation failures and redacts URLs and signed tokens", async () => {
-    mocks.adminApiFetch.mockResolvedValueOnce({
+    // A 5xx on initiate is retried once before failing.
+    mocks.adminApiFetch.mockResolvedValue({
       response: { ok: false, status: 503 },
       result: { error: "R2 not configured https://signed.example/x?X-Amz-Signature=secret token=private" },
     });
@@ -30,6 +31,7 @@ describe("uploadOrderAsset diagnostics", () => {
       initiationError = error;
     }
     expect(initiationError).toMatchObject({ stage: "initiate", status: 503, code: "UPLOAD_INITIATION_FAILED" });
+    expect(mocks.adminApiFetch).toHaveBeenCalledTimes(2);
     expect(initiationError.message).not.toContain("https://signed.example");
     expect(initiationError.message).not.toContain("secret");
   });

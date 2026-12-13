@@ -169,4 +169,29 @@ describe("order realtime synchronization", () => {
 
     expect(setPaymentModalOrder.mock.calls[0][0](openOrder)).toEqual(openOrder);
   });
+
+  it("reconciles the selected production order and its nested file rows from realtime snapshots", () => {
+    const setOrders = vi.fn();
+    const setSelectedOrder = vi.fn();
+    const openOrder = {
+      id: "order-production",
+      status: "in_Production",
+      order_production_files: [{ id: "file-1", status: "in_Production" }],
+    };
+    const freshOrder = {
+      id: "order-production",
+      status: "in_Termination",
+      order_production_files: [{ id: "file-1", status: "in_Termination" }],
+    };
+
+    applyOrdersSnapshot({
+      orders: [freshOrder],
+      setOrders,
+      setSelectedOrder,
+      preserveMissingOpenOrders: true,
+      preserveOpenOrderState: false,
+    });
+
+    expect(setSelectedOrder.mock.calls[0][0](openOrder)).toEqual(freshOrder);
+  });
 });

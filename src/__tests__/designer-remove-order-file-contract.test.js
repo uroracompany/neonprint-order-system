@@ -30,10 +30,12 @@ describe("designer persisted-file removal contract", () => {
   });
 
   it("uses the RPC only for files with an owned production-file row", () => {
-    expect(designerPage).toContain('"order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name)"');
-    const panel = readFileSync(resolve("src/components/designer/DesignerOrderFiles.jsx"), "utf8");
-    expect(panel).toContain('rpc("designer_mutate_order_file", {');
-    expect(panel).toContain('action: "remove", target: asset');
+    expect(designerPage).toContain('"order_production_files(id, order_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)"');
+    // Removal moved into the Archivos tab and uses the versioned mutate command.
+    const files = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
+    expect(files).toContain('p_action: "remove", p_file_id: row.id');
+    expect(files).toContain("const row = getProductionFile(file)");
+    expect(files).toContain("p_expected_url: file.url");
   });
 
   it("uses an isolated modal namespace with one scrollable body and a static footer", () => {
@@ -46,3 +48,4 @@ describe("designer persisted-file removal contract", () => {
     expect(designerCss).toContain(".designer-order-modal__button {");
   });
 });
+

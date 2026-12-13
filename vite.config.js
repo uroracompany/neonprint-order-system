@@ -68,7 +68,9 @@ function createApiHandler(path, handler, { timeoutMs = 20000 } = {}) {
             res.statusCode = result.status;
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify(result.body));
-          } catch {
+          } catch (error) {
+            // Show the real cause in the dev terminal; the browser only gets a generic message.
+            console.error(`[api ${path}] handler failed:`, error);
             res.statusCode = 500;
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify({
@@ -153,18 +155,25 @@ function createConsolidatedHandler(path, actionsMap) {
               return;
             }
 
-            const HANDLER_TIMEOUT_MS = 20000;
+            // Dev only: slow connections to Supabase can stall a call for ~10-20s,
+            // so give the handler room instead of failing a request that would finish.
+            const HANDLER_TIMEOUT_MS = 60000;
+            const startedAt = Date.now();
             const result = await Promise.race([
               handler(payload, { ...env, authHeader }),
               new Promise((_, reject) =>
                 setTimeout(() => reject(new Error("El servicio no respondio a tiempo.")), HANDLER_TIMEOUT_MS)
               ),
             ]);
+            const elapsed = Date.now() - startedAt;
+            if (elapsed > 3000) console.warn(`[api ${path}] ${action} was slow: ${elapsed}ms (status ${result.status})`);
 
             res.statusCode = result.status;
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify(result.body));
-          } catch {
+          } catch (error) {
+            // Show the real cause in the dev terminal; the browser only gets a generic message.
+            console.error(`[api ${path}] handler failed:`, error);
             res.statusCode = 500;
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify({

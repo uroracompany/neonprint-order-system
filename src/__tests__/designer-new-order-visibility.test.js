@@ -14,6 +14,6 @@ describe("designer new order visibility", () => {
 
   it("keeps the action visible independently of the sidebar state", () => {
     expect(sellerStyles).toContain(".ps-topbar-new-btn {");
-    expect(page).toContain("showCreateButton");
+    expect(page).toContain('<div className="ps-topbar-new-inner"><Icons.Plus /> Nueva Orden</div>');
   });
 });

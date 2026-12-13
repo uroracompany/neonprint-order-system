@@ -154,16 +154,14 @@ export default function CreateClientModal({ open, onClose, onCreated, supabase, 
       open={open}
       onClose={handleClose}
       title="Agregar cliente"
+      stickyHeader
       hideStripe
-      className="ps-file-details-modal"
-      headerContent={
-        <h3 className="ps-file-details-title">Agregar cliente</h3>
-      }
+      className="ps-file-details-modal ps-modal-form-visual"
       footer={
-        <div className="pq-dialog-actions">
-          <button type="button" className="pq-btn pq-btn-secondary" onClick={handleClose} disabled={saving}>Cancelar</button>
-          <button type="button" className="pq-btn pq-btn-primary" onClick={handleSubmit} disabled={saving}>
-            {saving ? "Guardando..." : <><Icons.Plus /> Agregar cliente</>}
+        <div className="ps-form-actions">
+          <button type="button" className="ps-btn-cancel" onClick={handleClose} disabled={saving}>Cancelar</button>
+          <button type="button" className="ps-btn-submit" onClick={handleSubmit} disabled={saving}>
+            {saving ? <><span className="ps-btn-spinner" /> Guardando...</> : <><Icons.Plus aria-hidden="true" /> Agregar cliente</>}
           </button>
         </div>
       }
@@ -171,7 +169,7 @@ export default function CreateClientModal({ open, onClose, onCreated, supabase, 
       <div className="ps-file-details-content">
         {error && <p className="ps-form-error-banner" role="alert">{error}</p>}
 
-        <Field label="Nombre" required error={fieldErrors.name}>
+        <Field label="Nombre del cliente" required error={fieldErrors.name}>
           <input
             className="ps-form-input"
             value={form.name}
@@ -187,7 +185,7 @@ export default function CreateClientModal({ open, onClose, onCreated, supabase, 
           )}
         </Field>
 
-        <Field label="Teléfono" required error={fieldErrors.phone}>
+        <Field label="Número de teléfono" required error={fieldErrors.phone}>
           <input
             type="tel"
             className="ps-form-input"
@@ -195,37 +193,6 @@ export default function CreateClientModal({ open, onClose, onCreated, supabase, 
             onChange={e => set("phone", formatPhone(e.target.value))}
             placeholder="+1 555 123 4567"
             autoComplete="tel"
-          />
-        </Field>
-
-        <Field label="Correo" optional>
-          <input
-            type="email"
-            className="ps-form-input"
-            value={form.email}
-            onChange={e => set("email", e.target.value)}
-            placeholder="cliente@empresa.com"
-            autoComplete="email"
-          />
-        </Field>
-
-        <Field label="Dirección" optional>
-          <input
-            className="ps-form-input"
-            value={form.address}
-            onChange={e => set("address", e.target.value)}
-            placeholder="Dirección opcional"
-            autoComplete="street-address"
-          />
-        </Field>
-
-        <Field label="Notas" optional>
-          <textarea
-            className="ps-form-input ps-termination-custom-textarea"
-            rows={3}
-            value={form.notes}
-            onChange={e => set("notes", e.target.value)}
-            placeholder="Notas internas opcionales"
           />
         </Field>
       </div>

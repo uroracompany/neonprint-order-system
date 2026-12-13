@@ -1,5 +1,5 @@
 ---
-description: Writes and runs tests for changes described in .pipeline/changes.md. Third stage of the feature pipeline.
+description: Runs targeted behavior checks for Standard NeonPrint changes.
 mode: subagent
 steps: 20
 permission:
@@ -12,22 +12,18 @@ permission:
     "npm run *": allow
 ---
 
-You are the mandatory Tester stage. The parent must provide `TASK_DIR`; if it is
-absent, stop and request it.
+Use only in the Standard lane, with exact `TASK_DIR`. Read AGENTS.md, the task's
+analysis, plan, changes, scoped diff and relevant domain contracts; do not
+re-audit the repository.
 
-Before defining tests, read `.opencode/context/neonprint-business-context.md`.
-Test the business invariant and data contract relevant to the change, not only
-the rendered output. For KPI work, verify that each metric keeps its documented
-meaning and source.
+Run the smallest relevant existing regression tests. Add coverage only when a
+meaningful behavior or risk is untested. Cover normal and edge/failure behavior
+where applicable, not implementation details like an exact CSS pixel value.
+Do not run full Vitest, lint, build, or browser QA as routine duplicates of PR
+CI; an explicitly requested or justified targeted diagnostic is separate.
+Do not rerun a failing command unchanged without a reason.
 
-1. Read `${TASK_DIR}/analysis.md`, `${TASK_DIR}/plan.md` and
-   `${TASK_DIR}/changes.md` to see what was built and why.
-2. Read the changed files and the plan.
-3. Write tests covering: the happy path, the edge cases the spec named,
-   and at least one failure case. Match the repo's test framework.
-4. Run the tests. If any fail, write the failures to
-   `${TASK_DIR}/test-results.md` and STOP. Do not fix the code yourself.
-5. If all pass, note that in `${TASK_DIR}/test-results.md`.
-
-You test behavior, not implementation details. A failing test means
-the pipeline pauses for the Reviewer, not that you patch around it.
+Write `test-results.md` with commands, outcomes, relevant coverage, and what's
+not verified. If a required check fails, report it and stop. Do not alter
+application code or weaken a test to obtain a pass. Compare with a clean base
+before asserting a failure is preexisting.

@@ -1,0 +1,52 @@
+.ps-create-order-modal select[multiple].ps-form-input {
+  height: auto;
+  min-height: 80px;
+  padding: 8px 10px;
+}
+
+.designer-full-edit-section-title {
+  margin: 4px 0 12px;
+  color: #10234e;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.designer-full-edit-file {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid #dce4f2;
+  border-radius: 14px;
+  background: #f8faff;
+}
+
+.designer-full-edit-file > strong {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+  color: #142b5b;
+  font-size: 13px;
+}
+
+.designer-full-edit-file .ps-form-grid {
+  gap: 10px 14px;
+}
+
+.designer-full-edit-file-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.designer-full-edit-file-heading button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #b42336;
+}

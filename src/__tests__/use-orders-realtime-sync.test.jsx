@@ -90,23 +90,79 @@ describe('useOrdersRealtimeSync', () => {
     second.unmount()
   })
 
-  it('does not refresh on subscription, focus, visibility or online events', async () => {
+  it('reconciles once after the initial subscription and again after a reconnect', async () => {
     const refreshOrders = vi.fn().mockResolvedValue()
     const { unmount } = renderHook(() => useOrdersRealtimeSync({
-      userId: 'user-2', scope: 'admin', refreshOrders,
+      userId: 'user-2', scope: 'quote', refreshOrders,
     }))
     await flushConnection()
 
     act(() => {
       channels.forEach(channel => channel.statusCallback('SUBSCRIBED'))
+    })
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+
+    expect(refreshOrders).toHaveBeenCalledTimes(1)
+    expect(refreshOrders).toHaveBeenLastCalledWith(expect.objectContaining({
+      tables: new Set(['orders']),
+      changes: [{ table: 'orders', id: null, operation: 'RECONCILE' }],
+    }))
+
+    refreshOrders.mockClear()
+    act(() => {
+      channels[0].statusCallback('TIMED_OUT', new Error('connection lost'))
+      channels[0].statusCallback('SUBSCRIBED')
+    })
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+
+    expect(refreshOrders).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('reconciles once when online, focused, or visible without a buffered event', async () => {
+    const refreshOrders = vi.fn().mockResolvedValue()
+    renderHook(() => useOrdersRealtimeSync({
+      userId: 'user-recovery-events', scope: 'designer', refreshOrders,
+    }))
+    await flushConnection()
+
+    act(() => channels.forEach(channel => channel.statusCallback('SUBSCRIBED')))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    refreshOrders.mockClear()
+
+    act(() => {
       window.dispatchEvent(new Event('focus'))
       window.dispatchEvent(new Event('online'))
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await act(async () => vi.advanceTimersByTimeAsync(200))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
 
-    expect(refreshOrders).not.toHaveBeenCalled()
-    unmount()
+    expect(refreshOrders).toHaveBeenCalledTimes(1)
+    expect(refreshOrders).toHaveBeenCalledWith(expect.objectContaining({
+      tables: new Set(['orders']),
+      changes: [{ table: 'orders', id: null, operation: 'RECONCILE' }],
+    }))
+  })
+
+  it('reconciles a listener that joins an already subscribed user group', async () => {
+    const firstRefresh = vi.fn().mockResolvedValue()
+    const secondRefresh = vi.fn().mockResolvedValue()
+    renderHook(() => useOrdersRealtimeSync({
+      userId: 'user-late-listener', scope: 'quote', refreshOrders: firstRefresh,
+    }))
+    await flushConnection()
+
+    act(() => channels.forEach(channel => channel.statusCallback('SUBSCRIBED')))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    firstRefresh.mockClear()
+
+    renderHook(() => useOrdersRealtimeSync({
+      userId: 'user-late-listener', scope: 'delivery', refreshOrders: secondRefresh,
+    }))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+
+    expect(secondRefresh).toHaveBeenCalledTimes(1)
+    expect(firstRefresh).toHaveBeenCalledTimes(1)
   })
 
   it('defers a real change received while hidden until the document becomes visible', async () => {
@@ -116,6 +172,9 @@ describe('useOrdersRealtimeSync', () => {
       tables: ['orders', 'order_production_files'],
     }))
     await flushConnection()
+    act(() => channels.forEach(channel => channel.statusCallback('SUBSCRIBED')))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    refreshOrders.mockClear()
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
     act(() => channels[1].handlers.postgres_changes.find(({ filter }) => filter.table === 'order_production_files').callback({
@@ -128,9 +187,13 @@ describe('useOrdersRealtimeSync', () => {
     act(() => document.dispatchEvent(new Event('visibilitychange')))
     await act(async () => vi.advanceTimersByTimeAsync(100))
     expect(refreshOrders).toHaveBeenCalledTimes(1)
-    expect(refreshOrders).toHaveBeenCalledWith(expect.objectContaining({
-      tables: expect.any(Set),
-      changes: [{ table: 'order_production_files', id: 'file-1', operation: 'UPDATE' }],
-    }))
+    const changeSet = refreshOrders.mock.calls[0][0]
+    expect(changeSet.tables).toEqual(new Set(['orders', 'order_production_files']))
+    expect(changeSet.changes).toContainEqual({
+      table: 'order_production_files', id: 'file-1', operation: 'UPDATE',
+    })
+    expect(changeSet.changes).toContainEqual({
+      table: 'order_production_files', id: null, operation: 'RECONCILE',
+    })
   })
 })

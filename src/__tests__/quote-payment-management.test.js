@@ -12,29 +12,65 @@ describe("Caja payment management integration", () => {
     expect(source).toContain("const [paymentModalOrder, setPaymentModalOrder] = useState(null)");
     expect(source).toContain("nested={Boolean(selectedOrder && paymentModalOrder?.id === selectedOrder.id)}");
     expect(source).toContain("onOpenPayment={handleOpenPayment}");
+    expect(source).toContain("canResolveProductionPartialPaymentEligible={Boolean(selectedOrder && canResolveProductionPartialPayment(selectedOrder, user?.id, profile))}");
     expect(source).toContain("onConfirm={handleConfirmPaymentFromModal}");
     expect(source).toContain("setPaymentModalOrder(null)");
   });
 
-  it("hides row payment actions after either production authorization marker is set", () => {
+  it("guards table and card payment actions after production authorization except for partial resolution", () => {
     const source = read("src/pages/page-quote.jsx");
     const occurrences = source.match(/title="Gestionar pago"/g) || [];
-    const guardedActions = source.match(
-      /!order\.production_authorized_at && !order\.production_authorized_by && \(\s*<button className="(?:table-action-btn|card-action-btn) view"[\s\S]{0,300}?title="Gestionar pago"/g,
-    ) || [];
-    const tablePaymentActions = guardedActions.filter((action) => action.includes('className="table-action-btn view"'));
-    const cardPaymentActions = guardedActions.filter((action) => action.includes('className="card-action-btn view"'));
+    const guard = "((!order.production_authorized_at && !order.production_authorized_by) || canResolveProductionPartialPayment(order, user?.id, profile))";
+    const tableRowStart = source.indexOf('className="row-hover ps-order-row"');
+    const tableRow = source.slice(tableRowStart, source.indexOf("</tr>", tableRowStart));
+    const cardStart = source.indexOf('<div className="ps-order-card-action-buttons">');
+    const card = source.slice(cardStart, source.indexOf("</article>", cardStart));
 
-    // The condition hides the row action when either persisted authorization field is populated.
-    expect(occurrences).toHaveLength(3);
-    expect(guardedActions).toHaveLength(3);
-    expect(tablePaymentActions).toHaveLength(2);
-    expect(cardPaymentActions).toHaveLength(1);
-    expect(guardedActions.every((action) => action.includes("!order.production_authorized_at && !order.production_authorized_by"))).toBe(true);
-    expect(guardedActions.every((action) => action.includes("handleOpenPayment(order)"))).toBe(true);
+    expect(occurrences).toHaveLength(2); // table row and card; detail uses its own labeled control
+    expect(tableRow).toContain(guard);
+    expect(tableRow).toContain('title="Gestionar pago"');
+    expect(tableRow).toContain("handleOpenPayment(order)");
+    expect(card).toContain(guard);
+    expect(card).toContain('title="Gestionar pago"');
+    expect(card).toContain("handleOpenPayment(order)");
+    expect(card).toContain('aria-label="Autorizar para Producción"');
 
     // Hiding the row control must not remove access to payment management from order details.
     expect(source).toContain("onOpenPayment={handleOpenPayment}");
     expect(source).toContain("onConfirm={handleConfirmPaymentFromModal}");
+  });
+
+  it("offers an assigned Cashier a narrow action for authorized post-production partial orders", () => {
+    const source = read("src/pages/page-quote.jsx");
+    const modal = read("src/components/ui/PaymentFormModal.jsx");
+
+    expect(source).toContain("const canResolveProductionPartialPayment = (order, userId, actorProfile) => (");
+    expect(source).toContain("isPaymentPartial(order?.payment_status)");
+    expect(source).toContain("production_authorized_at && order?.production_authorized_by");
+    expect(source).toContain('supabase.rpc("quote_resolve_production_partial_payment_cashier"');
+    expect(source).toContain("p_target_status: paymentStatus");
+    expect(source).toContain("p_expected_updated_at: order.updated_at");
+    expect(source).toContain("productionPartialResolutionMode={Boolean(paymentModalOrder");
+    expect(modal).toContain("Selecciona el estado");
+    expect(modal).toContain("{ value: PAYMENT_STATUS.PAID, label: \"Pagado\" }");
+    expect(modal).toContain("{ value: PAYMENT_STATUS.CREDIT, label: \"Pago a crédito\"");
+    expect(modal).toContain("...(productionPartialResolutionMode ? { isProductionPartialResolution: true } : {})");
+    expect(modal).not.toContain("productionPartialResolutionMode ? [\n        { value: PAYMENT_STATUS.PENDING");
+  });
+
+  it("opens the paginated table row by Enter or Space only when the row itself is the key target", () => {
+    const source = read("src/pages/page-quote.jsx");
+    const rowStart = source.indexOf('className="row-hover ps-order-row"');
+    const row = source.slice(rowStart, source.indexOf("</tr>", rowStart));
+
+    expect(source.slice(0, rowStart)).toContain("paginatedOrders.map(order => (");
+    expect(row).toMatch(/onKeyDown=\{\(event\) => \{\s*if \(event\.target !== event\.currentTarget\) return;\s*if \(event\.key === "Enter" \|\| event\.key === " "\)/);
+    expect(row).toContain("event.preventDefault()");
+    expect(row).toContain("handleViewOrder(order)");
+    expect(row).toContain("event.stopPropagation(); handleOpenPayment(order)");
+
+    const cardStart = source.indexOf('<div className="ps-order-card-action-buttons">');
+    const card = source.slice(cardStart, source.indexOf("</article>", cardStart));
+    expect(card).toContain("event.stopPropagation(); handleOpenPayment(order)");
   });
 });

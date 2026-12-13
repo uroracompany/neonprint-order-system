@@ -9,7 +9,6 @@ import { getReferenceImages } from "../../utils/orderAssets";
 import FileUploadZone from "../ui/FileUploadZone";
 import { SecureImage, SecureImageLink } from "../ui/SecureImage";
 import { ProductionFileDetailsModal } from "./CreateOrderModal";
-import { buildProductionCatalogs } from "../../utils/production";
 import "./AdminManageFilesModal.css";
 
 const getUserDisplayName = (profile) => {
@@ -52,10 +51,7 @@ export default function AdminManageFilesModal({
   const [newFile, setNewFile] = useState(null);
   const [newFileLabel, setNewFileLabel] = useState("");
   const [newFileAreaCode, setNewFileAreaCode] = useState("");
-  const [newFileMaterials, setNewFileMaterials] = useState([]);
-  const [newFileTermination, setNewFileTermination] = useState("");
   const [newFileDetailsOpen, setNewFileDetailsOpen] = useState(false);
-  const [productionCatalog, setProductionCatalog] = useState({ materials: {}, terminations: {} });
   const [addingFile, setAddingFile] = useState(false);
   const [showAddFileForm, setShowAddFileForm] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
@@ -91,10 +87,6 @@ export default function AdminManageFilesModal({
     }
     let active = true;
     (async () => {
-      const catalogsRequest = Promise.all([
-        supabase.from("materials").select("name,production_area_code").not("production_area_code", "is", null),
-        supabase.from("production_terminations").select("name,production_area_code"),
-      ]);
       const { data, error: fetchError } = await supabase
         .from("orders")
         .select("order_production_files(*)")
@@ -112,8 +104,6 @@ export default function AdminManageFilesModal({
         .eq("is_active", true);
       if (!active) return;
       setAllProductionAreas(areaData || []);
-      const [materialsResult, terminationsResult] = await catalogsRequest;
-      if (active) setProductionCatalog(buildProductionCatalogs(materialsResult.data || [], terminationsResult.data || []));
       const roles = [...new Set((areaData || []).map((a) => a.producer_role).filter(Boolean))];
       if (roles.length === 0) { setProductionUsers([]); return; }
       const { data: userData } = await supabase
@@ -176,8 +166,6 @@ export default function AdminManageFilesModal({
     setNewFile(file);
     setNewFileLabel("");
     setNewFileAreaCode("");
-    setNewFileMaterials([]);
-    setNewFileTermination("");
     setError("");
     setNewFileDetailsOpen(true);
   };
@@ -244,7 +232,6 @@ export default function AdminManageFilesModal({
     if (!newFile) return setError("Selecciona un archivo.");
     if (!newFileLabel.trim()) return setError("Ingresa una etiqueta para el archivo.");
     if (!newFileAreaCode) return setError("Selecciona un area de produccion.");
-    if (!newFileMaterials.length || !newFileTermination.trim()) return setError("Agrega materiales y una terminación para el archivo.");
     setAddingFile(true);
     setError("");
     try {
@@ -259,8 +246,8 @@ export default function AdminManageFilesModal({
         p_filename: newFile.name,
         p_public_label: newFileLabel.trim(),
         p_area_code: newFileAreaCode,
-        p_material_names: newFileMaterials,
-        p_termination_name: newFileTermination.trim(),
+        p_material_names: [],
+        p_termination_name: null,
         p_expected_updated_at: orderUpdatedAt,
       });
       // The object was uploaded but could not be attached.  Do not give the
@@ -282,8 +269,6 @@ export default function AdminManageFilesModal({
       setNewFile(null);
       setNewFileLabel("");
       setNewFileAreaCode("");
-      setNewFileMaterials([]);
-      setNewFileTermination("");
       setNewFileDetailsOpen(false);
     } catch (err) {
       setError(err.message || "Error al anadir el archivo.");
@@ -475,7 +460,7 @@ export default function AdminManageFilesModal({
                 </div>
               )}
               <div className="amfm-add-file-actions">
-                <button type="button" className="amfm-button" onClick={() => { setShowAddFileForm(false); setNewFile(null); setNewFileLabel(""); setNewFileAreaCode(""); setNewFileMaterials([]); setNewFileTermination(""); setNewFileDetailsOpen(false); }}>
+                <button type="button" className="amfm-button" onClick={() => { setShowAddFileForm(false); setNewFile(null); setNewFileLabel(""); setNewFileAreaCode(""); setNewFileDetailsOpen(false); }}>
                   Cancelar
                 </button>
                 <button type="button" className="amfm-button primary" disabled={addingFile} onClick={handleAddFile}>
@@ -762,17 +747,12 @@ export default function AdminManageFilesModal({
       value={{
         publicLabel: newFileLabel,
         areaCode: newFileAreaCode,
-        materialNames: newFileMaterials,
-        terminationName: newFileTermination,
       }}
-      catalog={productionCatalog}
       overlayClassName="amfm-production-file-details-overlay"
       onClose={() => setNewFileDetailsOpen(false)}
       onSave={async (details) => {
         setNewFileLabel(details.publicLabel);
         setNewFileAreaCode(details.areaCode);
-        setNewFileMaterials(details.materialNames);
-        setNewFileTermination(details.terminationName);
       }}
     />
     </>

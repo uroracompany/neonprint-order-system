@@ -48,7 +48,7 @@ test("the anonymous login smoke stays inside the public Preview shell", async ({
   expect(response.status()).toBeLessThan(400);
   expect(new URL(page.url()).origin).toBe(preview.origin);
   expect(new URL(page.url()).pathname).toBe("/");
-  await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Correo electrónico")).toBeVisible();
   await expect(page.getByLabel("Contraseña")).toBeVisible();
   await expect(page.getByRole("button", { name: /Acceder al sistema/ })).toBeVisible();

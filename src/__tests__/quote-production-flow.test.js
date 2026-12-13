@@ -31,18 +31,23 @@ describe("flujo de produccion en caja", () => {
   });
 
   it("persiste la autorización financiera y exige factura más imagen para pagos pagados", () => {
-    const migration = readLatestMigration("_payment_authorization_production_gate.sql");
+    const migration = readLatestMigration("_production_file_metadata_optional.sql");
+    const authorizationSchema = readLatestMigration("_payment_authorization_production_gate.sql");
 
-    expect(migration).toContain("production_authorized_at timestamptz");
-    expect(migration).toContain("production_authorized_by uuid");
+    expect(authorizationSchema).toContain("production_authorized_at timestamptz");
+    expect(authorizationSchema).toContain("production_authorized_by uuid");
     expect(migration).toContain("create or replace function public.authorize_order_for_production");
-    expect(migration).toContain("public.order_has_confirmable_payment");
+    expect(migration).toContain("public.order_has_cashier_confirmable_payment");
     expect(migration).toContain("public.quote_has_uploaded_payment_receipt");
     expect(migration).toContain("v_order.payment_status not in ('pagado', 'parcial', 'credito')");
     expect(migration).toContain("v_updated.designer_id");
     expect(migration).toContain("coalesce(v_updated.seller_id, v_updated.created_by)");
-    expect(migration).toContain("La orden requiere al menos un archivo clasificado en un área de Producción activa antes de autorizarla.");
-    expect(migration).toContain("Cada archivo requiere área activa, materiales y terminación válidos antes de autorizar Producción.");
+    expect(migration).toContain("La orden requiere al menos un archivo activo clasificado para Producción.");
+    const authorizationStart = migration.indexOf("create or replace function public.authorize_order_for_production");
+    const authorization = migration.slice(authorizationStart, migration.indexOf("$$;", authorizationStart) + 3);
+    expect(authorization).toContain("La orden requiere al menos un archivo activo clasificado para Producción.");
+    expect(authorization).not.toMatch(/material_names|termination_name/);
+    expect(authorization).toContain("production_areas");
   });
 
   it("invalida la autorización al archivar y exige una autorización nueva después de restaurar", () => {
@@ -92,6 +97,16 @@ describe("flujo de produccion en caja", () => {
       expect(authorization).toContain(`!order?.${archiveField}`);
     }
     expect(quote).toContain("hasVerifiedPaymentReceipt(paymentModalOrder)");
+  });
+
+  it("describe solo la falta de archivo o área en las acciones de autorización", () => {
+    const quote = readProjectFile("src/pages/page-quote.jsx");
+
+    expect(quote).toContain("Agrega al menos un archivo de producción para continuar.");
+    expect(quote).toContain("Completa el área de producción de cada archivo para continuar.");
+    expect(quote).toContain('"Agrega al menos un archivo de producción para autorizar."');
+    expect(quote).toContain('"Completa el área de producción de cada archivo para autorizar."');
+    expect(quote).not.toMatch(/materiales y la terminación|Completa los datos de los archivos para autorizar Producción/);
   });
 
   it("muestra solo areas participantes en el modal de asignacion de produccion", () => {
@@ -173,12 +188,12 @@ describe("flujo de produccion en caja", () => {
     const cardEnd = quote.indexOf("</article>", cardStart);
     const cardActions = quote.slice(cardStart, cardEnd);
 
-    expect(cardActions).toContain("Ver detalles");
+    expect(cardActions).toContain("Ver orden");
     expect(cardActions).toContain("handleViewOrder(order)");
     expect(cardActions).toContain("canArchiveQuoteOrder(order, user?.id)");
     expect(cardActions).toContain("setArchivingOrder(order)");
     expect(cardActions).toContain("Archivar");
-    expect(quote).toContain('<StatusBadge status={order.status} className="acm-badge" bordered showDot={false} order={order} />');
+    expect(quote).toContain('<StatusBadge status={order.status} className="acm-badge" bordered order={order} />');
     expect(quote).toContain('<PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} />');
   });
 

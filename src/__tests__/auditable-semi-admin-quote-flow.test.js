@@ -7,6 +7,7 @@ const readProjectFile = (path) => readFileSync(resolve(process.cwd(), path), "ut
 
 describe("auditable Semi-Admin order flow", () => {
   const migration = readProjectFile("supabase/migrations/20260905170000_auditable_semi_admin_quote_flow.sql");
+  const metadataMigration = readProjectFile("supabase/migrations/20261210181337_production_file_metadata_optional.sql");
 
   it("suppresses only the generic creation notice for its Semi-Admin actor", () => {
     expect(migration).toContain("p_type in ('new_order', 'order_assigned')");
@@ -19,8 +20,12 @@ describe("auditable Semi-Admin order flow", () => {
     expect(migration).toContain("create or replace function public.assert_order_ready_for_quote");
     expect(migration).toContain("Falta una orden de trabajo válida");
     expect(migration).toContain("Falta un archivo de diseño válido");
-    expect(migration).toContain("Cada archivo debe tener nombre visible, área, materiales y terminación");
     expect(migration.match(/perform public\.assert_order_ready_for_quote\(p_order_id\);/g)).toHaveLength(2);
+    const readinessStart = metadataMigration.indexOf("create or replace function public.assert_order_ready_for_quote");
+    const readiness = metadataMigration.slice(readinessStart, metadataMigration.indexOf("$$;", readinessStart) + 3);
+    expect(readiness).toContain("public_label");
+    expect(readiness).toContain("production_area_code");
+    expect(readiness).not.toMatch(/material_names|termination_name/);
   });
 
   it("keeps Semi-Admin Caja transitions optimistic, responsible, and auditable", () => {

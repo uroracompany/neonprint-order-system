@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -45,5 +45,32 @@ describe("Caja invoice-code pending migration contract", () => {
   it("keeps the trigger function uncallable by clients and pins an empty search path", () => {
     expect(migration).toContain("set search_path = ''");
     expect(migration).toContain("revoke all on function public.guard_cashier_invoice_code_pending() from public, anon, authenticated");
+  });
+
+  it("allows only the same-transaction Caja RPC invoice plus paid write, never a GUC-only bypass", () => {
+    const migrations = readdirSync(resolve("supabase/migrations"));
+    const migrationName = migrations.find((name) => name.endsWith("_quote_cashier_payment_invoice_and_paid_atomic.sql"));
+    expect(migrationName).toBeTruthy();
+    if (!migrationName) return;
+
+    const latestMigration = readFileSync(resolve("supabase/migrations", migrationName), "utf8");
+    const start = latestMigration.indexOf("create or replace function public.guard_cashier_invoice_code_pending()");
+    const end = latestMigration.indexOf("revoke all on function public.guard_cashier_invoice_code_pending()", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const latestGuard = latestMigration.slice(start, end);
+
+    expect(latestGuard).toContain("old.payment_status is not distinct from 'Pending_Payment'");
+    expect(latestGuard).toContain("new.payment_status is not distinct from 'pagado'");
+    expect(latestGuard).toContain("current_setting('app.neonprint_order_command', true) = 'on'");
+    expect(latestGuard).toContain("event_type = 'payment_confirmed'");
+    expect(latestGuard).toContain("event_type = 'invoice_code_assigned'");
+    expect(latestGuard).toContain("e.actor_id = v_actor");
+    expect(latestGuard).toContain("e.changes->>'source' = 'quote_save_cashier_payment'");
+    expect(latestGuard).toContain("e.changes->>'invoice_number' = new.invoice_number");
+    expect(latestGuard).toContain("payment_transaction_id");
+    expect(latestGuard).toContain("txid_current()");
+    expect(latestGuard).toContain("payment_version");
+    expect(latestGuard).toContain("using errcode = 'check_violation'");
   });
 });

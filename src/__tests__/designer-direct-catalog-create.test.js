@@ -14,16 +14,16 @@ const canonicalPolicy = readFileSync(
 
 describe("designer direct client and material creation", () => {
   it("opens standalone client and material forms from the Designer header", () => {
-    expect(page).toContain('aria-label="Nuevo cliente"');
-    expect(page).toContain('onClick={() => setShowNewClientModal(true)}');
-    expect(page).toContain('aria-label="Crear materiales"');
+    expect(page).toContain('aria-label="Agregar cliente"');
+    expect(page).toContain('onClick={() => openNewClientModal()}');
+    expect(page).toContain('aria-label="Agregar material"');
     expect(page).toContain("onClick={openMaterialModal}");
     expect(page).toContain("<CreateClientModal");
     expect(page).toContain("<MaterialFormModal");
   });
 
   it("keeps direct client creation separate while preserving order-selector behavior", () => {
-    expect(page).toContain('onAddNewClient={() => setShowNewClientModal(true)}');
+    expect(page).toContain('onAddNewClient={(name) => openNewClientModal(name)}');
     expect(page).toContain("if (showCreate) setClientToSelectInOrderForm(newClient)");
     expect(page).toContain("setClients((previous) => {");
   });
@@ -42,7 +42,7 @@ describe("designer direct client and material creation", () => {
     expect(page).toContain("No se pudo guardar el material. Revisa tu conexión e inténtalo de nuevo.");
     expect(page).toContain("No se pudo completar la operación por un problema de conexión.");
     expect(page).toContain("materialInsertedAwaitingRefresh");
-    expect(page).toContain("const catalogsLoaded = await loadDesignerCatalogs()");
+    expect(page).toContain("const catalogsLoaded = await loadDesignerCatalogs({ force: true })");
     expect(page).toContain("if (!catalogsLoaded)");
     expect(page).toContain("setShowMaterialModal(false)");
   });

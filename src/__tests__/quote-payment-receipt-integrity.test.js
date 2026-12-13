@@ -60,20 +60,14 @@ describe("Caja payment receipt integrity", () => {
     expect(quotePage).toContain("const hasVerifiedPaymentReceipt = (order) =>");
     expect(quotePage).toContain("file.payment_image_verified_at");
     expect(quotePage).toContain("file.category === \"payment\"");
-    expect(quotePage).toContain("PAYMENT_RECEIPT_REQUIRED_MESSAGE");
     expect(quotePage).toContain('bucket: "payment-invoice"');
     expect(quotePage).toContain("buildPaymentReceiptPath(order.id, receiptFile.name)");
     expect(quotePage).toContain('rpc("quote_set_order_payment"');
     expect(quotePage).toContain("hasVerifiedPaymentReceipt(order)");
     expect(quotePage).toContain("let invoicePaymentUrl = isPaymentCorrection ? null : (paymentStatus === PAYMENT_STATUS.PAID ? persistedReceiptReference : null)");
 
-    const paidSubmitGuardStart = quotePage.indexOf("if (paymentStatus === PAYMENT_STATUS.PAID && !receiptFile && !persistedReceiptReference)");
-    const paidSubmitGuard = quotePage.slice(
-      paidSubmitGuardStart,
-      quotePage.indexOf("setPaymentSaving(true)", paidSubmitGuardStart),
-    );
-    expect(paidSubmitGuard).toContain("!receiptFile && !persistedReceiptReference");
-    expect(paidSubmitGuard).not.toContain("invoice_number");
+    // Caja saves a paid status in one step (invoice code + status); the receipt is optional evidence.
+    expect(quotePage).not.toContain("if (paymentStatus === PAYMENT_STATUS.PAID && !receiptFile && !persistedReceiptReference)");
   });
 
   it("keeps normal paid submissions on their verified receipt while corrections detach the old reference", () => {

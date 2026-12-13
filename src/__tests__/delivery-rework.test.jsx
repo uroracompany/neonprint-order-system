@@ -23,7 +23,7 @@ describe("Delivery selective rework UI contract", () => {
     expect(deliveryPage).toContain('role="dialog" aria-modal="true" aria-labelledby="pd-rework-title"');
     expect(deliveryPage).toContain("reworkDialogRef.current?.querySelectorAll");
     expect(deliveryPage).toContain("reworkTriggerRef.current?.focus()");
-    expect(deliveryPage).toContain('aria-hidden={reworkOpen || undefined}');
+    expect(deliveryPage).toContain('aria-hidden={reworkOpen || isClosing || undefined}');
     expect(deliveryPage).toContain('aria-invalid={noteInvalid || undefined}');
     expect(deliveryPage).toContain("setReworkError(getReworkErrorMessage(error))");
     expect(deliveryPage).toContain("Actualiza la lista e inténtalo de nuevo.");
@@ -31,6 +31,6 @@ describe("Delivery selective rework UI contract", () => {
 
   it("confirms a successful return locally in addition to the durable server notification", () => {
     expect(deliveryPage).toContain("La devolución fue enviada correctamente a Producción.");
-    expect(deliveryPage).toContain("inert={reworkOpen}");
+    expect(deliveryPage).toContain("inert={reworkOpen || isClosing}");
   });
 });

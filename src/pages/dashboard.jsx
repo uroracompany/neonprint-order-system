@@ -395,7 +395,17 @@ function OrderDetailInfo({ order, usersById, assignmentAction = null }) {
   const quoteAssignedId = resolveQuoteAssignmentId(order);
   const quoteUserName = quoteAssignedId ? getUserDisplayName(usersById[quoteAssignedId]) : "";
   const rawFiles = parseFileUrls(order.order_file_url);
-  const existingFiles = rawFiles.map(f => typeof f === "string" ? { url: f, name: getFileNameFromUrl(f) } : { url: f.url || f, name: f.name || getFileNameFromUrl(f.url || f) });
+  const existingFiles = rawFiles.map((fileRef) => {
+    const url = typeof fileRef === "string" ? fileRef : fileRef.url || fileRef;
+    const productionFile = (order.order_production_files || []).find((file) => (
+      (file?.url || file?.file_url) === url
+    ));
+    return {
+      url,
+      name: productionFile?.filename || (typeof fileRef === "string" ? getFileNameFromUrl(url) : fileRef.name || getFileNameFromUrl(url)),
+      referenceName: String(productionFile?.public_label ?? "").trim(),
+    };
+  });
   const preview = order.preview_image;
   const referenceImageUrls = getReferenceImages(order);
   const paymentInvoice = paymentInvoiceUrl;
@@ -523,6 +533,8 @@ function OrderDetailInfo({ order, usersById, assignmentAction = null }) {
                       <FileCard
                         key={index}
                         name={file.name}
+                        referenceName={file.referenceName}
+                        nameTitle={file.referenceName || undefined}
                         url={file.url}
                       />
                     ))}
@@ -710,7 +722,7 @@ function CreditOrderDetailModal({ open, order, usersById, onClose }) {
 // Modal de asignación de orden a usuario
 // Versión enriquecida del formulario de órdenes para admin, con la misma capacidad de carga
 // de archivos y preview que hoy utiliza seller.
-function AdminOrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onSubmit, saving, clients = [], onClientSearch, clientsLoading = false }) {
+function AdminOrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onSubmit, saving, clients = [], editingOrder = null, onClientSearch, clientsLoading = false }) {
   const filesInputRef = useRef(null);
   const previewInputRef = useRef(null);
   const [adminMaterials, setAdminMaterials] = useState([]);
@@ -908,19 +920,29 @@ function AdminOrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onS
               <div className="pa-upload-stack">
                 {[...orderForm.existingFiles, ...orderForm.newFiles].length > 0 ? (
                   <div className="pa-upload-files">
-                    {orderForm.existingFiles.map((fileUrl) => (
-                      <FileCard
-                        key={fileUrl}
-                        name={getFileNameFromUrl(fileUrl)}
-                        url={fileUrl}
-                        onRemove={() => handleRemoveExistingFile(fileUrl)}
-                      />
-                    ))}
+                    {orderForm.existingFiles.map((fileUrl) => {
+                      const productionFile = (editingOrder?.order_production_files || []).find((file) => (
+                        (file?.url || file?.file_url) === fileUrl
+                      ));
+                      const physicalName = productionFile?.filename || getFileNameFromUrl(fileUrl);
+                      const referenceName = String(productionFile?.public_label ?? "").trim();
+                      return (
+                        <FileCard
+                          key={fileUrl}
+                          name={physicalName}
+                          referenceName={referenceName}
+                          nameTitle={referenceName || undefined}
+                          url={fileUrl}
+                          onRemove={() => handleRemoveExistingFile(fileUrl)}
+                        />
+                      );
+                    })}
 
                     {orderForm.newFiles.map((file, index) => (
                       <FileCard
                         key={`${file.name}-${index}`}
                         name={file.name}
+                        referenceName=""
                         onRemove={() => handleRemoveNewFile(index)}
                       />
                     ))}
@@ -1181,13 +1203,22 @@ function OrderDetailModal({ open, order, usersById, onClose, onEdit, onCancel })
           </div>
           {files.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-              {files.map((file, index) => (
-                <FileCard
-                  key={`${file}-${index}`}
-                  name={getFileNameFromUrl(file)}
-                  url={file}
-                />
-              ))}
+              {files.map((fileUrl, index) => {
+                const productionFile = (order.order_production_files || []).find((file) => (
+                  (file?.url || file?.file_url) === fileUrl
+                ));
+                const physicalName = productionFile?.filename || getFileNameFromUrl(fileUrl);
+                const referenceName = String(productionFile?.public_label ?? "").trim();
+                return (
+                  <FileCard
+                    key={`${fileUrl}-${index}`}
+                    name={physicalName}
+                    referenceName={referenceName}
+                    nameTitle={referenceName || undefined}
+                    url={fileUrl}
+                  />
+                );
+              })}
             </div>
           ) : (
             <div className="pa-empty-small">No hay diseños cargados.</div>
@@ -3867,6 +3898,12 @@ const filteredMaterials = useMemo(() => {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
+              pushState={notif.pushState}
+              pushEnabled={notif.pushEnabled}
+              pushLoading={notif.pushLoading}
+              pushError={notif.pushError}
+              onEnablePush={notif.enablePush}
+              onDisablePush={notif.disablePush}
             />
           </div>
         </header>

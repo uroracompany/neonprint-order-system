@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../../supabaseClient";
 import { buildOrderTrackingUrl } from "../../utils/orderTrackingUrl";
+import { Icons } from "../../utils/icons";
 
-export default function OrderTrackingLink({ orderId, trackingToken }) {
+export default function OrderTrackingLink({ orderId, trackingToken, compact = false, compactCopyIcon = false, compactLabel = "", compactIcon = "" }) {
   const [resolvedToken, setResolvedToken] = useState({ orderId: null, token: null });
   const [copiedLink, setCopiedLink] = useState(null);
 
@@ -10,11 +11,16 @@ export default function OrderTrackingLink({ orderId, trackingToken }) {
   const activeToken = trackingToken || (hasResolvedCurrentOrder ? resolvedToken.token : null);
   const loading = Boolean(orderId && !trackingToken && !hasResolvedCurrentOrder);
   const copied = copiedLink?.orderId === orderId && copiedLink?.token === activeToken;
+  const CompactIcon = compactIcon === "paperclip"
+    ? Icons.Paperclip
+    : compactCopyIcon
+      ? Icons.Clipboard
+      : Icons.Link;
 
   useEffect(() => {
     let active = true;
 
-    if (!orderId || trackingToken || resolvedToken.orderId === orderId) {
+    if (compact || !orderId || trackingToken || resolvedToken.orderId === orderId) {
       return () => { active = false; };
     }
 
@@ -33,9 +39,24 @@ export default function OrderTrackingLink({ orderId, trackingToken }) {
       });
 
     return () => { active = false; };
-  }, [orderId, trackingToken, resolvedToken.orderId]);
+  }, [compact, orderId, trackingToken, resolvedToken.orderId]);
 
   const trackingUrl = buildOrderTrackingUrl(activeToken);
+
+  if (compact && !trackingUrl) {
+    return (
+      <button
+        type="button"
+        className={`order-tracking-link__compact-button${compactLabel ? " is-labeled" : ""}`}
+        disabled
+        title="El enlace estará disponible cuando la orden tenga un token de seguimiento."
+        aria-label="Enlace de seguimiento no disponible"
+      >
+        <CompactIcon aria-hidden="true" data-icon={compactIcon === "paperclip" ? "paperclip" : compactCopyIcon ? "copy" : "link"} />
+        {compactLabel && <span>{compactLabel}</span>}
+      </button>
+    );
+  }
 
   const handleCopy = async () => {
     const tokenToCopy = trackingToken || (resolvedToken.orderId === orderId ? resolvedToken.token : null);
@@ -77,6 +98,24 @@ export default function OrderTrackingLink({ orderId, trackingToken }) {
 
   if (!trackingUrl) {
     return <p className="order-tracking-link__message" style={{ fontSize: 12, color: "var(--text-muted)", margin: 0, fontStyle: "italic" }}>El enlace estará disponible cuando la orden tenga un token de seguimiento.</p>;
+  }
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        className={`order-tracking-link__compact-button${compactLabel ? " is-labeled" : ""}`}
+        onClick={handleCopy}
+        aria-label={copied ? "Enlace copiado" : compactLabel || "Copiar enlace de seguimiento"}
+        aria-live="polite"
+        title={copied ? "Enlace copiado" : compactLabel || "Copiar enlace de seguimiento"}
+      >
+        {copied
+          ? <Icons.Check aria-hidden="true" />
+          : <CompactIcon aria-hidden="true" data-icon={compactIcon === "paperclip" ? "paperclip" : compactCopyIcon ? "copy" : "link"} />}
+        {!copied && compactLabel && <span>{compactLabel}</span>}
+      </button>
+    );
   }
 
   return (

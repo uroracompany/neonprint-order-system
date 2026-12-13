@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Logo from "../assets/images/logo-neonprint.jpg";
 import { supabase } from "../../supabaseClient";
 import "../css-components/page-delivery.css";
 import "../css-components/page-seller.css";
 import "../css-components/page-production.css";
 import "../components/ui/FilterSelect.css";
-import Sidebar from "../components/Sidebar";
 import NotificationCenter from "../components/NotificationCenter";
 import { useAuth } from "../hooks/useAuth";
 import useNotifications from "../hooks/useNotifications";
@@ -32,8 +32,6 @@ import { loadClients, orderMatchesClientFilter } from "../utils/clients";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import NewOrderBadge from "../components/orders/NewOrderBadge";
-import DeliveryProfileModule from "../components/delivery/DeliveryProfileModule";
-import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule";
 import {
   archiveOrder,
   canArchiveOrder,
@@ -47,12 +45,6 @@ import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
 
 const PAYMENT_DELIVERY_BLOCKED_MESSAGE = "No se puede entregar la orden hasta que esté totalmente pagada o aprobada a crédito.";
 const PER_PAGE = 15;
-const DELIVERY_PAGE_TITLES = {
-  dashboard: "Panel de Entrega",
-  orders: "Órdenes",
-  notifications: "Notificaciones",
-  profile: "Mi Perfil",
-};
 
 const formatOrderDate = (value, fallback = "Por definir") => {
   if (!value) return fallback;
@@ -103,7 +95,7 @@ function SummaryCard({ icon, label, value, sub, accentIdx = 0 }) {
   );
 }
 
-export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedAction }) {
+export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedAction, isClosing = false, triggerElementRef }) {
   const [updating, setUpdating] = useState(false);
   const [updateSuccess, setUpdateSuccess] = useState(false);
   const [sellerName, setSellerName] = useState("");
@@ -126,8 +118,62 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   const reworkTriggerRef = useRef(null);
   const reworkLoadingRef = useRef(false);
   const otherExecutorInputRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const drawerRef = useRef(null);
   const orderId = order?.id;
   const deliveryConfirmations = order?.delivery_confirmations;
+
+  useEffect(() => {
+    if (!orderId) return undefined;
+    const trigger = triggerElementRef?.current;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [orderId, triggerElementRef]);
+
+  useEffect(() => {
+    if (!orderId || reworkOpen) return undefined;
+    const handleDrawerKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+      const focusable = Array.from(drawer.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => {
+        const style = window.getComputedStyle(element);
+        return style.display !== "none" && style.visibility !== "hidden";
+      });
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const focusEscaped = !drawer.contains(document.activeElement);
+      if (focusEscaped) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleDrawerKeyDown);
+    return () => document.removeEventListener("keydown", handleDrawerKeyDown);
+  }, [orderId, onClose, reworkOpen]);
 
   useEffect(() => {
     reworkLoadingRef.current = reworkLoading;
@@ -427,15 +473,15 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
 
   return (
     <>
-    <div className="pd-modal-overlay" onClick={(event) => event.target === event.currentTarget && onClose()} aria-hidden={reworkOpen || undefined} inert={reworkOpen}>
-      <section className="pd-modal" role="dialog" aria-modal="true" aria-labelledby="pd-detail-title">
+    <div className={`pd-modal-overlay dlv-order-drawer-overlay${isClosing ? " is-closing" : ""}`} onClick={(event) => event.target === event.currentTarget && onClose()} aria-hidden={reworkOpen || isClosing || undefined} inert={reworkOpen || isClosing}>
+      <section ref={drawerRef} tabIndex={-1} className={`pd-modal dlv-order-drawer${isClosing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="pd-detail-title">
         <div className="pd-sheet-handle" />
         <header className="pd-modal-header">
           <div className="pd-modal-title">
             <span>{getOrderCode(order)}</span>
             <h3 id="pd-detail-title">Detalle de entrega</h3>
           </div>
-          <button className="pd-icon-btn" type="button" onClick={onClose} aria-label="Cerrar detalle">
+          <button ref={closeButtonRef} className="pd-icon-btn" type="button" onClick={onClose} aria-label="Cerrar detalle" disabled={isClosing}>
             <Icons.Close />
           </button>
         </header>
@@ -477,102 +523,125 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
             </div>
           )}
 
-          <div className="pd-detail-status-row">
-            <StatusBadge status={order.status} className="pd-badge" showDot={false} order={order} />
-            <PaymentBadge status={order.payment_status} className="pd-badge" />
-            {order.order_type === "orden 911" ? (
-              <span className="pd-badge-911">911</span>
-            ) : (
-              <span className="pd-badge-normal">Normal</span>
+          <div className={`pd-delivery-detail-hero${order.preview_image ? "" : " no-preview"}`}>
+            {order.preview_image && (
+              <section className="pd-detail-section pd-delivery-brochure">
+                <div className="pd-detail-section-title">
+                  <Icons.Eye />
+                  <h4>Brochure</h4>
+                </div>
+                <SecureImageLink
+                  url={order.preview_image}
+                  fileName={getFileNameFromUrl(order.preview_image)}
+                  className="pd-preview-link"
+                  loadingFallback={(
+                    <div className="pd-delivery-preview-skeleton" role="status" aria-busy="true" aria-label="Cargando voucher">
+                      <span className="pd-delivery-preview-skeleton-shine" aria-hidden="true" />
+                    </div>
+                  )}
+                >
+                  {(resolvedUrl) => (
+                    <img
+                      src={resolvedUrl}
+                      alt="Imagen de orden de trabajo"
+                      className="pd-preview-image"
+                    />
+                  )}
+                </SecureImageLink>
+              </section>
             )}
+
+            <section className="pd-detail-section pd-delivery-essential-summary" aria-label="Resumen de la orden">
+              <div className="pd-detail-status-row">
+                <StatusBadge status={order.status} className="pd-badge" showDot={false} order={order} />
+                <PaymentBadge status={order.payment_status} className="pd-badge" />
+                {order.order_type === "orden 911" ? (
+                  <span className="pd-badge-911">911</span>
+                ) : (
+                  <span className="pd-badge-normal">Normal</span>
+                )}
+              </div>
+              <div className="pd-detail-section-title">
+                <Icons.User />
+                <h4>Cliente</h4>
+              </div>
+              <strong className="pd-detail-client">{order.client_name || "Cliente sin nombre"}</strong>
+              <div className="pd-detail-section-title pd-delivery-order-title">
+                <Icons.Orders />
+                <h4>Orden</h4>
+              </div>
+              <dl className="pd-detail-grid">
+                <div className="full">
+                  <dt>Fecha de entrega</dt>
+                  <dd>{formatOrderDateTime(order.delivery_date)}</dd>
+                </div>
+              </dl>
+            </section>
           </div>
 
-          <section className="pd-detail-section">
-            <div className="pd-detail-section-title">
-              <Icons.User />
-              <h4>Cliente</h4>
-            </div>
-            <strong className="pd-detail-client">{order.client_name || "Cliente sin nombre"}</strong>
-            {order.client_contact && <span className="pd-detail-muted">{order.client_contact}</span>}
-          </section>
-
-          <section className="pd-detail-section">
-            <div className="pd-detail-section-title">
-              <Icons.Orders />
-              <h4>Orden</h4>
-            </div>
-            <dl className="pd-detail-grid">
-              <div className="full">
-                <dt>Descripción</dt>
-                <dd>{order.description || "Sin descripción"}</dd>
-              </div>
-              <div>
-                <dt>Fecha de entrega</dt>
-                <dd>{formatOrderDateTime(order.delivery_date)}</dd>
-              </div>
-              <div>
-                <dt>Creada</dt>
-                <dd>{formatOrderDateTime(order.created_at, "Sin fecha")}</dd>
-              </div>
-              <div>
-                <dt>Material</dt>
-                <dd>{order.material || "No especificado"}</dd>
-              </div>
-              {order.quantity && (
-                <div>
-                  <dt>Cantidad</dt>
-                  <dd>{order.quantity} unidades</dd>
+          <div className="pd-delivery-detail-support-grid">
+            {order.client_contact && (
+              <section className="pd-detail-section">
+                <div className="pd-detail-section-title">
+                  <Icons.User />
+                  <h4>Contacto</h4>
                 </div>
-              )}
-            </dl>
-          </section>
+                <span className="pd-detail-muted">{order.client_contact}</span>
+              </section>
+            )}
 
-          <section className="pd-detail-section">
-            <div className="pd-detail-section-title">
-              <Icons.Users />
-              <h4>Equipo</h4>
-            </div>
-            <dl className="pd-detail-grid compact">
-              <div>
-                <dt>Vendedor</dt>
-                <dd>{sellerName || "No especificado"}</dd>
-              </div>
-              <div>
-                <dt>Diseñador</dt>
-                <dd>{order?.designer_id ? (designerName || "Asignado") : "No aplica"}</dd>
-              </div>
-              <div>
-                <dt>Caja</dt>
-                <dd>{quoteName || "No asignado"}</dd>
-              </div>
-              {prodAssignments.map((assignment) => (
-                <div key={assignment.area}>
-                  <dt>{PRODUCTION_AREA_LABELS[assignment.area] || assignment.area}</dt>
-                  <dd>{assignment.name} · {assignment.fileCount} archivo{assignment.fileCount === 1 ? "" : "s"}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          {order.preview_image && (
             <section className="pd-detail-section">
               <div className="pd-detail-section-title">
-                <Icons.Eye />
-                <h4>Imagen de orden de trabajo</h4>
+                <Icons.Orders />
+                <h4>Datos de la orden</h4>
               </div>
-              <SecureImageLink
-                url={order.preview_image}
-                fileName={getFileNameFromUrl(order.preview_image)}
-                className="pd-preview-link"
-              >
-                Ver imagen de orden de trabajo
-                <Icons.ExternalLink />
-              </SecureImageLink>
+              <dl className="pd-detail-grid">
+                <div>
+                  <dt>Creada</dt>
+                  <dd>{formatOrderDateTime(order.created_at, "Sin fecha")}</dd>
+                </div>
+                <div>
+                  <dt>Material</dt>
+                  <dd>{order.material || "No especificado"}</dd>
+                </div>
+                {order.quantity && (
+                  <div>
+                    <dt>Cantidad</dt>
+                    <dd>{order.quantity} unidades</dd>
+                  </div>
+                )}
+              </dl>
             </section>
-          )}
+
+            <section className="pd-detail-section">
+              <div className="pd-detail-section-title">
+                <Icons.Users />
+                <h4>Equipo</h4>
+              </div>
+              <dl className="pd-detail-grid compact">
+                <div>
+                  <dt>Vendedor</dt>
+                  <dd>{sellerName || "No especificado"}</dd>
+                </div>
+                <div>
+                  <dt>Diseñador</dt>
+                  <dd>{order?.designer_id ? (designerName || "Asignado") : "No aplica"}</dd>
+                </div>
+                <div>
+                  <dt>Caja</dt>
+                  <dd>{quoteName || "No asignado"}</dd>
+                </div>
+                {prodAssignments.map((assignment) => (
+                  <div key={assignment.area}>
+                    <dt>{PRODUCTION_AREA_LABELS[assignment.area] || assignment.area}</dt>
+                    <dd>{assignment.name} · {assignment.fileCount} archivo{assignment.fileCount === 1 ? "" : "s"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
 
           {(deliveryConfirmation || legacyDeliveryNote) && (
-            <section className="pd-detail-section pd-delivery-confirmation-summary" aria-label="Registro de entrega">
+            <section className="pd-detail-section pd-delivery-confirmation-summary pd-delivery-wide-section" aria-label="Registro de entrega">
               <div className="pd-detail-section-title">
                 <Icons.CheckCircle />
                 <h4>Registro de entrega</h4>
@@ -604,7 +673,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
           )}
 
           {isCompleted && (
-            <section className="pd-detail-section pd-delivery-confirmation-form" aria-labelledby="delivery-confirmation-title">
+            <section className="pd-detail-section pd-delivery-confirmation-form pd-delivery-wide-section" aria-labelledby="delivery-confirmation-title">
               <div className="pd-detail-section-title">
                 <Icons.CheckCircle />
                 <h4 id="delivery-confirmation-title">Registro de entrega</h4>
@@ -666,6 +735,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
               </fieldset>
             </section>
           )}
+          </div>
         </div>
 
         <footer className="pd-modal-footer">
@@ -777,8 +847,6 @@ export default function PageDelivery() {
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("dashboard");
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterClient, setFilterClient] = useState("all");
@@ -786,15 +854,22 @@ export default function PageDelivery() {
   const [filterOverdue, setFilterOverdue] = useState("all");
   const [clients, setClients] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [isOrderDrawerClosing, setIsOrderDrawerClosing] = useState(false);
   const [archivingOrder, setArchivingOrder] = useState(null);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [sellerDirectory, setSellerDirectory] = useState({});
   const [returnedFromProduction, setReturnedFromProduction] = useState({});
   const clientsLoadedRef = useRef(false);
+  const drawerCloseTimerRef = useRef(null);
+  const drawerTriggerElementRef = useRef(null);
   const notif = useNotifications(user?.id);
   const newOrderAssignments = useNewOrderAssignments(user?.id, "delivery");
   const pendingNewAssignments = newOrderAssignments.pendingByOrder;
+
+  useEffect(() => () => {
+    if (drawerCloseTimerRef.current) window.clearTimeout(drawerCloseTimerRef.current);
+  }, []);
 
   const refreshOrders = useCallback(async (silent = false) => {
     if (!user?.id) return;
@@ -831,10 +906,10 @@ export default function PageDelivery() {
   }, [authUser]);
 
   useEffect(() => {
-    if (activeTab !== "orders" || clientsLoadedRef.current) return;
+    if (clientsLoadedRef.current) return;
     clientsLoadedRef.current = true;
     loadClients(supabase).then(setClients);
-  }, [activeTab]);
+  }, []);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -952,6 +1027,15 @@ export default function PageDelivery() {
     });
   };
 
+  const prepareOrderDrawerOpen = (triggerElement) => {
+    if (drawerCloseTimerRef.current) {
+      window.clearTimeout(drawerCloseTimerRef.current);
+      drawerCloseTimerRef.current = null;
+    }
+    setIsOrderDrawerClosing(false);
+    drawerTriggerElementRef.current = triggerElement || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  };
+
   const handleOpenDeliveryForm = (event, orderId) => {
     event.stopPropagation();
     const order = orders.find((item) => item.id === orderId);
@@ -959,6 +1043,7 @@ export default function PageDelivery() {
       notifyPartialPaymentBlocked(order);
       return;
     }
+    prepareOrderDrawerOpen(event.currentTarget);
     setSelectedOrder(order || null);
   };
 
@@ -999,7 +1084,18 @@ export default function PageDelivery() {
     }
   };
 
-  const handleViewOrder = (order) => {
+  const handleCloseOrderDetails = () => {
+    if (!selectedOrder || drawerCloseTimerRef.current) return;
+    setIsOrderDrawerClosing(true);
+    drawerCloseTimerRef.current = window.setTimeout(() => {
+      drawerCloseTimerRef.current = null;
+      setSelectedOrder(null);
+      setIsOrderDrawerClosing(false);
+    }, 220);
+  };
+
+  const handleViewOrder = (order, triggerElement) => {
+    prepareOrderDrawerOpen(triggerElement);
     setSelectedOrder(order);
     if (pendingNewAssignments[order.id]) {
       void newOrderAssignments.acknowledgeOrder(order.id);
@@ -1027,6 +1123,8 @@ export default function PageDelivery() {
     const canDeliver = !order.is_archived_delivery
       && isOrderStatus(order.status, ORDER_STATUS.IN_COMPLETED)
       && isPaymentDeliveryEligible(order.payment_status);
+    const canRestore = filterArchive === "archived"
+      && canRestoreOrder(order, ARCHIVE_MODULES.DELIVERY, user?.id);
     const deliverBlocked = !order.is_archived_delivery
       && isOrderStatus(order.status, ORDER_STATUS.IN_COMPLETED)
       && !isPaymentDeliveryEligible(order.payment_status);
@@ -1034,39 +1132,62 @@ export default function PageDelivery() {
     return (
       <article
         key={order.id}
-        className={`pd-order-card ${deliverBlocked ? "blocked" : ""}`}
-        onClick={() => handleViewOrder(order)}
+        className={`pd-order-card pp-order-card dlv-order-card ${deliverBlocked ? "blocked" : ""}`}
+        role="group"
+        tabIndex={0}
+        aria-label={`Abrir detalle de la orden ${getOrderCode(order)} de ${order.client_name || "cliente sin nombre"}`}
+        aria-keyshortcuts="Enter Space"
+        onClick={(event) => handleViewOrder(order, event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          handleViewOrder(order, event.currentTarget);
+        }}
       >
-        <header className="pd-order-card-header">
-          <div className="pd-order-card-identity">
+        <header className="pd-order-card-header pp-order-card-header dlv-order-card-header">
+          <div className="pd-order-card-identity dlv-order-card-identity">
             <span className="pd-order-card-id">{getOrderCode(order)}</span>
             <span className="pd-order-card-date">
-              <Icons.Calendar />
+              <Icons.Calendar aria-hidden="true" />
               {formatOrderDate(order.delivery_date, "Por definir")}
             </span>
           </div>
-          <div className="pd-order-card-badges">
+          <div className="pd-order-card-badges pp-order-card-badges">
             {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
             {returnedFromProduction[order.id] && (
               <span className="pd-returned-production-badge" role="status">Regresada de Producción</span>
             )}
-            <StatusBadge status={order.status} className="pd-badge" showDot={false} order={order} />
+            <StatusBadge status={order.status} className="pd-badge pp-badge" showDot={false} order={order} />
             <PaymentBadge status={order.payment_status} className="pd-badge" />
           </div>
         </header>
 
-        <div className="pd-order-card-body">
+        <div className="pd-order-card-body dlv-order-card-body">
           <h3>{order.client_name || "Cliente sin nombre"}</h3>
-          <p>{order.description || "Sin descripción"}</p>
         </div>
 
-        <div className="pd-order-card-meta">
-          <span><Icons.User /> {getSellerName(order, sellerDirectory)}</span>
-          {order.order_type === "orden 911" ? (
-            <span className="urgent">911</span>
-          ) : (
-            <span>Normal</span>
-          )}
+        <div className="pp-order-card-fields dlv-order-card-fields">
+          <div className="pp-order-card-field">
+            <Icons.Users className="pp-order-card-icon" aria-hidden="true" />
+            <div className="pp-order-card-field-content">
+              <span className="pp-order-card-field-label">Vendedor</span>
+              <strong className="pp-order-card-value" title={getSellerName(order, sellerDirectory)}>
+                {getSellerName(order, sellerDirectory)}
+              </strong>
+            </div>
+          </div>
+          <div className="pp-order-card-field">
+            <Icons.Package className="pp-order-card-icon" aria-hidden="true" />
+            <div className="pp-order-card-field-content">
+              <span className="pp-order-card-field-label">Tipo</span>
+              {order.order_type === "orden 911" ? (
+                <span className="acm-badge danger">911</span>
+              ) : (
+                <span className="acm-badge neutral">Normal</span>
+              )}
+            </div>
+          </div>
         </div>
 
         {deliverBlocked && (
@@ -1076,23 +1197,10 @@ export default function PageDelivery() {
           </div>
         )}
 
-        <footer className="pd-order-card-footer">
-          {filterArchive === "archived" && canRestoreOrder(order, ARCHIVE_MODULES.DELIVERY, user?.id) ? (
+        <footer className="pd-order-card-footer pp-order-card-footer">
+          {!canRestore && (
             <button
-              className="pd-card-main-btn"
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                handleUnarchiveOrder(order.id);
-              }}
-              title="Restaurar orden"
-            >
-              <Icons.Refresh />
-              Restaurar
-            </button>
-          ) : (
-            <button
-              className="pd-card-main-btn"
+              className="pd-card-main-btn pp-order-card-view dlv-order-card-primary"
               type="button"
               onClick={(event) => handleOpenDeliveryForm(event, order.id)}
               disabled={!canDeliver}
@@ -1103,24 +1211,38 @@ export default function PageDelivery() {
             </button>
           )}
 
-          <div className="pd-order-card-actions">
+          <div className="pp-order-card-action-buttons">
             <button
-              className="pd-icon-btn soft"
+              className="table-action-btn view"
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                handleViewOrder(order);
+                handleViewOrder(order, event.currentTarget);
               }}
               title="Ver detalles"
               aria-label="Ver detalles"
             >
-              <Icons.Eye />
-              <span>Ver detalles</span>
+              <Icons.Eye aria-hidden="true" />
             </button>
+
+            {canRestore && (
+              <button
+                className="table-action-btn unarchive"
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleUnarchiveOrder(order.id);
+                }}
+                title="Restaurar orden"
+                aria-label="Restaurar orden"
+              >
+                <Icons.Refresh aria-hidden="true" />
+              </button>
+            )}
 
             {canArchiveOrder(order, ARCHIVE_MODULES.DELIVERY, user?.id) && (
               <button
-                className="pd-icon-btn soft"
+                className="table-action-btn archive"
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -1129,8 +1251,7 @@ export default function PageDelivery() {
                 title="Archivar orden"
               aria-label="Archivar orden"
               >
-                <Icons.Archive />
-                <span>Archivar</span>
+                <Icons.Archive aria-hidden="true" />
               </button>
             )}
           </div>
@@ -1169,44 +1290,19 @@ export default function PageDelivery() {
   };
 
   return (
-    <div className="pd-root">
-      <Sidebar
-        isOpen={sidebarOpen}
-        userName={user?.user_metadata?.display_name || user?.email}
-        role="Entrega"
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        menuItems={[
-          { id: "dashboard", label: "Panel de Entrega", icon: <Icons.Truck /> },
-          { id: "orders", label: "Órdenes", icon: <Icons.Orders /> },
-          { id: "notifications", label: "Notificaciones", icon: <Icons.Bell />, badge: notif.unreadCount || undefined },
-          { id: "profile", label: "Mi Perfil", icon: <Icons.User /> },
-        ]}
-        onLogout={handleLogout}
-      />
-
+    <div className="pd-root dlv-root">
       <main className="pd-main">
-        <header className="pd-header">
-          <div className="pd-header-left">
-            <button
-              className="pd-icon-btn"
-              type="button"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label="Abrir menú"
-            >
-              {sidebarOpen ? <Icons.ChevronLeft /> : <Icons.ChevronRight />}
-            </button>
-            <div className="pd-header-title">
-              <div className="pd-page-title">{DELIVERY_PAGE_TITLES[activeTab] || DELIVERY_PAGE_TITLES.orders}</div>
-              <div className="pd-page-date">{new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
+        <header className="pd-topbar dlv-topbar">
+          <div className="pd-topbar-left dlv-topbar-left">
+            <img src={Logo} alt="Logo NeonPrint" className="pd-header-logo" />
+            <div>
+              <div className="pd-page-title">Entrega — {user?.user_metadata?.display_name || "Equipo de Entrega"}</div>
+              <div className="pd-page-date">{new Date().toLocaleDateString("es-DO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
             </div>
           </div>
-          <div className="pd-header-right">
-            <button className="pd-icon-btn" type="button" onClick={() => refreshOrders()} aria-label="Actualizar">
+          <div className="pd-topbar-right dlv-topbar-right">
+            <button className="ps-icon-btn" type="button" onClick={() => refreshOrders()} aria-label="Actualizar órdenes" title="Actualizar órdenes">
               <Icons.Refresh />
-            </button>
-            <button className="pd-dark-btn" type="button" onClick={() => setActiveTab("orders")} aria-label="Gestionar órdenes">
-              <Icons.Orders /> Gestionar Órdenes
             </button>
             <NotificationCenter
               notifications={notif.notifications}
@@ -1217,209 +1313,102 @@ export default function PageDelivery() {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
-              onViewAll={() => setActiveTab("notifications")}
+              pushState={notif.pushState}
+              pushEnabled={notif.pushEnabled}
+              pushLoading={notif.pushLoading}
+              pushError={notif.pushError}
+              onEnablePush={notif.enablePush}
+              onDisablePush={notif.disablePush}
             />
+            <button className="ps-icon-btn pd-logout-btn" type="button" onClick={handleLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
+              <Icons.Logout />
+            </button>
           </div>
         </header>
 
-        <nav className="pd-mobile-nav" aria-label="Navegacion Delivery">
-          <button
-            className={`pd-mobile-nav-btn ${activeTab === "dashboard" ? "active" : ""}`}
-            type="button"
-            onClick={() => setActiveTab("dashboard")}
-          >
-            <Icons.Truck />
-            <span>Panel de Entrega</span>
-          </button>
-          <button
-            className={`pd-mobile-nav-btn ${activeTab === "notifications" ? "active" : ""}`}
-            type="button"
-            onClick={() => setActiveTab("notifications")}
-            aria-label={notif.unreadCount > 0 ? `Notificaciones, ${notif.unreadCount} sin leer` : "Notificaciones"}
-          >
-            <span className="pd-mobile-nav-icon-wrap">
-              <Icons.Bell />
-              {notif.unreadCount > 0 && <span className="pd-mobile-notification-badge" aria-hidden="true">{notif.unreadCount > 99 ? "99+" : notif.unreadCount}</span>}
-            </span>
-            <span>Notificaciones</span>
-          </button>
-          <button
-            className={`pd-mobile-nav-btn ${activeTab === "profile" ? "active" : ""}`}
-            type="button"
-            onClick={() => setActiveTab("profile")}
-          >
-            <Icons.User />
-            <span>Perfil</span>
-          </button>
-          <button
-            className={`pd-mobile-nav-btn ${activeTab === "orders" ? "active" : ""}`}
-            type="button"
-            onClick={() => setActiveTab("orders")}
-          >
-            <Icons.Orders />
-            <span>Órdenes</span>
-          </button>
-          <button className="pd-mobile-nav-icon" type="button" onClick={() => refreshOrders()} aria-label="Actualizar">
-            <Icons.Refresh />
-          </button>
-          <button className="pd-mobile-nav-icon danger" type="button" onClick={handleLogout} aria-label="Cerrar sesión">
-            <Icons.Logout />
-          </button>
-        </nav>
+        <div className="pd-content dlv-content">
+          <div className="pd-summary-grid dlv-summary-grid">
+            {metrics.map((metric) => (
+              <SummaryCard key={metric.label} {...metric} />
+            ))}
+          </div>
 
-        <div className="pd-content">
-          {activeTab === "dashboard" && (
-            <div className="dlv-greeting">
-              <div className="dlv-greeting-copy">
-                <h2>Bienvenido, <span>{user?.user_metadata?.display_name || "Delivery"}</span></h2>
-                <p style={{ fontWeight: 600, color: "#1E40AF" }}>Aqui tienes el resumen de tu actividad de hoy.</p>
-                <div className="dlv-greeting-badges" aria-label="Resumen de entregas">
-                  <div className="dlv-greeting-count" aria-label={`${metrics[0].value} órdenes listas`}>
-                    <Icons.Package />
-                    <strong>{metrics[0].value}</strong> Listas
-                  </div>
-                  <div className="dlv-greeting-count dlv-greeting-count--delivered" aria-label={`${metrics[1].value} órdenes entregadas`}>
-                    <Icons.CheckCircle />
-                    <strong>{metrics[1].value}</strong> Entregadas
-                  </div>
-                  <div className="dlv-greeting-count dlv-greeting-count--blocked" aria-label={`${metrics[2].value} órdenes bloqueadas`}>
-                    <Icons.AlertCircle />
-                    <strong>{metrics[2].value}</strong> Bloqueadas
-                  </div>
-                  <div className="dlv-greeting-count dlv-greeting-count--partial" aria-label={`${activeOrders.filter(o => isPaymentPartial(o.payment_status)).length} órdenes con pago parcial`}>
-                    <Icons.Clock />
-                    <strong>{activeOrders.filter(o => isPaymentPartial(o.payment_status)).length}</strong> Pago parcial
-                  </div>
-                  <div className="dlv-greeting-count dlv-greeting-count--credit" aria-label={`${activeOrders.filter(o => isPaymentCredit(o.payment_status)).length} órdenes con pago a crédito`}>
-                    <Icons.Money />
-                    <strong>{activeOrders.filter(o => isPaymentCredit(o.payment_status)).length}</strong> Pago a crédito
-                  </div>
-                </div>
+          <section className="dlv-workbench" aria-labelledby="dlv-workbench-title">
+            <div className="dlv-workbench-heading">
+              <div>
+                <span className="pp-workbench-kicker">Bandeja de trabajo</span>
+                <h2 id="dlv-workbench-title">Órdenes de entrega</h2>
               </div>
-              <div className="dlv-greeting-actions">
-                <button type="button" className="pd-dark-btn" onClick={() => setActiveTab("orders")}>
-                  <Icons.Orders /> Gestionar Órdenes
-                </button>
-              </div>
+              <span className="pp-filters-count"><Icons.Clipboard /> {filteredOrders.length} resultado{filteredOrders.length === 1 ? "" : "s"}</span>
             </div>
-          )}
 
-          {activeTab === "dashboard" && (
-            <div className="pd-summary-grid">
-              {metrics.map((metric) => (
-                <SummaryCard key={metric.label} {...metric} />
-              ))}
+            <div className="pp-filters dlv-filters">
+              <label className="pp-filter-control pp-filter-search">
+                <span className="pp-filter-search-icon"><Icons.Search /></span>
+                <input
+                  aria-label="Buscar órdenes de entrega"
+                  placeholder="Buscar por cliente, factura, vendedor o descripción..."
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
+              <FilterSelect
+                icon={<Icons.FileText />}
+                value={filterStatus}
+                onChange={setFilterStatus}
+                options={[
+                  { value: "all", label: "Todos los estados" },
+                  ...DELIVERY_STATUS_OPTIONS.map((status) => {
+                    const config = getOrderStatusConfig(status);
+                    return { value: status, label: config.label };
+                  }),
+                ]}
+                placeholder="Todos los estados"
+              />
+              <FilterSelect
+                icon={<Icons.Users />}
+                value={filterClient}
+                onChange={setFilterClient}
+                options={[
+                  { value: "all", label: "Todos los clientes" },
+                  ...clients.map((client) => ({ value: client.id, label: client.name })),
+                ]}
+                placeholder="Todos los clientes"
+              />
+              <FilterSelect
+                icon={<Icons.Archive />}
+                value={filterArchive}
+                onChange={setFilterArchive}
+                options={[
+                  { value: "active", label: "Activas" },
+                  { value: "archived", label: "Archivadas" },
+                ]}
+                placeholder="Activas"
+              />
+              <FilterSelect
+                icon={<Icons.AlertCircle />}
+                value={filterOverdue}
+                onChange={setFilterOverdue}
+                options={[
+                  { value: "all", label: "Todas las fechas de entrega" },
+                  { value: "overdue", label: "Atrasadas" },
+                ]}
+                placeholder="Todas las fechas de entrega"
+              />
             </div>
-          )}
 
-          {activeTab === "profile" && (
-            <DeliveryProfileModule authUser={user} fallbackProfile={authUser} />
-          )}
+          </section>
 
-          {activeTab === "notifications" && (
-            <DesignerNotificationsModule
-              notifications={notif.notifications}
-              archivedNotifications={notif.archivedNotifications}
-              unreadCount={notif.unreadCount}
-              loading={notif.loading}
-              archivedLoading={notif.archivedLoading}
-              onMarkAsRead={notif.markAsRead}
-              onMarkAllAsRead={notif.markAllAsRead}
-              onArchive={notif.archive}
-              onDelete={notif.deleteNotification}
-              onDeleteAll={notif.deleteNotificationsByScope}
-              notificationSoundEnabled={notif.notificationSoundEnabled}
-              notificationSoundLoading={notif.notificationSoundLoading}
-              moduleLabel="Entrega"
-              moduleIcon={Icons.Truck}
-              moduleTone="delivery"
-              onNotificationSoundChange={notif.setNotificationSoundEnabled}
-            />
-          )}
-
-          {activeTab === "dashboard" && (
-            <section className="pd-panel">
-              <div className="pd-panel-header">
-                <div>
-                  <h2>Listas para entregar</h2>
-                  <p style={{ fontWeight: 600, color: "#1E40AF" }}>Órdenes activas que requieren una acción de entrega.</p>
-                </div>
-                <button className="pd-link-btn" type="button" onClick={() => setActiveTab("orders")}>
-                  Ver órdenes
-                  <Icons.ArrowRight />
-                </button>
-              </div>
-              {renderOrderList(
-                activeOrders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.IN_COMPLETED)).slice(0, 6),
-                "No hay órdenes listas",
-                "Cuando producción complete una orden, aparecerá aquí."
-              )}
-            </section>
-          )}
-
-          {activeTab === "orders" && (
-            <>
-              <div className="pp-filters">
-                <label className="pp-filter-control pp-filter-search">
-                  <span className="pp-filter-search-icon"><Icons.Search /></span>
-                  <input placeholder="Buscar por cliente, descripcion o ID..."
-                    value={search} onChange={e => setSearch(e.target.value)} />
-                </label>
-                <FilterSelect
-                  icon={<Icons.FileText />}
-                  value={filterStatus}
-                  onChange={setFilterStatus}
-                  options={[
-                    { value: "all", label: "Todos los estados" },
-                    ...DELIVERY_STATUS_OPTIONS.map(status => {
-                      const cfg = getOrderStatusConfig(status);
-                      return { value: status, label: cfg.label };
-                    }),
-                  ]}
-                  placeholder="Todos los estados"
-                />
-                <FilterSelect
-                  icon={<Icons.Users />}
-                  value={filterClient}
-                  onChange={setFilterClient}
-                  options={[
-                    { value: "all", label: "Todos los clientes" },
-                    ...clients.map(c => ({ value: c.id, label: c.name })),
-                  ]}
-                  placeholder="Todos los clientes"
-                />
-                <FilterSelect
-                  icon={<Icons.Archive />}
-                  value={filterArchive}
-                  onChange={setFilterArchive}
-                  options={[
-                    { value: "active", label: "Activas" },
-                    { value: "archived", label: "Archivadas" },
-                  ]}
-                  placeholder="Activas"
-                />
-                <FilterSelect
-                  icon={<Icons.AlertCircle />}
-                  value={filterOverdue}
-                  onChange={setFilterOverdue}
-                  options={[
-                    { value: "all", label: "Todas las fechas de entrega" },
-                    { value: "overdue", label: "Atrasadas" },
-                  ]}
-                  placeholder="Todas las fechas de entrega"
-                />
-                <span className="pp-filters-count"><Icons.Clipboard /> {filteredOrders.length} resultado{filteredOrders.length === 1 ? "" : "s"}</span>
-              </div>
-
+          <div className="dlv-orders-container">
+            <div className="dlv-workbench-body">
               {renderOrderList(
                 paginatedOrders,
                 "No se encontraron órdenes",
                 "Ajusta los filtros o busca con otro término."
               )}
-
               <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />
-            </>
-          )}
+            </div>
+          </div>
         </div>
       </main>
 
@@ -1432,10 +1421,12 @@ export default function PageDelivery() {
       />
 
       <OrderDetailModal
-        onClose={() => setSelectedOrder(null)}
+        onClose={handleCloseOrderDetails}
         order={selectedOrder}
         onUpdateStatus={refreshOrders}
         onBlockedAction={notifyPartialPaymentBlocked}
+        isClosing={isOrderDrawerClosing}
+        triggerElementRef={drawerTriggerElementRef}
       />
     </div>
   );

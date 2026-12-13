@@ -216,11 +216,11 @@ function OrderCardSkeleton() {
 
 
 
-function StatusBadge({ status, type = "status", order = null }) {
+function StatusBadge({ status, type = "status", order = null, labelOverride }) {
   if (type === "payment") {
     return <PaymentBadge status={status} className="ps-badge" bordered />;
   }
-  return <SharedStatusBadge status={status} className="ps-badge" showDot bordered order={order} />;
+  return <SharedStatusBadge status={status} className="ps-badge" showDot bordered order={order} labelOverride={labelOverride} />;
 }
 
 
@@ -306,7 +306,8 @@ function CancelOrderModal({ open, onClose, onConfirm, order, loading }) {
             </p>
             <div style={{ marginBottom: 20 }}>
               <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#0f1e40", marginBottom: 8 }}>
-                Motivo de cancelacion
+                
+                otivo de cancelacion
               </label>
               <textarea
                 className="ps-form-input textarea"
@@ -408,6 +409,8 @@ export default function PageSeller() {
   const ordersRequestIdRef = useRef(0);
   const visibleOrdersLoadIdRef = useRef(0);
   const visibleOrdersLoadingRef = useRef(false);
+  const pendingSellerRealtimeChangesRef = useRef(new Map());
+  const sellerRealtimeDrainRef = useRef(null);
   const notif = useNotifications(user?.id);
   const orderReviews = useOrderEventReviews(user?.id);
   const orderReturns = useOrderReturnHandoffs(user?.id);
@@ -540,6 +543,14 @@ export default function PageSeller() {
       if (isVisibleLoad && visibleLoadId === visibleOrdersLoadIdRef.current) {
         visibleOrdersLoadingRef.current = false;
         setLoading(false);
+        if (pendingSellerRealtimeChangesRef.current.size && sellerRealtimeDrainRef.current) {
+          const queuedChanges = [...pendingSellerRealtimeChangesRef.current.values()];
+          pendingSellerRealtimeChangesRef.current.clear();
+          queueMicrotask(() => sellerRealtimeDrainRef.current?.({
+            tables: new Set(queuedChanges.map((change) => change.table)),
+            changes: queuedChanges,
+          }));
+        }
       }
     }
   }, [
@@ -610,9 +621,25 @@ export default function PageSeller() {
   const sellerUserId = user?.id;
   const refreshSellerOrdersSilently = useCallback(async (changeSet) => {
     if (!sellerUserId) return;
-    if (visibleOrdersLoadingRef.current) return;
-    await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+    const changes = Array.isArray(changeSet?.changes) ? [...changeSet.changes] : [];
     const changedTables = changeSet?.tables;
+    if (changes.length === 0 && changedTables) {
+      const tableNames = changedTables instanceof Set ? [...changedTables] : Array.isArray(changedTables) ? changedTables : [];
+      tableNames.forEach((table) => changes.push({ table, id: null, operation: "RECONCILE" }));
+    }
+    if (visibleOrdersLoadingRef.current) {
+      changes.forEach((change) => {
+        if (!change?.table) return;
+        const key = `${change.table}:${change.id || "*"}:${change.operation || "UPDATE"}`;
+        pendingSellerRealtimeChangesRef.current.set(key, {
+          table: change.table,
+          id: change.id || null,
+          operation: change.operation || "UPDATE",
+        });
+      });
+      return;
+    }
+    await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
     const productionFilesChanged = changedTables instanceof Set
       ? changedTables.has("order_production_files")
       : Array.isArray(changedTables) && changedTables.includes("order_production_files");
@@ -628,6 +655,18 @@ export default function PageSeller() {
       console.warn("No se pudo refrescar el detalle tras un cambio de archivos:", error?.message || error);
     }
   }, [fetchOrders, page, runSellerOrderAction, selectedOrder?.id, sellerUserId]);
+
+  useEffect(() => {
+    sellerRealtimeDrainRef.current = refreshSellerOrdersSilently;
+    return () => {
+      sellerRealtimeDrainRef.current = null;
+    };
+  }, [refreshSellerOrdersSilently]);
+
+  useEffect(() => {
+    pendingSellerRealtimeChangesRef.current.clear();
+    return () => pendingSellerRealtimeChangesRef.current.clear();
+  }, [sellerUserId]);
 
   useOrdersRealtimeSync({
     userId: sellerUserId,
@@ -1476,7 +1515,7 @@ export default function PageSeller() {
                               </div>
                             </td>
                             <td className="td-pad td-invoice" title={o.invoice_number || "---"}>{o.invoice_number ? <span className="td-invoice-badge">{o.invoice_number}</span> : "---"}</td>
-                            <td className="td-pad"><StatusBadge status={o.status} order={o} /></td>
+                            <td className="td-pad"><StatusBadge status={o.status} order={o} labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined} /></td>
                             <td className="td-pad td-actions" data-row-action>
                               <div className="table-actions" data-row-action>
                                 <button className="table-action-btn view" onClick={e => { e.stopPropagation(); handleViewOrder(o); }} title="Ver detalles">
@@ -1504,7 +1543,7 @@ export default function PageSeller() {
                                     <Icons.Edit />
                                   </button>
                                 )}
-{!isSemiAdmin && canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) ? (
+        {!isSemiAdmin && canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) ? (
                   <button 
                     className="table-action-btn archive"
                     onClick={e => { e.stopPropagation(); handleArchiveOrder(o); }}
@@ -1674,7 +1713,7 @@ export default function PageSeller() {
                                 </div>
                               </td>
                             <td className="td-pad td-invoice" title={o.invoice_number || "---"}>{o.invoice_number ? <span className="td-invoice-badge">{o.invoice_number}</span> : "---"}</td>
-                              <td className="td-pad"><StatusBadge status={o.status} order={o} /></td>
+                              <td className="td-pad"><StatusBadge status={o.status} order={o} labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined} /></td>
                               <td className="td-pad"><StatusBadge status={o.payment_status} type="payment" /></td>
                               <td className="td-pad">
                                 {o.order_type === "orden 911"
@@ -1798,7 +1837,7 @@ export default function PageSeller() {
                             </div>
                             <div className="ps-order-card-field">
                               <span className="ps-order-card-field-label">Estado</span>
-                              <StatusBadge status={o.status} order={o} />
+                              <StatusBadge status={o.status} order={o} labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined} />
                             </div>
                           </div>
 

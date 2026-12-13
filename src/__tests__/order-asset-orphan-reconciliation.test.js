@@ -8,6 +8,7 @@ import {
   identifyOrphanOrderAssets,
   isOldEnoughForOrphanDeletion,
 } from "../../server/order-asset-orphan-reconciliation-handler.js";
+import { getDesignerPreviewObjectPath } from "../../server/order-asset-preview.js";
 import { listR2OrderObjects } from "../../server/storage-gateway.js";
 
 const existingId = "11111111-1111-4111-8111-111111111111";
@@ -79,9 +80,9 @@ describe("order asset orphan reconciliation", () => {
       select: () => ({
         in: () => Promise.resolve({
           data: table === "order_files" ? [
-            { order_id: existingId, provider: "supabase", bucket: "order-docs", object_key: supabasePath, status: "uploaded", deleted_at: null },
-            { order_id: existingId, provider: "r2", bucket: "order-files", object_key: r2Path, status: "uploading", deleted_at: null },
-            { order_id: existingId, provider: "supabase", bucket: "order-docs", object_key: `orders/${existingId}/files/failed.pdf`, status: "failed", deleted_at: null },
+            { order_id: existingId, provider: "supabase", bucket: "order-docs", object_key: supabasePath, original_filename: "active-supabase.png", content_type: "image/png", category: "design", status: "uploaded", deleted_at: null },
+            { order_id: existingId, provider: "r2", bucket: "order-files", object_key: r2Path, original_filename: "active-r2.pdf", content_type: "application/pdf", category: "design", status: "uploading", deleted_at: null },
+            { order_id: existingId, provider: "supabase", bucket: "order-docs", object_key: `orders/${existingId}/files/failed.png`, original_filename: "failed.png", content_type: "image/png", category: "design", status: "failed", deleted_at: null },
           ] : [],
           error: null,
         }),
@@ -99,7 +100,14 @@ describe("order asset orphan reconciliation", () => {
     expect(references).toBeInstanceOf(Set);
     expect(references.has(`supabase:order-docs:${supabasePath}`)).toBe(true);
     expect(references.has(`r2:order-files:${r2Path}`)).toBe(true);
-    expect(references.has(`supabase:order-docs:orders/${existingId}/files/failed.pdf`)).toBe(false);
+    const previewPath = getDesignerPreviewObjectPath({
+      orderId: existingId,
+      provider: "supabase",
+      bucket: "order-docs",
+      objectKey: supabasePath,
+    });
+    expect(references.has(`supabase:order-docs:${previewPath}`)).toBe(true);
+    expect(references.has(`supabase:order-docs:orders/${existingId}/files/failed.png`)).toBe(false);
 
     const failed = await identifyOrphanOrderAssets({
       candidates: [{ provider: "supabase", bucket: "order-docs", objectPath: `orders/${existingId}/files/failed.pdf`, createdAt: "2026-08-24T12:00:00.000Z" }],
