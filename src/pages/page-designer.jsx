@@ -54,6 +54,7 @@ import DesignerOrderFiles from "../components/designer/DesignerOrderFiles";
 import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetReviewDrawer";
 import { getOrderDeadlineState, isOrderOverdue } from "../utils/orderDeadline";
 import { getDesignerNextAction } from "../utils/designerNextAction";
+import { toUserMessage } from "../utils/userFacingError";
 
 const EDITED_ORDERS_STORAGE_KEY = "pd_edited_orders";
 const PER_PAGE = 15;
@@ -1234,7 +1235,7 @@ export default function PageDesigner() {
       setOrdersLoadError("");
     } catch (error) {
       if (!ordersInitializedRef.current) {
-        setOrdersLoadError(error?.message || "No se pudieron cargar las órdenes.");
+        setOrdersLoadError(toUserMessage(error, "No se pudieron cargar las órdenes.", { context: "page-designer" }).message);
       } else {
         console.warn("No se pudieron actualizar las órdenes de Diseño:", error?.message || error);
       }
@@ -1356,7 +1357,7 @@ export default function PageDesigner() {
       setMaterialAreas(Array.isArray(data) ? data : []);
     } catch (error) {
       setMaterialAreas([]);
-      setMaterialError(error?.message || "No se pudieron cargar las áreas de producción.");
+      setMaterialError(toUserMessage(error, "No se pudieron cargar las áreas de producción.", { context: "page-designer" }).message);
     } finally {
       setMaterialAreasLoading(false);
     }
@@ -1420,7 +1421,7 @@ export default function PageDesigner() {
         metadata: { variant: "success", event_kind: "material_created", material_name: normalizedName },
       });
     } catch (error) {
-      setMaterialError(error?.message || "No se pudo completar la operación por un problema de conexión.");
+      setMaterialError(toUserMessage(error, "No se pudo completar la operación por un problema de conexión.", { context: "page-designer" }).message);
     } finally {
       setMaterialSaving(false);
     }
@@ -1539,7 +1540,7 @@ export default function PageDesigner() {
         type: "order_cancelled",
         label: "Error al enviar",
         orderTitle: productionOrder.client_name || `Orden #${productionOrder.id.slice(0, 8).toUpperCase()}`,
-        message: error?.message || "No se pudo enviar la orden a Producción.",
+        message: toUserMessage(error, "No se pudo enviar la orden a Producción.", { context: "page-designer" }).message,
       });
       return;
     }
@@ -1812,7 +1813,7 @@ export default function PageDesigner() {
         type: "order_cancelled",
         label: "Error al regresar",
         orderTitle: selectedOrder?.client_name || "Orden",
-        message: error.message || "No se pudo regresar la orden a Caja.",
+        message: toUserMessage(error, "No se pudo regresar la orden a Caja.", { context: "page-designer" }).message,
       });
       return;
     }
@@ -1841,7 +1842,7 @@ export default function PageDesigner() {
     });
     setReturningToSalesLoading(false);
     if (error || !data) {
-      notif.showActionNotification({ type: "order_cancelled", label: "Error al devolver", orderTitle: returningToSales.client_name || "Orden", message: error?.message || "No se pudo devolver la orden a Ventas." });
+      notif.showActionNotification({ type: "order_cancelled", label: "Error al devolver", orderTitle: returningToSales.client_name || "Orden", message: toUserMessage(error, "No se pudo devolver la orden a Ventas.", { context: "page-designer" }).message });
       return;
     }
     setReturningToSales(null);

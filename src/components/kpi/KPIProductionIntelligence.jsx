@@ -5,6 +5,7 @@ import { Icons } from '../../utils/icons'
 import { formatNumber, formatDays } from '../../utils/kpiHelpers'
 import { adminApiFetch } from '../../utils/adminApi'
 import { TERMINATION_COLOR } from '../../utils/constants'
+import { toUserMessage } from '../../utils/userFacingError'
 import '../clients/AdminClientsModule.css'
 
 const AREA_COLORS = { digital: '#06B6D4', dtf: '#F43F5E', ploteo: '#F59E0B' }
@@ -239,7 +240,7 @@ function GlobalView({ getDateBounds, onAreaClick }) {
       } catch (err) {
         if (!cancelled) {
           setData(null)
-          setError(err?.message || 'Error de conexion al cargar produccion.')
+          setError(toUserMessage(err, 'Error de conexion al cargar produccion.', { context: "KPIProductionIntelligence" }).message)
         }
       }
       if (!cancelled) setLoading(false)

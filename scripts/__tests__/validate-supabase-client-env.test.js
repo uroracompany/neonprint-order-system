@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { Buffer } from "node:buffer";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   PRODUCTION_SUPABASE_HOST,
   validateSupabaseClientEnv,
@@ -90,6 +90,35 @@ describe("validateSupabaseClientEnv", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.message).toMatch(/public.*anon|service.role|secret/i);
     expect(error.message).not.toContain(key);
+  });
+
+  it("warns, but still builds, when Preview targets production and isolation is not enforced", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(validateSupabaseClientEnv({
+        ...syntheticPreviewEnv,
+        VITE_SUPABASE_URL: `https://${PRODUCTION_SUPABASE_HOST}`,
+      })).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).not.toContain(PRODUCTION_SUPABASE_HOST);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("rejects Preview builds that target production when ENFORCE_PREVIEW_ISOLATION=1", () => {
+    expect(() => validateSupabaseClientEnv({
+      ...syntheticPreviewEnv,
+      VITE_SUPABASE_URL: `https://${PRODUCTION_SUPABASE_HOST}`,
+      ENFORCE_PREVIEW_ISOLATION: "1",
+    })).toThrow(/Preview.*production/);
+  });
+
+  it("accepts a staging Preview build even when isolation is enforced", () => {
+    expect(validateSupabaseClientEnv({
+      ...syntheticPreviewEnv,
+      ENFORCE_PREVIEW_ISOLATION: "1",
+    })).toBe(true);
   });
 
   it("allows local HTTP Supabase only outside Vercel Production", () => {

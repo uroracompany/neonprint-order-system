@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "../../supabaseClient";
+import { toUserMessage } from "../utils/userFacingError";
 
 export function useOrderParticipation(orderId) {
   const [timeline, setTimeline] = useState([]);
@@ -34,7 +35,7 @@ export function useOrderParticipation(orderId) {
     } catch (e) {
       if (requestId !== requestIdRef.current) return;
       console.error("useOrderParticipation error:", e);
-      setError(e.message || "Error al cargar historial");
+      setError(toUserMessage(e, "Error al cargar historial", { context: "useOrderParticipation" }).message);
       setTimeline([]);
       setLoadedOrderId(orderId);
     } finally {

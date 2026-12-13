@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icons } from '../../utils/icons'
 import { adminApiFetch } from '../../utils/adminApi'
 import { matchesKpiSearch } from '../../utils/kpiSearch'
+import { toUserMessage } from '../../utils/userFacingError'
 
 const SEVERITY_META = {
   critical: { label: 'Critica', column: 'Criticas', icon: Icons.AlertCircle, tone: 'critical' },
@@ -501,7 +502,7 @@ export default function KPIAlertsPanel({ data, onNavigateTarget }) {
         setError('')
       })
       .catch(err => {
-        if (active) setError(err.message)
+        if (active) setError(toUserMessage(err, undefined, { context: "KPIAlertsPanel" }).message)
       })
       .finally(() => {
         if (active) setLoadingCenter(false)
@@ -619,7 +620,7 @@ export default function KPIAlertsPanel({ data, onNavigateTarget }) {
       setError('')
     } catch (err) {
       setCenterData(previous)
-      setError(err.message)
+      setError(toUserMessage(err, undefined, { context: "KPIAlertsPanel" }).message)
     } finally {
       setUpdatingKey('')
     }

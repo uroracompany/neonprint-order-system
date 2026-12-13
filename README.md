@@ -23,6 +23,10 @@ NeonPrint centraliza el flujo operativo de una orden desde ventas hasta entrega:
 - Migraciones SQL: `supabase/`.
 
 
+## Entornos (local / staging / produccion)
+
+El desarrollo local debe usar el proyecto de **staging**, no el de produccion. `npm run dev` avisa si apunta a produccion (`NEONPRINT_DEV_STRICT=1` lo bloquea). Mapa de entornos, checklist de staging y flujo de promocion de migraciones: [docs/environments.md](docs/environments.md).
+
 ## Variables de entorno
 
 El proyecto espera estas variables en `.env`:

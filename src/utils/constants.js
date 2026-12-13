@@ -333,7 +333,25 @@ export const PAYMENT_COLORS = {
 
 // FUNCIONES UTILIDAD PARA FORMATEO
 export const normalizeText = (value) => String(value || "").trim().toLowerCase();
-export const formatDate = (value) => value ? new Date(value).toLocaleDateString("es-DO", { day: "2-digit", month: "short", year: "numeric" }) : "Sin fecha";
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+// Una fecha sin hora ("2026-12-20", p. ej. delivery_date) es una fecha de calendario, no un instante.
+// new Date("2026-12-20") la interpreta como medianoche UTC y en zonas con offset negativo se muestra un dia antes.
+// Se construye como hora local (mediodia) para que el dia mostrado sea siempre el guardado.
+export const toDisplayDate = (value) => {
+  if (typeof value === "string") {
+    const match = DATE_ONLY_PATTERN.exec(value.trim());
+    if (match) {
+      const [, year, month, day] = match;
+      const local = new Date(Number(year), Number(month) - 1, Number(day), 12);
+      const isRealDay = local.getMonth() === Number(month) - 1 && local.getDate() === Number(day);
+      return isRealDay ? local : new Date(Number.NaN);
+    }
+  }
+  return new Date(value);
+};
+
+export const formatDate = (value) => value ? toDisplayDate(value).toLocaleDateString("es-DO", { day: "2-digit", month: "short", year: "numeric" }) : "Sin fecha";
 // Parsea URLs de archivos (puede ser JSON array o string)
 export const parseFileUrls = (value) => {
   if (!value) return [];

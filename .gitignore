@@ -33,3 +33,10 @@ output/playwright/
 .env
 .env.playwright.local
 
+
+# Build/deploy artifacts and local tool output (never version these)
+.audit-dist/
+.opencode/deploy/
+.playwright-cli/
+/build-evidence.txt
+/build-exit.txt

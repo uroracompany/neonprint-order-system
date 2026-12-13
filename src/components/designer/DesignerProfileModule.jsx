@@ -17,6 +17,7 @@ import { Icons } from "../../utils/icons";
 import { adminApiFetch } from "../../utils/adminApi";
 import useOrdersRealtimeSync from "../../hooks/useOrdersRealtimeSync";
 import ProfilePeriodControl from "../profile/ProfilePeriodControl";
+import { toUserMessage } from "../../utils/userFacingError";
 
 const EMPTY_METRICS = {
   total_orders: 0,
@@ -226,7 +227,7 @@ export default function DesignerProfileModule({ authUser, fallbackProfile }) {
       if (!response.ok) throw new Error(result?.error || "No se pudo cargar Mi Perfil.");
       setData(result);
     } catch (err) {
-      if (requestId === requestIdRef.current) setError(err?.message || "No se pudo cargar Mi Perfil.");
+      if (requestId === requestIdRef.current) setError(toUserMessage(err, "No se pudo cargar Mi Perfil.", { context: "DesignerProfileModule" }).message);
     } finally {
       if (!silent) {
         if (blockingRequestIdRef.current === requestId) {

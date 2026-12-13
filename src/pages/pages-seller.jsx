@@ -55,6 +55,7 @@ import MetricCard from "../components/ui/MetricCard";
 import { buildProductionCatalogs } from "../utils/production";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
+import { toUserMessage } from "../utils/userFacingError";
 
 export { default as OrderDetailModal } from "../components/orders/OrderDetailModal";
 
@@ -537,7 +538,7 @@ export default function PageSeller() {
         console.warn("No se pudo refrescar ordenes en segundo plano:", error?.message || error);
       } else {
         setOrdersError(error?.message || "No se pudieron cargar las ordenes.");
-        showToast(error?.message || "No se pudieron cargar las ordenes", "error");
+        showToast(toUserMessage(error, "No se pudieron cargar las ordenes", { context: "pages-seller" }).message, "error");
       }
     } finally {
       if (isVisibleLoad && visibleLoadId === visibleOrdersLoadIdRef.current) {
@@ -843,7 +844,7 @@ export default function PageSeller() {
       await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
-      showToast(error?.message || "Error al cancelar la orden", "error");
+      showToast(toUserMessage(error, "Error al cancelar la orden", { context: "pages-seller" }).message, "error");
     } finally {
       setCancelLoading(false);
     }
@@ -857,7 +858,7 @@ export default function PageSeller() {
       const result = await runSellerOrderAction("detail", { order_id: order.id });
       openOrderDetail(result?.order || order);
     } catch (error) {
-      showToast(error?.message || "No se pudo cargar el detalle de la orden", "error");
+      showToast(toUserMessage(error, "No se pudo cargar el detalle de la orden", { context: "pages-seller" }).message, "error");
       openOrderDetail(order);
     }
   }, [openOrderDetail, runSellerOrderAction, showToast]);
@@ -878,7 +879,7 @@ export default function PageSeller() {
         ));
       }
     } catch (error) {
-      showToast(error?.message || "No se pudo preparar el envío a Producción.", "error");
+      showToast(toUserMessage(error, "No se pudo preparar el envío a Producción.", { context: "pages-seller" }).message, "error");
     }
   }, [isSemiAdmin, runSellerOrderAction, selectedOrder, sellerProductionSaving, showToast]);
 
@@ -897,7 +898,7 @@ export default function PageSeller() {
         await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
       }
     } catch (error) {
-      showToast(error?.message || "No se pudo enviar la orden a Producción.", "error");
+      showToast(toUserMessage(error, "No se pudo enviar la orden a Producción.", { context: "pages-seller" }).message, "error");
     } finally {
       setSellerProductionSaving(false);
     }
@@ -914,7 +915,7 @@ export default function PageSeller() {
       setEditingAssetsOnly(false);
       setEditingOrder(result.order);
     } catch (error) {
-      showToast(error?.message || "No se pudo cargar la orden para editarla", "error");
+      showToast(toUserMessage(error, "No se pudo cargar la orden para editarla", { context: "pages-seller" }).message, "error");
     }
   }, [runSellerOrderAction, showToast]);
 
@@ -967,7 +968,7 @@ export default function PageSeller() {
 
       return result;
     } catch (error) {
-      showToast(error?.message || "No se pudo completar la acción operativa.", "error");
+      showToast(toUserMessage(error, "No se pudo completar la acción operativa.", { context: "pages-seller" }).message, "error");
       return null;
     } finally {
       setSemiAdminOperationLoading(false);
@@ -998,7 +999,7 @@ export default function PageSeller() {
       const detail = await runSellerOrderAction("detail", { order_id: selectedOrder.id });
       setSemiAdminProductionOrder(detail?.order || selectedOrder);
     } catch (error) {
-      showToast(error?.message || "No se pudo preparar la asignación de Producción.", "error");
+      showToast(toUserMessage(error, "No se pudo preparar la asignación de Producción.", { context: "pages-seller" }).message, "error");
     }
   }, [runSellerOrderAction, selectedOrder, semiAdminOperationLoading, showToast]);
 
@@ -1075,7 +1076,7 @@ export default function PageSeller() {
         const detail = await runSellerOrderAction("detail", { order_id: order.id });
         if (detail?.order) setSemiAdminProductionOrder(detail.order);
       } catch (error) {
-        showToast(error?.message || "No se pudo preparar la asignación de Producción.", "error");
+        showToast(toUserMessage(error, "No se pudo preparar la asignación de Producción.", { context: "pages-seller" }).message, "error");
       }
     }
   };
@@ -1204,7 +1205,7 @@ export default function PageSeller() {
       await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
-      showToast(error?.message || "Error al enviar a caja", "error");
+      showToast(toUserMessage(error, "Error al enviar a caja", { context: "pages-seller" }).message, "error");
     } finally {
       setSendingLoading(false);
     }
@@ -1219,7 +1220,7 @@ export default function PageSeller() {
     });
     setReturningToCashierLoading(false);
     if (error) {
-      showToast(error.message || "No se pudo regresar la orden a Caja", "error");
+      showToast(toUserMessage(error, "No se pudo regresar la orden a Caja", { context: "pages-seller" }).message, "error");
       return;
     }
     setReturningToCashier(null);
@@ -1252,7 +1253,7 @@ export default function PageSeller() {
       }
     } catch (err) {
       console.error("Error inesperado:", err);
-      showToast(`Error inesperado: ${err.message}`, "error");
+      showToast(toUserMessage(err, "No se pudo completar la operación por un error inesperado.", { context: "pages-seller" }).message, "error");
     } finally {
       setSendingLoading(false);
     }
@@ -1317,7 +1318,7 @@ export default function PageSeller() {
       await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
       setArchivingOrder(null);
     } catch (error) {
-      showToast(error?.message || "Error al archivar la orden", "error");
+      showToast(toUserMessage(error, "Error al archivar la orden", { context: "pages-seller" }).message, "error");
     } finally {
       setArchiveLoading(false);
     }

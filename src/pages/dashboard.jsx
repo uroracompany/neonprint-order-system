@@ -89,6 +89,7 @@ import NotificationCenter from "../components/NotificationCenter";
 import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule";
 import FileCard from "../components/FileCard";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
+import { toUserMessage } from "../utils/userFacingError";
 import "../css-components/page-seller.css";
 import "../css-components/page-admin.css";
 
@@ -1935,7 +1936,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     } catch (error) {
       console.error("Error loading orders:", error);
       if (!silent) {
-        setLoadOrdersError(error?.message || "No se pudieron cargar las ordenes.");
+        setLoadOrdersError(toUserMessage(error, "No se pudieron cargar las ordenes.", { context: "dashboard" }).message);
         setOrders([]);
         setLoadingOrders(false);
       }
@@ -1981,7 +1982,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
       return;
     } catch (error) {
       console.error("Error loading profiles:", error);
-      setLoadUsersError(error?.message || "No se pudieron cargar usuarios.");
+      setLoadUsersError(toUserMessage(error, "No se pudieron cargar usuarios.", { context: "dashboard" }).message);
       setProfiles([]);
       setLoadingUsers(false);
       return;

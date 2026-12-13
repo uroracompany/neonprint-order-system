@@ -3,6 +3,7 @@ import { Icons } from "../../utils/icons";
 import { ORDER_STATUS, PAYMENT_COLORS, PAYMENT_STATUS } from "../../utils/constants";
 import { getMinimumDeliveryDate, isPastDeliveryDateChange } from "../../utils/deliveryDate";
 import { getAdminActionPresentation, getAdminReasonOptions, getAdminTargetSelector } from "../../utils/adminActionPresentation";
+import { toUserMessage } from "../../utils/userFacingError";
 import "./AdminAdvancedActionModal.css";
 
 const getUserDisplayName = (profile) => profile?.name || profile?.email || "Usuario";
@@ -117,7 +118,7 @@ export default function AdminAdvancedActionModal({
         payload,
       });
     } catch (err) {
-      setError(err?.message || "Error al ejecutar la acción.");
+      setError(toUserMessage(err, "Error al ejecutar la acción.", { context: "AdminAdvancedActionModal" }).message);
     } finally {
       setSubmitting(false);
     }
