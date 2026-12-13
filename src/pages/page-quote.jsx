@@ -68,6 +68,7 @@ import {
   CreditCustomReminderDueModal,
   CreditReminderCreateModal,
 } from "../components/ui/CreditReminderModals";
+import { toUserMessage } from "../utils/userFacingError";
 // Normaliza texto a minúsculas y sin espacios para comparaciones seguras
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
 const INVOICE_PAYMENT_FIELD = "invoice_payment";
@@ -1354,7 +1355,7 @@ export default function PageQuote() {
         type: "order_cancelled",
         label: "Cliente no vinculado",
         orderTitle: clientLinkOrder.client_name || clientLinkOrder.description || `Orden #${clientLinkOrder.id?.slice(0, 8).toUpperCase()}`,
-        message: error?.message || "No se pudo vincular la orden al cliente registrado.",
+        message: toUserMessage(error, "No se pudo vincular la orden al cliente registrado.", { context: "page-quote" }).message,
       });
       return;
     }
@@ -1431,7 +1432,7 @@ export default function PageQuote() {
         type: "order_cancelled",
         label: "Crédito no aprobado",
         orderTitle: order.client_name || order.description || `Orden #${order.id?.slice(0, 8).toUpperCase()}`,
-        message: error?.message || "No se pudo aprobar el pago a crédito.",
+        message: toUserMessage(error, "No se pudo aprobar el pago a crédito.", { context: "page-quote" }).message,
       });
       return { ok: false };
     }
@@ -1729,7 +1730,7 @@ export default function PageQuote() {
           }
           return { ok: false, code: "ORDER_STALE" };
         }
-        notif.showActionNotification({ type: "order_cancelled", label: "No se pudo resolver el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message: error?.message || "La orden ya no cumple las condiciones para completar este pago." });
+        notif.showActionNotification({ type: "order_cancelled", label: "No se pudo resolver el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message: toUserMessage(error, "La orden ya no cumple las condiciones para completar este pago.", { context: "page-quote" }).message });
         return { ok: false };
       }
 
@@ -1982,7 +1983,7 @@ export default function PageQuote() {
     });
     setProductionAuthorizationSaving(false);
     if (error || !data) {
-      notif.showActionNotification({ type: "order_cancelled", label: "No se pudo autorizar", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message: error?.message || "Verifica el pago y vuelve a intentarlo." });
+      notif.showActionNotification({ type: "order_cancelled", label: "No se pudo autorizar", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message: toUserMessage(error, "Verifica el pago y vuelve a intentarlo.", { context: "page-quote" }).message });
       return;
     }
     setOrders((previous) => previous.map((item) => item.id === data.id ? { ...item, ...data } : item));

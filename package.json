@@ -4,6 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/dev-environment-guard.mjs",
+    "env:check": "node scripts/dev-environment-guard.mjs",
+    "db:bootstrap-staging": "node scripts/bootstrap-staging-schema.mjs --confirm-empty-staging",
+    "db:verify-staging": "node scripts/verify-staging-schema.mjs",
+    "db:seed-staging-users": "node scripts/seed-staging-users.mjs --confirm-staging",
     "dev": "node --use-system-ca ./node_modules/vite/bin/vite.js",
     "build": "node scripts/validate-supabase-client-env.mjs && npm run security:check && vite build",
     "lint": "eslint .",

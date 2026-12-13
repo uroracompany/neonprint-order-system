@@ -18,6 +18,7 @@ import { adminApiFetch } from "../../utils/adminApi";
 import useOrdersRealtimeSync from "../../hooks/useOrdersRealtimeSync";
 import ProfilePeriodControl from "../profile/ProfilePeriodControl";
 import PaginatedProgressList from "../profile/PaginatedProgressList";
+import { toUserMessage } from "../../utils/userFacingError";
 
 const EMPTY_METRICS = {
   total_orders: 0,
@@ -156,7 +157,7 @@ export default function SellerProfileModule({ authUser, fallbackProfile }) {
       if (!response.ok) throw new Error(result?.error || "No se pudo cargar Mi Perfil.");
       setData(result);
     } catch (err) {
-      if (requestId === requestIdRef.current) setError(err?.message || "No se pudo cargar Mi Perfil.");
+      if (requestId === requestIdRef.current) setError(toUserMessage(err, "No se pudo cargar Mi Perfil.", { context: "SellerProfileModule" }).message);
     } finally {
       if (!silent) {
         if (blockingRequestIdRef.current === requestId) {

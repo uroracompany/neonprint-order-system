@@ -1,0 +1,15 @@
+# Registro de decisiones de arquitectura (ADR)
+
+Cada ADR recoge una decisión vigente, su motivo y sus consecuencias. Se escriben
+cuando algo ya está decidido o en uso; una decisión que cambia genera un ADR
+nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
+
+| ADR | Decisión | Estado |
+|---|---|---|
+| [0001](0001-vercel-functions-y-server.md) | Vercel Functions delgadas que delegan en `server/` | Vigente |
+| [0002](0002-almacenamiento-hibrido-supabase-r2.md) | Almacenamiento híbrido Supabase + Cloudflare R2 | Vigente |
+| [0003](0003-coordinador-realtime.md) | Un coordinador único para suscripciones Realtime | Vigente |
+| [0004](0004-css-por-pagina.md) | CSS por página junto con Tailwind | Vigente, con deuda |
+| [0005](0005-staging-aislado-de-produccion.md) | Staging en un proyecto Supabase separado | Vigente |
+
+Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

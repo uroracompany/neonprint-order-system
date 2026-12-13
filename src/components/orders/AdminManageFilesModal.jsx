@@ -9,6 +9,7 @@ import { getReferenceImages } from "../../utils/orderAssets";
 import FileUploadZone from "../ui/FileUploadZone";
 import { SecureImage, SecureImageLink } from "../ui/SecureImage";
 import { ProductionFileDetailsModal } from "./CreateOrderModal";
+import { toUserMessage } from "../../utils/userFacingError";
 import "./AdminManageFilesModal.css";
 
 const getUserDisplayName = (profile) => {
@@ -190,7 +191,7 @@ export default function AdminManageFilesModal({
       setFileStatusChanges((prev) => { const next = { ...prev }; delete next[fileId]; return next; });
       setFileDeliveryIds((prev) => { const next = { ...prev }; delete next[fileId]; return next; });
     } catch (err) {
-      setError(err.message || "Error al actualizar el estado del archivo.");
+      setError(toUserMessage(err, "Error al actualizar el estado del archivo.", { context: "AdminManageFilesModal" }).message);
     } finally {
       setSavingFileStatus(false);
     }
@@ -221,7 +222,7 @@ export default function AdminManageFilesModal({
       setFileAreaChanges((prev) => { const next = { ...prev }; delete next[fileId]; return next; });
       setFileAreaReasons((prev) => { const next = { ...prev }; delete next[fileId]; return next; });
     } catch (err) {
-      setError(err.message || "Error al cambiar el area del archivo.");
+      setError(toUserMessage(err, "Error al cambiar el area del archivo.", { context: "AdminManageFilesModal" }).message);
     } finally {
       setSavingFileArea(false);
     }
@@ -271,7 +272,7 @@ export default function AdminManageFilesModal({
       setNewFileAreaCode("");
       setNewFileDetailsOpen(false);
     } catch (err) {
-      setError(err.message || "Error al anadir el archivo.");
+      setError(toUserMessage(err, "Error al anadir el archivo.", { context: "AdminManageFilesModal" }).message);
     } finally {
       setAddingFile(false);
     }
@@ -292,7 +293,7 @@ export default function AdminManageFilesModal({
       if (deleteError) throw new Error(deleteError.message);
       setProductionFiles((prev) => prev.filter((f) => f.id !== file.id));
     } catch (err) {
-      setError(err.message || "Error al eliminar el archivo.");
+      setError(toUserMessage(err, "Error al eliminar el archivo.", { context: "AdminManageFilesModal" }).message);
     }
   };
 
@@ -339,7 +340,7 @@ export default function AdminManageFilesModal({
       setPreviewSaved(true);
       if (onRefreshActions) onRefreshActions();
     } catch (err) {
-      setError(err.message || "Error al guardar la imagen de trabajo.");
+      setError(toUserMessage(err, "Error al guardar la imagen de trabajo.", { context: "AdminManageFilesModal" }).message);
     } finally {
       setSavingPreview(false);
     }
@@ -404,7 +405,7 @@ export default function AdminManageFilesModal({
       setRefUrlsToRemove([]);
       setRefsSaved(true);
     } catch (err) {
-      setError(err.message || "Error al guardar las imagenes de referencia.");
+      setError(toUserMessage(err, "Error al guardar las imagenes de referencia.", { context: "AdminManageFilesModal" }).message);
     } finally {
       setSavingRefs(false);
     }

@@ -40,7 +40,7 @@ import {
 } from "../utils/archive";
 import { isOrderOverdue } from "../utils/orderDeadline";
 import { SecureImageLink } from "../components/ui/SecureImage";
-import { getFileNameFromUrl } from "../utils/constants";
+import { getFileNameFromUrl, toDisplayDate } from "../utils/constants";
 import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
 
 const PAYMENT_DELIVERY_BLOCKED_MESSAGE = "No se puede entregar la orden hasta que esté totalmente pagada o aprobada a crédito.";
@@ -48,7 +48,7 @@ const PER_PAGE = 15;
 
 const formatOrderDate = (value, fallback = "Por definir") => {
   if (!value) return fallback;
-  return new Date(value).toLocaleDateString("es-DO", {
+  return toDisplayDate(value).toLocaleDateString("es-DO", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -573,7 +573,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
               <dl className="pd-detail-grid">
                 <div className="full">
                   <dt>Fecha de entrega</dt>
-                  <dd>{formatOrderDateTime(order.delivery_date)}</dd>
+                  <dd>{formatOrderDate(order.delivery_date)}</dd>
                 </div>
               </dl>
             </section>

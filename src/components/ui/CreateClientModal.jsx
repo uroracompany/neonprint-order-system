@@ -8,6 +8,7 @@ import {
   searchClients,
   validateClientForm,
 } from "../../utils/clients";
+import { toUserMessage } from "../../utils/userFacingError";
 import "./CreateClientModal.css";
 
 const EMPTY_FORM = { name: "", phone: "", email: "", address: "", notes: "" };
@@ -135,7 +136,7 @@ export default function CreateClientModal({ open, onClose, onCreated, supabase, 
       await onCreated?.(data, { reusedExisting: false });
       onClose();
     } catch (err) {
-      setError(err.message || "No se pudo guardar el cliente.");
+      setError(toUserMessage(err, "No se pudo guardar el cliente.", { context: "CreateClientModal" }).message);
     } finally {
       setSaving(false);
     }

@@ -16,6 +16,10 @@ function readJwtRole(value) {
   }
 }
 
+function isEnabledFlag(value) {
+  return ["1", "true", "yes"].includes(String(value ?? "").trim().toLowerCase());
+}
+
 function isLoopbackHostname(hostname) {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }
@@ -52,6 +56,16 @@ export function validateSupabaseClientEnv(
 
   if (isProduction && parsedUrl.hostname !== productionHost) {
     throw new Error(`Production VITE_SUPABASE_URL must target ${productionHost}.`);
+  }
+
+  // Preview deployments should never read or write production data. This is
+  // opt-in (ENFORCE_PREVIEW_ISOLATION=1) until a staging Supabase project is
+  // wired into Vercel's Preview scope, so existing Preview builds keep working.
+  if (deploymentEnv === "preview" && parsedUrl.hostname === productionHost) {
+    if (isEnabledFlag(env?.ENFORCE_PREVIEW_ISOLATION)) {
+      throw new Error("Preview VITE_SUPABASE_URL must not target the production Supabase project.");
+    }
+    console.warn("[env] Preview build targets the production Supabase project. Set ENFORCE_PREVIEW_ISOLATION=1 once staging exists.");
   }
 
   if (clientKey.startsWith("sb_secret_")) {

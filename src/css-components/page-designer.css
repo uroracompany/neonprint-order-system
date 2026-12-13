@@ -5041,6 +5041,13 @@ label.pd-upload-btn {
     width: 100%;
     max-width: none;
   }
+
+  /* En columna, el flex-basis 220px de la nota seria ALTURA y dejaria un hueco enorme:
+     el pie ocupaba ~70% del drawer y el contenido quedaba en ~130px. */
+  .designer-order-detail-drawer .designer-order-modal__footer-note {
+    flex: 0 0 auto;
+    margin-right: 0;
+  }
 }
 
 .designer-order-tabs {

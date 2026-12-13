@@ -12,6 +12,7 @@ import { mapWithConcurrency } from "../../utils/async";
 import { buildStorageSafeFileName, formatFileSize, uploadOrderAsset } from "../../utils/uploadOrderAsset";
 import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
 import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
+import { isServerSideError, isTechnicalMessage, toUserMessage } from "../../utils/userFacingError";
 import { getMinimumDeliveryDate, isDeliveryDateInPast, isDeliveryDateBeforeBusinessDate, isValidDateKey } from "../../utils/deliveryDate";
 import OrderFormFields, { Field, PHONE_PLACEHOLDER } from "./OrderFormFields";
 import "../../css-components/designer-order-creation.css";
@@ -1095,6 +1096,10 @@ export default function CreateOrderModal({
             } catch (err) {
               console.error("Preview upload failed:", err);
               await leaveUploadedUrlsForReconciliation();
+              if (isServerSideError(err) || isTechnicalMessage(err?.message)) {
+                // Un fallo del servidor no es culpa del archivo: no sugerir revisar formato o tamano.
+                throw new Error(toUserMessage(err, "No se pudo subir el archivo por un problema del servicio. Inténtalo de nuevo en unos minutos.", { context: "subir-voucher" }).message);
+              }
               const message = err?.message || "";
               if (/mime type/i.test(message)) {
                 throw new Error("Formato de imagen no soportado para la previsualización. Usa JPG, PNG, WebP, SVG o PDF.");
@@ -1222,7 +1227,7 @@ export default function CreateOrderModal({
       handleClose();
       onCreated?.();
     } catch (err) {
-      setError(err.message || "No se pudo crear la orden. Intenta nuevamente.");
+      setError(toUserMessage(err, "No se pudo crear la orden. Inténtalo de nuevo en unos minutos.", { context: "crear-orden" }).message);
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { resolveOrderAssetUrl, requiresOrderAssetGateway, openOrderAssetUrl } from '../utils/fileAccess';
 import { getStoragePathFromPublicUrl } from '../utils/uploadOrderAsset';
+import { toUserMessage } from '../utils/userFacingError';
 
 const DEFAULT_EXPIRES_IN = 600;
 const SIGNED_URL_REFRESH_MARGIN_MS = 30_000;
@@ -85,7 +86,7 @@ export function useSecureFileUrl(url, options = {}) {
       setResolvedUrl(entry.url); setCacheEntry({ cacheKey, expiresAt: entry.expiresAt });
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
-      setError(err.message || 'Error al resolver'); setResolvedUrl(null); setCacheEntry(null);
+      setError(toUserMessage(err, 'Error al resolver', { context: "useSecureFileUrl" }).message); setResolvedUrl(null); setCacheEntry(null);
     } finally { if (requestId === requestIdRef.current) setLoading(false); }
   }, [download, expiresIn, url, variant]);
 
