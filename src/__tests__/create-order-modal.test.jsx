@@ -255,6 +255,7 @@ describe("CreateOrderModal close behavior", () => {
     });
 
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
 
     expect(screen.getByRole("button", { name: "Crear orden" })).toBeDisabled();
@@ -272,9 +273,13 @@ describe("CreateOrderModal close behavior", () => {
     });
 
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
     await uploadDesignerVoucher(user);
-    await user.click(await screen.findByRole("button", { name: "Crear orden" }));
+    // The voucher upload resolves asynchronously; click only once the button is enabled so
+    // a slow CI worker cannot swallow the click on a still-disabled submit button.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Crear orden" })).toBeEnabled(), { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "Crear orden" }));
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_voucher", expect.objectContaining({
       p_order: expect.objectContaining({
@@ -310,6 +315,7 @@ describe("CreateOrderModal close behavior", () => {
     });
 
     await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
+    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
     fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
     expect(screen.getByRole("button", { name: "Crear orden" })).toBeDisabled();
     expect(document.querySelector(".pd-create-order-readiness")).toHaveTextContent("cliente");
