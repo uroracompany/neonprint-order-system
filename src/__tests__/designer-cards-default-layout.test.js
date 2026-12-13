@@ -13,7 +13,7 @@ const card = page.slice(header, actionStart);
 function rule(selector, source = css) {
   const escaped = selector.replaceAll(".", "\\.");
   const cleanSource = source.replace(/\/\*[\s\S]*?\*\//g, "");
-  const match = cleanSource.match(new RegExp("(?:^|})\\s*" + escaped + "\\s*\\{([^}]*)\\}", "m"));
+  const match = cleanSource.match(new RegExp("(?:^|})\\s*(?:\\.pd-root\\s+)?" + escaped + "\\s*\\{([^}]*)\\}", "m"));
   expect(match, "Missing CSS rule: " + selector).not.toBeNull();
   return match[1];
 }
@@ -71,7 +71,7 @@ describe("Designer order Cards", () => {
     );
     fieldRules.forEach(([, selector, declarations]) => {
       for (const scopedSelector of selector.split(",")) {
-        expect(scopedSelector.trim()).toMatch(/^\.pd-dashboard-orders\b/);
+        expect(scopedSelector.trim()).toMatch(/^(?:\.pd-root\s+)?\.pd-dashboard-orders\b/);
       }
       if (selector.includes(".pd-dashboard-orders .ps-order-card-field:first-child")) {
         expect(declarations).toMatch(/border-right:\s*none/i);
@@ -119,7 +119,7 @@ describe("Designer order Cards", () => {
     expect(utilityRule).toMatch(/margin-left:\s*auto/);
     expect(utilityRule).toMatch(/padding-left:\s*0/);
 
-    expect(css).toMatch(/\.ps-order-card-actions\s+\.card-action-btn,\s*\.ps-order-card-actions\s+\.order-tracking-link__compact-button\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s);
+    expect(css).toMatch(/\.pd-root\s+\.ps-order-card-actions\s+\.card-action-btn,\s*\.pd-root\s+\.ps-order-card-actions\s+\.order-tracking-link__compact-button\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s);
 
     const primaryRule = rule(".ps-order-card-actions .card-action-btn.view-text");
     expect(primaryRule).toMatch(/min-width:\s*86px/);
