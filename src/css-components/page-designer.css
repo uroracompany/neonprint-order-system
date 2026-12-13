@@ -3824,7 +3824,7 @@ label.pd-upload-btn {
 /* ── Grid Container ─────────────────────────────────────────────── */
 .pd-root .ps-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr));
   justify-content: start;
   gap: 20px;
   padding: 0 20px 20px;
@@ -3944,7 +3944,7 @@ label.pd-upload-btn {
 
 .pd-root .pd-dashboard-orders .ps-order-card-actions {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: nowrap;
   gap: 4px;
   padding-right: 12px;
@@ -3955,19 +3955,43 @@ label.pd-upload-btn {
   display: flex;
   min-width: 0;
   max-width: 100%;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
   margin-left: auto;
   padding-left: 0;
 }
 
-@container designer-order-card (max-width: 260px) {
-  .pd-root .pd-dashboard-orders .ps-order-card-action-buttons {
-    min-width: 0;
-    max-width: 100%;
-    flex-wrap: wrap;
+/* Action row always stays on ONE horizontal line: icons shrink and, on narrow cards,
+   "Ver orden" collapses to its eye icon instead of wrapping. */
+.pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn:not(.view-text),
+.pd-root .pd-dashboard-orders .ps-order-card-actions .order-tracking-link__compact-button {
+  flex: 0 1 36px;
+  min-width: 28px;
+}
+
+.pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text {
+  flex-shrink: 0;
+}
+
+@container designer-order-card (max-width: 300px) {
+  .pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text {
+    min-width: 36px;
+    width: 36px;
+    padding: 0;
+  }
+
+  .pd-root .pd-dashboard-orders .ps-order-card-actions .ps-order-card-view-label {
+    display: none;
+  }
+}
+
+@container designer-order-card (max-width: 250px) {
+  .pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn:not(.view-text),
+  .pd-root .pd-dashboard-orders .ps-order-card-actions .order-tracking-link__compact-button {
+    flex-basis: 32px;
+    min-width: 28px;
   }
 }
 
@@ -4090,6 +4114,10 @@ label.pd-upload-btn {
   gap: 5px;
 }
 
+.pd-root .ps-order-card-delivery.is-overdue {
+  color: #b91c1c;
+}
+
 /* ── Identity, contact and order metadata ────────────────────────── */
 .pd-root .ps-order-card-header {
   display: flex;
@@ -4138,6 +4166,9 @@ label.pd-upload-btn {
 
 .pd-root .ps-order-card-status-item .acm-badge {
   max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pd-root .ps-order-card-id-row {
@@ -4180,7 +4211,7 @@ label.pd-upload-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   padding: 10px 18px;
   border-top: 1px solid var(--pd-border, #dde3ef);
@@ -4193,7 +4224,7 @@ label.pd-upload-btn {
   align-items: center;
   justify-content: flex-end;
   flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-left: auto;
   padding-left: 8px;
@@ -4804,7 +4835,7 @@ label.pd-upload-btn {
 
   .pd-root .pd-dashboard-orders .ps-order-card-actions {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     flex-wrap: nowrap;
     gap: 4px;
     padding-right: 12px;
@@ -4813,7 +4844,7 @@ label.pd-upload-btn {
 
   .pd-root .ps-order-card-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .pd-root .pd-dashboard-orders .ps-order-card-fields {

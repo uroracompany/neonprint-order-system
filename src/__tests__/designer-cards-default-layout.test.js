@@ -55,7 +55,7 @@ describe("Designer order Cards", () => {
   it("preserves card actions, permission gates and copy-link action", () => {
     const actions = page.slice(actionStart, page.indexOf("</div>\n                      </div>", actionStart));
     const viewButton = actions.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
-    expect(viewButton).toMatch(/className="card-action-btn view-text" data-designer-order-open=\{order\.id\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?Ver orden\s*<Icons\.Eye aria-hidden="true" \/>/);
+    expect(viewButton).toMatch(/className="card-action-btn view-text" data-designer-order-open=\{order\.id\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?<span className="ps-order-card-view-label">Ver orden<\/span>\s*<Icons\.Eye aria-hidden="true" \/>/);
     expect(css).toMatch(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
     for (const permission of ["canEditDesignerFullOrder(order, user?.id)", "canDesignerSendInternalOrderToQuote(order, user?.id)", "canDesignerRouteInternalOrderToProduction(order, user?.id)", "canDesignerReturnInternalOrderToSales(order, user?.id)", "_canArchiveDesignerOrder(order)"]) {
       expect(actions).toContain(permission);
@@ -89,7 +89,7 @@ describe("Designer order Cards", () => {
 
   it("lets scoped Designer order cards shrink below 250px while capped at 280px", () => {
     const gridRule = css.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
-    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(240px,\s*100%\),\s*1fr\)\)/);
+    expect(gridRule).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(264px,\s*100%\),\s*1fr\)\)/);
     const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
     expect(orderCardRule).toMatch(/max-width:\s*(?:280|340)px/);
     expect(orderCardRule).toMatch(/min-width:\s*0(?:px)?\b/);
@@ -104,7 +104,7 @@ describe("Designer order Cards", () => {
 
     const footerRule = rule(".pd-dashboard-orders .ps-order-card-actions");
     expect(footerRule).toMatch(/display:\s*flex/);
-    expect(footerRule).toMatch(/align-items:\s*flex-start/);
+    expect(footerRule).toMatch(/align-items:\s*center/);
     expect(footerRule).toMatch(/flex-wrap:\s*nowrap/);
     expect(footerRule).toMatch(/gap:\s*4px/);
     expect(footerRule).toMatch(/padding-right:\s*12px/);
@@ -112,7 +112,8 @@ describe("Designer order Cards", () => {
 
     const utilityRule = rule(".pd-dashboard-orders .ps-order-card-action-buttons");
     expect(utilityRule).toMatch(/display:\s*flex/);
-    expect(utilityRule).toMatch(/flex-wrap:\s*wrap/);
+    expect(utilityRule).toMatch(/flex-wrap:\s*nowrap/);
+    expect(utilityRule).toMatch(/align-items:\s*center/);
     expect(utilityRule).toMatch(/gap:\s*4px/);
     expect(utilityRule).toMatch(/min-width:\s*0(?:px)?\b/);
     expect(utilityRule).toMatch(/max-width:\s*100%/);
@@ -127,13 +128,12 @@ describe("Designer order Cards", () => {
     const primaryAndThreeIconsMinimum = 86 + 4 + (3 * 36) + (2 * 4);
     expect(primaryAndThreeIconsMinimum).toBeLessThanOrEqual(normalCardContentWidth);
 
-    const narrowActions = css.match(/@container\s+designer-order-card\s*\(max-width:\s*260px\)\s*\{([^}]*)\}/)?.[1] || "";
-    expect(narrowActions).not.toBe("");
-    expect(narrowActions).toContain(".pd-dashboard-orders .ps-order-card-action-buttons");
-    expect(narrowActions).not.toMatch(/\.pd-dashboard-orders\s+\.ps-order-card-actions\s*\{/);
-    expect(narrowActions).toMatch(/\.pd-dashboard-orders\s+\.ps-order-card-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/s);
-    expect(narrowActions).toMatch(/min-width:\s*0(?:px)?\b/);
-    expect(narrowActions).toMatch(/max-width:\s*100%/);
+    // The action row never wraps: icons shrink, and on narrow cards "Ver orden" collapses to its eye icon.
+    expect(css).not.toMatch(/\.ps-order-card-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/);
+    const narrowActions = css.match(/@container\s+designer-order-card\s*\(max-width:\s*300px\)\s*\{([\s\S]*?\n\})/)?.[1] || "";
+    expect(narrowActions).toMatch(/\.ps-order-card-view-label\s*\{[^}]*display:\s*none/s);
+    expect(narrowActions).toMatch(/\.card-action-btn\.view-text\s*\{[^}]*width:\s*36px/s);
+    expect(css).toMatch(/@container\s+designer-order-card\s*\(max-width:\s*250px\)/);
 
     const mobileFooterRule = css.match(/@media\s*\(max-width:\s*480px\)[\s\S]*?\.pd-dashboard-orders\s+\.ps-order-card-actions\s*\{([^}]*)\}/)?.[1] || "";
     expect(mobileFooterRule).toMatch(/display:\s*flex/);
@@ -167,5 +167,23 @@ describe("Designer order Cards", () => {
     expect(rule(".ps-order-card-field-label", sellerCss)).toMatch(/font-size:\s*10px/);
     expect(rule(".pq-root .ps-order-card-field-label", quoteCss)).toMatch(/font-size:\s*10px/);
     expect(rule(".pq-root .ps-order-card .acm-badge", quoteCss)).toMatch(/font-size:\s*10px/);
+  });
+});
+
+describe("Designer card overdue presentation", () => {
+  const pageSrc = page;
+  const cssSrc = css;
+
+  it("keeps the overdue pill out of the card header and shows it only in the detail modal", () => {
+    const headerStart = pageSrc.indexOf('className="ps-order-card-header"');
+    const headerEnd = pageSrc.indexOf('<div className="ps-order-card-fields">', headerStart);
+    expect(headerStart).toBeGreaterThan(-1);
+    expect(pageSrc.slice(headerStart, headerEnd)).not.toMatch(/<StatusBadge[^>]*\border=\{order\}/);
+    expect(pageSrc).toMatch(/<StatusBadge status=\{order\.status\} className="acm-badge" bordered order=\{order\} \/>/);
+  });
+
+  it("paints an overdue delivery date red on the card", () => {
+    expect(pageSrc).toMatch(/ps-order-card-delivery\$\{isOrderOverdue\(order\) \? " is-overdue" : ""\}/);
+    expect(cssSrc).toMatch(/\.pd-root \.ps-order-card-delivery\.is-overdue\s*\{[^}]*color:\s*#b91c1c/);
   });
 });
