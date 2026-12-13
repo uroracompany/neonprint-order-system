@@ -154,27 +154,27 @@
 
 
 /* Slightly larger text in Designer order cards; shared order-card styles stay intact. */
-.pd-dashboard-orders .ps-order-card-client-name {
+.pd-root .pd-dashboard-orders .ps-order-card-client-name {
   font-size: 14px;
 }
 
-.pd-dashboard-orders .ps-order-card-header .ps-order-card-id {
+.pd-root .pd-dashboard-orders .ps-order-card-header .ps-order-card-id {
   font-size: 12px;
 }
 
-.pd-dashboard-orders .ps-order-card-field-label {
+.pd-root .pd-dashboard-orders .ps-order-card-field-label {
   font-size: 12px;
 }
 
-.pd-dashboard-orders .ps-order-card-value {
+.pd-root .pd-dashboard-orders .ps-order-card-value {
   font-size: 13px;
 }
 
-.pd-dashboard-orders .ps-order-card .acm-badge {
+.pd-root .pd-dashboard-orders .ps-order-card .acm-badge {
   font-size: 11px;
 }
 
-.pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text {
+.pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3822,7 +3822,7 @@ label.pd-upload-btn {
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── Grid Container ─────────────────────────────────────────────── */
-.ps-cards-grid {
+.pd-root .ps-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(0, min(280px, 100%)));
   justify-content: start;
@@ -3870,7 +3870,7 @@ label.pd-upload-btn {
 .ps-order-create-tile > strong { font-size: 15px; }
 .ps-order-create-tile > span:last-child { color: #1d4ed8; font-size: 12px; font-weight: 600; }
 
-.ps-order-cards-empty {
+.pd-root .ps-order-cards-empty {
   grid-column: 1 / -1;
   margin: 0;
 }
@@ -3885,13 +3885,13 @@ label.pd-upload-btn {
   justify-content: center;
 }
 
-.ps-panel--transparent {
+.pd-root .ps-panel--transparent {
   background: transparent;
   border: none;
   box-shadow: none;
 }
 
-.ps-panel--transparent .ps-panel-stripe {
+.pd-root .ps-panel--transparent .ps-panel-stripe {
   display: none;
 }
 
@@ -3916,7 +3916,7 @@ label.pd-upload-btn {
 }
 
 /* ── Card Base (Banner style) ───────────────────────────────────── */
-.ps-order-card {
+.pd-root .ps-order-card {
   background: var(--pd-surface, #fff);
   border: var(--pd-banner-border);
   border-radius: var(--pd-banner-radius);
@@ -3929,20 +3929,20 @@ label.pd-upload-btn {
   position: relative;
 }
 
-.pd-dashboard-orders .ps-order-card {
+.pd-root .pd-dashboard-orders .ps-order-card {
   min-width: 0;
   max-width: 340px;
   container-type: inline-size;
   container-name: designer-order-card;
 }
 
-.pd-dashboard-orders .ps-order-card:hover {
+.pd-root .pd-dashboard-orders .ps-order-card:hover {
   border: var(--pd-banner-border);
   box-shadow: var(--pd-banner-shadow);
   transform: none;
 }
 
-.pd-dashboard-orders .ps-order-card-actions {
+.pd-root .pd-dashboard-orders .ps-order-card-actions {
   display: flex;
   align-items: flex-start;
   flex-wrap: nowrap;
@@ -3951,7 +3951,7 @@ label.pd-upload-btn {
   padding-left: 12px;
 }
 
-.pd-dashboard-orders .ps-order-card-action-buttons {
+.pd-root .pd-dashboard-orders .ps-order-card-action-buttons {
   display: flex;
   min-width: 0;
   max-width: 100%;
@@ -3964,7 +3964,7 @@ label.pd-upload-btn {
 }
 
 @container designer-order-card (max-width: 260px) {
-  .pd-dashboard-orders .ps-order-card-action-buttons {
+  .pd-root .pd-dashboard-orders .ps-order-card-action-buttons {
     min-width: 0;
     max-width: 100%;
     flex-wrap: wrap;
@@ -3972,7 +3972,7 @@ label.pd-upload-btn {
 }
 
 /* ── Client Section (Avatar + Name + ID + Badges) ───────────────── */
-.ps-order-card-client {
+.pd-root .ps-order-card-client {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -3980,7 +3980,7 @@ label.pd-upload-btn {
   border-bottom: 1px solid var(--pd-border, #dde3ef);
 }
 
-.ps-order-card-client-main {
+.pd-root .ps-order-card-client-main {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -3988,7 +3988,7 @@ label.pd-upload-btn {
   flex: 1;
 }
 
-.ps-order-card-client-main > strong {
+.pd-root .ps-order-card-client-main > strong {
   font-size: 14px;
   font-weight: 700;
   color: var(--pd-text, #0f1e40);
@@ -3999,14 +3999,14 @@ label.pd-upload-btn {
   white-space: nowrap;
 }
 
-.ps-order-card-client-badges {
+.pd-root .ps-order-card-client-badges {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.ps-order-card-id {
+.pd-root .ps-order-card-id {
   font-size: 11px;
   font-weight: 600;
   color: #6b7280;
@@ -4015,14 +4015,14 @@ label.pd-upload-btn {
 }
 
 /* ── Primary order data ──────────────────────────────────────────── */
-.pd-dashboard-orders .ps-order-card-fields {
+.pd-root .pd-dashboard-orders .ps-order-card-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0;
   padding: 0 18px;
 }
 
-.pd-dashboard-orders .ps-order-card-field {
+.pd-root .pd-dashboard-orders .ps-order-card-field {
   display: flex;
   min-width: 0;
   flex-direction: row;
@@ -4031,19 +4031,19 @@ label.pd-upload-btn {
   padding: 10px 12px;
 }
 
-.pd-dashboard-orders .ps-order-card-field:nth-child(odd) {
+.pd-root .pd-dashboard-orders .ps-order-card-field:nth-child(odd) {
   padding-left: 0;
 }
 
-.pd-dashboard-orders .ps-order-card-field:nth-child(even) {
+.pd-root .pd-dashboard-orders .ps-order-card-field:nth-child(even) {
   padding-right: 0;
 }
 
-.pd-dashboard-orders .ps-order-card-field:first-child {
+.pd-root .pd-dashboard-orders .ps-order-card-field:first-child {
   border-right: none;
 }
 
-.pd-dashboard-orders .ps-order-card-field-label {
+.pd-root .pd-dashboard-orders .ps-order-card-field-label {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0;
@@ -4052,7 +4052,7 @@ label.pd-upload-btn {
   line-height: 1.25;
 }
 
-.pd-dashboard-orders .ps-order-card-field .acm-badge {
+.pd-root .pd-dashboard-orders .ps-order-card-field .acm-badge {
   width: fit-content;
   max-width: 100%;
   overflow: hidden;
@@ -4060,7 +4060,7 @@ label.pd-upload-btn {
   border-radius: 20px;
 }
 
-.pd-dashboard-orders .ps-order-card-value {
+.pd-root .pd-dashboard-orders .ps-order-card-value {
   max-width: 100%;
   color: var(--pd-text, #0f1e40);
   font-size: 12px;
@@ -4069,7 +4069,7 @@ label.pd-upload-btn {
   overflow-wrap: anywhere;
 }
 
-.pd-dashboard-orders .ps-order-card-field-content {
+.pd-root .pd-dashboard-orders .ps-order-card-field-content {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -4077,21 +4077,21 @@ label.pd-upload-btn {
   gap: 4px;
 }
 
-.pd-dashboard-orders .ps-order-card-icon {
+.pd-root .pd-dashboard-orders .ps-order-card-icon {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
   color: var(--pd-text-muted, #8899b5);
 }
 
-.ps-order-card-delivery {
+.pd-root .ps-order-card-delivery {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
 
 /* ── Identity, contact and order metadata ────────────────────────── */
-.ps-order-card-header {
+.pd-root .ps-order-card-header {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4099,8 +4099,8 @@ label.pd-upload-btn {
   border-bottom: 1px solid var(--pd-border, #dde3ef);
 }
 
-.ps-order-card-title-row,
-.ps-order-card-id-row {
+.pd-root .ps-order-card-title-row,
+.pd-root .ps-order-card-id-row {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -4108,7 +4108,7 @@ label.pd-upload-btn {
   gap: 10px;
 }
 
-.ps-order-card-client-name {
+.pd-root .ps-order-card-client-name {
   min-width: 0;
   overflow: hidden;
   color: var(--pd-text, #0f1e40);
@@ -4119,39 +4119,39 @@ label.pd-upload-btn {
   white-space: nowrap;
 }
 
-.ps-order-card-header-item,
-.ps-order-card-id-main {
+.pd-root .ps-order-card-header-item,
+.pd-root .ps-order-card-id-main {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 8px;
 }
 
-.ps-order-card-client-item {
+.pd-root .ps-order-card-client-item {
   flex: 1 1 auto;
 }
 
-.ps-order-card-status-item {
+.pd-root .ps-order-card-status-item {
   flex: 0 0 auto;
   max-width: 48%;
 }
 
-.ps-order-card-status-item .acm-badge {
+.pd-root .ps-order-card-status-item .acm-badge {
   max-width: 100%;
 }
 
-.ps-order-card-id-row {
+.pd-root .ps-order-card-id-row {
   align-items: flex-start;
 }
 
-.ps-order-card-header .ps-order-card-id {
+.pd-root .ps-order-card-header .ps-order-card-id {
   flex: 0 0 auto;
   color: var(--pd-text-muted, #6b7280);
   font-size: 11px;
   font-weight: 600;
 }
 
-.ps-order-card-header-badges {
+.pd-root .ps-order-card-header-badges {
   display: flex;
   min-width: 0;
   align-items: flex-start;
@@ -4176,7 +4176,7 @@ label.pd-upload-btn {
 }
 
 /* ── Actions: fixed square controls, wrapping only when necessary ── */
-.ps-order-card-actions {
+.pd-root .ps-order-card-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4186,7 +4186,7 @@ label.pd-upload-btn {
   border-top: 1px solid var(--pd-border, #dde3ef);
 }
 
-.ps-order-card-action-buttons {
+.pd-root .ps-order-card-action-buttons {
   display: flex;
   min-width: 0;
   max-width: 100%;
@@ -4199,31 +4199,31 @@ label.pd-upload-btn {
   padding-left: 8px;
 }
 
-.ps-order-card-actions .card-action-btn.files-icon {
+.pd-root .ps-order-card-actions .card-action-btn.files-icon {
   color: #1d4ed8;
   border-color: #bfdbfe;
   background: #eff6ff;
 }
 
-.ps-order-card-actions .card-action-btn.files-icon:hover:not(:disabled) {
+.pd-root .ps-order-card-actions .card-action-btn.files-icon:hover:not(:disabled) {
   color: #fff;
   border-color: #1d4ed8;
   background: #1d4ed8;
 }
 
-.ps-order-card-actions .card-action-btn.send-icon {
+.pd-root .ps-order-card-actions .card-action-btn.send-icon {
   color: #047857;
   border-color: #a7f3d0;
   background: #ecfdf5;
 }
 
-.ps-order-card-actions .card-action-btn.send-icon:hover:not(:disabled) {
+.pd-root .ps-order-card-actions .card-action-btn.send-icon:hover:not(:disabled) {
   color: #fff;
   border-color: #047857;
   background: #047857;
 }
 
-.ps-order-card-action-buttons .ps-order-action-menu__tracking {
+.pd-root .ps-order-card-action-buttons .ps-order-action-menu__tracking {
   gap: 0;
   padding: 0;
 }
@@ -4285,8 +4285,8 @@ label.pd-upload-btn {
   box-shadow: 0 12px 32px rgba(15, 30, 64, 0.18);
 }
 
-.ps-order-action-menu__items .card-action-btn,
-.ps-order-action-menu__items .table-action-btn {
+.pd-root .ps-order-action-menu__items .card-action-btn,
+.pd-root .ps-order-action-menu__items .table-action-btn {
   display: flex;
   width: 100%;
   min-width: 0;
@@ -4303,8 +4303,8 @@ label.pd-upload-btn {
   font-size: 12px;
 }
 
-.ps-order-action-menu__items .card-action-btn:hover,
-.ps-order-action-menu__items .table-action-btn:hover {
+.pd-root .ps-order-action-menu__items .card-action-btn:hover,
+.pd-root .ps-order-action-menu__items .table-action-btn:hover {
   background: var(--pd-soft, #f1f5f9);
   color: var(--pd-primary, #0f1e40);
   box-shadow: none;
@@ -4326,8 +4326,8 @@ label.pd-upload-btn {
   flex: 0 0 34px;
 }
 
-.ps-order-card-actions .card-action-btn,
-.ps-order-card-actions .order-tracking-link__compact-button {
+.pd-root .ps-order-card-actions .card-action-btn,
+.pd-root .ps-order-card-actions .order-tracking-link__compact-button {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -4343,26 +4343,26 @@ label.pd-upload-btn {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.ps-order-card-actions .order-tracking-link__compact-button {
+.pd-root .ps-order-card-actions .order-tracking-link__compact-button {
   color: #1e40af;
   border-color: #bfdbfe;
   background: #eff6ff;
 }
 
-.ps-order-card-actions .order-tracking-link__compact-button:hover:not(:disabled) {
+.pd-root .ps-order-card-actions .order-tracking-link__compact-button:hover:not(:disabled) {
   background: #1d4ed8;
   color: #fff;
   border-color: #1d4ed8;
   box-shadow: 0 4px 12px rgba(30, 64, 175, 0.25);
 }
 
-.ps-order-card-actions .order-tracking-link__compact-button:focus-visible,
-.ps-order-card-actions .card-action-btn:focus-visible {
+.pd-root .ps-order-card-actions .order-tracking-link__compact-button:focus-visible,
+.pd-root .ps-order-card-actions .card-action-btn:focus-visible {
   outline: 3px solid rgba(37, 99, 235, 0.35);
   outline-offset: 2px;
 }
 
-.ps-order-card-actions .card-action-btn.view-text {
+.pd-root .ps-order-card-actions .card-action-btn.view-text {
   flex: 0 0 auto;
   width: auto;
   min-width: 86px;
@@ -4374,14 +4374,14 @@ label.pd-upload-btn {
   font-weight: 700;
 }
 
-.ps-order-card-actions .card-action-btn.view-text:hover {
+.pd-root .ps-order-card-actions .card-action-btn.view-text:hover {
   border-color: var(--pd-primary-strong, #1e40af);
   background: var(--pd-primary-strong, #1e40af);
   color: #fff;
 }
 
-.ps-order-card-actions .card-action-btn.files-text,
-.ps-order-card-actions .card-action-btn.send-text {
+.pd-root .ps-order-card-actions .card-action-btn.files-text,
+.pd-root .ps-order-card-actions .card-action-btn.send-text {
   width: auto;
   min-width: 0;
   flex: 0 0 auto;
@@ -4393,76 +4393,76 @@ label.pd-upload-btn {
   font-weight: 700;
 }
 
-.ps-order-card-actions .card-action-btn.files-text:hover {
+.pd-root .ps-order-card-actions .card-action-btn.files-text:hover {
   border-color: var(--pd-primary, #0f1e40);
   background: var(--pd-soft, #f1f5f9);
   color: var(--pd-primary, #0f1e40);
 }
 
-.ps-order-card-actions .card-action-btn.send-text {
+.pd-root .ps-order-card-actions .card-action-btn.send-text {
   border-color: #bfdbfe;
   background: #eff6ff;
   color: #1e40af;
 }
 
-.ps-order-card-actions .card-action-btn.send-text:hover {
+.pd-root .ps-order-card-actions .card-action-btn.send-text:hover {
   border-color: #1d4ed8;
   background: #1d4ed8;
   color: #fff;
 }
 
-.card-action-btn.view {
+.pd-root .card-action-btn.view {
   color: #1e40af;
   border-color: #bfdbfe;
   background: #eff6ff;
 }
 
-.card-action-btn.view:hover {
+.pd-root .card-action-btn.view:hover {
   background: #1d4ed8;
   color: #fff;
   border-color: #1d4ed8;
   box-shadow: 0 4px 12px rgba(30, 64, 175, 0.25);
 }
 
-.card-action-btn.production {
+.pd-root .card-action-btn.production {
   color: var(--primary, #0f1e40);
   border-color: color-mix(in srgb, var(--primary, #0f1e40) 24%, var(--pd-border, #dde3ef));
   background: color-mix(in srgb, var(--primary, #0f1e40) 8%, #fff);
 }
 
-.table-action-btn.production {
+.pd-root .table-action-btn.production {
   color: var(--primary, #0f1e40);
   border-color: color-mix(in srgb, var(--primary, #0f1e40) 24%, var(--pd-border, #dde3ef));
   background: color-mix(in srgb, var(--primary, #0f1e40) 8%, #fff);
 }
 
-.table-action-btn.production:hover {
+.pd-root .table-action-btn.production:hover {
   background: var(--primary, #0f1e40);
   color: #fff;
   border-color: var(--primary, #0f1e40);
 }
 
-.card-action-btn.production:hover {
+.pd-root .card-action-btn.production:hover {
   background: var(--primary, #0f1e40);
   color: #fff;
   border-color: var(--primary, #0f1e40);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--primary, #0f1e40) 25%, transparent);
 }
 
-.card-action-btn.archive {
+.pd-root .card-action-btn.archive {
   color: #92400e;
   border-color: #fde68a;
   background: #fffbeb;
 }
 
-.card-action-btn.archive:hover {
+.pd-root .card-action-btn.archive:hover {
   background: #f59e0b;
   color: #fff;
   border-color: #f59e0b;
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
 }
 
-.card-action-btn:disabled {
+.pd-root .card-action-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none !important;
@@ -4470,7 +4470,7 @@ label.pd-upload-btn {
 }
 
 /* ── Badge Overrides for Cards ──────────────────────────────────── */
-.ps-order-card .acm-badge {
+.pd-root .ps-order-card .acm-badge {
   font-size: 10px;
   padding: 3px 8px;
   font-weight: 600;
@@ -4478,12 +4478,12 @@ label.pd-upload-btn {
   border-radius: 20px;
 }
 
-.ps-order-card .ps-returned-badge {
+.pd-root .ps-order-card .ps-returned-badge {
   font-size: 10px;
   padding: 3px 8px;
 }
 
-.ps-order-card .pd-new-order-badge {
+.pd-root .ps-order-card .pd-new-order-badge {
   font-size: 10px;
   padding: 3px 8px;
 }
@@ -4656,7 +4656,7 @@ label.pd-upload-btn {
 }
 
 /* ── Empty State ────────────────────────────────────────────────── */
-.ps-cards-empty {
+.pd-root .ps-cards-empty {
   grid-column: 1 / -1;
   text-align: center;
   padding: 60px 24px;
@@ -4668,7 +4668,7 @@ label.pd-upload-btn {
   gap: 12px;
 }
 
-.ps-cards-empty svg {
+.pd-root .ps-cards-empty svg {
   opacity: 0.4;
 }
 
@@ -4707,15 +4707,15 @@ label.pd-upload-btn {
 .pd-skeleton-action { width: 34px; height: 34px; border-radius: 9px; }
 .pd-skeleton-row td { height: 63px; }
 .pd-order-card-skeleton { pointer-events: none; cursor: default; }
-.pd-order-card-skeleton .ps-order-card-client { align-items: center; }
-.pd-order-card-skeleton .ps-order-card-client-main { flex: 1; }
-.pd-order-card-skeleton .ps-order-card-client-badges { min-height: 19px; }
-.pd-dashboard-orders .pd-order-card-skeleton .ps-order-card-fields { min-height: 125px; }
+.pd-root .pd-order-card-skeleton .ps-order-card-client { align-items: center; }
+.pd-root .pd-order-card-skeleton .ps-order-card-client-main { flex: 1; }
+.pd-root .pd-order-card-skeleton .ps-order-card-client-badges { min-height: 19px; }
+.pd-root .pd-dashboard-orders .pd-order-card-skeleton .ps-order-card-fields { min-height: 125px; }
 .pd-skeleton-line--label { width: 55px; height: 9px; }
 .pd-skeleton-line--value { width: 86px; height: 12px; }
 .pd-skeleton-line--date { width: 96px; height: 11px; }
-.pd-order-card-skeleton .ps-order-card-footer { align-items: center; }
-.pd-order-card-skeleton .ps-order-card-actions { display: flex; gap: 8px; }
+.pd-root .pd-order-card-skeleton .ps-order-card-footer { align-items: center; }
+.pd-root .pd-order-card-skeleton .ps-order-card-actions { display: flex; gap: 8px; }
 .pd-orders-load-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 16px; color: #991b1b; }
 .pd-orders-load-error button { border: 1px solid #fecaca; border-radius: 8px; padding: 7px 12px; background: #fff; color: #991b1b; font-weight: 700; cursor: pointer; }
 .pd-history-skeleton > p { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; color: #1e40af; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
@@ -4772,21 +4772,21 @@ label.pd-upload-btn {
 
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 768px) {
-  .ps-cards-grid {
+  .pd-root .ps-cards-grid {
     grid-template-columns: 1fr;
     max-width: none;
     gap: 16px;
     padding: 16px;
   }
 
-  .ps-order-card-client,
-  .ps-order-card-header,
-  .ps-order-card-actions {
+  .pd-root .ps-order-card-client,
+  .pd-root .ps-order-card-header,
+  .pd-root .ps-order-card-actions {
     padding-left: 16px;
     padding-right: 16px;
   }
 
-  .pd-dashboard-orders .ps-order-card-fields {
+  .pd-root .pd-dashboard-orders .ps-order-card-fields {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -4802,7 +4802,7 @@ label.pd-upload-btn {
   .pd-order-edit-field--wide,
   .pd-order-edit-hint { grid-column: 1; }
 
-  .pd-dashboard-orders .ps-order-card-actions {
+  .pd-root .pd-dashboard-orders .ps-order-card-actions {
     display: flex;
     align-items: flex-start;
     flex-wrap: nowrap;
@@ -4811,20 +4811,20 @@ label.pd-upload-btn {
     padding-left: 12px;
   }
 
-  .ps-order-card-actions {
+  .pd-root .ps-order-card-actions {
     display: flex;
     flex-wrap: wrap;
   }
 
-  .pd-dashboard-orders .ps-order-card-fields {
+  .pd-root .pd-dashboard-orders .ps-order-card-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .pd-dashboard-orders .ps-order-card-field:nth-child(odd) {
+  .pd-root .pd-dashboard-orders .ps-order-card-field:nth-child(odd) {
     padding-right: 0;
   }
 
-  .pd-dashboard-orders .ps-order-card-field:nth-child(even) {
+  .pd-root .pd-dashboard-orders .ps-order-card-field:nth-child(even) {
     padding-left: 0;
   }
 
