@@ -56,6 +56,93 @@ describe("Designer order file autosave", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   });
 
+  it("shows a check when idle and a spinner with \"Guardando…\" while an upload is running", async () => {
+    let finishUpload;
+    uploadOrderAsset.mockImplementation(() => new Promise((resolve) => { finishUpload = () => resolve({ fileId: "uploaded-file" }); }));
+    const view = render(<DesignerOrderFiles orderId="order" files={[]} editable refresh={vi.fn()} />);
+    const indicator = () => view.container.querySelector(".designer-order-files__save-state");
+
+    expect(indicator()).toHaveTextContent("Guardado automático");
+    expect(indicator().querySelector("svg")).toBeInTheDocument();
+    expect(indicator()).not.toHaveClass("is-saving");
+
+    fireEvent.change(view.container.querySelector('input[type="file"]'), { target: { files: [replacement] } });
+
+    await waitFor(() => expect(indicator()).toHaveClass("is-saving"));
+    expect(indicator()).toHaveTextContent("Guardando…");
+    expect(indicator().querySelector(".designer-order-files__save-spinner")).toBeInTheDocument();
+
+    finishUpload();
+    await waitFor(() => expect(indicator()).not.toHaveClass("is-saving"));
+    expect(indicator()).toHaveTextContent("Guardado automático");
+  });
+
+  it("opens the file preview centred (like the voucher), not as the side panel", () => {
+    const onReview = vi.fn();
+    render(<DesignerOrderFiles orderId="order" files={[existing]} editable onReview={onReview} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver anterior.pdf" }));
+
+    expect(onReview).toHaveBeenCalledWith({ url: existing.url, name: existing.name, centered: true });
+  });
+
+  describe("dropping a file anywhere in the Files tab", () => {
+    // `types` is what the browser exposes while dragging a real file.
+    const fileDrag = () => ({ dataTransfer: { types: ["Files"], files: [replacement] } });
+    const addCalls = () => rpc.mock.calls.filter(([name, args]) => name === "designer_mutate_order_file" && args.p_action === "add");
+
+    it("adds a file dropped on an existing file row", async () => {
+      const refresh = vi.fn();
+      const view = render(<DesignerOrderFiles orderId="order" files={[existing]} editable refresh={refresh} />);
+
+      fireEvent.drop(view.container.querySelector(".designer-file-row"), fileDrag());
+
+      await waitFor(() => expect(addCalls()).toHaveLength(1));
+      expect(addCalls()[0][1]).toEqual(expect.objectContaining({ p_order_file_id: "uploaded-file" }));
+      expect(uploadOrderAsset).toHaveBeenCalledTimes(1);
+    });
+
+    it("adds a file dropped on the blank area of the tab (the section itself)", async () => {
+      render(<DesignerOrderFiles orderId="order" files={[existing]} editable refresh={vi.fn()} />);
+
+      fireEvent.drop(screen.getByLabelText("Archivos de producción"), fileDrag());
+
+      await waitFor(() => expect(addCalls()).toHaveLength(1));
+    });
+
+    it("adds a file dropped on the empty-state zone exactly once", async () => {
+      const view = render(<DesignerOrderFiles orderId="order" files={[]} editable refresh={vi.fn()} />);
+
+      fireEvent.drop(view.container.querySelector(".designer-file-empty-drop"), fileDrag());
+
+      await waitFor(() => expect(addCalls()).toHaveLength(1));
+      expect(uploadOrderAsset).toHaveBeenCalledTimes(1);
+    });
+
+    it("highlights the whole tab while a real file is dragged over it and clears it on leave", () => {
+      const view = render(<DesignerOrderFiles orderId="order" files={[existing]} editable refresh={vi.fn()} />);
+      const section = screen.getByLabelText("Archivos de producción");
+      const row = view.container.querySelector(".designer-file-row");
+
+      fireEvent.dragOver(row, fileDrag());
+      expect(section).toHaveClass("is-drop-target");
+
+      fireEvent.dragLeave(row, { relatedTarget: null });
+      expect(section).not.toHaveClass("is-drop-target");
+    });
+
+    it("does not accept a drop on a tab that is not editable", () => {
+      const view = render(<DesignerOrderFiles orderId="order" files={[existing]} refresh={vi.fn()} />);
+      const row = view.container.querySelector(".designer-file-row");
+
+      expect(fireEvent.dragOver(row, fileDrag())).toBe(true);
+      fireEvent.drop(row, fileDrag());
+
+      expect(uploadOrderAsset).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Archivos de producción")).not.toHaveClass("is-drop-target");
+    });
+  });
+
   it("keeps the original visible when a replacement cannot be saved", async () => {
     rpc.mockResolvedValueOnce({ error: new Error("connection") });
     render(<DesignerOrderFiles orderId="order" files={[existing]}

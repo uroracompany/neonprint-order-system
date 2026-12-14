@@ -88,6 +88,9 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
   const [loadError, setLoadError] = useState("");
   const [justLoaded, setJustLoaded] = useState(() => new Set());
   const [thumbs, setThumbs] = useState(() => new Map());
+  // The whole Files tab is a drop target: a real file dropped on any row, the toolbar or the blank area is added.
+  const sectionRef = useRef(null);
+  const [dropActive, setDropActive] = useState(false);
 
   const addThumbnail = useCallback((fileId, thumbnail) => {
     cacheThumbnail(fileId, thumbnail);
@@ -237,11 +240,11 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
   const emptyContent = <div className="designer-file-drop-copy"><Icons.Upload /><strong>Pega o arrastra tus archivos aquí</strong><span>Haz doble clic para elegir archivos desde tu ordenador.</span></div>;
 
   if (!visible) return null;
-  return <section className="designer-order-files" aria-label="Archivos de producción">
-    <div className="designer-order-files__toolbar"><div><strong>{files.length} archivo{files.length === 1 ? "" : "s"} de producción</strong><span>Guardado automático</span></div>
+  return <section ref={sectionRef} className={`designer-order-files${dropActive ? " is-drop-target" : ""}`} aria-label="Archivos de producción">
+    <div className="designer-order-files__toolbar"><div><strong>{files.length} archivo{files.length === 1 ? "" : "s"} de producción</strong><span className={`designer-order-files__save-state${busy ? " is-saving" : ""}`} role="status" aria-live="polite">{busy ? <><span className="designer-order-files__save-spinner" aria-hidden="true" />Guardando…</> : <><Icons.Check aria-hidden="true" />Guardado automático</>}</span></div>
     </div>
     {loadError && <p role="alert" className="designer-file-error">{loadError}</p>}
-    {files.length === 0 && <FileUploadZone multiple doubleClickToSelect className="designer-file-empty-drop" onFilesAccepted={addFiles}>{emptyContent}</FileUploadZone>}
+    {files.length === 0 && <FileUploadZone multiple doubleClickToSelect className="designer-file-empty-drop" dropScopeRef={editable ? sectionRef : undefined} onScopeDragChange={setDropActive} onFilesAccepted={addFiles}>{emptyContent}</FileUploadZone>}
     <div className="designer-file-list">
       {uploading.map((item) => {
         const pct = Number.isFinite(item.progress) ? Math.max(0, Math.min(100, Math.round(item.progress))) : null;
@@ -277,7 +280,7 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
         const responsibleValue = validAssignedOwner?.id || value.responsible;
         const invalidResponsible = touched && (!responsibleValue || !responsibleOptions.some((item) => item.id === responsibleValue));
         return <article className={`designer-file-row${justLoaded.has(key) ? " is-just-loaded" : ""}`} key={key}>
-          <button type="button" className="designer-file-preview-button" onClick={() => onReview?.({ url: file.url, name: file.name })} aria-label={`Ver ${file.name}`}><DesignerFileThumb file={file} thumbnail={thumbs.get(file.orderFile?.id) || getCachedThumbnail(file.orderFile?.id)} onGenerated={handleGeneratedThumbnail} /></button>
+          <button type="button" className="designer-file-preview-button" onClick={() => onReview?.({ url: file.url, name: file.name, centered: true })} aria-label={`Ver ${file.name}`}><DesignerFileThumb file={file} thumbnail={thumbs.get(file.orderFile?.id) || getCachedThumbnail(file.orderFile?.id)} onGenerated={handleGeneratedThumbnail} /></button>
           <div className="designer-file-row__content">
             <div className="designer-file-row__fields">
               <label>Nombre de referencia<input value={value.name} disabled={!editable} className={invalidName ? "is-invalid" : ""} placeholder="Nombre de referencia" onChange={(event) => update(file, "name", event.target.value)} onBlur={() => commit(file, valueFor(file))} /></label>
@@ -310,6 +313,6 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
         </article>;
       })}
     </div>
-    {editable && files.length > 0 && <FileUploadZone multiple doubleClickToSelect className="designer-file-drop-compact" onFilesAccepted={addFiles}>{<span>Suelta o pega más archivos aquí · doble clic para elegir</span>}</FileUploadZone>}
+    {editable && files.length > 0 && <FileUploadZone multiple doubleClickToSelect className="designer-file-drop-compact" dropScopeRef={editable ? sectionRef : undefined} onScopeDragChange={setDropActive} onFilesAccepted={addFiles}>{<span>Suelta o pega más archivos aquí · doble clic para elegir</span>}</FileUploadZone>}
   </section>;
 }

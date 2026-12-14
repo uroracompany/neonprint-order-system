@@ -3,6 +3,7 @@ import { Modal } from "../orders/CreateOrderModal";
 import { useSecureFileUrl } from "../../hooks/useSecureFileUrl";
 import { requiresOrderAssetGateway } from "../../utils/fileAccess";
 import { getDesignerPreviewKind } from "./designerAssetPreviewUtils";
+import "./DesignerAssetReviewDrawer.css";
 
 function getCenteredFrameSize(width, height) {
   const naturalWidth = Number(width) || 3;
@@ -24,11 +25,15 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
   const [fallbackPending, setFallbackPending] = useState(false);
   const [originalOpenError, setOriginalOpenError] = useState(false);
   const [centeredFrameSize, setCenteredFrameSize] = useState({ width: 420, height: 560 });
+  const [skipPreResolved, setSkipPreResolved] = useState(false);
   const managed = Boolean(asset?.url && requiresOrderAssetGateway(asset.url));
   const kind = getDesignerPreviewKind(asset);
+  // The caller may hand over the signed URL its own thumbnail already loaded (the voucher). Reusing it skips a
+  // second /api/files round trip and, above all, a second download of the image: a fresh signed URL is a new URL.
+  const preResolvedUrl = centered && kind === "image" && !skipPreResolved && asset?.resolvedUrl ? asset.resolvedUrl : null;
   const variant = asset?.variant === "original" || kind === "unsupported" || fallbackToOriginal ? "original" : "preview";
-  const secure = useSecureFileUrl(managed ? asset?.url : null, { download: false, variant });
-  const sourceUrl = managed ? secure.resolvedUrl : asset?.url;
+  const secure = useSecureFileUrl(managed && !preResolvedUrl ? asset?.url : null, { download: false, variant });
+  const sourceUrl = preResolvedUrl || (managed ? secure.resolvedUrl : asset?.url);
 
   useEffect(() => {
     if (!centered || kind !== "image") return undefined;
@@ -70,6 +75,7 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
     setRetryNonce((value) => value + 1);
     setFallbackPending(false);
     setFallbackToOriginal(false);
+    if (preResolvedUrl) { setSkipPreResolved(true); return; }
     if (managed && !fallbackToOriginal) secure.refresh();
     else if (managed) return;
     else setMediaState("loading-media");
@@ -134,6 +140,12 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
                   setMediaState("ready");
                 }}
                 onError={() => {
+                  // The handed-over URL may have expired: fall back to resolving a fresh one through the hook.
+                  if (preResolvedUrl) {
+                    setSkipPreResolved(true);
+                    setMediaState("resolving");
+                    return;
+                  }
                   if (managed && variant === "preview") {
                     setMediaState("resolving");
                     setFallbackPending(true);

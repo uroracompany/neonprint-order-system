@@ -34,6 +34,9 @@ const getFilesFromDataTransferItems = (items) => (
     .filter(Boolean)
 );
 
+// Real files only (not links, text or in-page drags). Used by the optional wide drop scope.
+const hasFileDrag = (dataTransfer) => Array.from(dataTransfer?.types || []).includes("Files");
+
 const base64ToBlob = (base64, contentType) => {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -71,6 +74,8 @@ export default function FileUploadZone({
   inputRef: externalInputRef,
   required = false,
   doubleClickToSelect = false,
+  dropScopeRef,
+  onScopeDragChange,
   children = null,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
@@ -83,6 +88,8 @@ export default function FileUploadZone({
   const [isFocused, setIsFocused] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [scopeDragOver, setScopeDragOver] = useState(false);
+  const scopeHandlersRef = useRef({});
 
   const label = buttonLabel || (mode === "image" ? "Subir imagen" : "Subir archivos");
   const Icon = mode === "image" ? Icons.Image : Icons.Upload;
@@ -183,6 +190,58 @@ export default function FileUploadZone({
     }
   };
 
+  // Keep the latest callbacks for the native listeners below, which are registered once per scope element.
+  useEffect(() => {
+    scopeHandlersRef.current = { handleDropFiles, onScopeDragChange };
+  });
+
+  // Optional wider drop area (e.g. a whole tab): real files dropped anywhere inside `dropScopeRef` are handled like a
+  // drop on this zone (same validation, same onFilesAccepted). Native listeners are used because the scope is an
+  // ancestor element outside this component's own React handlers.
+  useEffect(() => {
+    const scope = dropScopeRef?.current;
+    if (!scope || disabled) return undefined;
+
+    let active = false;
+    const setActive = (next) => {
+      if (active === next) return;
+      active = next;
+      setScopeDragOver(next);
+      scopeHandlersRef.current.onScopeDragChange?.(next);
+    };
+    const isFilePickerTarget = (target) => target instanceof Element && Boolean(target.closest('input[type="file"]'));
+
+    const onDragEnterOrOver = (event) => {
+      if (!hasFileDrag(event.dataTransfer) || isFilePickerTarget(event.target)) return;
+      event.preventDefault();
+      setActive(true);
+    };
+    const onDragLeave = (event) => {
+      if (!scope.contains(event.relatedTarget)) setActive(false);
+    };
+    const onDrop = (event) => {
+      setActive(false);
+      if (!hasFileDrag(event.dataTransfer) || isFilePickerTarget(event.target)) return;
+      // Always cancel the default so the browser never opens the dropped file in the tab.
+      event.preventDefault();
+      // A drop on the zone itself is handled by its own React handlers: do not process it twice.
+      if (zoneRef.current?.contains(event.target)) return;
+      scopeHandlersRef.current.handleDropFiles?.(event.dataTransfer);
+    };
+
+    scope.addEventListener("dragenter", onDragEnterOrOver);
+    scope.addEventListener("dragover", onDragEnterOrOver);
+    scope.addEventListener("dragleave", onDragLeave);
+    scope.addEventListener("drop", onDrop);
+    return () => {
+      scope.removeEventListener("dragenter", onDragEnterOrOver);
+      scope.removeEventListener("dragover", onDragEnterOrOver);
+      scope.removeEventListener("dragleave", onDragLeave);
+      scope.removeEventListener("drop", onDrop);
+      setActive(false);
+    };
+  }, [dropScopeRef, disabled]);
+
   const openPicker = () => {
     if (disabled) return;
     if (inputRef.current) {
@@ -196,6 +255,7 @@ export default function FileUploadZone({
     `file-upload-zone--${variant}`,
     isFocused ? "is-focused" : "",
     dragOver ? "is-drag-over" : "",
+    scopeDragOver ? "is-scope-drag-over" : "",
     disabled ? "is-disabled" : "",
     localError ? "is-error" : "",
     className,
