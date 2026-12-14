@@ -1694,6 +1694,17 @@ export default function PageQuote() {
       return result;
     }
 
+    if (!paymentData.isPaymentCorrection && !paymentData.paymentStatus) {
+      // Solo código de facturación: se guarda y la orden sigue pendiente de pago.
+      if (!paymentData.invoiceOnly) return { ok: false, message: "Selecciona el estado del pago." };
+      const result = await handleAssignInvoiceCode(paymentModalOrder, paymentData.invoiceNumber, { syncPaymentModal: false });
+      if (result?.ok) {
+        setPaymentModalOrderRemoteMissing(false);
+        setPaymentModalOrder(null);
+      }
+      return result;
+    }
+
     if (!paymentData.isPaymentCorrection && paymentData.paymentStatus === PAYMENT_STATUS.PAID) {
       const result = await handleSaveCashierPayment(paymentModalOrder, paymentData);
       if (result?.ok) setPaymentModalOrder(null);
@@ -1719,7 +1730,7 @@ export default function PageQuote() {
     return result;
   };
 
-  const handleAssignInvoiceCode = async (order, invoiceNumber) => {
+  const handleAssignInvoiceCode = async (order, invoiceNumber, { syncPaymentModal = true } = {}) => {
     if (!order?.id || !String(invoiceNumber || "").trim() || order.payment_status !== PAYMENT_STATUS.PENDING) {
       return { ok: false, message: "El código solo puede asignarse a órdenes pendientes de pago." };
     }
@@ -1739,7 +1750,7 @@ export default function PageQuote() {
       const nextOrder = { ...order, ...data };
       setOrders((current) => current.map((item) => item.id === nextOrder.id ? { ...item, ...nextOrder } : item));
       setSelectedOrder((current) => current?.id === nextOrder.id ? { ...current, ...nextOrder } : current);
-      setPaymentModalOrder((current) => current?.id === nextOrder.id ? { ...current, ...nextOrder } : current);
+      if (syncPaymentModal) setPaymentModalOrder((current) => current?.id === nextOrder.id ? { ...current, ...nextOrder } : current);
       return { ok: true, order: nextOrder };
     } catch (error) {
       const message = error?.message || "No se pudo guardar el código de facturación.";
@@ -1801,25 +1812,37 @@ export default function PageQuote() {
     const normalizedInvoiceNumber = String(invoiceNumber || "").trim();
     const storedInvoiceNumber = String(order?.invoice_number || "").trim();
     const invoiceChanged = normalizedInvoiceNumber !== storedInvoiceNumber;
-    const canAssignInvoiceWithPaid = paymentStatus === PAYMENT_STATUS.PAID
-      && order?.payment_status === PAYMENT_STATUS.PENDING
+    const canAssignInvoice = order?.payment_status === PAYMENT_STATUS.PENDING
       && order?.invoice_assignment_mode === "cashier";
-    if (!order?.id || !paymentStatus || !normalizedInvoiceNumber || (invoiceChanged && !canAssignInvoiceWithPaid)) {
-      return { ok: false, message: "Guarda primero el código de facturación antes de registrar el pago." };
+    if (!order?.id || !paymentStatus || !normalizedInvoiceNumber || (invoiceChanged && !canAssignInvoice)) {
+      return { ok: false, message: "Registra el código de facturación para guardar el estado del pago." };
     }
+    // Pagado asigna código y pago en una sola transacción (RPC). Parcial/Crédito
+    // guardan primero el código y enseguida el pago, todo con un solo clic.
+    let workingOrder = order;
+    if (invoiceChanged && paymentStatus !== PAYMENT_STATUS.PAID) {
+      const assigned = await handleAssignInvoiceCode(order, normalizedInvoiceNumber, { syncPaymentModal: false });
+      if (!assigned?.ok) return assigned;
+      workingOrder = assigned.order;
+    }
+    const codeAlreadySaved = workingOrder !== order;
+    const failWithSavedCode = (result) => {
+      if (codeAlreadySaved) setPaymentModalOrder((current) => current?.id === workingOrder.id ? { ...current, ...workingOrder } : current);
+      return codeAlreadySaved ? { ...result, order: workingOrder } : result;
+    };
     setPaymentSaving(true);
     try {
       const { data, error } = await supabase.rpc("quote_save_cashier_payment", {
-        p_order_id: order.id,
+        p_order_id: workingOrder.id,
         p_invoice_number: normalizedInvoiceNumber,
         p_payment_status: paymentStatus,
-        p_expected_updated_at: order.updated_at,
+        p_expected_updated_at: workingOrder.updated_at,
       });
       if (error || !data) {
-        if (isOrderStaleError(error)) return { ok: false, code: "ORDER_STALE" };
+        if (isOrderStaleError(error)) return failWithSavedCode({ ok: false, code: "ORDER_STALE" });
         const message = error?.message || "No se pudo guardar el pago.";
         notif.showActionNotification({ type: "order_cancelled", label: "No se pudo guardar el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
-        return { ok: false, message };
+        return failWithSavedCode({ ok: false, message });
       }
 
       const hydratedOrder = await fetchOrderWithProductionFiles(data.id);
@@ -1832,7 +1855,7 @@ export default function PageQuote() {
     } catch (error) {
       const message = error?.message || "No se pudo guardar el pago.";
       notif.showActionNotification({ type: "order_cancelled", label: "No se pudo guardar el pago", orderTitle: order.client_name || `Orden #${order.id.slice(0, 8).toUpperCase()}`, message });
-      return { ok: false, message };
+      return failWithSavedCode({ ok: false, message });
     } finally {
       setPaymentSaving(false);
     }
