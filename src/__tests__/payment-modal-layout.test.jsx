@@ -176,9 +176,9 @@ describe("PaymentFormModal Caja contract", () => {
     const save = screen.getByRole("button", { name: "Guardar cambios" });
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText("Código de facturación"), "FAC-010");
-    expect(save).toBeEnabled();
+    await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
-    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ invoiceNumber: "FAC-010", paymentStatus: "", invoiceOnly: true }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ invoiceNumber: "FAC-010", paymentStatus: "", invoiceOnly: true })));
   });
 
   it.each(["parcial", "credito"])("saves a new billing code together with %s in one click", async (status) => {
@@ -187,8 +187,11 @@ describe("PaymentFormModal Caja contract", () => {
     renderModal({ order: { ...baseOrder, invoice_number: "", client_id: "client-1" }, onConfirm });
     await user.type(screen.getByLabelText("Código de facturación"), "FAC-011");
     await user.selectOptions(screen.getByRole("combobox"), status);
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
-    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ invoiceNumber: "FAC-011", paymentStatus: status, invoiceOnly: false }));
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue(status));
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ invoiceNumber: "FAC-011", paymentStatus: status, invoiceOnly: false })));
   });
 
   it("never allows a payment status without a billing code", async () => {
