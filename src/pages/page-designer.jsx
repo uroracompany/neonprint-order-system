@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useId } from "react";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import { supabase } from "../../supabaseClient";
+import { getProfileName, listProfileNames } from "../services/profilesService";
 import { listMaterialCatalog, createMaterial } from "../services/materialsService";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "../css-components/page-seller.css";
@@ -555,22 +556,14 @@ export function OrderDetailModal({
       setSellerName("");
       return;
     }
-    supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", idToLookup)
-      .single()
+    getProfileName(idToLookup)
       .then(({ data }) => {
         if (data?.name) {
           setSellerName(data.name);
           return;
         }
         if (sellerId && fallbackId && fallbackId !== sellerId) {
-          return supabase
-            .from("profiles")
-            .select("name")
-            .eq("id", fallbackId)
-            .single()
+          return getProfileName(fallbackId)
             .then(({ data: fb }) => {
               setSellerName(fb?.name || "");
             });
@@ -1285,10 +1278,7 @@ export default function PageDesigner() {
       return () => { cancelled = true; };
     }
 
-    supabase
-      .from("profiles")
-      .select("id, name")
-      .in("id", sellerIds)
+    listProfileNames(sellerIds)
       .then(({ data, error }) => {
         if (cancelled) return;
         setSellerNames(error ? {} : (data || []).reduce((names, profile) => {

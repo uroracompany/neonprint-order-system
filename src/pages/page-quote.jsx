@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import Logo from "../assets/images/logo-neonprint.jpg";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
+import { listProfileNames } from "../services/profilesService";
 import { uploadOrderAsset, buildPaymentReceiptPath } from "../utils/uploadOrderAsset";
 import { validateReceiptFile } from "../utils/receiptValidation";
 import { Icons } from "../utils/icons";
@@ -1525,10 +1526,7 @@ export default function PageQuote() {
     if (missingSellerIds.length === 0) return;
 
     // Query a BD para obtener nombres de vendedores
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, name")
-      .in("id", missingSellerIds);
+    const { data, error } = await listProfileNames(missingSellerIds);
 
     if (!error && Array.isArray(data) && isCurrentRequest()) {
       // Actualiza el cache con los nuevos vendedores

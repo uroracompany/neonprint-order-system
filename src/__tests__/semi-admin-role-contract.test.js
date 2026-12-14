@@ -121,7 +121,9 @@ describe("Semi-Administrador authorization contract", () => {
   it("allows an active stage-compatible Semi-Administrador and keeps self-assignment visible", () => {
     expect(assignModal).toContain("allowSelfAssignment = false");
     expect(assignModal).toContain("Asignarme a mí como responsable de");
-    expect(assignModal).toContain('.eq("role", "semi_admin")');
+    // The Semi-Admin lookup lives in the profiles data layer; the modal must use it.
+    expect(assignModal).toContain("listActiveSemiAdmins()");
+    expect(read("src/services/profilesService.js")).toMatch(/listActiveSemiAdmins[\s\S]*?\.eq\("role", "semi_admin"\)[\s\S]*?\.eq\("employment_status", true\)[\s\S]*?\.is\("deleted_at", null\)/);
     expect(sellerWorkbench).toContain("allowSelfAssignment={isSemiAdmin}");
     expect(sellerActions).toContain('semiAdminActor ? ["designer", "semi_admin"] : "designer"');
     expect(sellerActions).toContain('"semi_admin_execute_order_command"');

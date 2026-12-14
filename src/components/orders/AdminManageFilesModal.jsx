@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../../supabaseClient";
+import { listActiveProfilesByRoles } from "../../services/profilesService";
 import { Icons } from "../../utils/icons";
 import { ORDER_STATUS, PAYMENT_STATUS, PRODUCTION_AREA_LABELS, PRODUCTION_FILE_STATUS, PRODUCTION_FILE_STATUS_LABELS, getFileNameFromUrl } from "../../utils/constants";
 import { buildStorageSafeFileName, formatFileSize, getOrderAssetLimit, uploadOrderAsset, validateOrderAssetSize } from "../../utils/uploadOrderAsset";
@@ -107,12 +108,7 @@ export default function AdminManageFilesModal({
       setAllProductionAreas(areaData || []);
       const roles = [...new Set((areaData || []).map((a) => a.producer_role).filter(Boolean))];
       if (roles.length === 0) { setProductionUsers([]); return; }
-      const { data: userData } = await supabase
-        .from("profiles")
-        .select("id,name,email,role,employment_status,deleted_at")
-        .in("role", roles)
-        .eq("employment_status", true)
-        .is("deleted_at", null);
+      const { data: userData } = await listActiveProfilesByRoles(roles);
       if (!active) return;
       setProductionUsers(userData || []);
     })();

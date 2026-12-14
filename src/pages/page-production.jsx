@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../supabaseClient";
+import { getProfileName, listProfileNames } from "../services/profilesService";
 import { useNavigate } from "react-router-dom";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import "../css-components/page-production.css";
@@ -366,11 +367,7 @@ export function OrderDetailModal({
       setDesignerName("");
       return;
     }
-    supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", order.designer_id)
-      .single()
+    getProfileName(order.designer_id)
       .then(({ data }) => {
         setDesignerName(data?.name || "");
       });
@@ -382,11 +379,7 @@ export function OrderDetailModal({
       setQuoteName("");
       return;
     }
-    supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", quoteId)
-      .single()
+    getProfileName(quoteId)
       .then(({ data }) => {
         setQuoteName(data?.name || "");
       });
@@ -402,11 +395,7 @@ export function OrderDetailModal({
       setSellerName("");
       return;
     }
-    supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", sellerId)
-      .single()
+    getProfileName(sellerId)
       .then(({ data }) => {
         setSellerName(data?.name || "");
       });
@@ -1350,10 +1339,7 @@ export default function PageProduction() {
       return () => { cancelled = true; };
     }
 
-    supabase
-      .from("profiles")
-      .select("id, name")
-      .in("id", profileIds)
+    listProfileNames(profileIds)
       .then(({ data, error }) => {
         if (cancelled) return;
         setProductionProfileNames(error ? {} : (data || []).reduce((names, profile) => {

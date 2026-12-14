@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
+import { listProfileContacts } from "../services/profilesService";
 
 const enrichHandoffs = async (handoffs) => {
   const ids = [...new Set(handoffs.flatMap((handoff) => [handoff.cashier_id, handoff.recipient_id, handoff.responded_by, handoff.acknowledged_by]).filter(Boolean))];
   if (!ids.length) return handoffs;
 
-  const { data: profiles } = await supabase.from("profiles").select("id, name, email").in("id", ids);
+  const { data: profiles } = await listProfileContacts(ids);
   const names = (profiles || []).reduce((result, profile) => ({
     ...result,
     [profile.id]: profile.name || profile.email || "Usuario",

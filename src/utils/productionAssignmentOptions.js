@@ -1,4 +1,5 @@
 import { supabase } from "../../supabaseClient";
+import { listActiveProducers } from "../services/profilesService";
 import { PRODUCTION_AREAS } from "./constants";
 
 export async function loadProductionAreaOptions() {
@@ -10,9 +11,7 @@ export async function loadProductionAreaOptions() {
 
 export async function loadActiveProducers(roles) {
   if (!roles.length) return [];
-  const { data, error } = await supabase.from("profiles")
-    .select("id,name,email,role").in("role", roles)
-    .or("employment_status.eq.true,employment_status.is.null").is("deleted_at", null).order("name");
+  const { data, error } = await listActiveProducers(roles);
   if (error) throw error;
   return data || [];
 }

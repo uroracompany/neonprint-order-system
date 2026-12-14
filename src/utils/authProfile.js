@@ -1,4 +1,4 @@
-import { supabase } from "../../supabaseClient";
+import { getProfileById } from "../services/profilesService";
 
 // Deduplicate only in-flight reads. Settled results are discarded so another
 // login can never reuse profile data from a previous user.
@@ -17,11 +17,7 @@ export function getAuthProfile(userId, { timeoutMs = PROFILE_REQUEST_TIMEOUT_MS 
   if (existing) return existing;
 
   let timeoutId;
-  const profileRequest = supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
-    .eq("id", userId)
-    .single()
+  const profileRequest = getProfileById(userId, PROFILE_COLUMNS)
     .then(({ data, error }) => {
       if (error) throw error;
       return data || null;

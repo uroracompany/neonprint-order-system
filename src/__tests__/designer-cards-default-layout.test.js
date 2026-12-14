@@ -49,7 +49,9 @@ describe("Designer order Cards", () => {
     expect(card).toContain('toLocaleDateString("es-DO")');
     expect(card).toContain("Sin fecha");
     expect(page).toContain("sellerNames[order.seller_id] || sellerNames[order.created_by]");
-    expect(page).toMatch(/\.from\("profiles"\)[\s\S]*?\.select\("id, name"\)[\s\S]*?\.in\("id", sellerIds\)/);
+    expect(page).toContain('from "../services/profilesService"');
+    expect(page).toContain("listProfileNames(sellerIds)");
+    expect(page).not.toContain('.from("profiles")');
   });
 
   it("preserves card actions, permission gates and copy-link action", () => {

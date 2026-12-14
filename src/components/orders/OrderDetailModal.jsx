@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../supabaseClient";
+import { getProfileName } from "../../services/profilesService";
 import { Icons } from "../../utils/icons";
 import {
   ORDER_STATUS,
@@ -105,11 +106,7 @@ export default function OrderDetailModal({
       return;
     }
 
-    supabase
-      .from("profiles")
-      .select("name")
-      .eq("id", order.designer_id)
-      .single()
+    getProfileName(order.designer_id)
       .then(({ data }) => {
         if (data?.name) {
           setDesignerName(data.name);
