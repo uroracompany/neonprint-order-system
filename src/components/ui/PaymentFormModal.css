@@ -46,6 +46,13 @@
   backdrop-filter: blur(6px);
 }
 
+/* En el build de producción el CSS se reparte en archivos y `.ps-file-details-overlay`
+   (z-index 1100, page-seller.css) puede cargar después y empatar en especificidad.
+   Dos clases hacen que el modal de pagos quede siempre sobre el detalle (1200). */
+.ps-modal-overlay.pfm-file-details-overlay.pfm-nested-overlay {
+  z-index: 1400;
+}
+
 /* Mantiene el mismo velo visual que el modal de detalle de orden de Caja. */
 .pfm-file-details-overlay {
   background: rgba(15, 30, 64, 0.35);

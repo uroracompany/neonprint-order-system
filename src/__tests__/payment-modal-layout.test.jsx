@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import PaymentFormModal from "../components/ui/PaymentFormModal";
@@ -22,6 +22,10 @@ const baseOrder = {
   updated_at: "2026-06-11T10:00:00.000Z",
 };
 
+// El Modal compartido enfoca "Cerrar" en un requestAnimationFrame; en una CI lenta eso puede
+// robar el foco en mitad de user.type. Esperamos a que se asiente antes de escribir.
+const waitForModalFocus = () => waitFor(() => expect(screen.getByRole("button", { name: "Cerrar modal" })).toHaveFocus());
+
 function renderModal(props = {}) {
   return render(
     <PaymentFormModal
@@ -29,7 +33,6 @@ function renderModal(props = {}) {
       order={baseOrder}
       onClose={vi.fn()}
       onConfirm={vi.fn().mockResolvedValue({ ok: true })}
-      onAssignInvoiceCode={vi.fn().mockImplementation(async (invoiceNumber, order) => ({ ok: true, order: { ...order, invoice_number: invoiceNumber } }))}
       canAssignInvoiceCode
       {...props}
     />,
@@ -150,7 +153,7 @@ describe("PaymentFormModal Caja contract", () => {
   });
 
   it.each([
-    ["cashier", true, /guardar el código de facturación/i],
+    ["cashier", true, /registra el código de facturación/i],
     ["seller", false, /ventas debe registrar el código de facturación/i],
   ])("explains the next step when an invoice is missing for %s assignment", async (mode, canAssignInvoiceCode, message) => {
     const user = userEvent.setup();
@@ -161,6 +164,46 @@ describe("PaymentFormModal Caja contract", () => {
     await user.selectOptions(screen.getByRole("combobox"), "parcial");
 
     expect(screen.getByRole("status")).toHaveTextContent(message);
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+  });
+
+  it("has a single save button: no separate \"Guardar código\" action", () => {
+    renderModal({ order: { ...baseOrder, invoice_number: "" } });
+    expect(screen.queryByRole("button", { name: "Guardar código" })).not.toBeInTheDocument();
+    expect(within(document.querySelector(".pfm-actions")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancelar", "Guardar cambios"]);
+  });
+
+  it("saves only the billing code when no payment status is chosen", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue({ ok: true });
+    renderModal({ order: { ...baseOrder, invoice_number: "" }, onConfirm });
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    expect(save).toBeDisabled();
+    await waitForModalFocus();
+    await user.type(screen.getByLabelText("Código de facturación"), "FAC-010");
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ invoiceNumber: "FAC-010", paymentStatus: "", invoiceOnly: true })));
+  });
+
+  it.each(["parcial", "credito"])("saves a new billing code together with %s in one click", async (status) => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue({ ok: true });
+    renderModal({ order: { ...baseOrder, invoice_number: "", client_id: "client-1" }, onConfirm });
+    await waitForModalFocus();
+    await user.type(screen.getByLabelText("Código de facturación"), "FAC-011");
+    await user.selectOptions(screen.getByRole("combobox"), status);
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue(status));
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ invoiceNumber: "FAC-011", paymentStatus: status, invoiceOnly: false })));
+  });
+
+  it("never allows a payment status without a billing code", async () => {
+    const user = userEvent.setup();
+    renderModal({ order: { ...baseOrder, invoice_number: "" } });
+    await user.selectOptions(screen.getByRole("combobox"), "parcial");
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
   });
 
@@ -197,7 +240,6 @@ describe("PaymentFormModal Caja contract", () => {
     await user.selectOptions(screen.getByRole("combobox"), "credito");
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
     await user.type(screen.getByLabelText("Código de facturación"), "FAC-001");
-    await user.click(screen.getByRole("button", { name: "Guardar código" }));
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
   });
 
@@ -263,7 +305,6 @@ describe("PaymentFormModal Caja contract", () => {
 
     const code = screen.getByLabelText("Código de facturación");
     fireEvent.change(code, { target: { value: "FAC-002" } });
-    await user.click(screen.getByRole("button", { name: "Guardar código" }));
     await user.selectOptions(screen.getByRole("combobox"), "parcial");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
@@ -281,7 +322,6 @@ describe("PaymentFormModal Caja contract", () => {
 
     const code = screen.getByLabelText("Código de facturación");
     fireEvent.change(code, { target: { value: "FAC-STALE" } });
-    await user.click(screen.getByRole("button", { name: "Guardar código" }));
     await user.selectOptions(screen.getByRole("combobox"), "parcial");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
