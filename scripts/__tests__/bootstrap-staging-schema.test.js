@@ -75,4 +75,9 @@ describe("baseline schema file", () => {
     expect(sql).toMatch(/create or replace function public\./i);
     expect(sql).toMatch(/enable row level security/i);
   });
+
+  it("includes the private order broadcast policy production relies on", () => {
+    expect(sql).toMatch(/create policy order_broadcast_select_own_topic on realtime\.messages/i);
+    expect(sql).toContain("'orders:user:'::text");
+  });
 });

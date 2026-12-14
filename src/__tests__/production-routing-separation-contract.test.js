@@ -35,7 +35,9 @@ describe("separación de Caja y Producción", () => {
     expect(quote).not.toContain("ProductionAssignmentModal");
     expect(quote).not.toContain('rpc("send_order_to_production"');
     expect(quote).not.toContain("Dar paso a producción");
-    expect(quote).toContain("Caja debe autorizar la orden antes de que el responsable operativo continúe a Producción.");
+    // The guidance now lives in the next-action banner helper.
+    const nextAction = read("src/utils/quoteNextAction.js");
+    expect(nextAction).toContain("Falta que el responsable operativo la envíe a Producción.");
     expect(quote).toContain("Autorizar para Producción");
   });
 

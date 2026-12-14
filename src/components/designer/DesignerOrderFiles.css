@@ -8,7 +8,7 @@
   grid-auto-rows: max-content;
   gap: 14px;
   min-width: 0;
-  padding: 8px 24px 24px;
+  padding: 24px 24px 24px;
   color: var(--designer-files-text);
 }
 
@@ -43,6 +43,19 @@
   flex: 1 1 auto;
 }
 
+/* A real file is being dragged over the tab: a drop anywhere inside it adds the file.
+   `outline` (not border) so the layout never shifts, also on narrow screens. */
+.designer-order-files {
+  transition: background-color 160ms ease;
+}
+
+.designer-order-files.is-drop-target {
+  outline: 2px dashed var(--designer-files-blue);
+  outline-offset: -4px;
+  border-radius: 12px;
+  background: rgba(36, 87, 230, 0.04);
+}
+
 .designer-order-files__toolbar {
   display: flex;
   align-items: center;
@@ -71,6 +84,39 @@
   color: var(--designer-files-muted);
   font-size: 12px;
   line-height: 1.4;
+}
+
+/* Autosave indicator: green check when everything is saved, spinner while an upload or save is running. */
+.designer-order-files__toolbar > div > .designer-order-files__save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.designer-order-files__save-state > svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: #15803d;
+}
+
+.designer-order-files__save-state.is-saving {
+  color: var(--designer-files-blue);
+}
+
+.designer-order-files__save-spinner {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  border: 2px solid rgba(36, 87, 230, 0.25);
+  border-top-color: var(--designer-files-blue);
+  border-radius: 50%;
+  animation: designer-save-spin 700ms linear infinite;
+}
+
+@keyframes designer-save-spin {
+  to { transform: rotate(360deg); }
 }
 
 .designer-file-list {
@@ -357,7 +403,9 @@
 .designer-file-empty-drop.is-focused,
 .designer-file-drop-compact.is-focused,
 .designer-file-empty-drop.is-drag-over,
-.designer-file-drop-compact.is-drag-over {
+.designer-file-drop-compact.is-drag-over,
+.designer-file-empty-drop.is-scope-drag-over,
+.designer-file-drop-compact.is-scope-drag-over {
   border-color: var(--designer-files-blue);
   outline: 0;
   box-shadow: 0 0 0 3px rgba(36, 87, 230, .12);
@@ -388,8 +436,10 @@
 }
 
 .designer-file-drop-compact {
-  min-height: 42px;
+  min-height: 120px;
   padding: 8px 14px;
+  width: calc(100% + 24px);
+  margin-inline: -12px;
   text-align: center;
 }
 
@@ -505,6 +555,11 @@
     padding-inline: 18px;
   }
 
+  .designer-file-drop-compact {
+    width: calc(100% + 16px);
+    margin-inline: -8px;
+  }
+
   .designer-file-row__fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -517,12 +572,17 @@
 @media (max-width: 600px) {
   .designer-order-files {
     gap: 12px;
-    padding: 4px 14px 18px;
+    padding: 20px 14px 18px;
   }
 
   .designer-order-files__toolbar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .designer-file-drop-compact {
+    width: calc(100% + 12px);
+    margin-inline: -6px;
   }
 
   .designer-file-row {
@@ -556,7 +616,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .designer-file-thumb-img {
+  .designer-order-files__save-spinner {
+    animation-duration: 2s;
+  }
+
+  .designer-file-thumb-img,
+  .designer-order-files {
     transition: none;
   }
 

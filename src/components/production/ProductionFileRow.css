@@ -1,0 +1,239 @@
+/* Production modal: one row per file (same visual language as the designer file rows). */
+.pp-file-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 40px;
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #dde3ef;
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.pp-file-row:hover {
+  border-color: #c5d2e8;
+  box-shadow: 0 1px 4px rgba(15, 30, 64, .06);
+}
+
+.pp-file-row__content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pp-file-row__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.pp-file-row__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #0f1e40;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.pp-file-row__size {
+  color: #4a5e80;
+  font-size: 12px;
+}
+
+.pp-file-row__current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #4a5e80;
+  font-size: 12px;
+}
+
+/* "Estado actual" dot: same colour per state as the status buttons (3 classes to beat the shared FileCard marker rule). */
+.pp-file-row .pp-file-status-marker {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.pp-file-row .pp-file-status-marker.pp-file-status--in_production { background: #f97316; }
+.pp-file-row .pp-file-status-marker.pp-file-status--in_termination { background: #0284c7; }
+.pp-file-row .pp-file-status-marker.pp-file-status--completed { background: #22c55e; }
+
+.pp-file-row__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.pp-file-row__status-label {
+  color: #4a5e80;
+  font-size: 11px;
+}
+
+.pp-file-row__segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.pp-file-row__segment {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid #dde3ef;
+  background: #fff;
+  color: #33466b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.pp-file-row__segment:first-child { border-radius: 8px 0 0 8px; }
+.pp-file-row__segment:last-child { border-radius: 0 8px 8px 0; }
+.pp-file-row__segment + .pp-file-row__segment { margin-left: -1px; }
+
+.pp-file-row__segment:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: #f3f7ff;
+}
+
+.pp-file-row__segment:focus-visible,
+.pp-file-row__download:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid rgba(36, 87, 230, .3);
+  outline-offset: 1px;
+}
+
+.pp-file-row__segment:disabled {
+  cursor: not-allowed;
+}
+
+.pp-file-row__segment:disabled:not([aria-pressed="true"]) {
+  opacity: .5;
+}
+
+.pp-file-row__segment[aria-pressed="true"] {
+  position: relative;
+  cursor: default;
+}
+
+/* One colour per state, same family as the order status badges (STATUS_COLORS): orange / blue / green. */
+.pp-file-row__segment--in_production[aria-pressed="true"] { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+.pp-file-row__segment--in_termination[aria-pressed="true"] { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+.pp-file-row__segment--completed[aria-pressed="true"] { background: #dcfce7; border-color: #86efac; color: #14532d; }
+
+.pp-file-row__locked {
+  color: #166534;
+  font-size: 11px;
+}
+
+.pp-file-row__error {
+  color: #dc2626;
+  font-size: 12px;
+}
+
+.pp-file-row__download {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #d8e3fb;
+  border-radius: 10px;
+  background: #f3f7ff;
+  color: #2457e6;
+  transition: background-color 140ms ease;
+}
+
+.pp-file-row__download:hover {
+  background: #e6eeff;
+}
+
+.pp-file-row__download[aria-disabled="true"] {
+  opacity: .6;
+  cursor: wait;
+}
+
+@media (max-width: 600px) {
+  .pp-file-row {
+    grid-template-columns: 52px minmax(0, 1fr) 36px;
+    gap: 9px;
+    padding: 10px;
+  }
+
+  .pp-file-row .designer-file-thumbnail {
+    width: 52px;
+    height: 52px;
+  }
+
+  .pp-file-row__download {
+    width: 36px;
+    height: 36px;
+  }
+
+  .pp-file-row__segments {
+    width: 100%;
+  }
+
+  .pp-file-row__segment {
+    flex: 1 1 0;
+    padding: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-file-row,
+  .pp-file-row__segment,
+  .pp-file-row__download {
+    transition: none;
+  }
+}
+
+/* Files that belong to another operator or area: same layout, visibly disabled, live status still readable. */
+.pp-file-row.is-readonly {
+  border-style: dashed;
+  background: #f8fafc;
+}
+
+.pp-file-row.is-readonly:hover { border-color: #dde3ef; box-shadow: none; }
+
+.pp-file-row.is-readonly .pp-file-row__title { color: #64748b; }
+
+.pp-file-row__placeholder {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 10px;
+  background: #eef2f8;
+  color: #94a3b8;
+}
+
+.pp-file-row__placeholder svg { width: 26px; height: 26px; }
+
+.pp-file-row__owner {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pp-file-row.is-readonly .pp-file-row__segment:disabled { opacity: .6; cursor: not-allowed; }
+
+.pp-file-row__download.is-disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+}
+
+.pp-file-row__download.is-disabled:hover { background: #f1f5f9; }

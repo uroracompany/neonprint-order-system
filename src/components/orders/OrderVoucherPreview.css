@@ -1,0 +1,112 @@
+/* Shared voucher card (Production detail). Owns its styles: no dependency on any page stylesheet. */
+.ovp-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--pp-border, #dde3ef);
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+}
+
+.ovp-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--pp-text, #0f1e40);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.ovp-title svg { width: 16px; height: 16px; }
+
+.ovp-frame {
+  position: relative;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.ovp-frame.is-ready { min-height: 0; }
+
+.ovp-image {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+
+.ovp-image.is-loading {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.ovp-open {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.ovp-open:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: -3px;
+}
+
+.ovp-skeleton {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(100deg, #eef2f8 20%, #f8fafc 40%, #eef2f8 60%);
+  background-size: 200% 100%;
+  animation: ovp-shimmer 1.4s ease-in-out infinite;
+}
+
+.ovp-actions { display: flex; justify-content: flex-end; }
+
+.ovp-open-full {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #d8e3fb;
+  border-radius: 10px;
+  background: #f3f7ff;
+  color: #2457e6;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.ovp-open-full:hover { background: #e6eeff; }
+.ovp-open-full:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.ovp-open-full svg { width: 14px; height: 14px; }
+
+.ovp-empty {
+  padding: 18px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+}
+
+@keyframes ovp-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ovp-skeleton { animation: none; }
+}

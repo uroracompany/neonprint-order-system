@@ -28,11 +28,13 @@ import {
   isPaymentProductionEligible,
   isOrderStatus,
   isOrderStatusIn,
-  getFileNameFromUrl,
   formatDate,
   getPaymentStatusLabel,
 } from "../utils/constants";
-import { openOrderAssetUrl, resolveOrderAssetUrl } from "../utils/fileAccess";
+import { requiresOrderAssetGateway } from "../utils/fileAccess";
+import { getQuoteNextAction } from "../utils/quoteNextAction";
+import { useSecureFileUrl } from "../hooks/useSecureFileUrl";
+import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetReviewDrawer";
 import { isOrderOverdue } from "../utils/orderDeadline";
 import { OPERATIONAL_ORDER_COLUMNS, QUOTE_ORDER_SELECT } from "../utils/orderListSelect";
 import { getProductionFiles } from "../utils/production";
@@ -318,75 +320,91 @@ const QuoteOrderInfoPanel = memo(function QuoteOrderInfoPanel({ order, sellerNam
   );
 });
 
-function QuoteOrderVoucherPreview({ order }) {
-  const [previewUrl, setPreviewUrl] = useState("");
-  const [previewStatus, setPreviewStatus] = useState("loading");
-  const [previewError, setPreviewError] = useState("");
+// Voucher content for ONE file variant. The parent remounts it (key) when it falls back from the light "preview"
+// variant to the original, so the hook state always belongs to the variant being shown (no stale errors).
+function QuoteOrderVoucherContent({ previewReference, variant, onUseOriginal }) {
+  const usesGateway = requiresOrderAssetGateway(previewReference);
+  const [imageStatus, setImageStatus] = useState("loading");
+  const [dimensions, setDimensions] = useState(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  // Same loading path as the Designer voucher: shared signed-URL cache and the 1600px WebP variant first.
+  const secure = useSecureFileUrl(usesGateway ? previewReference : null, { download: false, variant });
+  const resolveFailed = usesGateway && Boolean(secure.error);
 
   useEffect(() => {
-    let active = true;
-    const previewReference = String(order?.preview_image || "").trim();
-    setPreviewUrl("");
-    setPreviewError("");
+    if (resolveFailed && variant === "preview") onUseOriginal();
+  }, [onUseOriginal, resolveFailed, variant]);
 
-    if (!previewReference) {
-      setPreviewStatus("empty");
-      return () => { active = false; };
-    }
+  const previewUrl = usesGateway ? secure.resolvedUrl : previewReference;
+  const failed = imageStatus === "error" || (resolveFailed && variant === "original");
+  const ready = imageStatus === "ready";
 
-    setPreviewStatus("loading");
-    Promise.resolve(resolveOrderAssetUrl(previewReference)).then((resolvedUrl) => {
-      if (!active) return;
-      if (resolvedUrl) {
-        setPreviewUrl(resolvedUrl);
-        return;
-      }
-      setPreviewStatus("error");
-      setPreviewError("No se pudo cargar el voucher de la orden.");
-    }).catch(() => {
-      if (!active) return;
-      setPreviewStatus("error");
-      setPreviewError("No se pudo cargar el voucher de la orden.");
-    });
+  if (failed) return <span className="pq-preview-empty" role="alert">No se pudo cargar el voucher de la orden.</span>;
 
-    return () => { active = false; };
-  }, [order?.id, order?.preview_image]);
+  return (
+    <>
+      {/* The skeleton is absolutely positioned (see .pq-voucher-image-frame): it needs its own
+          relative frame, otherwise it anchors to the drawer and covers the whole panel. */}
+      <div className={`pq-work-preview pq-voucher-image-frame${ready ? " is-ready" : ""}`}>
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="Voucher de la orden"
+            className={`pq-work-preview-image${ready ? "" : " is-loading"}`}
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (naturalWidth && naturalHeight) setDimensions({ width: naturalWidth, height: naturalHeight });
+              setImageStatus("ready");
+            }}
+            onError={() => {
+              if (usesGateway && variant === "preview") {
+                onUseOriginal();
+                return;
+              }
+              setImageStatus("error");
+            }}
+          />
+        )}
+        {ready
+          ? <button type="button" className="pq-voucher-open" aria-label="Ver voucher en grande" onClick={() => setViewerOpen(true)} />
+          : <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>}
+      </div>
+      {ready && <div className="pq-work-preview-actions">
+        <button type="button" className="pq-work-preview-btn" onClick={() => setViewerOpen(true)}>
+          <Icons.Eye /> Ver completo
+        </button>
+      </div>}
+      {viewerOpen && previewUrl && (
+        // The same viewer the Designer uses, centered. It reuses the URL already loaded above (no second request).
+        <DesignerAssetReviewDrawer
+          key={previewReference}
+          asset={{ url: previewReference, name: "Voucher de la orden", type: "image", variant, centered: true, resolvedUrl: previewUrl, ...dimensions }}
+          centered
+          onClose={() => setViewerOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function QuoteOrderVoucherPreview({ order }) {
+  const previewReference = String(order?.preview_image || "").trim();
+  // Remember which file fell back to the original, so a different order starts again with the light variant.
+  const [fallback, setFallback] = useState({ reference: "", original: false });
+  const variant = fallback.original && fallback.reference === previewReference ? "original" : "preview";
+  const useOriginal = useCallback(() => setFallback({ reference: previewReference, original: true }), [previewReference]);
 
   return (
     <section className="pq-detail-preview-card" aria-label="Voucher de la orden">
       <span className="pq-description-label pq-description-label--soft pq-detail-card-title">
         <Icons.Eye /> Voucher de la orden
       </span>
-      {previewUrl && (previewStatus === "loading" || previewStatus === "ready") ? (
-        <>
-          <div className={`pq-work-preview pq-voucher-image-frame${previewStatus === "ready" ? " is-ready" : ""}`}>
-            <img
-              src={previewUrl}
-              alt="Voucher de la orden"
-              className={`pq-work-preview-image${previewStatus === "loading" ? " is-loading" : ""}`}
-              onLoad={() => setPreviewStatus("ready")}
-              onError={() => {
-                setPreviewStatus("error");
-                setPreviewError("No se pudo cargar el voucher de la orden.");
-              }}
-            />
-            {previewStatus === "loading" && <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>}
-          </div>
-          {previewStatus === "ready" && <div className="pq-work-preview-actions">
-            <button type="button" className="pq-work-preview-btn" onClick={() => openOrderAssetUrl({ url: order.preview_image, fileName: getFileNameFromUrl(order.preview_image), download: false })}>
-              <Icons.Eye /> Ver completo
-            </button>
-          </div>}
-        </>
-      ) : previewStatus === "error" ? <span className="pq-preview-empty" role="alert">{previewError}</span>
-        : previewStatus === "empty" ? <span className="pq-preview-empty">No hay voucher de la orden cargado.</span>
-          : (
-            // The skeleton is absolutely positioned (see .pq-voucher-image-frame): it needs its own
-            // relative frame, otherwise it anchors to the drawer and covers the whole panel.
-            <div className="pq-work-preview pq-voucher-image-frame">
-              <div className="pq-voucher-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>
-            </div>
-          )}
+      {previewReference
+        ? <QuoteOrderVoucherContent key={`${previewReference}:${variant}`} previewReference={previewReference} variant={variant} onUseOriginal={useOriginal} />
+        : <span className="pq-preview-empty">No hay voucher de la orden cargado.</span>}
     </section>
   );
 }
@@ -484,6 +502,7 @@ export function QuoteOrderDetailModal({
   }, [drawerClosing]);
 
   const handleDrawerKeyDown = useCallback((event) => {
+    if (!drawerRef.current?.contains(event.target)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       handleClose();
@@ -545,6 +564,27 @@ export function QuoteOrderDetailModal({
   const returnedReason = String(order?.return_reason || "").trim();
   const paymentStatus = normalizePaymentStatus(order.payment_status);
   const invoiceNumber = String(order.invoice_number || "").trim();
+  const nextAction = getQuoteNextAction({
+    isArchived: Boolean(order.is_archived || order.is_archived_admin || order.is_archived_designer
+      || order.is_archived_quote || order.is_archived_production || order.is_archived_delivery),
+    isBlocked: order.operational_status === "blocked",
+    status: order.status,
+    paymentStatus: order.payment_status,
+    isAuthorized: Boolean(order.production_authorized_at),
+    authorizationContext: isAuthorizationContextVisible,
+    paymentEligible: isPaymentEligibleForAuthorization,
+    showIncompleteFilesBlocker: showIncompleteProductionFilesBlocker,
+    filesBlocker: productionFilesAuthorizationBlocker,
+    canAuthorize: canAuthorizeProduction,
+    authorizing: Boolean(authorizingProduction),
+    canManagePayment,
+  });
+  // A CTA is only rendered when its handler exists, so the banner never offers what the footer cannot do.
+  const nextActionHandlers = {
+    "manage-payment": onOpenPayment ? () => onOpenPayment(order) : null,
+    "authorize-production": onAuthorizeProduction ? () => onAuthorizeProduction(order) : null,
+  };
+  const nextActionHandler = nextAction?.cta ? nextActionHandlers[nextAction.cta.target] : null;
 
   return (
     <div
@@ -584,6 +624,24 @@ export function QuoteOrderDetailModal({
         </div>
 
         <div className="pq-modal-body">
+          {nextAction && (
+            <section
+              className={`pq-next-action is-${nextAction.tone}`}
+              role={nextAction.tone === "danger" ? "alert" : "status"}
+              aria-label="Siguiente acción de la orden"
+              data-next-action={nextAction.id}
+            >
+              <div className="pq-next-action__copy">
+                <strong>{nextAction.title}</strong>
+                <span>{nextAction.detail}</span>
+              </div>
+              {nextAction.cta && nextActionHandler && (
+                <button type="button" className="pq-next-action__cta" onClick={nextActionHandler} disabled={Boolean(nextAction.cta.disabled)}>
+                  {nextAction.cta.label}
+                </button>
+              )}
+            </section>
+          )}
           <OrderReturnHandoffPanel
             acknowledgementHandoff={returnAcknowledgement}
             history={returnHistory}
@@ -611,16 +669,6 @@ export function QuoteOrderDetailModal({
               <div className="pq-return-reason">{returnedReason}</div>
             </div>
           )}
-
-              {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
-                && isPaymentProductionEligible(order.payment_status)
-                && (order.production_authorized_at || canAuthorizeProduction)
-                && !order.is_archived_quote && (
-                <div className="pq-readonly-note success" role="status">
-                  <Icons.Check />
-                  <span>{order.production_authorized_at ? "Producción autorizada. El responsable operativo puede continuar el envío." : "Pago validado. Caja debe autorizar la orden antes de que el responsable operativo continúe a Producción."}</span>
-                </div>
-              )}
 
           </div>
           <div className="pq-modal-actions pq-modal-footer">

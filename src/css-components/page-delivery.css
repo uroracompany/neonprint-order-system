@@ -1277,6 +1277,58 @@ select.pd-input,
 
 .pd-rework-overlay { z-index: 1100; }
 
+/* Registrar entrega: its own dialog (not part of the order detail). */
+.pd-register-modal { width: min(560px, calc(100vw - 32px)); }
+
+.pd-register-body {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+  background: var(--pd-surface-alt);
+}
+
+.pd-register-intro { margin: 0; color: var(--pd-text-sub); font-size: 13px; line-height: 1.5; }
+.pd-register-intro strong { color: var(--pd-text); }
+
+.pd-register-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-surface);
+}
+
+.pd-register-summary > div { display: grid; gap: 2px; min-width: 0; }
+.pd-register-summary dt { color: var(--pd-text-muted); font-size: 11px; font-weight: 600; }
+.pd-register-summary dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--pd-text);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-register-body fieldset { gap: 16px; }
+.pd-register-body legend { margin-bottom: 8px; color: var(--pd-text); font-size: 13px; font-weight: 650; }
+.pd-register-body .pd-delivery-executor-options label { background: var(--pd-surface); transition: border-color 0.16s ease, background-color 0.16s ease; }
+.pd-register-body .pd-delivery-executor-options label:has(input:checked) { border-color: var(--pd-primary); background: #f3f6fd; }
+.pd-register-body .pd-delivery-field > label { color: var(--pd-text); font-size: 13px; font-weight: 650; }
+.pd-register-body .pd-delivery-textarea { min-height: 96px; font-size: 13px; }
+
+@media (max-width: 520px) {
+  .pd-register-summary,
+  .pd-register-body .pd-delivery-executor-options { grid-template-columns: 1fr; }
+}
+
 .pd-rework-modal {
   display: flex;
   flex-direction: column;
@@ -2219,9 +2271,18 @@ select.pd-input,
 }
 
 .dlv-root .pd-order-card-body h3 {
+  /* Same scale as the other order cards; long names wrap to two lines instead of stretching the card. */
+  display: -webkit-box;
   margin-bottom: 0;
-  font-size: 20px;
+  overflow: hidden;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .dlv-order-drawer .pd-detail-status-row > .pd-badge {
@@ -2392,7 +2453,55 @@ select.pd-input,
   padding: 18px 22px;
 }
 
-.dlv-order-drawer .pd-delivery-detail-hero,
+/* Detail body: summary, shared voucher card, then order data + team side by side. */
+.dlv-order-drawer .pd-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dlv-order-drawer .pd-modal-body > * { margin: 0; }
+
+.dlv-order-drawer .pd-delivery-summary-client {
+  margin: 12px 0 0;
+  font-size: 20px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.dlv-order-drawer .pd-delivery-summary-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--pd-border);
+}
+
+.dlv-order-drawer .pd-delivery-summary-facts > div { min-width: 0; }
+
+.dlv-order-drawer .pd-delivery-summary-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+  color: var(--pd-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dlv-order-drawer .pd-delivery-summary-facts dt svg { width: 13px; height: 13px; }
+
+.dlv-order-drawer .pd-delivery-summary-facts dd {
+  margin: 0;
+  color: var(--pd-text);
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.dlv-order-drawer .pd-delivery-voucher { border-radius: var(--pd-radius-md); }
+
 .dlv-order-drawer .pd-delivery-detail-support-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2401,62 +2510,13 @@ select.pd-input,
   min-width: 0;
 }
 
-.dlv-order-drawer .pd-delivery-detail-hero {
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-}
-
-.dlv-order-drawer .pd-delivery-detail-hero.no-preview {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.dlv-order-drawer .pd-delivery-detail-hero > .pd-detail-section,
 .dlv-order-drawer .pd-delivery-detail-support-grid > .pd-detail-section {
   min-width: 0;
   margin: 0;
 }
 
-.dlv-order-drawer .pd-delivery-brochure .pd-preview-link {
-  width: 100%;
-}
-
-.dlv-order-drawer .pd-delivery-brochure .pd-preview-image {
-  width: auto;
-  max-width: 100%;
-  max-height: min(58vh, 520px);
-  height: auto;
-  object-fit: contain;
-}
-
-.dlv-order-drawer .pd-delivery-preview-skeleton {
-  position: relative;
-  width: 100%;
-  min-height: 160px;
-  max-height: min(58vh, 520px);
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #e8eef6;
-}
-
-.dlv-order-drawer .pd-delivery-preview-skeleton-shine {
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: pd-delivery-preview-shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes pd-delivery-preview-shimmer {
-  to { transform: translateX(100%); }
-}
-
-.dlv-order-drawer .pd-delivery-essential-summary .pd-detail-grid dd,
 .dlv-order-drawer .pd-delivery-detail-support-grid .pd-detail-grid dd {
   overflow-wrap: anywhere;
-}
-
-.dlv-order-drawer .pd-delivery-order-title {
-  margin-top: 18px;
 }
 
 .dlv-order-drawer .pd-delivery-wide-section {
@@ -2490,8 +2550,8 @@ select.pd-input,
 }
 
 @media (max-width: 760px) {
-  .dlv-order-drawer .pd-delivery-detail-hero,
-  .dlv-order-drawer .pd-delivery-detail-support-grid {
+  .dlv-order-drawer .pd-delivery-detail-support-grid,
+  .dlv-order-drawer .pd-delivery-summary-facts {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2645,10 +2705,6 @@ select.pd-input,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dlv-order-drawer .pd-delivery-preview-skeleton-shine {
-    animation: none;
-  }
-
   .dlv-order-drawer,
   .dlv-order-drawer-overlay,
   .dlv-order-drawer.is-closing,

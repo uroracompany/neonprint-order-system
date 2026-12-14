@@ -82,6 +82,7 @@ describe("Delivery unified Designer-style workbench", () => {
     expect(page).toContain("const focusEscaped = !drawer.contains(document.activeElement)");
     expect(page).toContain("(event.shiftKey ? last : first).focus()");
     expect(page).toContain("drawer.focus()");
-    expect(page).toContain("if (!orderId || reworkOpen) return undefined;");
+    // The drawer trap pauses while either dialog (registration or rework) is in control.
+    expect(page).toContain("if (!orderId || reworkOpen || registerOpen) return undefined;");
   });
 });

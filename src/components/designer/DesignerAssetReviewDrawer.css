@@ -1,0 +1,321 @@
+/* Asset review viewer (side drawer and centered modal). It owns its styles so any screen that opens it
+   (Diseño, Caja) gets the same look without loading page-designer.css. The --pd-* tokens carry fallbacks for
+   the same reason. The side-drawer slide animation (designer-drawer-in) is defined in page-designer.css. */
+
+/* Two classes on purpose: the base .ps-modal-overlay (z-index 1000) comes from page-seller.css, which some screens
+   load AFTER this file. With one class the base rule would win by source order and, in Caja, hide the viewer behind
+   the detail drawer (.pq-overlay, 1200). */
+/* The shared <Modal> only gets its base look (.ps-modal-overlay, .ps-modal, header, close, body) from
+   page-seller.css. Production never loads that file, so the viewer must carry the base rules it relies on:
+   without position: fixed the overlay was laid out at the end of <body> and never appeared over the detail. */
+.ps-modal-overlay.designer-asset-review-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1300; /* above the Caja detail drawer (1200), the Production detail (1000) and the Designer drawers */
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+  background: rgba(8, 18, 39, 0.64);
+  backdrop-filter: blur(5px);
+}
+
+.designer-asset-review-drawer {
+  background: var(--surface, #ffffff);
+  border: 1.5px solid var(--border, #dde3ef);
+  font-family: 'Poppins', sans-serif;
+  box-shadow: 0 24px 60px rgba(8, 18, 39, 0.35);
+}
+
+.designer-asset-review-drawer .ps-modal-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border, #dde3ef);
+}
+
+.designer-asset-review-drawer .ps-modal-header.is-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface, #ffffff);
+}
+
+.designer-asset-review-drawer .ps-modal-title {
+  color: var(--text, #0f1e40);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.designer-asset-review-drawer .ps-modal-close {
+  display: flex;
+  padding: 7px;
+  border: 1.5px solid var(--border, #dde3ef);
+  border-radius: 8px;
+  background: var(--surface-alt, #f5f7fb);
+  color: var(--text-sub, #4a5e80);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.designer-asset-review-drawer .ps-modal-close:hover {
+  border-color: var(--primary, #0f1e40);
+  color: var(--primary, #0f1e40);
+}
+
+.designer-asset-review-drawer-overlay.is-centered {
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.ps-modal.designer-asset-review-drawer {
+  width: min(100%, 720px);
+  max-width: 720px;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0;
+  animation: designer-drawer-in 180ms ease-out;
+}
+
+.ps-modal.designer-asset-review-drawer.is-centered {
+  width: min(100%, 980px);
+  max-width: 980px;
+  height: auto;
+  max-height: min(90dvh, 900px);
+  border-radius: 16px;
+  animation: designer-preview-modal-in 180ms ease-out;
+}
+
+.designer-asset-review-drawer.is-centered .ps-modal-body {
+  display: flex;
+  min-height: 260px;
+  max-height: calc(90dvh - 76px);
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 24px;
+}
+
+.designer-asset-review-drawer.is-centered .designer-asset-review-content {
+  width: 100%;
+  min-height: 240px;
+}
+
+.designer-asset-review-media-frame {
+  position: relative;
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--pd-radius-md, 12px);
+  background: #e8edf5;
+}
+
+.designer-asset-review-media-frame > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.designer-asset-review-media-frame > img.is-ready {
+  opacity: 1;
+}
+
+.designer-asset-review-media-frame > .designer-asset-review-skeleton {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.designer-asset-review-media-frame > .designer-asset-review-skeleton.is-loaded {
+  opacity: 0;
+}
+
+.designer-asset-review-media-frame .designer-asset-review-skeleton__image {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+}
+
+.designer-asset-review-drawer.is-centered .designer-asset-review-content iframe {
+  height: min(72dvh, 720px);
+}
+
+.designer-asset-review-drawer .ps-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  background: #f6f8fb;
+}
+
+.designer-asset-review-content {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--pd-text-sub, #4a5e80);
+}
+
+.designer-asset-review-content img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 120px);
+  object-fit: contain;
+  border-radius: var(--pd-radius-md, 12px);
+  background: #fff;
+}
+
+.designer-asset-review-content iframe {
+  width: 100%;
+  height: calc(100dvh - 120px);
+  border: 0;
+  background: #fff;
+}
+
+.designer-asset-review-error button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--pd-primary-mid, #1a3060) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.designer-asset-review-skeleton,
+.designer-asset-review-error {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--pd-text-sub, #4a5e80);
+}
+
+.designer-asset-review-skeleton__image {
+  display: block;
+  width: min(100%, 680px);
+  height: min(60dvh, 520px);
+  min-height: 220px;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #e8edf5 20%, #f8fafc 38%, #e8edf5 56%);
+  background-size: 200% 100%;
+  animation: designer-preview-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.designer-asset-review-skeleton__line {
+  width: 150px;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+@keyframes designer-preview-skeleton-shimmer {
+  to { background-position-x: -200%; }
+}
+
+@keyframes designer-preview-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.designer-asset-review-error p {
+  margin: 0;
+}
+
+.designer-asset-review-error button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--pd-radius-sm, 8px);
+  background: var(--pd-primary, #091127);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.designer-asset-review-original {
+  min-height: 38px;
+  justify-self: center;
+  padding: 0 14px;
+  border: 1px solid var(--pd-border, #dde3ef);
+  border-radius: var(--pd-radius-sm, 8px);
+  background: var(--pd-surface, #ffffff);
+  color: var(--pd-primary-mid, #1a3060);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.designer-asset-review-open-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.designer-asset-review-content a {
+  color: var(--pd-primary-mid, #1a3060);
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .ps-modal.designer-asset-review-drawer {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 0;
+  }
+
+  .designer-asset-review-drawer .ps-modal-body {
+    padding: 12px;
+  }
+
+  .designer-asset-review-drawer-overlay.is-centered {
+    padding: 12px;
+  }
+
+  .ps-modal.designer-asset-review-drawer.is-centered {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    border-radius: 14px;
+  }
+
+  .designer-asset-review-drawer.is-centered .ps-modal-body {
+    min-height: 200px;
+    max-height: calc(100dvh - 88px);
+    padding: 14px;
+  }
+
+  .designer-asset-review-skeleton__image {
+    height: min(52dvh, 420px);
+    min-height: 180px;
+  }
+
+  .designer-asset-review-media-frame .designer-asset-review-skeleton__image {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-modal.designer-asset-review-drawer,
+  .ps-modal.designer-asset-review-drawer.is-centered,
+  .designer-asset-review-skeleton__image {
+    animation-duration: 1ms;
+  }
+}

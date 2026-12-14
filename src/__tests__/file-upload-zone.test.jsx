@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useRef, useState } from "react";
+import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminApiFetch } from "../utils/adminApi";
 import FileUploadZone from "../components/ui/FileUploadZone";
@@ -553,5 +553,148 @@ describe("FileUploadZone", () => {
     expect(button).toHaveAttribute("aria-describedby", "receipt-requirement");
     expect(input).toBeRequired();
     expect(input).toHaveAttribute("aria-describedby", "receipt-requirement");
+  });
+});
+
+describe("FileUploadZone drop scope", () => {
+  const pdfFile = () => new File(["pdf"], "doc.pdf", { type: "application/pdf" });
+  // `types` is what the browser exposes while dragging; the zone's own handlers do not check it.
+  const fileDrag = () => ({ dataTransfer: { types: ["Files"], files: [pdfFile()] } });
+
+  function ScopedZone({ onFilesAccepted, onScopeDragChange, disabled = false, withScope = true }) {
+    const scopeRef = useRef(null);
+    return (
+      <section ref={scopeRef} data-testid="scope">
+        <p data-testid="outside">fila de archivo</p>
+        <FileUploadZone
+          multiple
+          doubleClickToSelect
+          disabled={disabled}
+          dropScopeRef={withScope ? scopeRef : undefined}
+          onScopeDragChange={onScopeDragChange}
+          onFilesAccepted={onFilesAccepted}
+        >
+          <span>zona</span>
+        </FileUploadZone>
+      </section>
+    );
+  }
+
+  it("agrega un archivo soltado fuera del recuadro pero dentro del area ancha", () => {
+    const onFilesAccepted = vi.fn();
+    render(<ScopedZone onFilesAccepted={onFilesAccepted} />);
+
+    fireEvent.drop(screen.getByTestId("outside"), fileDrag());
+
+    expect(onFilesAccepted).toHaveBeenCalledTimes(1);
+    expect(onFilesAccepted).toHaveBeenCalledWith(
+      [expect.any(File)],
+      expect.objectContaining({ source: "drop", showError: expect.any(Function) })
+    );
+  });
+
+  it("no duplica el archivo cuando se suelta sobre el propio recuadro", () => {
+    const onFilesAccepted = vi.fn();
+    render(<ScopedZone onFilesAccepted={onFilesAccepted} />);
+
+    fireEvent.drop(screen.getByRole("button"), fileDrag());
+
+    expect(onFilesAccepted).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignora arrastres que no son archivos y no cancela su comportamiento por defecto", () => {
+    const onFilesAccepted = vi.fn();
+    const onScopeDragChange = vi.fn();
+    render(<ScopedZone onFilesAccepted={onFilesAccepted} onScopeDragChange={onScopeDragChange} />);
+    const outside = screen.getByTestId("outside");
+    const textDrag = { dataTransfer: { types: ["text/plain"], files: [] } };
+
+    // fireEvent devuelve false cuando alguien llamo a preventDefault().
+    expect(fireEvent.dragOver(outside, textDrag)).toBe(true);
+    expect(fireEvent.drop(outside, textDrag)).toBe(true);
+
+    expect(onScopeDragChange).not.toHaveBeenCalled();
+    expect(onFilesAccepted).not.toHaveBeenCalled();
+  });
+
+  it("permite soltar (cancela dragover) solo cuando se arrastra un archivo real", () => {
+    render(<ScopedZone onFilesAccepted={vi.fn()} />);
+
+    expect(fireEvent.dragOver(screen.getByTestId("outside"), fileDrag())).toBe(false);
+  });
+
+  it("marca el estado de arrastre mientras el archivo esta sobre el area y lo limpia al salir y al soltar", () => {
+    const onScopeDragChange = vi.fn();
+    render(<ScopedZone onFilesAccepted={vi.fn()} onScopeDragChange={onScopeDragChange} />);
+    const outside = screen.getByTestId("outside");
+    const zoneEl = screen.getByRole("button");
+
+    fireEvent.dragEnter(outside, fileDrag());
+    expect(onScopeDragChange).toHaveBeenLastCalledWith(true);
+    expect(zoneEl).toHaveClass("is-scope-drag-over");
+
+    // Pasar a un hijo del area no la desactiva (sin parpadeo).
+    // jsdom has no DragEvent, so fireEvent drops `relatedTarget`: define it on the event explicitly.
+    const leaveToChild = createEvent.dragLeave(outside);
+    Object.defineProperty(leaveToChild, "relatedTarget", { value: zoneEl });
+    fireEvent(outside, leaveToChild);
+    expect(zoneEl).toHaveClass("is-scope-drag-over");
+
+    fireEvent.dragLeave(outside, { relatedTarget: null });
+    expect(onScopeDragChange).toHaveBeenLastCalledWith(false);
+    expect(zoneEl).not.toHaveClass("is-scope-drag-over");
+
+    fireEvent.dragOver(outside, fileDrag());
+    expect(onScopeDragChange).toHaveBeenLastCalledWith(true);
+    fireEvent.drop(outside, fileDrag());
+    expect(onScopeDragChange).toHaveBeenLastCalledWith(false);
+    expect(zoneEl).not.toHaveClass("is-scope-drag-over");
+  });
+
+  it("no registra el area ancha si la zona esta deshabilitada", () => {
+    const onFilesAccepted = vi.fn();
+    render(<ScopedZone onFilesAccepted={onFilesAccepted} disabled />);
+    const outside = screen.getByTestId("outside");
+
+    expect(fireEvent.dragOver(outside, fileDrag())).toBe(true);
+    fireEvent.drop(outside, fileDrag());
+
+    expect(onFilesAccepted).not.toHaveBeenCalled();
+  });
+
+  it("sin dropScopeRef se comporta como antes: soltar fuera del recuadro no agrega nada", () => {
+    const onFilesAccepted = vi.fn();
+    render(<ScopedZone onFilesAccepted={onFilesAccepted} withScope={false} />);
+
+    fireEvent.drop(screen.getByTestId("outside"), fileDrag());
+
+    expect(onFilesAccepted).not.toHaveBeenCalled();
+  });
+
+  it("usa siempre el ultimo onFilesAccepted tras un re-render, sin cierres obsoletos", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(<ScopedZone onFilesAccepted={first} />);
+    rerender(<ScopedZone onFilesAccepted={second} />);
+
+    fireEvent.drop(screen.getByTestId("outside"), fileDrag());
+
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("retira los escuchadores al desmontar", () => {
+    const onFilesAccepted = vi.fn();
+    const { unmount } = render(<ScopedZone onFilesAccepted={onFilesAccepted} />);
+    const scope = screen.getByTestId("scope");
+    const remove = vi.spyOn(scope, "removeEventListener");
+
+    unmount();
+
+    for (const type of ["dragenter", "dragover", "dragleave", "drop"]) {
+      expect(remove).toHaveBeenCalledWith(type, expect.any(Function));
+    }
+    fireEvent.drop(scope, fileDrag());
+    expect(onFilesAccepted).not.toHaveBeenCalled();
   });
 });

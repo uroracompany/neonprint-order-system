@@ -104,4 +104,16 @@ describe("Delivery card layout parity with Production", () => {
     expect(deliveryDescription).toBeNull();
     expect(styles).toMatch(/\.pd-order-card-body p\s*\{[^}]*display:\s*-webkit-box;[^}]*overflow:\s*hidden;[^}]*-webkit-box-orient:\s*vertical;[^}]*-webkit-line-clamp:\s*2;/s);
   });
+
+  it("keeps the client name at card scale and gives the status and payment badges their border", () => {
+    const source = page.replace(/\r\n/g, "\n");
+    const css = styles.replace(/\r\n/g, "\n");
+    const title = css.match(/\.dlv-root \.pd-order-card-body h3 \{([^}]*)\}/)?.[1] || "";
+
+    expect(title).toMatch(/font-size: 16px/);
+    expect(title).toMatch(/-webkit-line-clamp: 2/);
+    expect(title).not.toMatch(/font-size: 20px/);
+    expect(source).toContain('<StatusBadge status={order.status} className="pd-badge pp-badge" showDot={false} bordered order={order} />');
+    expect(source).toContain('<PaymentBadge status={order.payment_status} className="pd-badge" bordered />');
+  });
 });

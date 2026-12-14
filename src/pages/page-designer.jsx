@@ -679,7 +679,7 @@ export function OrderDetailModal({
   const nextActionHandler = nextAction?.cta ? nextActionHandlers[nextAction.cta.target] : null;
   const openVoucherPreview = () => {
     if (!persistedPreviewRef) return;
-    setReviewAsset({ url: persistedPreviewRef, name: "Voucher de la orden", type: "image", variant: previewVariant, centered: true, ...previewDimensions });
+    setReviewAsset({ url: persistedPreviewRef, name: "Voucher de la orden", type: "image", variant: previewVariant, centered: true, resolvedUrl: displayPreview, ...previewDimensions });
   };
   const sendToQuotationBlockReason = !canEditDesignerAssets ? readonlyMessage : filesBusy
     ? "Espera a que termine el guardado de archivos."

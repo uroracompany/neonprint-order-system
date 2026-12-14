@@ -227,8 +227,166 @@ describe("experiencia del detalle de Caja", () => {
     expect(await screen.findByRole("button", { name: "Ver completo" })).toBeInTheDocument();
   });
 
+  describe("banner de siguiente acción", () => {
+    const banner = () => screen.queryByLabelText("Siguiente acción de la orden");
+    const authorizedAt = { production_authorized_at: "2026-11-02T12:00:00.000Z", production_authorized_by: "cashier-2" };
+
+    it("pide autorizar la orden cuando solo falta la autorización y el botón usa el mismo manejador que el pie", () => {
+      const onAuthorizeProduction = vi.fn();
+      renderDetail({ payment_status: PAYMENT_STATUS.PAID }, { onAuthorizeProduction });
+
+      expect(banner()).toHaveAttribute("data-next-action", "authorize");
+      expect(banner()).toHaveTextContent("Autoriza la orden para enviarla a Producción");
+      fireEvent.click(within(banner()).getByRole("button", { name: "Autorizar para Producción" }));
+
+      expect(onAuthorizeProduction).toHaveBeenCalledTimes(1);
+      expect(onAuthorizeProduction).toHaveBeenCalledWith(expect.objectContaining({ id: baseOrder.id }));
+    });
+
+    it("avisa que el pago parcial no se podrá entregar hasta que se marque como pagado", () => {
+      renderDetail({ payment_status: PAYMENT_STATUS.PARTIAL }, { onAuthorizeProduction: vi.fn() });
+
+      expect(banner()).toHaveTextContent("no se entregará hasta que se marque como pagada o a crédito");
+    });
+
+    it("pide definir el estado de pago cuando aún no es pagado, parcial ni crédito", () => {
+      const onOpenPayment = vi.fn();
+      renderDetail({}, { onAuthorizeProduction: vi.fn(), onOpenPayment });
+
+      expect(banner()).toHaveAttribute("data-next-action", "set-payment");
+      expect(banner()).toHaveTextContent("Define el estado de pago");
+      fireEvent.click(within(banner()).getByRole("button", { name: "Gestionar pagos" }));
+
+      expect(onOpenPayment).toHaveBeenCalledWith(expect.objectContaining({ id: baseOrder.id }));
+    });
+
+    it("avisa que con pago parcial una orden terminada no se puede entregar, como alerta", () => {
+      renderDetail(
+        { status: "in_Completed", payment_status: PAYMENT_STATUS.PARTIAL, ...authorizedAt },
+        { onOpenPayment: vi.fn(), canResolveProductionPartialPaymentEligible: true },
+      );
+
+      const alert = screen.getByRole("alert", { name: "Siguiente acción de la orden" });
+      expect(alert).toHaveAttribute("data-next-action", "delivery-blocked");
+      expect(alert).toHaveTextContent("No se puede entregar: pago parcial");
+      expect(within(alert).getByRole("button", { name: "Gestionar pagos" })).toBeEnabled();
+    });
+
+    it("no ofrece un botón que el pie no permite: sin manejador o sin permiso no hay CTA", () => {
+      renderDetail(
+        { status: "in_Completed", payment_status: PAYMENT_STATUS.PARTIAL, ...authorizedAt },
+        { onOpenPayment: vi.fn(), canResolveProductionPartialPaymentEligible: false },
+      );
+
+      expect(banner()).toHaveAttribute("data-next-action", "delivery-blocked");
+      expect(within(banner()).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("explica los archivos incompletos sin botón y coincide con el botón deshabilitado del pie", () => {
+      renderDetail(
+        {
+          payment_status: PAYMENT_STATUS.PAID,
+          order_production_files: [{ id: "f1", design_asset_role: "client_source", url: "supabase://order-docs/orders/p.pdf" }],
+        },
+        { onAuthorizeProduction: vi.fn() },
+      );
+
+      expect(banner()).toHaveAttribute("data-next-action", "files-incomplete");
+      expect(banner()).toHaveTextContent("Completa el área de producción de cada archivo para continuar.");
+      expect(within(banner()).queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Autorizar para Producción" })).toBeDisabled();
+    });
+
+    it("deshabilita el botón del banner mientras se autoriza", () => {
+      renderDetail({ payment_status: PAYMENT_STATUS.PAID }, { onAuthorizeProduction: vi.fn(), authorizingProduction: true });
+
+      expect(within(banner()).getByRole("button", { name: "Autorizando..." })).toBeDisabled();
+    });
+
+    it("informa que ya está autorizada y reemplaza la nota anterior", () => {
+      renderDetail({ payment_status: PAYMENT_STATUS.PAID, ...authorizedAt }, { onAuthorizeProduction: vi.fn() });
+
+      expect(banner()).toHaveAttribute("data-next-action", "authorized-waiting");
+      expect(banner()).toHaveTextContent("Producción autorizada");
+      expect(screen.queryByText(/El responsable operativo puede continuar el envío/)).not.toBeInTheDocument();
+    });
+
+    it("no muestra banner en una orden entregada", () => {
+      renderDetail({ status: "in_Delivered", payment_status: PAYMENT_STATUS.PAID }, { onAuthorizeProduction: vi.fn() });
+
+      expect(banner()).not.toBeInTheDocument();
+    });
+  });
+
+  describe("voucher de la orden en grande", () => {
+    const loadVoucher = async () => {
+      fileAccessMocks.resolveOrderAssetUrl.mockResolvedValue("https://signed.example.com/voucher.webp");
+      const view = renderDetail();
+      const image = await screen.findByAltText("Voucher de la orden");
+      fireEvent.load(image);
+      return view;
+    };
+    const viewer = () => document.querySelector(".designer-asset-review-drawer.is-centered");
+
+    it("pide la variante liviana (preview) como Diseño, no el archivo original", async () => {
+      await loadVoucher();
+
+      expect(fileAccessMocks.resolveOrderAssetUrl).toHaveBeenCalledWith(
+        "supabase://order-previews/orders/orden-trabajo.webp",
+        expect.objectContaining({ variant: "preview", download: false }),
+      );
+    });
+
+    it("recurre al archivo original solo si la variante preview falla", async () => {
+      fileAccessMocks.resolveOrderAssetUrl
+        .mockRejectedValueOnce(new Error("preview unavailable"))
+        .mockResolvedValue("https://signed.example.com/original.png");
+      renderDetail();
+
+      expect(await screen.findByAltText("Voucher de la orden")).toHaveAttribute("src", "https://signed.example.com/original.png");
+      expect(fileAccessMocks.resolveOrderAssetUrl).toHaveBeenLastCalledWith(
+        "supabase://order-previews/orders/orden-trabajo.webp",
+        expect.objectContaining({ variant: "original" }),
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("abre el modal centrado al pulsar el voucher, sin abrir otra pestaña", async () => {
+      await loadVoucher();
+      expect(viewer()).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Ver voucher en grande" }));
+
+      expect(viewer()).not.toBeNull();
+      expect(screen.getByAltText("Vista previa de Voucher de la orden")).toHaveAttribute("src", "https://signed.example.com/voucher.webp");
+      expect(fileAccessMocks.openOrderAssetUrl).not.toHaveBeenCalled();
+    });
+
+    it("abre el mismo modal con Ver completo y reutiliza la URL ya cargada", async () => {
+      await loadVoucher();
+      const callsBefore = fileAccessMocks.resolveOrderAssetUrl.mock.calls.length;
+
+      fireEvent.click(screen.getByRole("button", { name: "Ver completo" }));
+
+      expect(viewer()).not.toBeNull();
+      expect(fileAccessMocks.openOrderAssetUrl).not.toHaveBeenCalled();
+      expect(fileAccessMocks.resolveOrderAssetUrl.mock.calls.length).toBe(callsBefore);
+    });
+
+    it("Escape cierra solo el modal del voucher y deja abierto el detalle de la orden", async () => {
+      await loadVoucher();
+      fireEvent.click(screen.getByRole("button", { name: "Ver completo" }));
+      expect(viewer()).not.toBeNull();
+
+      fireEvent.keyDown(viewer(), { key: "Escape" });
+
+      await waitFor(() => expect(viewer()).toBeNull());
+      expect(document.querySelector(".pq-order-detail-drawer-overlay")).not.toHaveClass("is-closing");
+    });
+  });
+
   it("muestra error recuperable o ausencia cuando no hay voucher disponible", async () => {
-    fileAccessMocks.resolveOrderAssetUrl.mockRejectedValueOnce(new Error("gateway unavailable"));
+    fileAccessMocks.resolveOrderAssetUrl.mockRejectedValue(new Error("gateway unavailable"));
     renderDetail();
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar el voucher de la orden.");
 
@@ -354,9 +512,9 @@ describe("experiencia del detalle de Caja", () => {
       }],
     }, { onAuthorizeProduction });
 
-    const productionButton = screen.getByRole("button", { name: "Autorizar para Producción" });
-    expect(document.querySelector(".pq-modal-footer")).toContainElement(productionButton);
-    expect(document.querySelector(".pq-modal-body")).not.toContainElement(productionButton);
+    const productionButton = within(document.querySelector(".pq-modal-footer")).getByRole("button", { name: "Autorizar para Producción" });
+    // The next-action banner at the top of the body offers the same action with the same handler.
+    expect(screen.getAllByRole("button", { name: "Autorizar para Producción" })).toHaveLength(2);
     expect(productionButton).toBeEnabled();
     expect(screen.getByRole("button", { name: "Gestionar pagos" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Devolver al/ })).not.toBeInTheDocument();

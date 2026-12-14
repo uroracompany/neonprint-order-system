@@ -187,9 +187,9 @@ describe("Production area ownership realtime flow", () => {
     const productionModals = document.querySelectorAll('[role="dialog"]');
     const digitalQueue = within(productionModals[0]);
     const ploteoQueue = within(productionModals[1]);
-    expect(digitalQueue.getByText("digital-existing.pdf")).toBeInTheDocument();
-    expect(ploteoQueue.getByText("reassigned.pdf")).toBeInTheDocument();
-    expect(digitalQueue.queryByText("reassigned.pdf")).not.toBeInTheDocument();
+    expect(digitalQueue.getByText("Archivo Digital existente")).toBeInTheDocument();
+    expect(ploteoQueue.getByText("Archivo reasignado a Digital")).toBeInTheDocument();
+    expect(digitalQueue.queryByText("Archivo reasignado a Digital")).not.toBeInTheDocument();
 
     state.snapshots = {
       "digital-worker": [updatedOrder],
@@ -206,8 +206,8 @@ describe("Production area ownership realtime flow", () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
     });
 
-    expect(digitalQueue.getByText("reassigned.pdf")).toBeInTheDocument();
-    expect(ploteoQueue.queryByText("reassigned.pdf")).not.toBeInTheDocument();
+    expect(digitalQueue.getByText("Archivo reasignado a Digital")).toBeInTheDocument();
+    expect(ploteoQueue.queryByText("Archivo reasignado a Digital")).not.toBeInTheDocument();
     const dtfQueue = within(screen.getByTestId("queue-dtf-worker"));
     expect(dtfQueue.queryByText("Cliente Realtime")).not.toBeInTheDocument();
     expect(dtfQueue.queryByRole("dialog")).not.toBeInTheDocument();

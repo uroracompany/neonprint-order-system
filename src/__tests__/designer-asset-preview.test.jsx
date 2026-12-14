@@ -68,6 +68,41 @@ describe("Designer asset preview", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Cargando vista previa");
   });
 
+  describe("centered voucher with an already-resolved URL", () => {
+    const voucher = (extra = {}) => ({
+      url: "r2://order-previews/orders/o1/voucher.png", name: "Voucher de la orden", type: "image", variant: "preview",
+      centered: true, width: 800, height: 600, resolvedUrl: "https://cdn.example.test/voucher.webp?sig=thumb", ...extra,
+    });
+
+    it("shows the thumbnail URL straight away without asking the gateway for another one", () => {
+      const spy = vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockReturnValue({ resolvedUrl: null, loading: false, error: null, refresh: vi.fn(), openInNewTab: vi.fn() });
+      render(<DesignerAssetReviewDrawer asset={voucher()} centered onClose={() => {}} />);
+
+      expect(screen.getByAltText("Vista previa de Voucher de la orden")).toHaveAttribute("src", "https://cdn.example.test/voucher.webp?sig=thumb");
+      // The hook is disabled (null URL): no second signed URL, so the browser reuses the image it already has.
+      expect(spy.mock.calls.every(([url]) => url === null)).toBe(true);
+    });
+
+    it("falls back to resolving a fresh URL when the handed-over one fails (expired)", async () => {
+      const spy = vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockImplementation((url) => ({
+        resolvedUrl: url ? "https://cdn.example.test/voucher.webp?sig=fresh" : null, loading: false, error: null, refresh: vi.fn(), openInNewTab: vi.fn(),
+      }));
+      render(<DesignerAssetReviewDrawer asset={voucher()} centered onClose={() => {}} />);
+
+      fireEvent.error(screen.getByAltText("Vista previa de Voucher de la orden"));
+
+      await waitFor(() => expect(screen.getByAltText("Vista previa de Voucher de la orden")).toHaveAttribute("src", "https://cdn.example.test/voucher.webp?sig=fresh"));
+      expect(spy.mock.calls.some(([url]) => url === "r2://order-previews/orders/o1/voucher.png")).toBe(true);
+    });
+
+    it("keeps resolving through the gateway when no URL is handed over (file previews)", () => {
+      const spy = vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockReturnValue({ resolvedUrl: "https://cdn.example.test/x.webp", loading: false, error: null, refresh: vi.fn(), openInNewTab: vi.fn() });
+      render(<DesignerAssetReviewDrawer asset={voucher({ resolvedUrl: undefined })} centered onClose={() => {}} />);
+
+      expect(spy.mock.calls[0][0]).toBe("r2://order-previews/orders/o1/voucher.png");
+    });
+  });
+
   it("keeps the gateway-only original action available when managed preview resolution fails", async () => {
     const openInNewTab = vi.fn().mockResolvedValue(undefined);
     mockFailingResolution(openInNewTab);

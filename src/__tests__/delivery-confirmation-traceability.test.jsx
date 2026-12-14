@@ -9,7 +9,7 @@ const dashboard = read("src/pages/dashboard.jsx");
 
 describe("delivery confirmation UI contracts", () => {
   it("routes every delivery through the required executor form and new RPC signature", () => {
-    expect(deliveryPage).toContain('id="delivery-confirmation-title">Registro de entrega');
+    expect(deliveryPage).toContain('id="delivery-confirmation-title">Registrar entrega');
     expect(deliveryPage).toContain("Yo, responsable asignado");
     expect(deliveryPage).toContain("Otra persona");
     expect(deliveryPage).toContain('id="delivery-other-executor"');
@@ -28,6 +28,8 @@ describe("delivery confirmation UI contracts", () => {
       deliveryPage.indexOf("const handleArchiveOrder"),
     );
     expect(quickHandler).toContain("setSelectedOrder(order || null)");
+    // The card opens the drawer with the registration dialog already open; nothing is marked delivered until Confirmar entrega.
+    expect(quickHandler).toContain("setRegisterRequestOrderId(order?.id || null)");
     expect(quickHandler).not.toContain('rpc("delivery_mark_order_delivered"');
     expect(deliveryPage).toContain('title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : "Registrar entrega"}');
   });
@@ -48,5 +50,49 @@ describe("delivery confirmation UI contracts", () => {
     expect(sharedDetail).toContain("Cargando confirmación de entrega");
     expect(sharedDetail).toContain("Reintentar");
     expect(dashboard).toContain("showDeliveryConfirmation");
+  });
+
+  it("keeps the registration form out of the detail and inside its own dialog", () => {
+    const source = deliveryPage.replace(/\r\n/g, "\n");
+    const dialogStart = source.indexOf('className="pd-rework-modal pd-register-modal"');
+    const dialogEnd = source.indexOf('className="pd-rework-modal" ref={reworkDialogRef}');
+    const dialog = source.slice(dialogStart, dialogEnd);
+
+    expect(dialogStart).toBeGreaterThan(0);
+    expect(dialog).toContain('role="dialog"');
+    expect(dialog).toContain('aria-modal="true"');
+    ["Yo, responsable asignado", "Otra persona", 'id="delivery-comment"', "Confirmar entrega", "Cancelar"].forEach((text) => {
+      expect(dialog).toContain(text);
+    });
+    expect(dialog).toContain("handleUpdateStatus(ORDER_STATUS.IN_DELIVERED)");
+    // Outside the dialog, the form fields exist exactly once (no copy left in the detail) and the footer only opens the dialog.
+    expect(source.split('id="delivery-comment"')).toHaveLength(2);
+    expect(source.split("Yo, responsable asignado")).toHaveLength(2);
+    expect(source).toContain("registerTriggerRef.current = event.currentTarget; setRegisterOpen(true);");
+    expect(source).toContain('aria-haspopup="dialog"');
+    expect(source).toContain("if (event.key === \"Escape\" && !registerBusyRef.current)");
+  });
+
+  it("uses the shared voucher card and keeps the detail summary above it", () => {
+    const source = deliveryPage.replace(/\r\n/g, "\n");
+    expect(source).toContain('import OrderVoucherPreview from "../components/orders/OrderVoucherPreview"');
+    expect(source).toContain('<OrderVoucherPreview order={order} className="pd-delivery-voucher" />');
+    expect(source).not.toContain("SecureImageLink");
+    const summary = source.indexOf('aria-label="Resumen de la orden"');
+    const voucher = source.indexOf("<OrderVoucherPreview");
+    const support = source.indexOf('className="pd-delivery-detail-support-grid"');
+    expect(summary).toBeGreaterThan(0);
+    expect(summary).toBeLessThan(voucher);
+    expect(voucher).toBeLessThan(support);
+  });
+
+  it("starts the registration dialog from a clean form every time it opens", () => {
+    const source = deliveryPage.replace(/\r\n/g, "\n");
+    const effect = source.slice(source.indexOf("const confirmation = Array.isArray(deliveryConfirmations)"));
+    const body = effect.slice(0, effect.indexOf("\n  }, [orderId, deliveryConfirmations"));
+    expect(body).toContain('setExecutorType(confirmation?.executor_type || "assigned_delivery")');
+    expect(body).toContain('setDeliveryFormError("")');
+    expect(body).toContain('if (registerOpen) setActionError("")');
+    expect(effect).toContain("}, [orderId, deliveryConfirmations, registerOpen]);");
   });
 });
