@@ -4792,6 +4792,84 @@
 .pq-root .pq-voucher-image-frame .pq-work-preview-image { visibility: hidden; }
 .pq-root .pq-voucher-image-frame.is-ready .pq-work-preview-image { visibility: visible; }
 .pq-root .pq-voucher-skeleton { position: absolute; inset: 0; min-height: 0; aspect-ratio: auto; }
+/* The whole voucher opens the full view: a transparent button over the image keeps the markup accessible. */
+.pq-root .pq-voucher-open { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: zoom-in; }
+.pq-root .pq-voucher-open:focus-visible { outline: 3px solid var(--pq-focus, #2563eb); outline-offset: -3px; }
+
+/* Next-action banner at the top of the Caja detail. Same tones as the Designer banner, but it owns its styles:
+   page-designer.css is never loaded on this screen. The CTA wraps under the copy on narrow screens. */
+.pq-next-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--pq-border, #dde3ef);
+  border-radius: 12px;
+  background: var(--pq-surface-alt, #f5f7fb);
+  color: var(--pq-text, #0f1e40);
+}
+
+.pq-next-action__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pq-next-action__copy strong {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.pq-next-action__copy span {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pq-next-action__cta {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pq-primary, #091127);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pq-next-action__cta:hover:not(:disabled) {
+  background: var(--pq-primary-mid, #1a3060);
+}
+
+.pq-next-action__cta:focus-visible {
+  outline: 3px solid var(--pq-focus, #2563eb);
+  outline-offset: 3px;
+}
+
+.pq-next-action__cta:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pq-next-action.is-info { border-color: #bfdbfe; background: #eff6ff; color: #1e3a8a; }
+.pq-next-action.is-warning { border-color: #f3bd76; background: #fffaf0; color: #8a3b08; }
+.pq-next-action.is-success { border-color: #a7e3bd; background: #f0fdf4; color: #14532d; }
+.pq-next-action.is-danger { border-color: #f5b5b5; background: #fef2f2; color: #991b1b; }
+
+@media (max-width: 640px) {
+  .pq-next-action {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pq-next-action__cta {
+    width: 100%;
+  }
+}
 .pq-root .pq-work-preview { display: block; }
 .pq-root .pq-designer-filters { width: 100%; box-sizing: border-box; }
 .pq-root .pd-search-row { width: 100%; justify-content: flex-start; }

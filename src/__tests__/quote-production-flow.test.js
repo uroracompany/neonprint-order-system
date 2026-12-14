@@ -26,7 +26,10 @@ describe("flujo de produccion en caja", () => {
     expect(quote).not.toContain("ProductionAssignmentModal");
     expect(quote).not.toContain("send_order_to_production");
     expect(quote).not.toContain("Dar paso a producción");
-    expect(quote).toContain("Caja debe autorizar la orden antes de que el responsable operativo continúe a Producción.");
+    // The guidance moved from a bottom note to the next-action banner (quoteNextAction.js).
+    const nextAction = readProjectFile("src/utils/quoteNextAction.js");
+    expect(nextAction).toContain("Autoriza la orden para enviarla a Producción");
+    expect(nextAction).toContain("Falta que el responsable operativo la envíe a Producción.");
     expect(quote).toContain("authorize_order_for_production");
   });
 

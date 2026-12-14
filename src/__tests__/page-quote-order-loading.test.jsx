@@ -286,7 +286,8 @@ describe("Caja order loading recovery", () => {
 
     await screen.findByText("Cliente partial");
     fireEvent.click(screen.getByText("Cliente partial"));
-    const paymentTrigger = await screen.findByRole("button", { name: /Gestionar pago/ });
+    // The next-action banner may offer the same action; use the footer trigger.
+    const paymentTrigger = (await screen.findAllByRole("button", { name: /Gestionar pago/ })).pop();
     paymentTrigger.focus();
     fireEvent.click(paymentTrigger);
     await screen.findByRole("heading", { name: "Resolver pago" });
@@ -315,7 +316,7 @@ describe("Caja order loading recovery", () => {
 
     await screen.findByText("Cliente partial-error");
     fireEvent.click(screen.getByText("Cliente partial-error"));
-    fireEvent.click(await screen.findByRole("button", { name: /Gestionar pago/ }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /Gestionar pago/ })).pop());
     await screen.findByRole("heading", { name: "Resolver pago" });
     fireEvent.change(screen.getByLabelText("Estado del pago"), { target: { value: "pagado" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
