@@ -276,7 +276,9 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
     setOtherExecutorName(confirmation?.executor_type === "other_person" ? confirmation.executor_name || "" : "");
     setDeliveryComment(confirmation?.delivery_comment || "");
     setDeliveryFormError("");
-  }, [orderId, deliveryConfirmations]);
+    // Opening (or closing) the registration dialog always starts from a clean form, never from a previous attempt.
+    if (registerOpen) setActionError("");
+  }, [orderId, deliveryConfirmations, registerOpen]);
 
   useEffect(() => {
     setRegisterOpen(false);

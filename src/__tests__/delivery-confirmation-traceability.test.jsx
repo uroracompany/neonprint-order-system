@@ -85,4 +85,14 @@ describe("delivery confirmation UI contracts", () => {
     expect(summary).toBeLessThan(voucher);
     expect(voucher).toBeLessThan(support);
   });
+
+  it("starts the registration dialog from a clean form every time it opens", () => {
+    const source = deliveryPage.replace(/\r\n/g, "\n");
+    const effect = source.slice(source.indexOf("const confirmation = Array.isArray(deliveryConfirmations)"));
+    const body = effect.slice(0, effect.indexOf("\n  }, [orderId, deliveryConfirmations"));
+    expect(body).toContain('setExecutorType(confirmation?.executor_type || "assigned_delivery")');
+    expect(body).toContain('setDeliveryFormError("")');
+    expect(body).toContain('if (registerOpen) setActionError("")');
+    expect(effect).toContain("}, [orderId, deliveryConfirmations, registerOpen]);");
+  });
 });
