@@ -19232,6 +19232,15 @@ create policy payment_invoice_update_authenticated on storage.objects as PERMISS
   using (((bucket_id = 'payment-invoice'::text) AND (current_profile_is_admin() OR can_manage_payment_invoice_path(name))))
   with check (((bucket_id = 'payment-invoice'::text) AND (current_profile_is_admin() OR can_manage_payment_invoice_path(name))));
 
+-- Private order broadcast (realtime.messages): each user can only read their own topic.
+-- Production carries this policy from migration 20260628020632; it is part of the baseline because bootstrap only
+-- marks migrations as applied and never runs them.
+alter table realtime.messages enable row level security;
+
+drop policy if exists order_broadcast_select_own_topic on realtime.messages;
+create policy order_broadcast_select_own_topic on realtime.messages as PERMISSIVE for SELECT to authenticated
+  using (((extension = 'broadcast'::text) AND ((SELECT realtime.topic() AS topic) = ('orders:user:'::text || ((SELECT auth.uid() AS uid))::text))));
+
 -- ---------------------------------------------------------------------------
 -- Grants on tables and sequences
 -- ---------------------------------------------------------------------------

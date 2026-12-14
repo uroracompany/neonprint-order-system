@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useId, useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../supabaseClient";
 import { getProfileName, listProfileNames } from "../services/profilesService";
 import { useNavigate } from "react-router-dom";
@@ -9,8 +9,7 @@ import "../components/production/ProductionProfileModule.css";
 import NotificationCenter from "../components/NotificationCenter";
 import ProductionProfileModule from "../components/production/ProductionProfileModule";
 import ProductionFileTransferModal from "../components/production/ProductionFileTransferModal";
-import FileCard from "../components/FileCard";
-import { OrderFileThumbnail } from "../components/designer/DesignerOrderFiles";
+import ProductionFileRow from "../components/production/ProductionFileRow";
 import { useAuth } from "../hooks/useAuth";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
@@ -18,6 +17,9 @@ import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useProductionTransferReceipts from "../hooks/useProductionTransferReceipts";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import OrderReviewCard from "../components/orders/OrderReviewCard";
+import OrderVoucherPreview from "../components/orders/OrderVoucherPreview";
+import { OrderParticipationTimelineContent } from "../components/orders/OrderParticipationTimeline";
+import { useOrderParticipation } from "../hooks/useOrderParticipation";
 import OrderReviewBadge from "../components/orders/OrderReviewBadge";
 import NewOrderBadge from "../components/orders/NewOrderBadge";
 import TransferredOrderBadge from "../components/orders/TransferredOrderBadge";
@@ -36,15 +38,18 @@ import {
   PRODUCTION_FILE_STATUS,
   getProductionAreaForRole,
   getProductionAreaLabel,
-  getOrderStatusConfig,
   isOrderStatus,
+  isOrderStatusIn,
   formatDate,
   ARCHIVE_MODULES,
 } from "../utils/constants";
 import { loadClients, orderMatchesClientFilter } from "../utils/clients";
 import { getReferenceImages } from "../utils/orderAssets";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
-import { SecureImageLink, SecureImageGallery } from "../components/ui/SecureImage";
+import { SecureImageGallery } from "../components/ui/SecureImage";
+import useProductionTransferCandidates from "../hooks/useProductionTransferCandidates";
+import useProductionOrderFiles from "../hooks/useProductionOrderFiles";
+import { getAvatarInitials } from "../utils/avatar-initials";
 import { getFileNameFromUrl } from "../utils/constants";
 import {
   filterProductionOrdersForRoleParticipation,
@@ -60,7 +65,8 @@ import {
   archiveOrder,
   restoreOrder,
 } from "../utils/archive";
-import { isOrderOverdue } from "../utils/orderDeadline";
+import { getOrderDeadlineState, isOrderOverdue } from "../utils/orderDeadline";
+import { getProductionNextAction } from "../utils/productionNextAction";
 import { PRODUCTION_ORDER_SELECT } from "../utils/orderListSelect";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
 
@@ -74,8 +80,20 @@ const METRIC_ACCENTS = [
 
 const PRODUCTION_PAGE_ORDER_SELECT = [
   PRODUCTION_ORDER_SELECT,
-  "order_files(id,provider,bucket,object_key,original_filename,content_type,status,deleted_at)",
+  "order_files(id,provider,bucket,object_key,original_filename,content_type,size_bytes,status,deleted_at)",
 ].join(",");
+
+function ProductionParticipationHistory({ orderId }) {
+  const participation = useOrderParticipation(orderId);
+  return (
+    <OrderParticipationTimelineContent
+      timeline={participation.timeline}
+      loading={participation.loading}
+      error={participation.error}
+      sectionClassName="pp-order-history"
+    />
+  );
+}
 
 function MetricCard({ icon, label, value, sub, accentIdx = 0, subColor }) {
   const acc = METRIC_ACCENTS[accentIdx];
@@ -90,13 +108,6 @@ function MetricCard({ icon, label, value, sub, accentIdx = 0, subColor }) {
       </div>
     </div>
   );
-}
-
-function getProductionTeamStatusLabel(status) {
-  if (status === PRODUCTION_FILE_STATUS.COMPLETED) return "Completado";
-  if (status === PRODUCTION_FILE_STATUS.IN_TERMINATION) return "En terminacion";
-  if (status === PRODUCTION_FILE_STATUS.IN_PRODUCTION) return "En progreso";
-  return "Pendiente";
 }
 
 function ProductionTransferReceiptCard({
@@ -172,8 +183,6 @@ export function OrderDetailModal({
   const [pendingLastFile, setPendingLastFile] = useState(null);
   const [assignDeliveryOpen, setAssignDeliveryOpen] = useState(false);
   const [assignDeliveryLoading, setAssignDeliveryLoading] = useState(false);
-  const [designerName, setDesignerName] = useState("");
-  const [quoteName, setQuoteName] = useState("");
   const [sellerName, setSellerName] = useState("");
   const [teamProgress, setTeamProgress] = useState([]);
   const [teamLoading, setTeamLoading] = useState(false);
@@ -183,11 +192,30 @@ export function OrderDetailModal({
   const [transferHistory, setTransferHistory] = useState([]);
   const [transferHistoryError, setTransferHistoryError] = useState("");
   const filesNavigationTargetRef = useRef(null);
+  const detailTabsId = useId();
+  const [activeDetailTab, setActiveDetailTab] = useState(focusFilesOnOpen ? "files" : "information");
+  // Pick the tab only when a different order opens. The "open files" request is consumed right after the modal opens
+  // (focusFilesOnOpen flips back to false); that flip must NOT send the user back to Información.
+  const focusFilesOnOpenRef = useRef(focusFilesOnOpen);
+  focusFilesOnOpenRef.current = focusFilesOnOpen;
+  useEffect(() => {
+    setActiveDetailTab(focusFilesOnOpenRef.current ? "files" : "information");
+  }, [order?.id]);
+  useEffect(() => {
+    if (focusFilesOnOpen) setActiveDetailTab("files");
+  }, [focusFilesOnOpen]);
   const filesNavigationFrameRef = useRef(null);
   const fileOwnershipSignature = (order?.order_production_files || [])
     .map((file) => `${file.id}:${file.assigned_to || ""}:${file.updated_at || ""}`)
     .sort()
     .join("|");
+  const hasOwnTransferableFiles = order
+    ? filterProductionFilesForRole(order, producerRole, currentUserId).some((file) => (
+      file.status === PRODUCTION_FILE_STATUS.PENDING || file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION
+    ))
+    : false;
+  const transferCandidates = useProductionTransferCandidates(order?.id, hasOwnTransferableFiles, fileOwnershipSignature);
+  const orderFilesOverview = useProductionOrderFiles(order?.id, `${teamRefreshKey}|${fileOwnershipSignature}`);
   const productionFileIds = useMemo(
     () => (order?.order_production_files || []).map((file) => file.id).filter(Boolean),
     [order?.order_production_files],
@@ -363,29 +391,6 @@ export function OrderDetailModal({
   const onCompleteOrder = null;
 
   useEffect(() => {
-    if (!order?.designer_id) {
-      setDesignerName("");
-      return;
-    }
-    getProfileName(order.designer_id)
-      .then(({ data }) => {
-        setDesignerName(data?.name || "");
-      });
-  }, [order?.designer_id]);
-
-  useEffect(() => {
-    const quoteId = order?.quote_id || order?.quotation_id || order?.quote_user_id;
-    if (!quoteId) {
-      setQuoteName("");
-      return;
-    }
-    getProfileName(quoteId)
-      .then(({ data }) => {
-        setQuoteName(data?.name || "");
-      });
-  }, [order?.quote_id, order?.quotation_id, order?.quote_user_id]);
-
-  useEffect(() => {
     if (order?.seller_name) {
       setSellerName(order.seller_name);
       return;
@@ -497,24 +502,77 @@ export function OrderDetailModal({
   };
 
   const created = new Date(order.created_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" });
-  const statusCfg = getOrderStatusConfig(order.status);
   const isInProduction = false;
   const isInTermination = false;
 
-  const isExternal = order?.order_design_type === "EXTERNAL_DESING";
   const areaCode = getProductionAreaForRole(producerRole);
   const areaFiles = filterProductionFilesForRole(order, producerRole, currentUserId);
   const orderFileById = new Map((order?.order_files || [])
     .filter((orderFile) => orderFile.status === "uploaded" && !orderFile.deleted_at)
     .map((orderFile) => [orderFile.id, orderFile]));
+  // `normalizeProductionFile` does not carry `order_file_id`, so also match by the storage reference.
+  const orderFileByUrl = new Map([...orderFileById.values()]
+    .filter((orderFile) => orderFile.provider && orderFile.bucket && orderFile.object_key)
+    .map((orderFile) => [`${orderFile.provider}://${orderFile.bucket}/${orderFile.object_key}`, orderFile]));
   const areaSummary = getProductionSummary(areaFiles);
   const referenceImageUrls = getReferenceImages(order);
   const hasAreaFiles = areaFiles.length > 0;
+  // Completing the last file hands the order to Delivery (in_Completed); from then on files cannot be reverted.
+  const orderSentToDelivery = isOrderStatusIn(order.status, [ORDER_STATUS.IN_COMPLETED, ORDER_STATUS.IN_DELIVERED]);
+  // Every other file of the order (other operators or areas): shown read-only, status kept live by the overview refresh.
+  const ownFileIds = new Set(areaFiles.map((file) => file.id));
+  const otherFiles = orderFilesOverview.files.filter((file) => !ownFileIds.has(file.id));
+  const totalFileCount = areaFiles.length + otherFiles.length;
   const hasTransferableFiles = areaFiles.some((file) => (
     file.status === PRODUCTION_FILE_STATUS.PENDING
     || file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION
   ));
+  const canTransfer = hasTransferableFiles && transferCandidates.count > 0 && !updating;
+  const transferHint = !hasTransferableFiles
+    ? "No tienes archivos pendientes para traspasar."
+    : transferCandidates.loading
+      ? "Buscando compañeros de tu área..."
+      : transferCandidates.count === 0
+        ? "Eres el único operador de tu área."
+        : undefined;
   const teamCompleted = teamProgress.filter((item) => item.summary_status === PRODUCTION_FILE_STATUS.COMPLETED).length;
+
+  // "Next action" banner: built from the same values the files list and team progress already use.
+  const teamKnown = !teamLoading && !teamError;
+  const pendingOthers = teamProgress.filter((member) => (
+    member.assigned_to !== currentUserId && member.summary_status !== PRODUCTION_FILE_STATUS.COMPLETED
+  ));
+  const nextAction = getProductionNextAction({
+    isArchived: Boolean(order.is_archived || order.is_archived_admin || order.is_archived_production),
+    isBlocked: order.operational_status === "blocked",
+    status: order.status,
+    paymentStatus: order.payment_status,
+    overdueDays: getOrderDeadlineState(order).daysOverdue,
+    hasPendingReview: Boolean(pendingReview),
+    pendingTransferCount: pendingTransferReceipts.length,
+    isReworkReturned: Boolean(reworkHandoff),
+    own: {
+      total: areaSummary.total,
+      pending: areaSummary.pending,
+      inProduction: areaSummary.in_production,
+      inTermination: areaSummary.in_termination,
+      completed: areaSummary.completed,
+    },
+    others: teamKnown
+      ? {
+        pending: pendingOthers.length,
+        names: pendingOthers.map((member) => member.assigned_name || member.production_area_label || getProductionAreaLabel(member.production_area_code)),
+      }
+      : null,
+  });
+  const handleNextActionCta = () => {
+    setActiveDetailTab("files");
+    window.requestAnimationFrame(() => {
+      const target = filesNavigationTargetRef.current;
+      target?.scrollIntoView?.({ block: "start" });
+      target?.focus?.({ preventScroll: true });
+    });
+  };
 
   return (<>
     <Modal
@@ -522,7 +580,10 @@ export function OrderDetailModal({
       onClose={handleDetailModalClose}
       headerContent={
         <div className="pp-production-detail-heading">
-          <h2>Orden #{order.id?.slice(0, 8).toUpperCase()}</h2>
+          <div className="pp-production-detail-title-row">
+            <h2>Orden #{order.id?.slice(0, 8).toUpperCase()}</h2>
+            <StatusBadge status={order.status} className="pp-badge" bordered order={order} />
+          </div>
           <span className="pp-modal-subtitle">Detalles para producción</span>
           {reworkHandoff && <span className="pp-rework-badge" role="status">Devuelta por entrega</span>}
         </div>
@@ -582,6 +643,61 @@ export function OrderDetailModal({
       )}
     >
       <div className="pp-modal-body pp-production-order-detail-content">
+          <div
+            className="pp-order-tabs"
+            role="tablist"
+            aria-label="Secciones de la orden"
+            onKeyDown={(event) => {
+              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+              if (!keys.includes(event.key) || event.target.getAttribute("role") !== "tab") return;
+              const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
+              const index = tabs.indexOf(event.target);
+              const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+                : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+              event.preventDefault();
+              tabs[next].focus();
+              tabs[next].click();
+            }}
+          >
+            {[
+              ["information", "Información"],
+              ["files", `Archivos (${totalFileCount.toLocaleString("es-DO")})`],
+              ["history", "Historial de la orden"],
+            ].map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`${detailTabsId}-tab-${tab}`}
+                aria-selected={activeDetailTab === tab}
+                aria-controls={`${detailTabsId}-panel-${tab}`}
+                tabIndex={activeDetailTab === tab ? 0 : -1}
+                onClick={() => setActiveDetailTab(tab)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {nextAction && (
+            <section
+              className={`pp-next-action is-${nextAction.tone}`}
+              role={nextAction.tone === "danger" ? "alert" : "status"}
+              aria-label="Siguiente acción de la orden"
+              data-next-action={nextAction.id}
+            >
+              <div className="pp-next-action__copy">
+                <strong>{nextAction.title}</strong>
+                <span>{nextAction.detail}</span>
+              </div>
+              {nextAction.cta && activeDetailTab !== "files" && (
+                <button type="button" className="pp-next-action__cta" onClick={handleNextActionCta}>
+                  {nextAction.cta.label}
+                </button>
+              )}
+            </section>
+          )}
+
           {updateSuccess && (
             <div className="pp-modal-alert pp-alert-success">
               <Icons.Check />
@@ -621,55 +737,17 @@ export function OrderDetailModal({
             </section>
           )}
 
-          <div className="pp-modal-grid">
-            <div>
-              <div className="pp-modal-card pp-client-info-card">
-                <div className="pp-modal-card-title">
-                  <Icons.User />
-                  <h4>Información del Cliente</h4>
-                </div>
-                <div className="pp-modal-card-body">
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.User /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Cliente</p>
-                      <p className="pp-modal-row-value">{order.client_name || "No especificado"}</p>
-                    </div>
-                  </div>
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.Users /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Vendedor</p>
-                      <p className="pp-modal-row-value">{sellerName || "No especificado"}</p>
-                    </div>
-                  </div>
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.Package /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Tipo de Orden</p>
-                      <p className="pp-modal-row-value">
-                        {order.order_type === "orden 911" ? (
-                          <span className="pp-badge-911">911 - Urgente</span>
-                        ) : (
-                          <span className="pp-badge-normal">Normal</span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.Clock /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Fecha de Creación</p>
-                      <p className="pp-modal-row-value">{created}</p>
-                    </div>
-                  </div>
-                </div>
-                <p style={{ marginTop: 10, fontSize: 12, color: "var(--pp-text-muted)" }}>
-                  Area {getProductionAreaLabel(areaCode)}: {areaSummary.completed}/{areaSummary.total} completados
-                </p>
-              </div>
-
-              <div className="pp-modal-card pp-work-details-card" style={{ marginTop: 16 }}>
+          <div
+            className="pp-order-tab-panel"
+            role="tabpanel"
+            id={`${detailTabsId}-panel-information`}
+            aria-labelledby={`${detailTabsId}-tab-information`}
+            hidden={activeDetailTab !== "information"}
+          >
+          <div className="pp-info-top">
+            <OrderVoucherPreview order={order} />
+            <div className="pp-info-top__side">
+              <div className="pp-modal-card pp-work-details-card">
                 <div className="pp-modal-card-title">
                   <Icons.FileText />
                   <h4>Detalles del Trabajo</h4>
@@ -679,116 +757,87 @@ export function OrderDetailModal({
                     <p className="pp-modal-row-label">Descripción</p>
                     <p className="pp-modal-description">{order.description || "Sin descripción"}</p>
                   </div>
-                  <div className="pp-modal-row pp-pink" style={{ marginTop: 10 }}>
-                    <span className="pp-modal-row-icon"><Icons.Package /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Material</p>
-                      <p className="pp-modal-row-value">{order.material || "No especificado"}</p>
-                    </div>
-                  </div>
-                  {order.width && order.height && (
+                  <div className="pp-details-grid">
                     <div className="pp-modal-row">
-                      <span className="pp-modal-row-icon"><Icons.Clipboard /></span>
+                      <span className="pp-modal-row-icon"><Icons.User /></span>
                       <div>
-                        <p className="pp-modal-row-label">Dimensiones</p>
-                        <p className="pp-modal-row-value">{order.width} x {order.height} cm</p>
+                        <p className="pp-modal-row-label">Cliente</p>
+                        <p className="pp-modal-row-value">{order.client_name || "No especificado"}</p>
                       </div>
                     </div>
-                  )}
-                  {order.quantity && (
                     <div className="pp-modal-row">
-                      <span className="pp-modal-row-icon"><Icons.Clipboard /></span>
+                      <span className="pp-modal-row-icon"><Icons.Users /></span>
                       <div>
-                        <p className="pp-modal-row-label">Cantidad</p>
-                        <p className="pp-modal-row-value">{order.quantity} unidades</p>
+                        <p className="pp-modal-row-label">Vendedor</p>
+                        <p className="pp-modal-row-value">{sellerName || "No especificado"}</p>
                       </div>
                     </div>
-                  )}
-                  {order.termination_type && (
-                    <div className="pp-modal-row pp-pink">
-                      <span className="pp-modal-row-icon"><Icons.Check /></span>
-                      <div>
-                        <p className="pp-modal-row-label">Terminación</p>
-                        <p className="pp-modal-row-value">{order.termination_type}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="pp-modal-status-card">
-                <div className="pp-modal-status-glow" style={{ background: statusCfg?.bg || "transparent" }} />
-                <p className="pp-modal-status-title"><Icons.CheckCircle /> Estado</p>
-                <div className="pp-modal-status-grid">
-                  <div className="pp-modal-status-section">
-                    <span className="pp-modal-status-label"><Icons.Check /> Estado Actual</span>
-                    <StatusBadge status={order.status} className="pp-badge" bordered order={order} />
-                  </div>
-                  {order.price && (
-                    <div className="pp-price-box">
-                      <p className="pp-price-box-label">PRECIO</p>
-                      <p className="pp-price-box-value">RD$ {Number(order.price).toLocaleString("es-DO")}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="pp-modal-card pp-system-info-card" style={{ marginTop: 16 }}>
-                <div className="pp-modal-card-title">
-                  <Icons.Key />
-                  <h4>Información del Sistema</h4>
-                </div>
-                <div className="pp-modal-card-body">
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.Hash /></span>
-                    <div>
-                      <p className="pp-modal-row-label">ID Orden</p>
-                      <p className="pp-modal-row-value">{order.id?.slice(0, 8) || "---"}</p>
-                    </div>
-                    <span className="pp-modal-row-value-right" style={{ fontFamily: "monospace", fontSize: 11, color: "var(--pp-text-muted)" }}>
-                      {order.id?.slice(8, 13) || ""}
-                    </span>
-                  </div>
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.Clock /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Creada</p>
-                      <p className="pp-modal-row-value">{formatDate(order.created_at)}</p>
-                    </div>
-                  </div>
-                  {order.updated_at && (
                     <div className="pp-modal-row">
-                      <span className="pp-modal-row-icon"><Icons.Refresh /></span>
+                      <span className="pp-modal-row-icon"><Icons.Package /></span>
                       <div>
-                        <p className="pp-modal-row-label">Actualizada</p>
-                        <p className="pp-modal-row-value">{formatDate(order.updated_at)}</p>
+                        <p className="pp-modal-row-label">Tipo de Orden</p>
+                        <p className="pp-modal-row-value">
+                          {order.order_type === "orden 911" ? (
+                            <span className="pp-badge-911">911 - Urgente</span>
+                          ) : (
+                            <span className="pp-badge-normal">Normal</span>
+                          )}
+                        </p>
                       </div>
                     </div>
-                  )}
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.Edit /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Diseñador</p>
-                      <p className="pp-modal-row-value">
-                        {isExternal ? "La orden es externa" : (designerName || "No asignado")}
-                      </p>
+                    <div className="pp-modal-row">
+                      <span className="pp-modal-row-icon"><Icons.Clock /></span>
+                      <div>
+                        <p className="pp-modal-row-label">Fecha de Creación</p>
+                        <p className="pp-modal-row-value">{created}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="pp-modal-row">
-                    <span className="pp-modal-row-icon"><Icons.User /></span>
-                    <div>
-                      <p className="pp-modal-row-label">Responsable de caja</p>
-                      <p className="pp-modal-row-value">{quoteName || "No asignado"}</p>
-                    </div>
+                    {order.price && (
+                      <div className="pp-modal-row">
+                        <span className="pp-modal-row-icon"><Icons.Money /></span>
+                        <div>
+                          <p className="pp-modal-row-label">Precio</p>
+                          <p className="pp-modal-row-value">RD$ {Number(order.price).toLocaleString("es-DO")}</p>
+                        </div>
+                      </div>
+                    )}
+                    {order.width && order.height && (
+                      <div className="pp-modal-row">
+                        <span className="pp-modal-row-icon"><Icons.Clipboard /></span>
+                        <div>
+                          <p className="pp-modal-row-label">Dimensiones</p>
+                          <p className="pp-modal-row-value">{order.width} x {order.height} cm</p>
+                        </div>
+                      </div>
+                    )}
+                    {order.quantity && (
+                      <div className="pp-modal-row">
+                        <span className="pp-modal-row-icon"><Icons.Clipboard /></span>
+                        <div>
+                          <p className="pp-modal-row-label">Cantidad</p>
+                          <p className="pp-modal-row-value">{order.quantity} unidades</p>
+                        </div>
+                      </div>
+                    )}
+                    {order.termination_type && (
+                      <div className="pp-modal-row">
+                        <span className="pp-modal-row-icon"><Icons.Check /></span>
+                        <div>
+                          <p className="pp-modal-row-label">Terminación</p>
+                          <p className="pp-modal-row-value">{order.termination_type}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
+                <p className="pp-details-area-summary">
+                  Area {getProductionAreaLabel(areaCode)}: {areaSummary.completed}/{areaSummary.total} completados
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="pp-modal-card pp-team-progress-card" style={{ marginTop: 18 }}>
+          <div className="pp-modal-card pp-team-progress-card">
             <div className="pp-modal-card-title">
               <Icons.Users />
               <h4>Progreso del equipo</h4>
@@ -802,35 +851,176 @@ export function OrderDetailModal({
             ) : (
               <>
                 <div className="pp-team-progress-summary">
-                  {teamCompleted}/{teamProgress.length} responsables completaron sus archivos
+                  <span className="pp-team-progress-pill">{teamCompleted}/{teamProgress.length} completaron</span>
+                  <span className="pp-team-progress-hint">responsables con todos sus archivos terminados</span>
                 </div>
-                <div className="pp-team-progress-grid">
+                <ul className="pp-team-list">
                   {teamProgress.map((member) => {
                     const isCurrentArea = member.production_area_code === areaCode;
+                    const total = Math.max(Number(member.total_files) || 0, 1);
+                    const counts = [
+                      ["completed", Number(member.completed_count) || 0, "completados"],
+                      ["in_termination", Number(member.in_termination_count) || 0, "en terminación"],
+                      ["in_production", Number(member.in_production_count) || 0, "en producción"],
+                      ["pending", Number(member.pending_count) || 0, "pendientes"],
+                    ];
+                    const name = member.assigned_name || "Usuario de producción";
+                    const summary = counts.filter(([, count]) => count > 0).map(([, count, label]) => `${count} ${label}`).join(", ");
                     return (
-                      <div className={`pp-team-progress-item ${isCurrentArea ? "current" : ""}`} key={`${member.production_area_code}-${member.assigned_to}`}>
-                        <div className="pp-team-progress-head">
-                          <div>
-                            <strong>{member.production_area_label || getProductionAreaLabel(member.production_area_code)}</strong>
-                            <span>{member.assigned_name || "Usuario de produccion"}</span>
-                          </div>
-                          {isCurrentArea && <em>Tu area</em>}
+                      <li className={`pp-team-row${isCurrentArea ? " is-current" : ""}`} key={`${member.production_area_code}-${member.assigned_to}`}>
+                        <span className="pp-team-avatar" aria-hidden="true">{getAvatarInitials(name)}</span>
+                        <div className="pp-team-row__who">
+                          <strong>{name}</strong>
+                          <span>{member.production_area_label || getProductionAreaLabel(member.production_area_code)}</span>
                         </div>
-                        <div className={`pp-team-progress-status ${member.summary_status || "pending"}`}>
-                          {getProductionTeamStatusLabel(member.summary_status)}
+                        {isCurrentArea && <em className="pp-team-row__you">Tu área</em>}
+                        <div className="pp-team-bar" role="img" aria-label={`${name}: ${summary || "sin archivos"}`}>
+                          {counts.map(([status, count]) => count > 0 && (
+                            <span key={status} className={`pp-team-bar__seg pp-team-bar__seg--${status}`} style={{ width: `${(count / total) * 100}%` }} />
+                          ))}
                         </div>
-                        <div className="pp-team-progress-counts">
-                          <span>{member.completed_count || 0}/{member.total_files || 0} completados</span>
-                          <span>{member.in_termination_count || 0} en terminacion</span>
-                        </div>
-                      </div>
+                        <span className="pp-team-row__count">{member.completed_count || 0}/{member.total_files || 0}</span>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </>
             )}
           </div>
+          </div>
 
+          <div
+            className="pp-order-tab-panel"
+            role="tabpanel"
+            id={`${detailTabsId}-panel-files`}
+            aria-labelledby={`${detailTabsId}-tab-files`}
+            hidden={activeDetailTab !== "files"}
+          >
+          <section
+            ref={filesNavigationTargetRef}
+            className="pp-production-files-target"
+            tabIndex={-1}
+            aria-label="Archivos de la orden"
+          >
+            <div className="pp-files-toolbar">
+              <span className="pp-files-count">{totalFileCount.toLocaleString("es-DO")} {totalFileCount === 1 ? "archivo" : "archivos"}</span>
+              <button
+                type="button"
+                className="pp-transfer-button"
+                onClick={() => setTransferOpen(true)}
+                disabled={!canTransfer}
+                title={transferHint}
+                aria-describedby={transferHint ? "pp-transfer-hint" : undefined}
+              >
+                <Icons.ArrowRight /> Traspasar archivo
+              </button>
+              {transferHint && <span id="pp-transfer-hint" className="pp-visually-hidden">{transferHint}</span>}
+            </div>
+            {hasAreaFiles && (
+              <div className="pp-file-row-list">
+                      {areaFiles.map((file) => {
+                        const orderFile = orderFileById.get(file.order_file_id) || orderFileByUrl.get(file.url);
+                        const orderFilePreviewUrl = orderFile?.provider && orderFile?.bucket && orderFile?.object_key
+                          ? `${orderFile.provider}://${orderFile.bucket}/${orderFile.object_key}`
+                          : null;
+                        const displayedStatus = fileStatusOverrides[file.id] ?? file.status;
+                        const fileUpdating = inFlightFileIds.has(file.id);
+                        const referenceName = String(file.public_label ?? "").trim();
+                        const fileName = orderFile?.original_filename || file.filename || getFileNameFromUrl(file.url);
+                        const statusTone = [
+                          PRODUCTION_FILE_STATUS.PENDING,
+                          PRODUCTION_FILE_STATUS.IN_PRODUCTION,
+                          PRODUCTION_FILE_STATUS.IN_TERMINATION,
+                          PRODUCTION_FILE_STATUS.COMPLETED,
+                        ].includes(displayedStatus)
+                          ? displayedStatus
+                          : PRODUCTION_FILE_STATUS.PENDING;
+                        return (
+                          <ProductionFileRow
+                            key={file.id}
+                            title={referenceName || String(fileName || "").trim() || "Sin referencia"}
+                            fileName={fileName}
+                            url={file.url}
+                            previewUrl={orderFilePreviewUrl}
+                            sizeBytes={orderFile?.size_bytes}
+                            status={statusTone}
+                            statusTone={statusTone}
+                            statusLabel={getProductionFileStatusLabel(displayedStatus)}
+                            updating={fileUpdating}
+                            revertLocked={orderSentToDelivery}
+                            onChangeStatus={(nextStatus) => handleUpdateFileStatus(file.id, nextStatus)}
+                          >
+                            {file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION && deliveryReworkNotes[file.id] && (
+                              <div className="pp-delivery-rework-notice" role="note">
+                                <strong>Requiere corrección</strong>
+                                <p>{deliveryReworkNotes[file.id].correction_note}</p>
+                                <time dateTime={deliveryReworkNotes[file.id].created_at}>
+                                  {formatDate(deliveryReworkNotes[file.id].created_at)}
+                                </time>
+                              </div>
+                            )}
+                          </ProductionFileRow>
+                        );
+                      })}
+                    </div>
+            )}
+            {otherFiles.length > 0 && (
+              <div className="pp-file-row-list pp-file-row-list--others" role="group" aria-label="Archivos de otros operadores o áreas">
+                {otherFiles.map((file) => {
+                  const referenceName = String(file.public_label ?? "").trim();
+                  const fileName = String(file.filename ?? "").trim();
+                  const tone = [
+                    PRODUCTION_FILE_STATUS.PENDING,
+                    PRODUCTION_FILE_STATUS.IN_PRODUCTION,
+                    PRODUCTION_FILE_STATUS.IN_TERMINATION,
+                    PRODUCTION_FILE_STATUS.COMPLETED,
+                  ].includes(file.status) ? file.status : PRODUCTION_FILE_STATUS.PENDING;
+                  const areaLabel = file.production_area_label || getProductionAreaLabel(file.production_area_code);
+                  return (
+                    <ProductionFileRow
+                      key={file.id}
+                      readOnly
+                      readOnlyNote={`${areaLabel} · ${file.assigned_name ? `Asignado a ${file.assigned_name}` : "Sin asignar"}`}
+                      title={referenceName || fileName || "Sin referencia"}
+                      fileName={fileName}
+                      status={tone}
+                      statusTone={tone}
+                      statusLabel={getProductionFileStatusLabel(file.status)}
+                    />
+                  );
+                })}
+              </div>
+            )}
+            {!hasAreaFiles && otherFiles.length === 0 && (
+              <p className="pp-production-files-empty">No hay archivos disponibles para tu area en esta orden.</p>
+            )}
+            {orderFilesOverview.error && (
+              <p className="pp-files-note" role="status">No se pudo cargar el resto de los archivos de la orden.</p>
+            )}
+            {referenceImageUrls.length > 0 && (
+              <div style={{ marginTop: 16 }}>
+                <p style={{ fontSize: 12, fontWeight: 600, color: "var(--pp-text-sub)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                  <Icons.Image /> Imágenes de referencia
+                </p>
+                <SecureImageGallery
+                  urls={referenceImageUrls}
+                  fileNames={referenceImageUrls.map(getFileNameFromUrl)}
+                  altPrefix="Referencia"
+                  itemClassName="pp-ref-item"
+                />
+              </div>
+            )}
+          </section>
+          </div>
+
+          <div
+            className="pp-order-tab-panel"
+            role="tabpanel"
+            id={`${detailTabsId}-panel-history`}
+            aria-labelledby={`${detailTabsId}-tab-history`}
+            hidden={activeDetailTab !== "history"}
+          >
+            {activeDetailTab === "history" && <ProductionParticipationHistory orderId={order.id} />}
           <div className="pp-modal-card pp-transfer-history-card" style={{ marginTop: 18 }}>
             <div className="pp-modal-card-title">
               <Icons.Refresh />
@@ -858,170 +1048,7 @@ export function OrderDetailModal({
               </ol>
             )}
           </div>
-
-          <section
-            ref={filesNavigationTargetRef}
-            className="pp-production-files-target"
-            tabIndex={-1}
-            aria-labelledby="pp-production-files-heading"
-          >
-            {hasAreaFiles ? (
-              <div className="pp-files-section" style={{ marginTop: 18 }}>
-              <div className="pp-files-title pp-files-title-with-action">
-                <span id="pp-production-files-heading"><Icons.File /> Archivos Adjuntos</span>
-                {hasTransferableFiles && (
-                  <button type="button" className="pp-transfer-button" onClick={() => setTransferOpen(true)} disabled={updating}>
-                    <Icons.ArrowRight /> Traspasar archivo
-                  </button>
-                )}
-              </div>
-              <div
-                className={`pp-production-voucher-files-grid${order.preview_image && areaFiles.length > 0 ? " pp-production-voucher-files-grid--split" : ""}`}
-                style={{ gap: 16, marginTop: 12 }}
-              >
-                {order.preview_image && (
-                  <div>
-                    <p style={{ fontSize: 12, fontWeight: 600, color: "#F43F5E", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                      <Icons.Eye /> Imagen de orden de trabajo
-                    </p>
-                    <SecureImageLink
-                      url={order.preview_image}
-                      fileName={getFileNameFromUrl(order.preview_image)}
-                      loadingFallback={(
-                        <div className="pp-production-voucher-skeleton" role="status" aria-busy="true" aria-label="Cargando vista previa de la orden">
-                          <span className="pp-production-voucher-skeleton-line pp-production-voucher-skeleton-line--title" />
-                          <span className="pp-production-voucher-skeleton-line" />
-                          <span className="pp-production-voucher-skeleton-line pp-production-voucher-skeleton-line--short" />
-                        </div>
-                      )}
-                    >
-                      {(resolvedUrl) => <img
-                        src={resolvedUrl}
-                        alt="Imagen de orden de trabajo"
-                        style={{
-                          width: "100%",
-                          borderRadius: "var(--pp-radius-md)",
-                          border: "1px solid var(--pp-border)",
-                          cursor: "pointer",
-                          transition: "transform 0.2s, box-shadow 0.2s",
-                        }}
-                        onMouseEnter={e => { e.target.style.transform = "scale(1.02)"; e.target.style.boxShadow = "0 8px 24px rgba(0,0,0,0.12)"; }}
-                        onMouseLeave={e => { e.target.style.transform = "scale(1)"; e.target.style.boxShadow = "none"; }}
-                      />}
-                    </SecureImageLink>
-                  </div>
-                )}
-                {areaFiles.length > 0 && (
-                  <div>
-                    <p style={{ fontSize: 12, fontWeight: 600, color: "#1E40AF", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                      <Icons.Brush /> Diseño del cliente
-                    </p>
-                    <div className="designer-file-grid">
-                      {areaFiles.map((file) => {
-                        const orderFile = orderFileById.get(file.order_file_id);
-                        const orderFilePreviewUrl = orderFile?.provider && orderFile?.bucket && orderFile?.object_key
-                          ? `${orderFile.provider}://${orderFile.bucket}/${orderFile.object_key}`
-                          : null;
-                        const actions = [];
-                        const displayedStatus = fileStatusOverrides[file.id] ?? file.status;
-                        const fileUpdating = inFlightFileIds.has(file.id);
-                        if (displayedStatus !== PRODUCTION_FILE_STATUS.COMPLETED) {
-                          if (displayedStatus === PRODUCTION_FILE_STATUS.IN_TERMINATION) {
-                            actions.push({
-                              icon: <Icons.Refresh />,
-                              label: "Volver a producción",
-                              onClick: () => handleUpdateFileStatus(file.id, PRODUCTION_FILE_STATUS.IN_PRODUCTION),
-                              disabled: fileUpdating,
-                              title: "Volver a producción",
-                            });
-                            actions.push({
-                              icon: <Icons.Check />,
-                              label: "Marcar completado",
-                              onClick: () => handleUpdateFileStatus(file.id, PRODUCTION_FILE_STATUS.COMPLETED),
-                              disabled: fileUpdating,
-                              title: "Marcar completado",
-                              ariaLabel: "Marcar completado",
-                            });
-                          } else {
-                            actions.push({
-                              icon: <Icons.Play />,
-                              label: "Marcar en terminación",
-                              onClick: () => handleUpdateFileStatus(file.id, PRODUCTION_FILE_STATUS.IN_TERMINATION),
-                              disabled: fileUpdating,
-                              title: "Marcar en terminación",
-                              ariaLabel: "Marcar en terminación",
-                            });
-                          }
-                        }
-                        const referenceName = String(file.public_label ?? "").trim();
-                        const statusTone = [
-                          PRODUCTION_FILE_STATUS.PENDING,
-                          PRODUCTION_FILE_STATUS.IN_PRODUCTION,
-                          PRODUCTION_FILE_STATUS.IN_TERMINATION,
-                          PRODUCTION_FILE_STATUS.COMPLETED,
-                        ].includes(displayedStatus)
-                          ? displayedStatus
-                          : PRODUCTION_FILE_STATUS.PENDING;
-                        return (
-                          <div key={file.id} className="designer-file-tile">
-                            <OrderFileThumbnail key={orderFilePreviewUrl || file.url}
-                              url={orderFilePreviewUrl || file.url}
-                              name={orderFile?.original_filename || file.filename || getFileNameFromUrl(file.url)}
-                              type={orderFile?.content_type}
-                            />
-                            <FileCard
-                              name={orderFile?.original_filename || file.filename || getFileNameFromUrl(file.url)}
-                              referenceName={orderFile?.original_filename || file.filename || referenceName}
-                              nameTitle={orderFile?.original_filename || file.filename || referenceName || undefined}
-                              detailText={referenceName && referenceName !== (orderFile?.original_filename || file.filename)
-                                ? referenceName : undefined}
-                              secondaryText={(
-                                <>
-                                  <span className={`pp-file-status-marker pp-file-status--${statusTone}`} aria-hidden="true" />
-                                  <span>Estado actual: {getProductionFileStatusLabel(displayedStatus)}</span>
-                                </>
-                              )}
-                              url={file.url}
-                              actions={actions}
-                            >
-                              {file.status === PRODUCTION_FILE_STATUS.IN_PRODUCTION && deliveryReworkNotes[file.id] && (
-                                <div className="pp-delivery-rework-notice" role="note">
-                                  <strong>Requiere corrección</strong>
-                                  <p>{deliveryReworkNotes[file.id].correction_note}</p>
-                                  <time dateTime={deliveryReworkNotes[file.id].created_at}>
-                                    {formatDate(deliveryReworkNotes[file.id].created_at)}
-                                  </time>
-                                </div>
-                              )}
-                            </FileCard>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-              {referenceImageUrls.length > 0 && (
-                <div style={{ marginTop: 16 }}>
-                  <p style={{ fontSize: 12, fontWeight: 600, color: "var(--pp-text-sub)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                    <Icons.Image /> Imágenes de referencia
-                  </p>
-                  <SecureImageGallery
-                    urls={referenceImageUrls}
-                    fileNames={referenceImageUrls.map(getFileNameFromUrl)}
-                    altPrefix="Referencia"
-                    itemClassName="pp-ref-item"
-                  />
-                </div>
-              )}
-              </div>
-            ) : (
-              <div className="pp-modal-card pp-production-files-empty" style={{ marginTop: 18 }}>
-                <div className="pp-files-title" id="pp-production-files-heading">Archivos Adjuntos</div>
-                <p>No hay archivos disponibles para tu area en esta orden.</p>
-              </div>
-            )}
-          </section>
+          </div>
       </div>
     </Modal>
     {showLastFileConfirm && (
@@ -1626,6 +1653,15 @@ export default function PageProduction() {
                               <div className="table-actions">
                                 <button className="table-action-btn view" onClick={() => handleViewOrder(order)} title="Ver detalles">
                                   <Icons.Eye />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="table-action-btn files"
+                                  onClick={(event) => { event.stopPropagation(); handleViewOrder(order, { focusFiles: true }); }}
+                                  title="Abrir archivos de la orden"
+                                  aria-label={`Abrir archivos de ${order.client_name || "cliente sin nombre"}`}
+                                >
+                                  <Icons.Paperclip />
                                 </button>
                                 {canAdvance(order) && (
                                   <button

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderDetailModal } from "../pages/page-production.jsx";
@@ -30,14 +30,19 @@ const makeFile = (id, status = PRODUCTION_FILE_STATUS.IN_PRODUCTION) => ({
   status,
 });
 
-const renderProductionModal = (order, props = {}) => render(
-  <OrderDetailModal
-    onClose={() => {}}
-    order={order}
-    producerRole="ploteo_producer"
-    onFileStatusCommitted={props.onFileStatusCommitted}
-  />
-);
+// Files live in the "Archivos" tab of the detail modal; open it like a user would.
+const renderProductionModal = (order, props = {}) => {
+  const view = render(
+    <OrderDetailModal
+      onClose={() => {}}
+      order={order}
+      producerRole="ploteo_producer"
+      onFileStatusCommitted={props.onFileStatusCommitted}
+    />
+  );
+  fireEvent.click(screen.getByRole("tab", { name: /^Archivos/ }));
+  return view;
+};
 
 function ProductionModalHarness({ initialOrder, onClose = () => {}, onRefresh = () => {} }) {
   const [order, setOrder] = useState(initialOrder);
@@ -83,16 +88,16 @@ describe("production file state transitions", () => {
     vi.useRealTimers();
   });
 
-  it("shows the file name with the trimmed configured public label as detail", () => {
+  it("shows the trimmed reference name as the title instead of the file name", () => {
     const file = { ...makeFile("file-1"), filename: "source.pdf", public_label: "  Front panel  " };
     renderProductionModal({ ...baseOrder, order_production_files: [file] });
 
-    expect(screen.getByText("source.pdf")).toBeInTheDocument();
     expect(screen.getByText("Front panel")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Descargar source.pdf" })).toHaveAttribute("href", "https://example.com/file-1.pdf");
+    expect(screen.queryByText("source.pdf")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Descargar Front panel" })).toHaveAttribute("href", "https://example.com/file-1.pdf");
   });
 
-  it.each([undefined, "", "   "])("shows only the file name when public_label is %s", (publicLabel) => {
+  it.each([undefined, "", "   "])("falls back to the file name when public_label is %s", (publicLabel) => {
     const file = { ...makeFile("file-1"), filename: "source.pdf", public_label: publicLabel };
     renderProductionModal({ ...baseOrder, order_production_files: [file] });
 
@@ -102,10 +107,29 @@ describe("production file state transitions", () => {
   });
 
   it("uses Sin referencia when both the configured label and filename are blank", () => {
-    const file = { ...makeFile("file-1"), filename: "   ", public_label: "  " };
+    const file = { ...makeFile("file-1"), filename: "   ", public_label: "  ", url: "https://example.com/" };
     renderProductionModal({ ...baseOrder, order_production_files: [file] });
 
     expect(screen.getByText("Sin referencia")).toBeInTheDocument();
+  });
+
+  it("does not render the reference, area or responsible fields", () => {
+    renderProductionModal({ ...baseOrder, order_production_files: [{ ...makeFile("file-1"), public_label: "Front" }] });
+
+    expect(screen.queryByLabelText(/Nombre de referencia/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Área de producción/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Responsable/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the file size when order_files provides size_bytes", () => {
+    const file = { ...makeFile("file-1"), url: "r2://b/k/file-1.pdf", public_label: "Front" };
+    renderProductionModal({
+      ...baseOrder,
+      order_files: [{ id: "of-1", provider: "r2", bucket: "b", object_key: "k/file-1.pdf", status: "uploaded", original_filename: "front.pdf", size_bytes: 2621440 }],
+      order_production_files: [file],
+    });
+
+    expect(screen.getByText("2.5 MB")).toBeInTheDocument();
   });
 
   it.each([
@@ -139,9 +163,10 @@ describe("production file state transitions", () => {
       order_production_files: [makeFile("file-1", PRODUCTION_FILE_STATUS.IN_PRODUCTION)],
     });
 
-    const terminationButton = screen.getByRole("button", { name: "Marcar en terminación" });
+    const terminationButton = screen.getByRole("button", { name: "En terminación" });
     expect(terminationButton).toHaveAttribute("title", "Marcar en terminación");
-    expect(terminationButton).toHaveTextContent("Marcar en terminación");
+    expect(screen.getByRole("button", { name: "En producción" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Completado" })).toBeDisabled();
     expect(screen.queryByTitle("Marcar completado")).not.toBeInTheDocument();
     expect(screen.queryByTitle("Volver a producción")).not.toBeInTheDocument();
   });
@@ -153,21 +178,52 @@ describe("production file state transitions", () => {
     });
 
     expect(screen.getByTitle("Volver a producción")).toBeInTheDocument();
-    const completeButton = screen.getByRole("button", { name: "Marcar completado" });
+    const completeButton = screen.getByRole("button", { name: "Completado" });
     expect(completeButton).toHaveAttribute("title", "Marcar completado");
-    expect(completeButton).toHaveTextContent("Marcar completado");
+    expect(completeButton).toBeEnabled();
     expect(screen.queryByTitle("Marcar en terminación")).not.toBeInTheDocument();
   });
 
-  it("shows no action buttons for completed files", () => {
+  it("lets a completed file go back to termination while the order is still in Production", async () => {
     renderProductionModal({
       ...baseOrder,
+      order_production_files: [
+        makeFile("file-1", PRODUCTION_FILE_STATUS.COMPLETED),
+        makeFile("file-2", PRODUCTION_FILE_STATUS.IN_PRODUCTION),
+      ],
+    });
+    const row = screen.getAllByRole("group", { name: /Estado de/ })[0];
+    const inRow = (name) => within(row).getByRole("button", { name });
+
+    expect(inRow("Completado")).toHaveAttribute("aria-pressed", "true");
+    expect(inRow("En terminación")).toBeEnabled();
+    expect(inRow("En terminación")).toHaveAttribute("title", "Marcar en terminación");
+    expect(inRow("En producción")).toBeDisabled();
+    expect(screen.queryByText(/no se puede revertir/)).not.toBeInTheDocument();
+
+    fireEvent.click(inRow("En terminación"));
+
+    await waitFor(() => {
+      expect(supabase.rpc).toHaveBeenCalledWith("update_production_file_status", {
+        p_file_id: "file-1",
+        p_next_status: PRODUCTION_FILE_STATUS.IN_TERMINATION,
+        p_delivery_id: null,
+      });
+    });
+  });
+
+  it("locks completed files once the order was sent to Delivery", () => {
+    renderProductionModal({
+      ...baseOrder,
+      status: ORDER_STATUS.IN_COMPLETED,
       order_production_files: [makeFile("file-1", PRODUCTION_FILE_STATUS.COMPLETED)],
     });
 
-    expect(screen.queryByTitle("Marcar en terminación")).not.toBeInTheDocument();
-    expect(screen.queryByTitle("Marcar completado")).not.toBeInTheDocument();
-    expect(screen.queryByTitle("Volver a producción")).not.toBeInTheDocument();
+    ["En producción", "En terminación", "Completado"].forEach((name) => {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    });
+    expect(screen.getByRole("button", { name: "Completado" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Completado · enviada a Entrega, no se puede revertir")).toBeInTheDocument();
   });
 
   it("calls update_production_file_status with in_production when clicking Volver a produccion", async () => {
@@ -193,7 +249,7 @@ describe("production file state transitions", () => {
       order_production_files: [makeFile("file-1", PRODUCTION_FILE_STATUS.IN_TERMINATION)],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Marcar completado" }));
+    fireEvent.click(screen.getByRole("button", { name: "Completado" }));
 
     await waitFor(() => {
       expect(supabase.rpc).toHaveBeenCalledWith("update_production_file_status", {
@@ -221,7 +277,7 @@ describe("production file state transitions", () => {
     });
   });
 
-  it("shows label text alongside icons in action buttons", () => {
+  it("shows the status label in each segment of the control", () => {
     renderProductionModal({
       ...baseOrder,
       order_production_files: [
@@ -230,9 +286,9 @@ describe("production file state transitions", () => {
       ],
     });
 
-    expect(screen.getByText("Marcar en terminación")).toBeInTheDocument();
-    expect(screen.getByText("Volver a producción")).toBeInTheDocument();
-    expect(screen.getByText("Marcar completado")).toBeInTheDocument();
+    expect(screen.getByTitle("Marcar en terminación")).toHaveTextContent("En terminación");
+    expect(screen.getByTitle("Volver a producción")).toHaveTextContent("En producción");
+    expect(screen.getByTitle("Marcar completado")).toHaveTextContent("Completado");
   });
 
   it("updates one file optimistically and keeps the modal and scroll position after commit", async () => {
@@ -253,7 +309,7 @@ describe("production file state transitions", () => {
     const modal = document.querySelector(".pp-production-order-detail-content");
     modal.scrollTop = 96;
 
-    fireEvent.click(document.querySelectorAll(".fc-file-item")[0].querySelector("button[aria-label='Marcar en terminación']"));
+    fireEvent.click(document.querySelectorAll(".pp-file-row")[0].querySelector("button[title='Marcar en terminación']"));
 
     expect(screen.getAllByText("Estado actual: En terminacion")).toHaveLength(1);
     expect(screen.getByText("Estado actual: En produccion")).toBeInTheDocument();
@@ -284,7 +340,7 @@ describe("production file state transitions", () => {
     });
 
     renderProductionModal({ ...baseOrder, order_production_files: [makeFile("file-1")] });
-    fireEvent.click(screen.getByRole("button", { name: "Marcar en terminación" }));
+    fireEvent.click(screen.getByRole("button", { name: "En terminación" }));
     expect(screen.getByText("Estado actual: En terminacion")).toBeInTheDocument();
 
     await act(async () => {
@@ -300,7 +356,7 @@ describe("production file state transitions", () => {
       }
       return { data: null, error: null };
     });
-    fireEvent.click(screen.getByRole("button", { name: "Marcar en terminación" }));
+    fireEvent.click(screen.getByRole("button", { name: "En terminación" }));
     await waitFor(() => expect(supabase.rpc.mock.calls.filter(([name]) => name === "update_production_file_status")).toHaveLength(2));
   });
 
@@ -312,10 +368,10 @@ describe("production file state transitions", () => {
     });
     renderProductionModal({ ...baseOrder, order_production_files: [makeFile("file-1")] });
 
-    fireEvent.click(screen.getByRole("button", { name: "Marcar en terminación" }));
+    fireEvent.click(screen.getByRole("button", { name: "En terminación" }));
     expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
     expect(screen.getByText("Estado actual: En produccion")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Marcar en terminación" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "En terminación" })).toBeEnabled();
   });
 
   it("synchronously ignores duplicate clicks for a file with an in-flight RPC", async () => {
@@ -326,7 +382,7 @@ describe("production file state transitions", () => {
         : request.promise
     ));
     renderProductionModal({ ...baseOrder, order_production_files: [makeFile("file-1")] });
-    const button = screen.getByRole("button", { name: "Marcar en terminación" });
+    const button = screen.getByRole("button", { name: "En terminación" });
 
     act(() => {
       button.click();
@@ -357,7 +413,7 @@ describe("production file state transitions", () => {
     renderProductionModal({ ...baseOrder, order_production_files: [makeFile("file-1")] });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Marcar en terminación" }));
+      fireEvent.click(screen.getByRole("button", { name: "En terminación" }));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -385,11 +441,11 @@ describe("production file state transitions", () => {
     />);
 
     for (let index = 0; index < 4; index += 1) {
-      const card = document.querySelectorAll(".fc-file-item")[index];
-      fireEvent.click(card.querySelector("button[aria-label='Marcar en terminación']"));
+      const card = document.querySelectorAll(".pp-file-row")[index];
+      fireEvent.click(card.querySelector("button[title='Marcar en terminación']"));
       await waitFor(() => {
         expect(card).toHaveTextContent("Estado actual: En terminacion");
-        expect(card.querySelector("button[aria-label='Marcar completado']")).toBeEnabled();
+        expect(card.querySelector("button[title='Marcar completado']")).toBeEnabled();
       });
     }
 
