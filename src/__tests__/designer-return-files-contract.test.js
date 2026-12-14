@@ -63,7 +63,8 @@ describe("designer return-to-design file hydration contract", () => {
     expect(rehydrationBlock).toContain("!file.deleted_at");
     // Only design/production categories in the operational bucket are listed: payment/invoice rows never match.
     expect(rehydrationBlock).toContain('["design", "production"].includes(file.category)');
-    expect(rehydrationBlock).toContain('file.bucket === "order-docs"');
+    // R2 rows store the R2 bucket name, so the provider (not a fixed bucket) identifies them.
+    expect(rehydrationBlock).toContain('(file.provider === "r2" || file.bucket === "order-docs")');
     expect(rehydrationBlock).not.toContain('category === "payment"');
   });
 
