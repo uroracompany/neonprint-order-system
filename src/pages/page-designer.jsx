@@ -235,7 +235,7 @@ const getCanonicalDesignerFileForUrl = (url, order) => {
   const catalog = (order.order_files || []).filter((file) => file?.order_id === order.id
     && file.status === "uploaded" && !file.deleted_at
     && ["design", "production"].includes(file.category)
-    && file.bucket === "order-docs"
+    && (file.provider === "r2" || file.bucket === "order-docs")
     && String(file.object_key || "").startsWith(`orders/${order.id}/`));
   let bucket = "", objectKey = "";
   const storedRef = raw.match(/^(?:r2|supabase):\/\/([^/]+)\/(.+)$/);
@@ -295,7 +295,7 @@ const getDesignerFilesFromOrder = (order) => {
   const activeCatalogFiles = (order?.order_files || []).filter((file) => (
     file?.status === "uploaded" && !file.deleted_at
     && ["design", "production"].includes(file.category)
-    && file.bucket === "order-docs"
+    && (file.provider === "r2" || file.bucket === "order-docs")
   ));
   const canonicalRefs = new Set(activeCatalogFiles.map(getOrderFileAssetRef).filter(Boolean));
 
