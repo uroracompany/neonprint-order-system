@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "../../../supabaseClient";
+import { listActiveSemiAdmins, listProfilesByRole } from "../../services/profilesService";
 import { Icons } from "../../utils/icons";
 import AssignmentModalShell from "./AssignmentModalShell";
 import "./AssignModal.css";
@@ -69,10 +69,7 @@ export function AssignModal({
     setSelectedUserId("");
     setError("");
 
-    let query = supabase
-      .from("profiles")
-      .select("id, name, role")
-      .eq("role", config.filterRole);
+    let query = listProfilesByRole(config.filterRole);
 
     if (filterActive) {
       query = query
@@ -86,12 +83,7 @@ export function AssignModal({
     }
 
     const semiAdminQuery = allowSelfAssignment && role !== "quote"
-      ? supabase
-        .from("profiles")
-        .select("id, name, role")
-        .eq("role", "semi_admin")
-        .eq("employment_status", true)
-        .is("deleted_at", null)
+      ? listActiveSemiAdmins()
       : Promise.resolve({ data: [], error: null });
 
     Promise.all([query, semiAdminQuery]).then(([{ data, error: fetchError }, { data: semiAdmins, error: semiAdminError }]) => {

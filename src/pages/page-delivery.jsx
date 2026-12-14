@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import { supabase } from "../../supabaseClient";
+import { getProfileName, listProfileNames } from "../services/profilesService";
 import "../css-components/page-delivery.css";
 import "../css-components/page-seller.css";
 import "../css-components/page-production.css";
@@ -189,7 +190,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
       setSellerName("");
       return;
     }
-    supabase.from("profiles").select("name").eq("id", sellerId).single()
+    getProfileName(sellerId)
       .then(({ data }) => setSellerName(data?.name || ""));
   }, [order]);
 
@@ -198,7 +199,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
       setDesignerName("");
       return;
     }
-    supabase.from("profiles").select("name").eq("id", order.designer_id).single()
+    getProfileName(order.designer_id)
       .then(({ data }) => setDesignerName(data?.name || ""));
   }, [order?.designer_id]);
 
@@ -208,7 +209,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
       setQuoteName("");
       return;
     }
-    supabase.from("profiles").select("name").eq("id", quoteId).single()
+    getProfileName(quoteId)
       .then(({ data }) => setQuoteName(data?.name || ""));
   }, [order?.quote_id, order?.quotation_id, order?.quote_user_id]);
 
@@ -236,7 +237,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
       const fileUserIds = [...new Set(files.map((item) => item.assigned_to).filter(Boolean))];
       const allUserIds = [...new Set([...assignedUserIds, ...fileUserIds])];
       const { data: profiles } = allUserIds.length > 0
-        ? await supabase.from("profiles").select("id, name").in("id", allUserIds)
+        ? await listProfileNames(allUserIds)
         : { data: [] };
       if (!active) return;
 
@@ -923,10 +924,7 @@ export default function PageDelivery() {
     const missingIds = sellerIds.filter((id) => !sellerDirectory[id]);
     if (missingIds.length === 0) return;
 
-    supabase
-      .from("profiles")
-      .select("id, name")
-      .in("id", missingIds)
+    listProfileNames(missingIds)
       .then(({ data }) => {
         if (!data) return;
         setSellerDirectory((prev) => ({

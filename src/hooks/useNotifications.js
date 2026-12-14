@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../../supabaseClient";
+import { getNotificationSoundPreference } from "../services/profilesService";
 import {
   filterActiveNotifications,
   filterArchivedNotifications,
@@ -138,11 +139,7 @@ export default function useNotifications(userId) {
     setNotificationSoundEnabled(true);
     setNotificationSoundLoading(true);
 
-    supabase
-      .from("profiles")
-      .select("notification_sound_enabled")
-      .eq("id", userId)
-      .maybeSingle()
+    getNotificationSoundPreference(userId)
       .then(({ data, error }) => {
         if (!active) return;
         const enabled = !error && data?.notification_sound_enabled === false ? false : true;

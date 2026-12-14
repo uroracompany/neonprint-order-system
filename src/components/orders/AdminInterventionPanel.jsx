@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../supabaseClient";
+import { listActiveStaff } from "../../services/profilesService";
 import { executeAdminOrderCommand } from "../../utils/adminOrderCommands";
 import { getAdminActionPresentation, getAdminReasonOptions, getAdminTargetSelector } from "../../utils/adminActionPresentation";
 import "./AdminInterventionPanel.css";
@@ -59,7 +60,7 @@ export default function AdminInterventionPanel({ order, onChanged }) {
     setError("");
     const [availabilityResult, profilesResult, filesResult, areasResult] = await Promise.all([
       supabase.rpc("admin_get_order_command_catalog", { p_order_id: orderId }),
-      supabase.from("profiles").select("id, name, email, role, employment_status, deleted_at").eq("employment_status", true).is("deleted_at", null),
+      listActiveStaff(),
       supabase.from("order_production_files")
         .select("id, public_label, status, production_area_code, assigned_to, updated_at")
         .eq("order_id", orderId)

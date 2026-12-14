@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
+import { listProfileContacts } from "../services/profilesService";
 
 const reviewRealtimeGroups = new Map();
 let reviewChannelSequence = 0;
@@ -114,10 +115,7 @@ export default function useOrderEventReviews(userId) {
     setReviews(data);
     const actorIds = [...new Set(data.map((item) => item.metadata?.actor_id).filter(Boolean))];
     if (actorIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id, name, email")
-        .in("id", actorIds);
+      const { data: profiles } = await listProfileContacts(actorIds);
 
       if (refreshVersion !== refreshVersionRef.current) return;
 
