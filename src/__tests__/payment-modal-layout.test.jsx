@@ -22,6 +22,10 @@ const baseOrder = {
   updated_at: "2026-06-11T10:00:00.000Z",
 };
 
+// El Modal compartido enfoca "Cerrar" en un requestAnimationFrame; en una CI lenta eso puede
+// robar el foco en mitad de user.type. Esperamos a que se asiente antes de escribir.
+const waitForModalFocus = () => waitFor(() => expect(screen.getByRole("button", { name: "Cerrar modal" })).toHaveFocus());
+
 function renderModal(props = {}) {
   return render(
     <PaymentFormModal
@@ -175,6 +179,7 @@ describe("PaymentFormModal Caja contract", () => {
     renderModal({ order: { ...baseOrder, invoice_number: "" }, onConfirm });
     const save = screen.getByRole("button", { name: "Guardar cambios" });
     expect(save).toBeDisabled();
+    await waitForModalFocus();
     await user.type(screen.getByLabelText("Código de facturación"), "FAC-010");
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
@@ -185,6 +190,7 @@ describe("PaymentFormModal Caja contract", () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue({ ok: true });
     renderModal({ order: { ...baseOrder, invoice_number: "", client_id: "client-1" }, onConfirm });
+    await waitForModalFocus();
     await user.type(screen.getByLabelText("Código de facturación"), "FAC-011");
     await user.selectOptions(screen.getByRole("combobox"), status);
     await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue(status));
