@@ -14,6 +14,7 @@ const TECHNICAL_PATTERNS = [
   /syntax error/i,
   /invalid input syntax/i,
   /\bPGRST\d+/i,
+  /could not find the function .* in the schema cache/i,
   /\bSQLSTATE\b/i,
   /\bdeadlock\b/i,
   /could not (connect|serialize|obtain)/i,

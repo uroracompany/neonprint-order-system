@@ -6,6 +6,7 @@ import { loadActiveProducers, loadProductionAreaOptions } from "../../utils/prod
 import { useSecureFileUrl } from "../../hooks/useSecureFileUrl";
 import { usePdfThumbnail } from "../../hooks/usePdfThumbnail";
 import { Icons } from "../../utils/icons";
+import { toUserMessage } from "../../utils/userFacingError";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
 import { createFileThumbnail, createThumbnailFromUrl, getThumbnailKind } from "../../utils/fileThumbnail";
 import { cacheThumbnail, enqueueThumbnailJob, getCachedThumbnail, loadOrderThumbnails, saveOrderThumbnail } from "../../utils/orderFileThumbnails";
@@ -225,10 +226,17 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
     const row = getProductionFile(file), key = fileKey(file);
     setSaving((current) => ({ ...current, [key]: true }));
     try {
-      await rpc("designer_mutate_order_file", { p_order_id: orderId, p_action: "remove", p_file_id: row.id,
-        p_order_file_id: row.order_file_id || null, p_expected_url: file.url, p_area_code: null, p_assigned_to: null, p_public_label: null });
+      if (row.id) {
+        await rpc("designer_mutate_order_file", { p_order_id: orderId, p_action: "remove", p_file_id: row.id,
+          p_order_file_id: row.order_file_id || null, p_expected_url: file.url, p_area_code: null, p_assigned_to: null, p_public_label: null });
+      } else if (file.orderFile?.id) {
+        // Uploaded but never attached to the order (no production row): discard it by its storage record.
+        await rpc("designer_remove_unattached_order_file", { p_order_id: orderId, p_order_file_id: file.orderFile.id });
+      } else {
+        throw new Error("Este archivo aún no tiene un registro editable. Actualiza la orden para sincronizarlo.");
+      }
       await refresh?.();
-    } catch (error) { setErrors((current) => ({ ...current, [key]: error.message || "No se pudo eliminar." })); }
+    } catch (error) { setErrors((current) => ({ ...current, [key]: toUserMessage(error, "No se pudo eliminar.", { context: "designer-remove-file" }).message })); }
     finally { setSaving((current) => { const next = { ...current }; delete next[key]; return next; }); }
   };
 
