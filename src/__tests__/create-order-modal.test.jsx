@@ -272,13 +272,23 @@ describe("CreateOrderModal close behavior", () => {
       clientToSelect: { id: "client-1", name: "Cliente registrado", phone: "+595 981 123456" },
     });
 
-    await user.type(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), "Cartel para el local");
-    await waitFor(() => expect(document.querySelector('input[type="date"]')).toHaveAttribute("min", DESIGNER_BUSINESS_DATE));
-    fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-20" } });
+    // Typing is not what this test verifies, and 20 user.type keystrokes re-render the whole
+    // modal 20 times (CSS enabled), which is what made it slow on shared CI workers.
+    fireEvent.change(screen.getByPlaceholderText("Describe el trabajo solicitado por el cliente..."), {
+      target: { value: "Cartel para el local" },
+    });
+    // The date field only accepts input once the server business date has been loaded.
+    const deliveryDate = screen.getByLabelText(/Fecha de entrega/);
+    await waitFor(() => {
+      expect(deliveryDate).toHaveAttribute("min", DESIGNER_BUSINESS_DATE);
+      expect(deliveryDate).toBeEnabled();
+    });
+    fireEvent.change(deliveryDate, { target: { value: "2026-12-20" } });
+    expect(deliveryDate).toHaveValue("2026-12-20");
     await uploadDesignerVoucher(user);
-    // The voucher upload resolves asynchronously; click only once the button is enabled so
-    // a slow CI worker cannot swallow the click on a still-disabled submit button.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Crear orden" })).toBeEnabled(), { timeout: 5000 });
+    // Wait on the observable readiness state (not only the button) so a failure names what is missing.
+    await waitFor(() => expect(document.querySelector(".pd-create-order-readiness")).toHaveTextContent("Todo listo para crear la orden."));
+    expect(screen.getByRole("button", { name: "Crear orden" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Crear orden" }));
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_create_order_with_voucher", expect.objectContaining({

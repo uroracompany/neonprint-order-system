@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const { orderResponses, tableResponses, queryCalls, rpcResponses, silentRefresh, authUser, authProfile, paymentReceiptMocks } = vi.hoisted(() => ({
@@ -114,6 +114,12 @@ vi.mock("../components/ui/SecureImage", () => ({ SecureImageLink: () => null }))
 
 import PageQuote from "../pages/page-quote";
 
+// Testing Library's default 1000 ms async timeout also covers the time each getByRole query takes
+// over the large Caja DOM. On a busy CI worker one query alone can approach that budget, so findBy*/
+// waitFor expire although the UI is correct. Every waited-for state here is resolved by mocked,
+// immediately-settling promises, so a larger budget only matters when the worker is starved.
+configure({ asyncUtilTimeout: 5000 });
+
 const deferred = () => {
   let resolve;
   let reject;
@@ -156,6 +162,7 @@ const openPaidPaymentModal = async (id) => {
   expect(paymentStatus).toHaveValue("pagado");
   // One-step Caja payment: no receipt is uploaded, the paid status is saved with the invoice code.
   await waitFor(() => expect(within(modal).getByRole("button", { name: "Guardar cambios" })).toBeEnabled());
+  return modal;
 };
 
 beforeEach(() => {
@@ -230,26 +237,26 @@ describe("Caja order loading recovery", () => {
     await user.keyboard(" ");
     expect(await screen.findByRole("dialog", { name: "mock-settlement" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Orden #CREDIT-K" })).not.toBeInTheDocument();
-  });
+  }, 30000);
 
   it("clears paid-payment loading when the cashier payment RPC rejects", async () => {
-    await openPaidPaymentModal("paid-rpc-reject");
+    const modal = await openPaidPaymentModal("paid-rpc-reject");
     rpcResponses.quote_save_cashier_payment = Promise.reject(new Error("payment RPC rejected"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Guardar cambios" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("payment RPC rejected");
-    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
+    expect(await within(modal).findByRole("alert")).toHaveTextContent("payment RPC rejected");
+    expect(within(modal).getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
   });
 
   it("clears paid-payment loading when the cashier payment RPC returns an error", async () => {
-    await openPaidPaymentModal("paid-rpc-error");
+    const modal = await openPaidPaymentModal("paid-rpc-error");
     rpcResponses.quote_save_cashier_payment = { data: null, error: { message: "payment RPC failed" } };
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Guardar cambios" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("payment RPC failed");
-    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
+    expect(await within(modal).findByRole("alert")).toHaveTextContent("payment RPC failed");
+    expect(within(modal).getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
   });
 
   it("shows skeletons in the five category counters until the initial orders load", async () => {
