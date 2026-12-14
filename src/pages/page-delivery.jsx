@@ -40,7 +40,7 @@ import {
   restoreOrder,
 } from "../utils/archive";
 import { isOrderOverdue } from "../utils/orderDeadline";
-import { SecureImageLink } from "../components/ui/SecureImage";
+import OrderVoucherPreview from "../components/orders/OrderVoucherPreview";
 import { getFileNameFromUrl, toDisplayDate } from "../utils/constants";
 import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
 
@@ -96,7 +96,7 @@ function SummaryCard({ icon, label, value, sub, accentIdx = 0 }) {
   );
 }
 
-export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedAction, isClosing = false, triggerElementRef }) {
+export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedAction, isClosing = false, triggerElementRef, openRegisterOnOpen = false, onRegisterRequestConsumed }) {
   const [updating, setUpdating] = useState(false);
   const [updateSuccess, setUpdateSuccess] = useState(false);
   const [sellerName, setSellerName] = useState("");
@@ -108,6 +108,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   const [deliveryComment, setDeliveryComment] = useState("");
   const [deliveryFormError, setDeliveryFormError] = useState("");
   const [reworkOpen, setReworkOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
   const [reworkFiles, setReworkFiles] = useState([]);
   const [reworkSelections, setReworkSelections] = useState({});
   const [reworkLoading, setReworkLoading] = useState(false);
@@ -115,6 +116,9 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   const [reworkSuccess, setReworkSuccess] = useState("");
   const [actionError, setActionError] = useState("");
   const reworkDialogRef = useRef(null);
+  const registerDialogRef = useRef(null);
+  const registerTriggerRef = useRef(null);
+  const registerCloseRef = useRef(null);
   const reworkCloseRef = useRef(null);
   const reworkTriggerRef = useRef(null);
   const reworkLoadingRef = useRef(false);
@@ -134,7 +138,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   }, [orderId, triggerElementRef]);
 
   useEffect(() => {
-    if (!orderId || reworkOpen) return undefined;
+    if (!orderId || reworkOpen || registerOpen) return undefined;
     const handleDrawerKeyDown = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -174,7 +178,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
     };
     document.addEventListener("keydown", handleDrawerKeyDown);
     return () => document.removeEventListener("keydown", handleDrawerKeyDown);
-  }, [orderId, onClose, reworkOpen]);
+  }, [orderId, onClose, reworkOpen, registerOpen]);
 
   useEffect(() => {
     reworkLoadingRef.current = reworkLoading;
@@ -275,6 +279,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   }, [orderId, deliveryConfirmations]);
 
   useEffect(() => {
+    setRegisterOpen(false);
     setReworkOpen(false);
     setReworkFiles([]);
     setReworkSelections({});
@@ -282,6 +287,14 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
     setReworkSuccess("");
     setActionError("");
   }, [order?.id]);
+
+  // The card's "Registrar entrega" opens the drawer with the registration dialog already open. The request is consumed right
+  // away by the page; only an explicit request opens it (its reset must never close an already open dialog).
+  useEffect(() => {
+    if (!openRegisterOnOpen || !orderId) return;
+    setRegisterOpen(true);
+    onRegisterRequestConsumed?.(orderId);
+  }, [openRegisterOnOpen, orderId, onRegisterRequestConsumed]);
 
   useEffect(() => {
     if (!reworkOpen || !order?.id) return undefined;
@@ -335,6 +348,40 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
       reworkTriggerRef.current?.focus();
     };
   }, [reworkOpen]);
+
+  const registerBusyRef = useRef(false);
+  registerBusyRef.current = updating;
+  useEffect(() => {
+    if (!registerOpen) return undefined;
+    const trigger = registerTriggerRef.current;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape" && !registerBusyRef.current) {
+        event.preventDefault();
+        setRegisterOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(registerDialogRef.current?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      ) || []);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    (registerDialogRef.current?.querySelector('input[type="radio"]:checked') || registerCloseRef.current)?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [registerOpen]);
 
   const getReworkErrorMessage = (error) => {
     const message = error?.message || "No se pudo devolver los archivos a producción.";
@@ -524,73 +571,32 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
             </div>
           )}
 
-          <div className={`pd-delivery-detail-hero${order.preview_image ? "" : " no-preview"}`}>
-            {order.preview_image && (
-              <section className="pd-detail-section pd-delivery-brochure">
-                <div className="pd-detail-section-title">
-                  <Icons.Eye />
-                  <h4>Brochure</h4>
-                </div>
-                <SecureImageLink
-                  url={order.preview_image}
-                  fileName={getFileNameFromUrl(order.preview_image)}
-                  className="pd-preview-link"
-                  loadingFallback={(
-                    <div className="pd-delivery-preview-skeleton" role="status" aria-busy="true" aria-label="Cargando voucher">
-                      <span className="pd-delivery-preview-skeleton-shine" aria-hidden="true" />
-                    </div>
-                  )}
-                >
-                  {(resolvedUrl) => (
-                    <img
-                      src={resolvedUrl}
-                      alt="Imagen de orden de trabajo"
-                      className="pd-preview-image"
-                    />
-                  )}
-                </SecureImageLink>
-              </section>
-            )}
+          <section className="pd-detail-section pd-delivery-essential-summary" aria-label="Resumen de la orden">
+            <div className="pd-detail-status-row">
+              <StatusBadge status={order.status} className="pd-badge" showDot={false} order={order} />
+              <PaymentBadge status={order.payment_status} className="pd-badge" />
+              {order.order_type === "orden 911" ? (
+                <span className="pd-badge-911">911</span>
+              ) : (
+                <span className="pd-badge-normal">Normal</span>
+              )}
+            </div>
+            <h4 className="pd-detail-client pd-delivery-summary-client" title={order.client_name || undefined}>{order.client_name || "Cliente sin nombre"}</h4>
+            <dl className="pd-delivery-summary-facts">
+              <div>
+                <dt><Icons.Calendar />Fecha de entrega</dt>
+                <dd>{formatOrderDate(order.delivery_date)}</dd>
+              </div>
+              <div>
+                <dt><Icons.User />Contacto</dt>
+                <dd>{order.client_contact || "Sin contacto"}</dd>
+              </div>
+            </dl>
+          </section>
 
-            <section className="pd-detail-section pd-delivery-essential-summary" aria-label="Resumen de la orden">
-              <div className="pd-detail-status-row">
-                <StatusBadge status={order.status} className="pd-badge" showDot={false} order={order} />
-                <PaymentBadge status={order.payment_status} className="pd-badge" />
-                {order.order_type === "orden 911" ? (
-                  <span className="pd-badge-911">911</span>
-                ) : (
-                  <span className="pd-badge-normal">Normal</span>
-                )}
-              </div>
-              <div className="pd-detail-section-title">
-                <Icons.User />
-                <h4>Cliente</h4>
-              </div>
-              <strong className="pd-detail-client">{order.client_name || "Cliente sin nombre"}</strong>
-              <div className="pd-detail-section-title pd-delivery-order-title">
-                <Icons.Orders />
-                <h4>Orden</h4>
-              </div>
-              <dl className="pd-detail-grid">
-                <div className="full">
-                  <dt>Fecha de entrega</dt>
-                  <dd>{formatOrderDate(order.delivery_date)}</dd>
-                </div>
-              </dl>
-            </section>
-          </div>
+          {order.preview_image && <OrderVoucherPreview order={order} className="pd-delivery-voucher" />}
 
           <div className="pd-delivery-detail-support-grid">
-            {order.client_contact && (
-              <section className="pd-detail-section">
-                <div className="pd-detail-section-title">
-                  <Icons.User />
-                  <h4>Contacto</h4>
-                </div>
-                <span className="pd-detail-muted">{order.client_contact}</span>
-              </section>
-            )}
-
             <section className="pd-detail-section">
               <div className="pd-detail-section-title">
                 <Icons.Orders />
@@ -673,69 +679,6 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
             </section>
           )}
 
-          {isCompleted && (
-            <section className="pd-detail-section pd-delivery-confirmation-form pd-delivery-wide-section" aria-labelledby="delivery-confirmation-title">
-              <div className="pd-detail-section-title">
-                <Icons.CheckCircle />
-                <h4 id="delivery-confirmation-title">Registro de entrega</h4>
-              </div>
-              <fieldset disabled={updating || order.is_archived_delivery || deliveryBlockedByPayment}>
-                <legend>¿Quién realizó la entrega?</legend>
-                <div className="pd-delivery-executor-options" role="radiogroup" aria-label="Quién realizó la entrega">
-                  <label>
-                    <input
-                      type="radio"
-                      name="delivery-executor"
-                      value="assigned_delivery"
-                      checked={executorType === "assigned_delivery"}
-                      onChange={() => { setExecutorType("assigned_delivery"); setDeliveryFormError(""); }}
-                    />
-                    Yo, responsable asignado
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="delivery-executor"
-                      value="other_person"
-                      checked={executorType === "other_person"}
-                      onChange={() => setExecutorType("other_person")}
-                    />
-                    Otra persona
-                  </label>
-                </div>
-                {executorType === "other_person" && (
-                  <div className="pd-delivery-field">
-                    <label htmlFor="delivery-other-executor">Nombre de la persona que entregó</label>
-                    <input
-                      id="delivery-other-executor"
-                      ref={otherExecutorInputRef}
-                      type="text"
-                      value={otherExecutorName}
-                      onChange={(event) => { setOtherExecutorName(event.target.value); setDeliveryFormError(""); }}
-                      maxLength={200}
-                      required
-                      aria-invalid={Boolean(deliveryFormError) || undefined}
-                      aria-describedby={deliveryFormError ? "delivery-other-executor-error" : undefined}
-                    />
-                    {deliveryFormError && <p id="delivery-other-executor-error" className="pd-delivery-form-error" role="alert">{deliveryFormError}</p>}
-                  </div>
-                )}
-                <div className="pd-delivery-field">
-                  <label htmlFor="delivery-comment">Comentario de entrega <span>(opcional)</span></label>
-                  <textarea
-                    id="delivery-comment"
-                    className="pd-delivery-textarea"
-                    placeholder="Escribe un comentario sobre la entrega..."
-                    value={deliveryComment}
-                    onChange={(event) => setDeliveryComment(event.target.value)}
-                    rows={3}
-                    maxLength={500}
-                  />
-                  <span className="pd-delivery-character-count">{deliveryComment.length}/500</span>
-                </div>
-              </fieldset>
-            </section>
-          )}
           </div>
         </div>
 
@@ -745,11 +688,12 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
               <button
                 className="pd-btn pd-btn-primary"
                 type="button"
-                onClick={() => handleUpdateStatus(ORDER_STATUS.IN_DELIVERED)}
+                onClick={(event) => { registerTriggerRef.current = event.currentTarget; setRegisterOpen(true); }}
                 disabled={updating || order.is_archived_delivery || deliveryBlockedByPayment}
                 title={deliveryBlockedByPayment ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : "Registrar entrega"}
+                aria-haspopup="dialog"
               >
-                {updating ? <span className="pd-btn-spinner" /> : <Icons.Check />}
+                <Icons.Check />
                 {deliveryBlockedByPayment ? "Entrega bloqueada" : "Registrar entrega"}
               </button>
               <button className="pd-btn pd-btn-secondary" type="button" onClick={(event) => { reworkTriggerRef.current = event.currentTarget; setReworkOpen(true); }} disabled={updating || order.is_archived_delivery}>
@@ -789,6 +733,97 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
         </footer>
       </section>
       </div>
+      {registerOpen && isCompleted && (
+      <div className="pd-modal-overlay pd-rework-overlay pd-register-overlay">
+        <section className="pd-rework-modal pd-register-modal" ref={registerDialogRef} role="dialog" aria-modal="true" aria-labelledby="delivery-confirmation-title" aria-describedby="pd-register-description">
+          <header className="pd-modal-header">
+            <div className="pd-modal-title"><span>{getOrderCode(order)}</span><h3 id="delivery-confirmation-title">Registrar entrega</h3></div>
+            <button className="pd-icon-btn" ref={registerCloseRef} type="button" onClick={() => setRegisterOpen(false)} disabled={updating} aria-label="Cerrar registro de entrega"><Icons.Close /></button>
+          </header>
+          <div className="pd-register-body pd-delivery-confirmation-form">
+            <p id="pd-register-description" className="pd-register-intro">Confirma quién entregó la orden. Al registrarla pasará a <strong>Entregada</strong>.</p>
+            <dl className="pd-register-summary">
+              <div><dt>Cliente</dt><dd title={order.client_name || undefined}>{order.client_name || "Cliente sin nombre"}</dd></div>
+              <div><dt>Fecha de entrega</dt><dd>{formatOrderDate(order.delivery_date, "Por definir")}</dd></div>
+            </dl>
+            {updateSuccess && (
+              <div className="pd-alert success" role="status"><Icons.Check />Entrega registrada correctamente</div>
+            )}
+            {actionError && (
+              <div className="pd-alert warning" role="alert"><Icons.AlertCircle />{actionError}</div>
+            )}
+            <fieldset disabled={updating || order.is_archived_delivery || deliveryBlockedByPayment}>
+              <legend>¿Quién realizó la entrega?</legend>
+              <div className="pd-delivery-executor-options" role="radiogroup" aria-label="Quién realizó la entrega">
+                <label>
+                  <input
+                    type="radio"
+                    name="delivery-executor"
+                    value="assigned_delivery"
+                    checked={executorType === "assigned_delivery"}
+                    onChange={() => { setExecutorType("assigned_delivery"); setDeliveryFormError(""); }}
+                  />
+                  Yo, responsable asignado
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="delivery-executor"
+                    value="other_person"
+                    checked={executorType === "other_person"}
+                    onChange={() => setExecutorType("other_person")}
+                  />
+                  Otra persona
+                </label>
+              </div>
+              {executorType === "other_person" && (
+                <div className="pd-delivery-field">
+                  <label htmlFor="delivery-other-executor">Nombre de la persona que entregó</label>
+                  <input
+                    id="delivery-other-executor"
+                    ref={otherExecutorInputRef}
+                    type="text"
+                    value={otherExecutorName}
+                    onChange={(event) => { setOtherExecutorName(event.target.value); setDeliveryFormError(""); }}
+                    maxLength={200}
+                    required
+                    aria-invalid={Boolean(deliveryFormError) || undefined}
+                    aria-describedby={deliveryFormError ? "delivery-other-executor-error" : undefined}
+                  />
+                  {deliveryFormError && <p id="delivery-other-executor-error" className="pd-delivery-form-error" role="alert">{deliveryFormError}</p>}
+                </div>
+              )}
+              <div className="pd-delivery-field">
+                <label htmlFor="delivery-comment">Comentario de entrega <span>(opcional)</span></label>
+                <textarea
+                  id="delivery-comment"
+                  className="pd-delivery-textarea"
+                  placeholder="Escribe un comentario sobre la entrega..."
+                  value={deliveryComment}
+                  onChange={(event) => setDeliveryComment(event.target.value)}
+                  rows={4}
+                  maxLength={500}
+                />
+                <span className="pd-delivery-character-count">{deliveryComment.length}/500</span>
+              </div>
+            </fieldset>
+          </div>
+          <footer className="pd-modal-footer"><div className="pd-modal-footer-actions">
+            <button className="pd-btn pd-btn-secondary" type="button" onClick={() => setRegisterOpen(false)} disabled={updating}>Cancelar</button>
+            <button
+              className="pd-btn pd-btn-primary"
+              type="button"
+              onClick={() => handleUpdateStatus(ORDER_STATUS.IN_DELIVERED)}
+              disabled={updating || order.is_archived_delivery || deliveryBlockedByPayment}
+              title={deliveryBlockedByPayment ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : "Confirmar entrega"}
+            >
+              {updating ? <span className="pd-btn-spinner" /> : <Icons.Check />}
+              Confirmar entrega
+            </button>
+          </div></footer>
+        </section>
+      </div>
+      )}
       {reworkOpen && (
       <div className="pd-modal-overlay pd-rework-overlay">
         <section className="pd-rework-modal" ref={reworkDialogRef} role="dialog" aria-modal="true" aria-labelledby="pd-rework-title" aria-describedby="pd-rework-description">
@@ -861,6 +896,7 @@ export default function PageDelivery() {
   const [page, setPage] = useState(1);
   const [sellerDirectory, setSellerDirectory] = useState({});
   const [returnedFromProduction, setReturnedFromProduction] = useState({});
+  const [registerRequestOrderId, setRegisterRequestOrderId] = useState(null);
   const clientsLoadedRef = useRef(false);
   const drawerCloseTimerRef = useRef(null);
   const drawerTriggerElementRef = useRef(null);
@@ -1043,7 +1079,12 @@ export default function PageDelivery() {
     }
     prepareOrderDrawerOpen(event.currentTarget);
     setSelectedOrder(order || null);
+    // Open the registration dialog right away (it still needs the user's explicit confirmation to mark the order delivered).
+    setRegisterRequestOrderId(order?.id || null);
   };
+  const consumeRegisterRequest = useCallback((orderId) => {
+    setRegisterRequestOrderId((current) => (current === orderId ? null : current));
+  }, []);
 
   const handleArchiveOrder = (order) => {
     if (!canArchiveOrder(order, ARCHIVE_MODULES.DELIVERY, user?.id)) return;
@@ -1156,13 +1197,13 @@ export default function PageDelivery() {
             {returnedFromProduction[order.id] && (
               <span className="pd-returned-production-badge" role="status">Regresada de Producción</span>
             )}
-            <StatusBadge status={order.status} className="pd-badge pp-badge" showDot={false} order={order} />
-            <PaymentBadge status={order.payment_status} className="pd-badge" />
+            <StatusBadge status={order.status} className="pd-badge pp-badge" showDot={false} bordered order={order} />
+            <PaymentBadge status={order.payment_status} className="pd-badge" bordered />
           </div>
         </header>
 
         <div className="pd-order-card-body dlv-order-card-body">
-          <h3>{order.client_name || "Cliente sin nombre"}</h3>
+          <h3 title={order.client_name || undefined}>{order.client_name || "Cliente sin nombre"}</h3>
         </div>
 
         <div className="pp-order-card-fields dlv-order-card-fields">
@@ -1425,6 +1466,8 @@ export default function PageDelivery() {
         onBlockedAction={notifyPartialPaymentBlocked}
         isClosing={isOrderDrawerClosing}
         triggerElementRef={drawerTriggerElementRef}
+        openRegisterOnOpen={registerRequestOrderId !== null && registerRequestOrderId === selectedOrder?.id}
+        onRegisterRequestConsumed={consumeRegisterRequest}
       />
     </div>
   );

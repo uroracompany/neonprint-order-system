@@ -54,19 +54,19 @@ describe("Delivery order preview", () => {
     });
   });
 
-  it("shows the secure work preview inline and opens it through the secure link", () => {
+  it("shows the voucher inline and opens the centered viewer instead of a new tab", () => {
     render(<OrderDetailModal order={order} onClose={() => {}} onUpdateStatus={() => {}} />);
 
-    const image = screen.getByRole("img", { name: "Imagen de orden de trabajo" });
+    const image = screen.getByRole("img", { name: "Voucher de la orden" });
     expect(image).toHaveAttribute("src", resolvedUrl);
-    const link = image.closest("a");
-    expect(link).toHaveAttribute("href", resolvedUrl);
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    // Same card as Production/Caja: the image is not a link that leaves the app.
+    expect(image.closest("a")).toBeNull();
     expect(screen.queryByText("private-production-design.pdf")).not.toBeInTheDocument();
 
-    fireEvent.click(link);
-    expect(openInNewTab).toHaveBeenCalledWith("work-preview.webp");
+    fireEvent.load(image);
+    fireEvent.click(screen.getByRole("button", { name: "Ver voucher en grande" }));
+    expect(openInNewTab).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("dialog").length).toBeGreaterThan(1);
   });
 
   it("does not render a broken preview when preview_image is absent", () => {
@@ -78,7 +78,8 @@ describe("Delivery order preview", () => {
       />,
     );
 
-    expect(screen.queryByRole("img", { name: "Imagen de orden de trabajo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Voucher de la orden" })).not.toBeInTheDocument();
+    expect(screen.queryByText("No hay voucher de la orden cargado.")).not.toBeInTheDocument();
     expect(screen.queryByText("private-production-design.pdf")).not.toBeInTheDocument();
   });
 
