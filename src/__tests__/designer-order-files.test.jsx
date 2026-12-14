@@ -171,6 +171,27 @@ describe("Designer order file autosave", () => {
     expect(uploadOrderAsset).not.toHaveBeenCalled();
   });
 
+  it("removes a file that was uploaded but never attached (no production row) by its storage record", async () => {
+    const refresh = vi.fn();
+    const unattached = { name: "huerfano.pdf", url: "r2://bucket/orders/o/design/huerfano.pdf", orderFile: { id: "of-orphan" } };
+    render(<DesignerOrderFiles orderId="order" files={[unattached]} editable refresh={refresh} />);
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar huerfano.pdf" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_remove_unattached_order_file", { p_order_id: "order", p_order_file_id: "of-orphan" }));
+    expect(rpc).not.toHaveBeenCalledWith("designer_mutate_order_file", expect.anything());
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("shows a readable message instead of a raw database error when removal fails", async () => {
+    rpc.mockImplementation(async (name) => {
+      if (name === "designer_remove_unattached_order_file") throw new Error('Could not find the function public.designer_remove_unattached_order_file in the schema cache');
+      return { error: null };
+    });
+    render(<DesignerOrderFiles orderId="order" files={[{ name: "huerfano.pdf", url: "r2://b/o/h.pdf", orderFile: { id: "of-orphan" } }]} editable refresh={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar huerfano.pdf" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent(/schema cache|public\./);
+  });
+
   it("requires a responsible in the same step before committing an unassigned area", async () => {
     render(<DesignerOrderFiles orderId="order" files={[existing]} editable />);
     fireEvent.change(await screen.findByLabelText("Área de producción"), { target: { value: "digital" } });
