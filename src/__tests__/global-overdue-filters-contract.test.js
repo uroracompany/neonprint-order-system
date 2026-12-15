@@ -32,7 +32,8 @@ describe("global overdue order filters contract", () => {
     expect(dashboard).toContain("operational: operationalFilter");
     expect(dashboard).toContain('{ value: "overdue", label: "Atrasadas" }');
     expect(handler).toContain('operational === "overdue"');
-    expect(handler).toContain('timeZone: "America/Asuncion"');
+    expect(handler).toContain("timeZone: BUSINESS_TIME_ZONE");
+    expect(handler).not.toContain("America/Asuncion");
     expect(handler).toContain('.not("delivery_date", "is", null)');
     expect(handler).toContain('.not("status", "in", "(in_Delivered,cancelled)")');
     expect(handler.indexOf('.lt("delivery_date"')).toBeLessThan(handler.indexOf('.order("created_at"'));
@@ -77,8 +78,9 @@ describe("global overdue order filters contract", () => {
   it("filters Sales overdue rows before exact count, created-at ordering, and range", () => {
     const handler = readProjectFile("server/seller-order-actions-handler.js");
 
-    expect(handler).toContain('timeZone: "America/Asuncion"');
-    expect(handler).toContain('payload.overdue === true ? getAsuncionDateKey(payload.now) : null');
+    expect(handler).toContain("timeZone: BUSINESS_TIME_ZONE");
+    expect(handler).not.toContain("America/Asuncion");
+    expect(handler).toContain('payload.overdue === true ? getBusinessDateKey(payload.now) : null');
     expect(handler).toContain('.not("delivery_date", "is", null)');
     expect(handler).toContain('.neq("status", ORDER_STATUS.IN_DELIVERED)');
     expect(handler).toContain('.neq("status", ORDER_STATUS.CANCELLED)');

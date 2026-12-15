@@ -1,6 +1,7 @@
 import { jsonResponse, requireAuthenticated } from "./auth-middleware.js";
 import { createClient } from "@supabase/supabase-js";
 import { areOrderTimestampsEquivalent } from "../src/utils/orderTimestamp.js";
+import { BUSINESS_TIME_ZONE } from "../src/utils/businessTimeZone.js";
 
 const ORDER_STATUS = {
   PENDING: "pending",
@@ -142,12 +143,12 @@ const getDateRange = (dateFilter, nowValue) => {
   }
 };
 
-const getAsuncionDateKey = (nowValue) => {
+const getBusinessDateKey = (nowValue) => {
   const now = nowValue ? new Date(nowValue) : new Date();
   if (Number.isNaN(now.getTime())) return null;
 
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Asuncion",
+    timeZone: BUSINESS_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -211,7 +212,7 @@ const applySellerListFilters = (query, payload = {}, sellerId, { global = false 
   const archive = normalizeText(payload.archive || payload.filterArchive || "active");
   const search = sanitizeSearch(payload.search);
   const dateRange = getDateRange(payload.dateFilter || payload.filterDate || "all", payload.now);
-  const overdueToday = payload.overdue === true ? getAsuncionDateKey(payload.now) : null;
+  const overdueToday = payload.overdue === true ? getBusinessDateKey(payload.now) : null;
 
   if (status !== "all") {
     nextQuery = nextQuery.eq("status", status);

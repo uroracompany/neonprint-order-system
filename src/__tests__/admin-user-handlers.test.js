@@ -1108,12 +1108,13 @@ describe("handleAdminListOrders", () => {
     expect(currentClient.orderRange).toHaveBeenCalledWith(10, 19);
   });
 
-  it("filters overdue orders using Asuncion's calendar day before ordering and pagination", async () => {
+  it("filters overdue orders using the Santo Domingo business day before ordering and pagination", async () => {
     currentClient = makeAdminOrdersClient();
 
     const result = await handleAdminListOrders({ operational: "overdue" }, {
       ...env,
-      now: "2026-06-11T02:30:00.000Z",
+      // 23:30 on 2026-06-10 in Santo Domingo (UTC-4); already 06-11 in UTC-3.
+      now: "2026-06-11T03:30:00.000Z",
     });
 
     expect(result.status).toBe(200);

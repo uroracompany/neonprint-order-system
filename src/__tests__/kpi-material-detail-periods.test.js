@@ -15,11 +15,12 @@ describe('modal de material: períodos y fuente del detalle', () => {
     const global = getMaterialGlobalBounds(now)
     const current = getMaterialPeriodBounds('current', now)
 
-    expect(MATERIAL_TIMEZONE).toBe('America/Asuncion')
+    // Santo Domingo is UTC-4: local midnight is 04:00 UTC.
+    expect(MATERIAL_TIMEZONE).toBe('America/Santo_Domingo')
     expect(global.date_from).toBe('1970-01-01T00:00:00.000Z')
-    expect(global.date_to).toBe('2026-09-20T03:00:00.000Z')
-    expect(current.date_from).toBe('2026-09-01T03:00:00.000Z')
-    expect(current.date_to).toBe('2026-10-01T03:00:00.000Z')
+    expect(global.date_to).toBe('2026-09-20T04:00:00.000Z')
+    expect(current.date_from).toBe('2026-09-01T04:00:00.000Z')
+    expect(current.date_to).toBe('2026-10-01T04:00:00.000Z')
   })
 
   it('consulta el histórico solo para catálogo y mantiene el período recibido desde KPI', () => {

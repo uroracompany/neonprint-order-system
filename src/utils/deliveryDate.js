@@ -1,4 +1,6 @@
-const DELIVERY_TIME_ZONE = "America/Asuncion";
+import { BUSINESS_TIME_ZONE } from "./businessTimeZone.js";
+
+const DELIVERY_TIME_ZONE = BUSINESS_TIME_ZONE;
 
 const toBusinessDateKey = (date) => {
   const parts = new Intl.DateTimeFormat("en-CA", {

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "./auth-middleware.js";
 import { getSupabaseAdminEnv, jsonResponse } from "./admin-user-utils.js";
+import { BUSINESS_TIME_ZONE } from "../src/utils/businessTimeZone.js";
 
 const ORDER_ASSIGNMENT_FIELDS = [
   "created_by",
@@ -112,13 +113,13 @@ const getDateStart = (dateFilter, nowValue) => {
   return null;
 };
 
-const getAsuncionDateKey = (nowValue) => {
+const getBusinessDateKey = (nowValue) => {
   const requestedNow = nowValue === undefined || nowValue === null || nowValue === ""
     ? new Date()
     : new Date(nowValue);
   const now = Number.isNaN(requestedNow.getTime()) ? new Date() : requestedNow;
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Asuncion",
+    timeZone: BUSINESS_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -249,7 +250,7 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
   } else if (operational === "overdue") {
     query = query
       .not("delivery_date", "is", null)
-      .lt("delivery_date", getAsuncionDateKey(env.now))
+      .lt("delivery_date", getBusinessDateKey(env.now))
       .not("status", "in", "(in_Delivered,cancelled)");
   }
 
