@@ -61,6 +61,7 @@ vi.mock("../utils/uploadOrderAsset", async (importOriginal) => ({
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }));
 
 vi.mock("../hooks/useAuth", () => ({

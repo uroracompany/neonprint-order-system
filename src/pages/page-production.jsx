@@ -2,6 +2,7 @@ import { useCallback, useId, useState, useEffect, useMemo, useRef } from "react"
 import { supabase } from "../../supabaseClient";
 import { getProfileName, listProfileNames } from "../services/profilesService";
 import { useNavigate } from "react-router-dom";
+import { useOrderDeepLink } from "../hooks/useOrderDeepLink";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import "../css-components/page-production.css";
 import "../components/clients/AdminClientsModule.css";
@@ -1397,6 +1398,9 @@ export default function PageProduction() {
       void newOrderAssignments.acknowledgeOrder(order.id);
     }
   };
+
+  // Push / notification landing: ?orderId= opens that order once the list is loaded.
+  useOrderDeepLink({ orders, ready: !loading, openOrder: (order) => handleViewOrder(order) });
 
   const handleCloseOrderDetails = () => {
     setFocusFilesOrderId(null);

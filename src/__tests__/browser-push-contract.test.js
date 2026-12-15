@@ -68,9 +68,9 @@ describe("browser push delivery contract", () => {
 
   it("delivers the branded message from the server and retries without exposing secrets", () => {
     expect(edgeFunction).toContain('.from("notifications")');
-    expect(edgeFunction).toContain("title: isDesignerOrderEvent ? notification.title");
-    expect(edgeFunction).toContain("? notification.message || job.message");
-    expect(edgeFunction).toContain("notification.order_id");
+    expect(edgeFunction).toContain('from "./push-payload.ts"');
+    expect(edgeFunction).toContain("buildPushPayload(notification, roleByUser.get(notification.user_id), job.message)");
+    expect(edgeFunction).toContain('.from("profiles").select("id, role")');
     expect(edgeFunction).toContain("notificationId: job.notification_id");
     expect(edgeFunction).toContain("BROWSER_PUSH_DISPATCH_TOKEN");
     expect(edgeFunction).toContain("VAPID_PRIVATE_KEY");
@@ -150,7 +150,7 @@ describe("browser push delivery contract", () => {
     expect(worker).toContain('self.addEventListener("push"');
     expect(worker).toContain('self.addEventListener("notificationclick"');
     expect(worker).toMatch(/showNotification\(\s*payload\.title\s*\|\|\s*["']NeonPrint RD["']\s*,\s*\{/);
-    expect(worker).toContain("tag: payload.notificationId");
+    expect(worker).toContain("tag: payload.tag || (payload.notificationId");
     expect(worker).toContain("notificationId: payload.notificationId");
     expect(worker).toContain("payload.body");
     expect(worker).toMatch(/existing\.focus\(\)/);

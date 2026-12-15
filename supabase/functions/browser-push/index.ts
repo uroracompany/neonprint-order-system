@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import webPush from "npm:web-push@3.6.7";
 import { isAllowedBrowserPushEndpoint } from "./push-endpoint.ts";
+import { buildPushPayload } from "./push-payload.ts";
 
 type PushSubscription = {
   endpoint?: string;
@@ -87,14 +88,12 @@ Deno.serve(async (request) => {
       return json(200, { ok: true });
     }
 
-    const { error } = await userClient.from("push_subscriptions").upsert({
-      user_id: user.id,
-      endpoint: subscription.endpoint,
-      p256dh: subscription.keys!.p256dh,
-      auth_key: subscription.keys!.auth,
-      enabled: true,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "endpoint" });
+    // The device hands its subscription to whoever is signed in on this browser (see claim_push_subscription).
+    const { error } = await userClient.rpc("claim_push_subscription", {
+      p_endpoint: subscription.endpoint,
+      p_p256dh: subscription.keys!.p256dh,
+      p_auth_key: subscription.keys!.auth,
+    });
     if (error) return json(500, { error: "No se pudo guardar este dispositivo." });
     return json(200, { ok: true });
   }
@@ -119,7 +118,7 @@ Deno.serve(async (request) => {
     const notificationIds = [...new Set(claimedJobs.map((job) => job.notification_id).filter(Boolean))];
     const { data: notificationRows, error: notificationError } = notificationIds.length
       ? await serviceClient.from("notifications")
-        .select("id, title, message, order_id, metadata")
+        .select("id, title, message, order_id, user_id, metadata")
         .in("id", notificationIds)
       : { data: [], error: null };
 
@@ -131,6 +130,11 @@ Deno.serve(async (request) => {
       return json(500, { error: "No se pudieron cargar los datos de los avisos pendientes." });
     }
 
+    const recipientIds = [...new Set((notificationRows || []).map((row) => row.user_id).filter(Boolean))];
+    const { data: roleRows } = recipientIds.length
+      ? await serviceClient.from("profiles").select("id, role").in("id", recipientIds)
+      : { data: [] };
+    const roleByUser = new Map((roleRows || []).map((row) => [row.id, row.role]));
     const notificationsById = new Map((notificationRows || []).map((notification) => [notification.id, notification]));
 
     let sent = 0;
@@ -144,22 +148,11 @@ Deno.serve(async (request) => {
       }
 
       try {
-        const eventKind = notification.metadata?.event_kind;
-        const isDesignerOrderEvent = eventKind === "designer_assigned" || eventKind === "returned_to_designer";
-        const orderUrl = isDesignerOrderEvent && notification.order_id
-          ? `/designer?orderId=${encodeURIComponent(notification.order_id)}`
-          : "/";
+        const payload = buildPushPayload(notification, roleByUser.get(notification.user_id), job.message);
         await webPush.sendNotification({
           endpoint: job.endpoint,
           keys: { p256dh: job.p256dh, auth: job.auth_key },
-        }, JSON.stringify({
-          title: isDesignerOrderEvent ? notification.title || "NeonPrint RD" : "NeonPrint RD",
-          body: isDesignerOrderEvent
-            ? notification.message || job.message || "Tienes una actualización."
-            : job.message || "Tienes una actualización.",
-          url: orderUrl,
-          notificationId: job.notification_id,
-        }));
+        }, JSON.stringify({ ...payload, notificationId: job.notification_id }));
         await serviceClient.rpc("finish_browser_push_job", { p_job_id: job.job_id, p_result: "sent" });
         sent += 1;
       } catch (error) {

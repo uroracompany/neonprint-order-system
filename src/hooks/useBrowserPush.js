@@ -11,6 +11,17 @@ const isPushSupported = () => (
   && "PushManager" in window
 );
 
+// Says which requirement is missing, so "not supported" can be told apart on a given browser/profile.
+export const describePushUnsupportedReason = () => {
+  if (typeof window === "undefined") return "";
+  const missing = [];
+  if (!window.isSecureContext) missing.push(`la página no es un contexto seguro (${window.location.origin}; usa http://localhost o https)`);
+  if (!("Notification" in window)) missing.push("falta Notification");
+  if (!("serviceWorker" in navigator)) missing.push("falta serviceWorker");
+  if (!("PushManager" in window)) missing.push("falta PushManager");
+  return missing.length ? `Motivo: ${missing.join("; ")}.` : "";
+};
+
 const encodeApplicationServerKey = (key) => {
   const normalized = key.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");

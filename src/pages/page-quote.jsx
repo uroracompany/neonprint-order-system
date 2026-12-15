@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import { useNavigate } from "react-router-dom";
+import { useOrderDeepLink } from "../hooks/useOrderDeepLink";
 import { supabase } from "../../supabaseClient";
 import { listProfileNames } from "../services/profilesService";
 import { uploadOrderAsset, buildPaymentReceiptPath } from "../utils/uploadOrderAsset";
@@ -1666,6 +1667,9 @@ export default function PageQuote() {
       console.warn("No se pudo actualizar el detalle de Caja; se conservan los datos de la lista:", error?.message || error);
     }
   };
+
+  // Push / notification landing: ?orderId= opens that order once the list is loaded.
+  useOrderDeepLink({ orders, ready: !loading && !ordersLoadError, openOrder: handleViewOrder });
 
   const handleOpenPayment = async (order) => {
     if (!order?.id) return;

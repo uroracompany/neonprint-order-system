@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { supabase } from "../../supabaseClient";
 import { listMaterialCatalog, createMaterial } from "../services/materialsService";
 import { useNavigate } from "react-router-dom";
+import { useOrderDeepLink } from "../hooks/useOrderDeepLink";
 import "../css-components/page-seller.css";
 import "../css-components/page-production.css";
 import "../css-components/page-quote.css";
@@ -1029,6 +1030,9 @@ export default function PageSeller() {
     if (!catalog || !areOrderTimestampsEquivalent(catalog.order_updated_at, order.updated_at)) return [];
     return Array.isArray(catalog.actions) ? catalog.actions : [];
   };
+
+  // Push / notification landing: ?orderId= opens that order once the list is loaded.
+  useOrderDeepLink({ orders, ready: ordersLoaded && !loading && !ordersError, openOrder: handleViewOrder });
 
   const handleOpenSemiAdminRowAction = async (action, order) => {
     if (!isSemiAdmin || !action?.key || !order?.id || semiAdminOperationLoading) return;
