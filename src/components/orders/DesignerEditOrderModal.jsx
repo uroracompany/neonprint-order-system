@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { supabase } from "../../../supabaseClient";
 import { getMinimumDeliveryDate } from "../../utils/deliveryDate";
 import { buildDesignerGeneralChanges } from "../../utils/designerFullOrderEdit";
@@ -165,7 +166,7 @@ export default function DesignerEditOrderModal({
       await onSaved?.(order.id);
       onClose?.();
     } catch (saveError) {
-      setError(saveError?.message || "No se pudieron guardar los cambios.");
+      setError(toUserMessage(saveError, "No se pudieron guardar los cambios.").message);
     } finally {
       setVoucherUploadProgress(null);
       setSaving(false);

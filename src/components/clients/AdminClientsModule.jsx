@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { Pagination } from "../ui/Pagination";
 import { SalesFilterToolbar } from "../ui/SalesFilterToolbar";
 import { Icons } from "../../utils/icons";
@@ -124,7 +125,7 @@ function ClientList({
     if (rpcError) {
       setItems([]);
       setTotal(0);
-      setError(rpcError.message || "No se pudieron cargar los clientes.");
+      setError(toUserMessage(rpcError, "No se pudieron cargar los clientes.").message);
       setLoading(false);
       return;
     }

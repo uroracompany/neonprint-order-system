@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { Icons } from "../../utils/icons";
 import { formatDate, formatUiTerms } from "../../utils/constants";
 import { filterActiveNotifications, filterArchivedNotifications } from "../../utils/notifications";
@@ -411,7 +412,7 @@ export default function DesignerNotificationsModule({
     try {
       const result = await action?.(id);
       if (result?.ok === false) {
-        setActionError(result.message || fallbackMessage);
+        setActionError(toUserMessage(result.message, fallbackMessage).message);
         return false;
       }
       if (actionError) setActionError("");

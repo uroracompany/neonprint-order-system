@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
 import { ClientSelect } from "../ui/ClientCombobox";
@@ -373,7 +374,7 @@ export default function EditOrderModal({
       setExistingPreview(previousState.preview);
       setExistingRefImages(previousState.refImages);
       setAssetVersion(previousState.version);
-      setError(removalError?.message || "No se pudo eliminar el archivo.");
+      setError(toUserMessage(removalError, "No se pudo eliminar el archivo.").message);
       return false;
     } finally {
       setAssetRemovalLoading(false);
@@ -592,7 +593,7 @@ export default function EditOrderModal({
       }
     } catch (uploadError) {
       setLoading(false);
-      setError(uploadError?.message || "Error al subir los archivos de diseño.");
+      setError(toUserMessage(uploadError, "Error al subir los archivos de diseño.").message);
       return;
     }
 
@@ -636,7 +637,7 @@ export default function EditOrderModal({
         });
       } catch (uploadError) {
         setLoading(false);
-        setError(uploadError?.message || "Error al subir la imagen de orden de trabajo.");
+        setError(toUserMessage(uploadError, "Error al subir la imagen de orden de trabajo.").message);
         return;
       }
     } else if (!existingPreview) {
@@ -674,7 +675,7 @@ export default function EditOrderModal({
         }
       } catch (uploadError) {
         setLoading(false);
-        setError(uploadError?.message || "Error al subir las imagenes de referencia.");
+        setError(toUserMessage(uploadError, "Error al subir las imágenes de referencia.").message);
         return;
       }
     }
@@ -762,7 +763,7 @@ export default function EditOrderModal({
 
     if (updateError) {
       setLoading(false);
-      setError(`Error al actualizar: ${updateError.message}`);
+      setError(toUserMessage(updateError, "No se pudo actualizar la orden.").message);
       return;
     }
 

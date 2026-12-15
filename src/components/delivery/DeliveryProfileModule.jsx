@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Icons } from "../../utils/icons";
 import { adminApiFetch } from "../../utils/adminApi";
@@ -54,7 +55,7 @@ export default function DeliveryProfileModule({ authUser, fallbackProfile }) {
       if (!hasStatusSummary(result)) throw new Error("El servidor devolvio un perfil de Delivery incompleto. Intenta actualizar nuevamente.");
       setData(result);
     } catch (requestError) {
-      if (requestId === requestIdRef.current) setError(requestError?.message || "No se pudo cargar Mi Perfil.");
+      if (requestId === requestIdRef.current) setError(toUserMessage(requestError, "No se pudo cargar Mi Perfil.").message);
     } finally {
       if (!silent && blockingRequestIdRef.current === requestId) {
         blockingRequestIdRef.current = null;

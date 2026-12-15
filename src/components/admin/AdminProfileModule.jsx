@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Icons } from "../../utils/icons";
 import { adminApiFetch } from "../../utils/adminApi";
@@ -95,7 +96,7 @@ export default function AdminProfileModule({ authUser, profile }) {
       }
       setData(result);
     } catch (requestError) {
-      if (requestId === requestIdRef.current) setError(requestError?.message || "No se pudo cargar Mi Perfil.");
+      if (requestId === requestIdRef.current) setError(toUserMessage(requestError, "No se pudo cargar Mi Perfil.").message);
     } finally {
       if (!silent && blockingRequestIdRef.current === requestId) {
         blockingRequestIdRef.current = null;

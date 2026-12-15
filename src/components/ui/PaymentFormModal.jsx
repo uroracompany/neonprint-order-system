@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { validateReceiptFile, PAYMENT_RECEIPT_HINT } from "../../utils/receiptValidation";
 import { PAYMENT_RECEIPT_ACCEPT } from "../../utils/fileValidation";
 import { createSignedOrderAssetUrlFromStoredUrl } from "../../utils/uploadOrderAsset";
@@ -204,10 +205,10 @@ export default function PaymentFormModal({
       }
       if (result?.code === "ORDER_STALE") setVersionConflict(true);
       else if (result?.ok && nested) setFocusDrawerAfterClose(true);
-      else if (result?.ok === false && result?.message) setError(result.message);
+      else if (result?.ok === false && result?.message) setError(toUserMessage(result.message, "No se pudo guardar el pago.").message);
     } catch (submitError) {
       if (submitError?.code === "ORDER_STALE") setVersionConflict(true);
-      else setError(submitError?.message || "No se pudo guardar el pago.");
+      else setError(toUserMessage(submitError, "No se pudo guardar el pago.").message);
     }
   };
 

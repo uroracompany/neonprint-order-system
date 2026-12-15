@@ -1,4 +1,5 @@
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import {
   Area,
   AreaChart,
@@ -321,7 +322,7 @@ export default function AdminEmployeeTeamModule({ onBack }) {
       setData(result.result || EMPTY_DATA);
     } catch (requestError) {
       setData(null);
-      setError(requestError.message || "No se pudieron cargar las estadísticas de equipo.");
+      setError(toUserMessage(requestError, "No se pudieron cargar las estadísticas de equipo.").message);
     } finally {
       setLoading(false);
     }

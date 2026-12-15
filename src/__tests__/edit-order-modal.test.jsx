@@ -561,7 +561,7 @@ describe("EditOrderModal seller hydration", () => {
     await user.upload(input, new File(["orden"], "orden.webp", { type: "image/webp" }));
     await user.click(screen.getByRole("button", { name: "Guardar archivos ->" }));
 
-    await waitFor(() => expect(screen.getByText(/Error al actualizar/i)).toBeVisible());
+    await waitFor(() => expect(screen.getByText("No se pudo actualizar la orden.")).toBeVisible());
     expect(onAssetSaved).not.toHaveBeenCalled();
   });
 });

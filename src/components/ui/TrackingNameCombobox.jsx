@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
 import {
@@ -67,7 +68,7 @@ export default function TrackingNameCombobox({ value = "", onChange, disabled = 
         if (requestId !== requestIdRef.current) return;
         setOptions([]);
         setActiveIndex(-1);
-        setError(requestError?.message || "No se pudieron cargar los nombres de seguimiento.");
+        setError(toUserMessage(requestError, "No se pudieron cargar los nombres de seguimiento.").message);
       } finally {
         if (requestId === requestIdRef.current) setLoading(false);
       }
@@ -107,7 +108,7 @@ export default function TrackingNameCombobox({ value = "", onChange, disabled = 
       setOpen(false);
       setActiveIndex(-1);
     } catch (createError) {
-      setError(createError?.message || "No se pudo crear el nombre de seguimiento.");
+      setError(toUserMessage(createError, "No se pudo crear el nombre de seguimiento.").message);
     } finally {
       creatingRef.current = false;
       setCreating(false);

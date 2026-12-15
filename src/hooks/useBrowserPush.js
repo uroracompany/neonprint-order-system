@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toUserMessage } from "../utils/userFacingError";
 import { supabase } from "../../supabaseClient";
 
 const EDGE_PATH = "/functions/v1/browser-push";
@@ -127,7 +128,7 @@ export default function useBrowserPush(userId) {
       if (current) await registerCurrentSubscription();
       else await registerCurrentSubscription({ createIfMissing: true });
     }).catch((pushError) => {
-      if (active) setError(pushError?.message || "No se pudieron preparar las notificaciones push.");
+      if (active) setError(toUserMessage(pushError, "No se pudieron preparar las notificaciones push.").message);
     }).finally(() => {
       if (active) setLoading(false);
     });
