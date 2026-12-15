@@ -4,6 +4,7 @@ import {
   setAuthSessionPersistence,
   supabase,
 } from "../../supabaseClient";
+import { releasePushSubscriptionOnSignOut } from "./pushSubscriptionCleanup";
 
 const TOKEN_REFRESH_BUFFER_MS = 60_000;
 const TOKEN_REFRESH_RETRY_MS = 15_000;
@@ -248,6 +249,8 @@ async function endAuthSession({ scope = "global", notice = null, suppressRemoteE
 
   const request = (async () => {
     try {
+      // Release this browser's push subscription while the session is still valid (never blocks the sign-out).
+      if (!suppressRemoteError) await releasePushSubscriptionOnSignOut();
       const { error } = await supabase.auth.signOut({ scope });
       if (error && !suppressRemoteError) throw error;
     } finally {

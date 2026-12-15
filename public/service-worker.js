@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
       body: payload.body || "Tienes una actualización.",
       icon: "/favicon-180.png",
       badge: "/favicon-48.png",
-      tag: payload.notificationId ? `neonprint-${payload.notificationId}` : undefined,
+      tag: payload.tag || (payload.notificationId ? `neonprint-${payload.notificationId}` : undefined),
       data: {
         url: payload.url || "/",
         notificationId: payload.notificationId || null,

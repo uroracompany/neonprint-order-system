@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useOrderDeepLink } from "../hooks/useOrderDeepLink";
 import Logo from "../assets/images/logo-neonprint.jpg";
 import { supabase } from "../../supabaseClient";
 import { getProfileName, listProfileNames } from "../services/profilesService";
@@ -1159,6 +1160,9 @@ export default function PageDelivery() {
         });
     }
   };
+
+  // Push / notification landing: ?orderId= (legacy ?order=) opens that order once the list is loaded.
+  useOrderDeepLink({ orders, ready: !loading, openOrder: (order) => handleViewOrder(order, null) });
 
   const renderOrderCard = (order) => {
     const canDeliver = !order.is_archived_delivery

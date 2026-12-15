@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Icons } from "../utils/icons";
 import { formatDate, formatUiTerms } from "../utils/constants";
 import { filterActiveNotifications } from "../utils/notifications";
+import { describePushUnsupportedReason } from "../hooks/useBrowserPush";
 import "./NotificationCenter.css";
 
 const TYPE_CONFIG = {
@@ -198,6 +199,7 @@ export default function NotificationCenter({
     disabled: "Las notificaciones están desactivadas en este dispositivo.",
     unsupported: "Este navegador o dispositivo no admite notificaciones push.",
   }[pushState] || "Las notificaciones push no están disponibles.";
+  const pushUnsupportedReason = pushState === "unsupported" ? describePushUnsupportedReason() : "";
   const handlePushAction = async () => {
     setPushActionError("");
     try {
@@ -270,7 +272,7 @@ export default function NotificationCenter({
                 <span className="nc-push-icon" aria-hidden="true"><Icons.Bell /></span>
                 <div>
                   <strong>Notificaciones del navegador</strong>
-                  <p>{pushCopy}</p>
+                  <p>{pushCopy}{pushUnsupportedReason ? ` ${pushUnsupportedReason}` : ""}</p>
                   {(pushError || pushActionError) && <span className="nc-push-error" role="alert">{pushError || pushActionError}</span>}
                 </div>
               </div>
