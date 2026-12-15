@@ -114,14 +114,25 @@ describe("Production unified orders experience", () => {
     expect(card).toContain('Icons.Package className="pp-order-card-icon"');
     expect(card).toContain('className="pp-order-card-field-label">Tipo</span>');
     expect(card).toContain('productionProfileNames[order.designer_id] || "Sin asignar"');
-    expect(card).toContain('productionProfileNames[order.production_id] || "Sin asignar"');
+    // Ownership comes from the per-area/per-file model, never the legacy column.
+    expect(card).not.toContain("order.production_id");
+    expect(page).not.toContain("order.production_id");
+    expect(page).toContain("const assigneeSummary = getAssigneeSummary(order);");
+    expect(card).toContain("{assigneeSummary}");
+    expect(page).toContain("getProductionCardAssignees(order, user?.id)");
+    expect(card).toContain("Ver equipo en la orden");
+    // Identity: order code, delivery date and description.
+    expect(card).toContain('<span className="pp-order-card-code">Orden {orderCode}</span>');
+    expect(page).toContain("const delivery = getProductionDeliveryInfo(order);");
+    expect(card).toContain("{delivery.label}");
+    expect(card).toContain('className="pp-order-card-description"');
     expect(card).toContain('className="pp-order-card-footer"');
     expect(card).toContain('className="pp-order-card-action-buttons"');
     expect(card).toContain('className={`table-action-btn play ${isOrderStatus(order.status, ORDER_STATUS.IN_TERMINATION) ? "completed" : ""}`}');
     expect(card).toContain('className="table-action-btn archive"');
     expect(card).toContain('className="table-action-btn unarchive"');
     const viewButton = card.match(/<button[\s\S]*?className="pp-order-card-view"[\s\S]*?<\/button>/)?.[0] || "";
-    expect(viewButton).toMatch(/className="pp-order-card-view"[\s\S]*?onClick=\{event => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\}[\s\S]*?title="Ver orden"[\s\S]*?aria-label=\{`Ver orden de \$\{order\.client_name \|\| "cliente sin nombre"\}`\}[\s\S]*?>\s*Ver orden\s*<Icons\.Eye aria-hidden="true" \/>/);
+    expect(viewButton).toMatch(/className="pp-order-card-view"[\s\S]*?onClick=\{event => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\}[\s\S]*?title="Ver orden"[\s\S]*?aria-label=\{`Ver orden \$\{orderCode\} de \$\{order\.client_name \|\| "cliente sin nombre"\}`\}[\s\S]*?>\s*Ver orden\s*<Icons\.Eye aria-hidden="true" \/>/);
     expect(styles).toMatch(/\.pp-order-card-view\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
     expect(card.indexOf('className="pp-order-card-view"')).toBeLessThan(card.indexOf('className="pp-order-card-action-buttons"'));
   });
