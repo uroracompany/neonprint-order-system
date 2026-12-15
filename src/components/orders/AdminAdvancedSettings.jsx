@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
 import { StatusBadge } from "../ui/Badge";
@@ -30,7 +31,7 @@ export default function AdminAdvancedSettings({
     setError("");
     const { data, error: requestError } = await supabase.rpc("admin_get_order_command_catalog", { p_order_id: orderId });
     setAvailability(requestError ? null : data);
-    if (requestError) setError(requestError.message);
+    if (requestError) setError(toUserMessage(requestError, "No se pudo cargar la configuración.").message);
     setLoadingActions(false);
   }, [orderId]);
 

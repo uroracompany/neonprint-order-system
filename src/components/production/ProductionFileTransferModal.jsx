@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { toUserMessage } from "../../utils/userFacingError";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
 import { PRODUCTION_FILE_STATUS } from "../../utils/constants";
@@ -43,7 +44,7 @@ export default function ProductionFileTransferModal({
       .then(({ data, error: fetchError }) => {
         if (!active) return;
         if (fetchError) {
-          setError(fetchError.message || "No se pudieron cargar los operadores disponibles.");
+          setError(toUserMessage(fetchError, "No se pudieron cargar los operadores disponibles.").message);
           return;
         }
         setCandidates(Array.isArray(data) ? data : []);

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { toUserMessage } from "../utils/userFacingError";
 import { createPortal } from "react-dom";
 import { Icons } from "../utils/icons";
 import { formatDate, formatUiTerms } from "../utils/constants";
@@ -220,7 +221,7 @@ export default function NotificationCenter({
     try {
       const result = await action?.(id);
       if (result?.ok === false) {
-        setActionError(result.message || fallbackMessage);
+        setActionError(toUserMessage(result.message, fallbackMessage).message);
         return;
       }
       if (actionError) setActionError("");

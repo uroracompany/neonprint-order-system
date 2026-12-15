@@ -10,7 +10,6 @@ import {
   createDesignerPreviewBuffer,
   getDesignerPreviewObjectPath,
   isCanonicalOrderAssetObjectKey,
-  isDesignerBrowserPdf,
   isDesignerPreviewObjectPath,
   isDesignerPreviewableRaster,
 } from "./order-asset-preview.js";
@@ -1684,12 +1683,10 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
           code: previewError?.code || "DESIGNER_PREVIEW_FAILED",
         });
       }
-    } else if (!isDesignerBrowserPdf(fileRecord)) {
-      return jsonResponse(415, {
-        error: "Este formato no tiene vista previa integrada. Abre o descarga el archivo original.",
-        code: "DESIGNER_PREVIEW_UNSUPPORTED",
-      });
     }
+    // Files without a light variant (PDF, vouchers, production files, formats such as AI or PSD) are served as the
+    // original. Viewers already fall back to the original, so answering 415 only cost an extra request and a red
+    // console error on an expected situation.
   }
 
   if (fileRecord.provider === "supabase") {

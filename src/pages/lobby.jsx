@@ -451,7 +451,7 @@ export default function Lobby() {
           {/* Footer */}
           <div className="left-footer">
             <p style={{ color: "rgba(255,255,255,.15)", fontSize: 11, letterSpacing: ".3px", lineHeight: 1.7 }}>
-              © 2025 NeonPrint28 &nbsp;·&nbsp; Portal exclusivo para empleados<br />
+              © {new Date().getFullYear()} NeonPrint &nbsp;·&nbsp; Portal exclusivo para empleados<br />
               (809) 707-9634
             </p>
           </div>

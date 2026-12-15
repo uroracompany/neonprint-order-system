@@ -13,7 +13,10 @@ import { cacheThumbnail, enqueueThumbnailJob, getCachedThumbnail, loadOrderThumb
 import "./DesignerOrderFiles.css";
 
 export function OrderFileThumbnail({ url, name = "Archivo", className = "" }) {
-  const { resolvedUrl, loading, error } = useSecureFileUrl(url, { variant: "preview" });
+  // Formats the browser cannot draw (AI, PSD, CDR...) show their extension: requesting a URL would only download
+  // the whole original into an <img> that fails.
+  const drawable = getThumbnailKind(name) !== "unsupported";
+  const { resolvedUrl, loading, error } = useSecureFileUrl(drawable ? url : null, { variant: "preview" });
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => { setImageFailed(false); }, [resolvedUrl]);
   const isPdf = /\.pdf$/i.test(name);
