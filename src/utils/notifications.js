@@ -4,8 +4,21 @@ export const isActiveNotification = (notification) => (
   notification.deleted_at == null
 );
 
+// Confirmation of the user's own action: shown once as a toast, never kept in the bell
+// (notify_many stores it read and soft-deleted with metadata.delivery = "toast").
+export const isToastOnlyNotification = (notification) => (
+  notification?.metadata?.delivery === "toast"
+);
+
 export const filterActiveNotifications = (notifications = []) => (
   Array.isArray(notifications) ? notifications.filter(isActiveNotification) : []
+);
+
+// Toasts may show active notifications and confirmations of the user's own action.
+export const filterVisibleToasts = (toasts = []) => (
+  Array.isArray(toasts)
+    ? toasts.filter((toast) => isActiveNotification(toast) || isToastOnlyNotification(toast))
+    : []
 );
 
 export const isArchivedNotification = (notification) => (

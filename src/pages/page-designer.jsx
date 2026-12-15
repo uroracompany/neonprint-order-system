@@ -266,6 +266,9 @@ const sortDesignerFilesByStableKey = (files) => (
   ))
 );
 
+// Orders created directly by a designer have no seller: show who created them instead.
+const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");
+
 const getDesignerFilesFromOrder = (order) => {
   const seenUrls = new Map();
   const files = [];
@@ -921,7 +924,7 @@ export function OrderDetailModal({
                 </div>
                 <div className="designer-order-modal__info-row">
                   <Icons.User />
-                  <div><span>Vendedor</span><strong>{sellerName || "No especificado"}</strong></div>
+                  <div><span>{getOrderOriginLabel(order)}</span><strong>{sellerName || "No especificado"}</strong></div>
                 </div>
                 <div className="designer-order-modal__info-row">
                   <Icons.Phone />
@@ -2160,9 +2163,12 @@ export default function PageDesigner() {
                               <td className="td-pad"><StatusBadge status={order.status} className="acm-badge" bordered order={order} /></td>
                               <td className="td-pad"><span className="ps-date-badge">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span></td>
                               <td className="td-pad">
-                                {fileCount > 0
-                                  ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
-                                  : <span className="acm-badge neutral">Sin archivos</span>}
+                                <span className="ps-order-card-files">
+                                  {fileCount > 0
+                                    ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
+                                    : <span className="acm-badge neutral">Sin archivos</span>}
+                                  {getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}
+                                </span>
                               </td>
                               <td className="td-pad td-actions" data-row-action>
                                 <div className="table-actions" data-row-action>
@@ -2268,7 +2274,7 @@ export default function PageDesigner() {
                           <div className="ps-order-card-field">
                             <Icons.Users className="ps-order-card-icon" aria-hidden="true" />
                             <div className="ps-order-card-field-content">
-                              <span className="ps-order-card-field-label">Vendedor</span>
+                              <span className="ps-order-card-field-label">{getOrderOriginLabel(order)}</span>
                               <strong className="ps-order-card-value" title={sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar"}>
                                 {sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar"}
                               </strong>
@@ -2288,10 +2294,13 @@ export default function PageDesigner() {
                             <Icons.Paperclip className="ps-order-card-icon" aria-hidden="true" />
                             <div className="ps-order-card-field-content">
                               <span className="ps-order-card-field-label">Archivos</span>
-                              {fileCount > 0
-                                ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
-                                : <span className="acm-badge neutral">Sin archivos</span>
-                              }
+                              <span className="ps-order-card-files">
+                                {fileCount > 0
+                                  ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
+                                  : <span className="acm-badge neutral">Sin archivos</span>
+                                }
+                                {getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}
+                              </span>
                             </div>
                           </div>
                           <div className="ps-order-card-field">

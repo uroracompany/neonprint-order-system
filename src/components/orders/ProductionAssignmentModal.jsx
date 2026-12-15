@@ -5,6 +5,7 @@ import { Icons } from "../../utils/icons";
 import "../../css-components/page-quote.css";
 import "./ProductionAssignmentModal.css";
 import AssignmentModalShell from "../ui/AssignmentModalShell";
+import { getPreselectedAssignments } from "../../utils/productionAssignmentPreselection";
 
 export default function ProductionAssignmentModal({ open, onClose, onConfirm, order, loading, title }) {
   const [areas, setAreas] = useState([]);
@@ -13,6 +14,13 @@ export default function ProductionAssignmentModal({ open, onClose, onConfirm, or
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [error, setError] = useState("");
   const productionFiles = useMemo(() => getProductionFiles(order), [order]);
+  // Responsible already chosen per area while configuring the files (designer step).
+  const knownOwnersKey = useMemo(() => JSON.stringify(
+    (Array.isArray(order?.order_production_assignments) ? order.order_production_assignments : [])
+      .filter((item) => item?.production_area_code && item?.assigned_to)
+      .map((item) => [item.production_area_code, item.assigned_to])
+      .sort(),
+  ), [order?.order_production_assignments]);
   const participating = useMemo(() => getParticipatingProductionAreaCodes(productionFiles), [productionFiles]);
   const unclassified = useMemo(() => hasUnclassifiedProductionFiles(productionFiles), [productionFiles]);
   const counts = useMemo(() => productionFiles.reduce((result, file) => {
@@ -32,6 +40,7 @@ export default function ProductionAssignmentModal({ open, onClose, onConfirm, or
         const nextUsers = await loadActiveProducers(roles);
         if (!active) return;
         setAreas(nextAreas); setUsers(nextUsers);
+        setAssignments(getPreselectedAssignments(nextAreas, nextUsers, Object.fromEntries(JSON.parse(knownOwnersKey))));
         if (unclassified) setError("Clasifica todos los archivos antes de continuar.");
         else if (!nextAreas.length) setError("La orden no tiene archivos clasificados para producción.");
       } catch {
@@ -44,7 +53,7 @@ export default function ProductionAssignmentModal({ open, onClose, onConfirm, or
       }
     })();
     return () => { active = false; };
-  }, [open, participating, unclassified]);
+  }, [open, participating, unclassified, knownOwnersKey]);
 
   if (!open || !order) return null;
   const usersByRole = users.reduce((result, item) => ({ ...result, [item.role]: [...(result[item.role] || []), item] }), {});

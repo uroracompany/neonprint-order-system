@@ -69,7 +69,7 @@ import {
   validateClientForm,
 } from "../utils/clients";
 import { adminApiFetch, isTimeoutError, FRIENDLY_TIMEOUT_MESSAGE } from "../utils/adminApi";
-import { filterActiveNotifications, getActiveUnreadCount, showCreditActionFeedback } from "../utils/notifications";
+import { filterActiveNotifications, filterVisibleToasts, getActiveUnreadCount, showCreditActionFeedback } from "../utils/notifications";
 import { buildProductionCatalogs } from "../utils/production";
 import { getAdminTabFromSearch, getAdminTabSearch } from "../utils/adminTabRoute";
 import { getMaterialGlobalBounds } from "../utils/kpiHelpers";
@@ -1773,7 +1773,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
 
   const usersById = useMemo(() => Object.fromEntries(profiles.map(item => [item.id, item])), [profiles]);
   const adminVisibleNotifications = useMemo(() => filterActiveNotifications(notif.notifications), [notif.notifications]);
-  const adminVisibleToasts = useMemo(() => filterActiveNotifications(notif.toasts), [notif.toasts]);
+  const adminVisibleToasts = useMemo(() => filterVisibleToasts(notif.toasts), [notif.toasts]);
   const adminUnreadCount = useMemo(() => getActiveUnreadCount(adminVisibleNotifications), [adminVisibleNotifications]);
   const creditAlertPeriodKey = useMemo(() => getCreditAlertPeriodKey(), []);
   const minimumCreditReminderAt = useMemo(() => getMinimumCreditReminderAt(creditReminderNow), [creditReminderNow]);

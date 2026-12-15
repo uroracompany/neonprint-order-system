@@ -115,9 +115,12 @@ export function AssignModal({
       setUsers(mapped);
       if (hasDefaultUser && effectiveDefaultUserId && mapped.some((profile) => profile.id === effectiveDefaultUserId)) {
         setSelectedUserId(effectiveDefaultUserId);
+      } else if (!allowUnassigned && mapped.length === 1) {
+        // Only one active person for this role: nothing to choose, preselect it (still editable).
+        setSelectedUserId(mapped[0].id);
       }
     });
-  }, [open, config.filterRole, config.label, filterActive, hasDefaultUser, effectiveDefaultUserId, hasLockedDelivery, lockedDeliveryId, allowSelfAssignment, currentUserId, role]);
+  }, [open, config.filterRole, config.label, filterActive, hasDefaultUser, effectiveDefaultUserId, hasLockedDelivery, lockedDeliveryId, allowSelfAssignment, allowUnassigned, currentUserId, role]);
 
   const handleConfirm = () => {
     if (!selectedUserId && !allowUnassigned) {

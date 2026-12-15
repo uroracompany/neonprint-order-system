@@ -473,6 +473,33 @@ describe("useNotifications", () => {
     expect(result.current.toasts).toHaveLength(0);
   });
 
+  it("shows the confirmation of the user's own action as a toast but never in the bell", async () => {
+    const { subscriptions } = setupSupabase();
+    const { result } = renderHook(() => useNotifications(userId));
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    act(() => {
+      subscriptions.INSERT({
+        new: makeNotification({
+          id: "own-action-toast",
+          type: "order_assigned",
+          title: "Enviada a cotizacion",
+          is_read: true,
+          deleted_at: "2026-06-17T12:00:00Z",
+          metadata: { event_kind: "quote_assignment_confirmation", actor_id: userId, delivery: "toast" },
+        }),
+      });
+    });
+
+    expect(result.current.toasts).toHaveLength(1);
+    expect(result.current.toasts[0].id).toBe("own-action-toast");
+    expect(result.current.notifications).toHaveLength(0);
+    expect(result.current.unreadCount).toBe(0);
+  });
+
   it("removes notifications and toasts when realtime marks them archived or deleted", async () => {
     const { subscriptions } = setupSupabase();
     const { result } = renderHook(() => useNotifications(userId));

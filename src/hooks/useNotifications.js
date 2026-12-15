@@ -7,6 +7,7 @@ import {
   getActiveUnreadCount,
   isActiveNotification,
   isArchivedNotification,
+  isToastOnlyNotification,
 } from "../utils/notifications";
 import { playNotificationSound, unlockNotificationSound } from "../utils/notificationSound";
 import useBrowserPush from "./useBrowserPush";
@@ -102,7 +103,7 @@ export default function useNotifications(userId) {
   // ============= FUNCIÓN: CARGAR NOTIFICACIONES =============
   // Consulta las últimas 50 notificaciones del usuario desde BD
   const enqueueToast = useCallback((notification, { playSound = false } = {}) => {
-    if (!isActiveNotification(notification)) return;
+    if (!isActiveNotification(notification) && !isToastOnlyNotification(notification)) return;
 
     const toastId = `${notification.id}-toast`;
     if (toastTimeouts.current[toastId]) return;
@@ -300,6 +301,11 @@ export default function useNotifications(userId) {
         (payload) => {
           // Cuando llega una notificación nueva
           const newNotif = payload.new;
+          // Confirmation of the user's own action: toast now, never listed in the bell.
+          if (isToastOnlyNotification(newNotif)) {
+            if (shouldShowToast(newNotif)) enqueueToast(newNotif, { playSound: true });
+            return;
+          }
           if (!isActiveNotification(newNotif)) return;
 
           // Realtime can arrive before a post-mutation refresh. Keep the fetch

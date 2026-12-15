@@ -246,8 +246,13 @@ export default function PaymentFormModal({
             readOnly={!invoiceEditable || versionConflict}
             disabled={loading || !canManagePayment || versionConflict}
             autoComplete="off"
+            placeholder={invoiceEditable ? "Número de la factura emitida" : undefined}
+            aria-describedby={invoiceEditable ? "pfm-invoice-number-hint" : undefined}
           />
         </label>
+        {invoiceEditable && (
+          <small id="pfm-invoice-number-hint" className="pfm-field-hint">Escríbelo tal como aparece en la factura del cliente.</small>
+        )}
         {invoiceMissing && <p className="pfm-error" role="status">{invoiceMissingMessage}</p>}
         <label className="pfm-simple-field" htmlFor="pfm-payment-status">
           <span>Estado del pago</span>

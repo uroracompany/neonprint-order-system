@@ -33,7 +33,11 @@ describe("Designer order Cards", () => {
     expect(card).toMatch(/ps-order-card-title-row[\s\S]*?order\.client_name[\s\S]*?StatusBadge/);
     expect(card).toMatch(/ps-order-card-id-row[\s\S]*?ps-order-card-id[\s\S]*?order\.id\?\.slice\(0, 8\)/);
     const fields = [...card.matchAll(/className="ps-order-card-field-label">([^<]+)<\/span>/g)].map((m) => m[1]);
-    expect(fields).toEqual(["Vendedor", "Tipo", "Archivos", "Entrega"]);
+    // The first field says "Vendedor" only when a seller exists; otherwise "Creada por" (F1-11).
+    expect(fields).toEqual(["{getOrderOriginLabel(order)}", "Tipo", "Archivos", "Entrega"]);
+    expect(page).toContain('const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");');
+    // The voucher is shown apart from the production files count.
+    expect(card).toContain('{getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}');
   });
 
   it("shows seven field icons and excludes avatar, phone and creation date", () => {

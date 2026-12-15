@@ -178,7 +178,11 @@ export default function DesignerOrderFiles({ orderId, files = [], areaAssignment
     if (field === "area") {
       const area = areas.find((item) => item.code === value);
       const assigned = areaAssignments.find((item) => item.production_area_code === value)?.assigned_to;
-      next.responsible = producers.some((user) => user.id === assigned && user.role === area?.role) ? assigned : "";
+      const areaProducers = producers.filter((user) => user.role === area?.role);
+      // Keep the area's existing owner; with a single active producer there is nothing to choose.
+      next.responsible = areaProducers.some((user) => user.id === assigned)
+        ? assigned
+        : areaProducers.length === 1 ? areaProducers[0].id : "";
     }
     setDrafts((current) => ({ ...current, [key]: next }));
     if (field !== "name") commit(file, next);
