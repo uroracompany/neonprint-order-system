@@ -56,8 +56,11 @@ import {
   filterProductionOrdersForRoleParticipation,
   filterProductionOrdersByArchiveState,
   filterProductionFilesForRole,
+  getProductionCardAssignees,
+  getProductionDeliveryInfo,
   getProductionFileStatusLabel,
   getProductionFiles,
+  getProductionOrderCode,
   getProductionSummary,
 } from "../utils/production";
 import {
@@ -1355,8 +1358,16 @@ export default function PageProduction() {
   const paginatedOrders = filteredOrders.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
   const productionProfileIdsKey = [...new Set(paginatedOrders.flatMap((order) => (
-    [order.designer_id, order.production_id].filter(Boolean)
+    [order.designer_id, ...getProductionCardAssignees(order).map((assignee) => assignee.userId)].filter(Boolean)
   )))].sort().join("|");
+
+  const getAssigneeSummary = (order) => {
+    const assignees = getProductionCardAssignees(order, user?.id);
+    if (assignees.length === 0) return "";
+    return assignees.map((assignee) => (
+      `${assignee.isCurrentUser ? "Tú" : productionProfileNames[assignee.userId] || "Usuario de producción"} · ${assignee.areaLabel}`
+    )).join(", ");
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -1623,7 +1634,7 @@ export default function PageProduction() {
                           <th>Cliente</th>
                           <th>Estado</th>
                           <th>Tipo</th>
-                          <th>Fecha</th>
+                          <th>Entrega</th>
                           <th>Acciones</th>
                         </tr>
                       </thead>
@@ -1635,6 +1646,7 @@ export default function PageProduction() {
                                 <span className="acm-avatar acm-avatar-small">{getInitials(order.client_name)}</span>
                                 <span className="pp-client-cell-main">
                                   <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
+                                  <span className="pp-table-order-code">{getProductionOrderCode(order)}</span>
                                   <span className="pp-client-cell-badges">
                                      {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
                                      {pendingTransferReceipts[order.id] && <TransferredOrderBadge compact />}
@@ -1652,7 +1664,17 @@ export default function PageProduction() {
                                 <span className="acm-badge neutral">Normal</span>
                               )}
                             </td>
-                            <td className="td-pad td-date">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "short" })}</td>
+                            <td className="td-pad td-date">
+                              {(() => {
+                                const delivery = getProductionDeliveryInfo(order);
+                                return (
+                                  <span className={`pp-order-card-due pp-order-card-due--${delivery.tone}`}>
+                                    <span className="pp-order-card-due-label">{delivery.label}</span>
+                                    {delivery.note && <strong className="pp-order-card-due-note">{delivery.note}</strong>}
+                                  </span>
+                                );
+                              })()}
+                            </td>
                             <td className="td-pad td-actions">
                               <div className="table-actions">
                                 <button className="table-action-btn view" onClick={() => handleViewOrder(order)} title="Ver detalles">
@@ -1663,7 +1685,7 @@ export default function PageProduction() {
                                   className="table-action-btn files"
                                   onClick={(event) => { event.stopPropagation(); handleViewOrder(order, { focusFiles: true }); }}
                                   title="Abrir archivos de la orden"
-                                  aria-label={`Abrir archivos de ${order.client_name || "cliente sin nombre"}`}
+                                  aria-label={`Abrir archivos de la orden ${getProductionOrderCode(order)} de ${order.client_name || "cliente sin nombre"}`}
                                 >
                                   <Icons.Paperclip />
                                 </button>
@@ -1707,8 +1729,23 @@ export default function PageProduction() {
                   <div className="pp-cards-grid">
                     {paginatedOrders.map(order => {
                       const productionFileCount = getProductionFiles(order).length;
+                      const orderCode = getProductionOrderCode(order);
+                      const delivery = getProductionDeliveryInfo(order);
+                      const assigneeSummary = getAssigneeSummary(order);
+                      const description = String(order.description || "").trim();
                       return (
                         <div key={order.id} className="pp-order-card" onClick={() => handleViewOrder(order)}>
+                          <div className="pp-order-card-identity">
+                            <span className="pp-order-card-code">Orden {orderCode}</span>
+                            <span
+                              className={`pp-order-card-due pp-order-card-due--${delivery.tone}`}
+                              title={delivery.note ? `Entrega: ${delivery.label} · ${delivery.note}` : `Entrega: ${delivery.label}`}
+                            >
+                              <Icons.Calendar className="pp-order-card-due-icon" aria-hidden="true" />
+                              <span className="pp-order-card-due-label">{delivery.label}</span>
+                              {delivery.note && <strong className="pp-order-card-due-note">{delivery.note}</strong>}
+                            </span>
+                          </div>
                           <div className="pp-order-card-header">
                             <div className="acm-client-cell">
                               <span className="pp-client-cell-main">
@@ -1726,6 +1763,9 @@ export default function PageProduction() {
                               <DeliveryReworkBadge handoff={reworkHandoffs[order.id]} />
                             </div>
                           </div>
+                          {description && (
+                            <p className="pp-order-card-description" title={description}>{description}</p>
+                          )}
                           <div className="pp-order-card-fields">
                             <div className="pp-order-card-field">
                               <Icons.Users className="pp-order-card-icon" aria-hidden="true" />
@@ -1762,9 +1802,13 @@ export default function PageProduction() {
                               <Icons.User className="pp-order-card-icon" aria-hidden="true" />
                               <div className="pp-order-card-field-content">
                                 <span className="pp-order-card-field-label">Asignado</span>
-                                <strong className="pp-order-card-value" title={productionProfileNames[order.production_id] || "Sin asignar"}>
-                                  {productionProfileNames[order.production_id] || "Sin asignar"}
-                                </strong>
+                                {assigneeSummary ? (
+                                  <strong className="pp-order-card-value pp-order-card-assignees" title={assigneeSummary}>
+                                    {assigneeSummary}
+                                  </strong>
+                                ) : (
+                                  <span className="pp-order-card-value pp-order-card-assignees-empty">Ver equipo en la orden</span>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1774,7 +1818,7 @@ export default function PageProduction() {
                               className="pp-order-card-view"
                               onClick={event => { event.stopPropagation(); handleViewOrder(order); }}
                               title="Ver orden"
-                              aria-label={`Ver orden de ${order.client_name || "cliente sin nombre"}`}
+                              aria-label={`Ver orden ${orderCode} de ${order.client_name || "cliente sin nombre"}`}
                             >
                               Ver orden
                               <Icons.Eye aria-hidden="true" />
@@ -1785,7 +1829,7 @@ export default function PageProduction() {
                                 className="table-action-btn files"
                                 onClick={event => { event.stopPropagation(); handleViewOrder(order, { focusFiles: true }); }}
                                 title="Abrir archivos de la orden"
-                                aria-label={`Abrir archivos de ${order.client_name || "cliente sin nombre"}`}
+                                aria-label={`Abrir archivos de la orden ${orderCode} de ${order.client_name || "cliente sin nombre"}`}
                               >
                                 <Icons.Paperclip />
                               </button>

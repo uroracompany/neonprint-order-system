@@ -1,11 +1,39 @@
 import {
+  ORDER_STATUS,
   PRODUCTION_AREA_LABELS,
   PRODUCTION_FILE_STATUS,
   PRODUCTION_FILE_STATUS_LABELS,
   getFileNameFromUrl,
   getProductionAreaForRole,
+  isOrderStatusIn,
+  toDisplayDate,
 } from "./constants";
 import { getOrderFiles } from "./orderAssets";
+import { getOrderDeadlineState } from "./orderDeadline";
+
+// Same short code Caja and Entrega show, so everyone names the order the same way.
+export const getProductionOrderCode = (order) => `#${String(order?.id || "").slice(0, 8).toUpperCase() || "---"}`;
+
+// Delivery date for Production cards and table: date-only value, overdue and
+// due-today states from the shared deadline rule.
+export const getProductionDeliveryInfo = (order, now = new Date()) => {
+  const { deliveryDate, today, daysOverdue } = getOrderDeadlineState(order, now);
+  if (!deliveryDate) return { label: "Sin fecha de entrega", tone: "none", note: "" };
+
+  const sameYear = today ? deliveryDate.slice(0, 4) === today.slice(0, 4) : true;
+  const label = toDisplayDate(deliveryDate).toLocaleDateString("es-DO", {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).replace(/\.$/, "");
+  const isClosed = isOrderStatusIn(order?.status, [ORDER_STATUS.IN_DELIVERED, ORDER_STATUS.CANCELLED]);
+
+  if (daysOverdue > 0) {
+    return { label, tone: "overdue", note: `Atrasada · ${daysOverdue} ${daysOverdue === 1 ? "día" : "días"}` };
+  }
+  if (!isClosed && deliveryDate === today) return { label, tone: "today", note: "Entrega hoy" };
+  return { label, tone: "ok", note: "" };
+};
 
 export const isProductionFileDetailsComplete = ({
   publicLabel,
@@ -185,6 +213,40 @@ export const getProductionFileStatusLabel = (status) => (
 export const getProductionFileAreaLabel = (areaCode) => (
   PRODUCTION_AREA_LABELS[areaCode] || "Sin clasificar"
 );
+
+// Who works on the order, as far as the viewer can see. Ownership lives on
+// each production file (transfers move it there) and falls back to the area
+// assignment; the legacy orders.production_id column is not used. RLS only
+// returns a producer's own rows, so a producer sees their own share.
+export const getProductionCardAssignees = (order, currentUserId = null) => {
+  const assignments = getProductionAssignments(order);
+  const files = getProductionFiles(order).filter((file) => !file.isLegacy && file.production_area_code);
+  const assignees = new Map();
+  const addAssignee = (areaCode, userId) => {
+    if (!areaCode || !userId) return;
+    const key = `${areaCode}:${userId}`;
+    if (assignees.has(key)) return;
+    assignees.set(key, {
+      areaCode,
+      areaLabel: getProductionFileAreaLabel(areaCode),
+      userId,
+      isCurrentUser: Boolean(currentUserId && userId === currentUserId),
+    });
+  };
+
+  files.forEach((file) => {
+    const areaAssignment = assignments.find((assignment) => assignment.production_area_code === file.production_area_code);
+    addAssignee(file.production_area_code, file.assigned_to || areaAssignment?.assigned_to);
+  });
+  if (files.length === 0) {
+    assignments.forEach((assignment) => addAssignee(assignment.production_area_code, assignment.assigned_to));
+  }
+
+  return [...assignees.values()].sort((left, right) => (
+    Number(right.isCurrentUser) - Number(left.isCurrentUser)
+    || left.areaLabel.localeCompare(right.areaLabel, "es")
+  ));
+};
 
 export const getProductionSummary = (files) => {
   const summary = {
