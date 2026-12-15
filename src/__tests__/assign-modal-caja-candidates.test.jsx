@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignModal } from "../components/ui/AssignModal";
 
@@ -70,8 +70,40 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
     );
 
     const select = await screen.findByRole("combobox", { name: "Responsable de caja" });
-    expect(select).toHaveValue("");
+    // The legacy Semi-Admin is never selected; the only active cashier is preselected instead.
+    await waitFor(() => expect(select).toHaveValue("cashier-1"));
     expect(select).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeEnabled();
+  });
+
+  it("preselects the only active person of the role (F1-08)", async () => {
+    from.mockReturnValue(makeProfilesQuery([
+      { id: "delivery-1", name: "Entrega Uno", role: "delivery" },
+    ]));
+
+    render(
+      <AssignModal open onClose={vi.fn()} onConfirm={vi.fn()} order={{ id: "order-1", client_name: "Cliente" }}
+        loading={false} role="delivery" filterActive />,
+    );
+
+    const select = await screen.findByRole("combobox", { name: "Responsable de entrega" });
+    await waitFor(() => expect(select).toHaveValue("delivery-1"));
+    expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeEnabled();
+  });
+
+  it("asks to choose when there is more than one person", async () => {
+    from.mockReturnValue(makeProfilesQuery([
+      { id: "cashier-1", name: "Caja Uno", role: "quote" },
+      { id: "cashier-2", name: "Caja Dos", role: "quote" },
+    ]));
+
+    render(
+      <AssignModal open onClose={vi.fn()} onConfirm={vi.fn()} order={{ id: "order-1", client_name: "Cliente" }}
+        loading={false} role="quote" filterActive />,
+    );
+
+    expect(await screen.findByRole("option", { name: "Caja Dos" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Responsable de caja" })).toHaveValue("");
     expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeDisabled();
   });
 });

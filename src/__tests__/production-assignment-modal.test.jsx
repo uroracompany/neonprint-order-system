@@ -135,7 +135,10 @@ describe("ProductionAssignmentModal", () => {
     expect(selects[1]).toBeInstanceOf(HTMLSelectElement);
     expect(screen.getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Enviar a Producción" })).toBeDisabled();
+    // Each area has a single active producer, so both are preselected (F1-08).
+    expect(selects[0]).toHaveValue("digital-user");
+    expect(selects[1]).toHaveValue("ploteo-user");
+    expect(screen.getByRole("button", { name: "Enviar a Producción" })).toBeEnabled();
 
     expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role");
     expect(areaQuery.eq).toHaveBeenCalledWith("is_active", true);
@@ -183,8 +186,8 @@ describe("ProductionAssignmentModal", () => {
     expect(dialog).toContainElement(heading);
     expect(dialog).toContainElement(description);
     expect(heading).toHaveAttribute("id", "pam-title");
-    expect(select).toHaveDisplayValue("Seleccionar responsable");
-    expect(select).toHaveValue("");
+    expect(select).toHaveDisplayValue("Ana Digital");
+    expect(select).toHaveValue("digital-user");
     expect(select).toHaveAttribute("class", expect.stringContaining("pq-input"));
     expect(cancelButton).toHaveAttribute("type", "button");
     expect(sendButton).toHaveAttribute("type", "button");

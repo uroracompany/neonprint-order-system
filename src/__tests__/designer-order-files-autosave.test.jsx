@@ -46,10 +46,9 @@ describe("Designer file autosave", () => {
     expect(configureCalls()).toHaveLength(0);
     expect(screen.getByText(/Cambios sin guardar/)).toBeInTheDocument();
 
+    // Ploteo has a single active producer: choosing the area completes the file (F1-08).
     fireEvent.change(screen.getByLabelText("Área de producción"), { target: { value: "plotter" } });
-    expect(configureCalls()).toHaveLength(0);
-
-    fireEvent.change(await screen.findByLabelText("Responsable"), { target: { value: "user-1" } });
+    expect(await screen.findByLabelText("Responsable")).toHaveValue("user-1");
     await waitFor(() => expect(configureCalls()).toHaveLength(1));
     expect(configureCalls()[0][1]).toMatchObject({
       p_file_id: "row-1", p_public_label: "Banner matte", p_area_code: "plotter", p_assigned_to: "user-1",

@@ -174,6 +174,14 @@
   font-size: 11px;
 }
 
+/* Production files and the voucher are counted apart (F1-11). */
+.pd-root .ps-order-card-files {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
 .pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text {
   display: inline-flex;
   align-items: center;
