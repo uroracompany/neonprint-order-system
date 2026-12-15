@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync("supabase/migrations/20261216130000_push_edits_and_arrivals.sql", "utf8").replace(/\r\n/g, "\n");
-const allowList = migration.match(/else p_event_kind in \(([\s\S]*?)\)\n  end/)?.[1] || "";
+const allowList = migration.match(/else p_event_kind in \(([\s\S]*?)\)\s*end/)?.[1] || "";
 
 describe("push policy: edits, new files and delivered-to-seller", () => {
   it("pushes the new arrival kinds and still never pushes progress notices", () => {
