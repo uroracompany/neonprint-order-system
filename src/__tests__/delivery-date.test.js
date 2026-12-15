@@ -10,7 +10,7 @@ import {
 const NOW = new Date(2026, 7, 25, 10, 0, 0);
 
 describe("delivery date validation", () => {
-  it("uses the Asuncion calendar day when the device timezone is UTC", () => {
+  it("uses the Santo Domingo business day when the device timezone is UTC", () => {
     const previousTimezone = process.env.TZ;
     process.env.TZ = "UTC";
 
@@ -26,7 +26,15 @@ describe("delivery date validation", () => {
     }
   });
 
-  it("uses the current Asuncion calendar day as the earliest allowed date", () => {
+  it("keeps the business day until midnight in Santo Domingo, not one hour earlier", () => {
+    // 23:30 in Santo Domingo (UTC-4) is already the next day in UTC-3.
+    const lateEvening = new Date("2026-08-26T03:30:00.000Z");
+    expect(getMinimumDeliveryDate(lateEvening)).toBe("2026-08-25");
+    expect(isDeliveryDateInPast("2026-08-25", lateEvening)).toBe(false);
+    expect(getMinimumDeliveryDate(new Date("2026-08-26T04:00:00.000Z"))).toBe("2026-08-26");
+  });
+
+  it("uses the current business calendar day as the earliest allowed date", () => {
     expect(getMinimumDeliveryDate(NOW)).toBe("2026-08-25");
     expect(isDeliveryDateInPast("2026-08-24", NOW)).toBe(true);
     expect(isDeliveryDateInPast("2026-08-25", NOW)).toBe(false);

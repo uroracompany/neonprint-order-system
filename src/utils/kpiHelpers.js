@@ -1,3 +1,5 @@
+import { BUSINESS_TIME_ZONE } from './businessTimeZone.js'
+
 /**
  * Utilidades para el módulo KPI - Business Intelligence Center
  * Formateo, cálculo y helpers comunes
@@ -90,7 +92,7 @@ export function getComparePeriodBounds(period, current = getPeriodBounds(period)
 }
 
 export const MATERIAL_GLOBAL_START = '1970-01-01T00:00:00.000Z'
-export const MATERIAL_TIMEZONE = 'America/Asuncion'
+export const MATERIAL_TIMEZONE = BUSINESS_TIME_ZONE
 
 const MATERIAL_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: MATERIAL_TIMEZONE,

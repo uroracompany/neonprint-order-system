@@ -1,6 +1,7 @@
 import { ORDER_STATUS, normalizeOrderStatus } from "./constants.js";
+import { BUSINESS_TIME_ZONE } from "./businessTimeZone.js";
 
-export const ORDER_DEADLINE_TIME_ZONE = "America/Asuncion";
+export const ORDER_DEADLINE_TIME_ZONE = BUSINESS_TIME_ZONE;
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
