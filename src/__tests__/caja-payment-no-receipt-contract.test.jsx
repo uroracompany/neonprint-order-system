@@ -59,6 +59,13 @@ describe("Caja payment without receipt", () => {
     }));
   });
 
+  it("keeps the nested payment overlay above the order drawer regardless of CSS load order", () => {
+    const css = read("src/components/ui/PaymentFormModal.css");
+    expect(css).toMatch(/\.ps-modal-overlay\.pfm-file-details-overlay\.pfm-nested-overlay\s*\{\s*z-index:\s*1400;/);
+    const drawerZ = Number(/\.pq-overlay\s*\{[^}]*z-index:\s*(\d+)/.exec(read("src/css-components/page-quote.css"))[1]);
+    expect(drawerZ).toBeLessThan(1400);
+  });
+
   it("uses a Caja-only atomic payment RPC from the page", () => {
     const page = read("src/pages/page-quote.jsx");
     expect(page).toContain('supabase.rpc("quote_save_cashier_payment"');
@@ -74,7 +81,9 @@ describe("Caja payment without receipt", () => {
     expect(saveHandler).not.toContain("quote_set_order_payment");
     expect(saveHandler).toContain("p_invoice_number: normalizedInvoiceNumber");
     expect(saveHandler).toContain("p_payment_status: paymentStatus");
-    expect(saveHandler).toContain("p_expected_updated_at: order.updated_at");
+    expect(saveHandler).toContain("p_expected_updated_at: workingOrder.updated_at");
+    expect(saveHandler).toContain("handleAssignInvoiceCode(order, normalizedInvoiceNumber, { syncPaymentModal: false })");
+    expect(page).toContain("paymentData.invoiceOnly");
     expect(page).toContain("paymentData.paymentStatus === PAYMENT_STATUS.PAID");
     expect(page).toMatch(/paymentData[\s\S]{0,100}?order:\s*paymentModalOrder/);
   });

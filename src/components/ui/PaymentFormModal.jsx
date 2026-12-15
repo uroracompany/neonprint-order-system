@@ -14,7 +14,6 @@ export default function PaymentFormModal({
   loading = false,
   onClose,
   onConfirm,
-  onAssignInvoiceCode,
   canAssignInvoiceCode = false,
   canManagePayment = true,
   correctionMode = false,
@@ -26,7 +25,6 @@ export default function PaymentFormModal({
 }) {
   const orderId = order?.id;
   const [invoiceNumber, setInvoiceNumber] = useState(order?.invoice_number || "");
-  const [savedInvoiceNumber, setSavedInvoiceNumber] = useState(order?.invoice_number || "");
   const [paymentStatus, setPaymentStatus] = useState("");
   const [error, setError] = useState("");
   const [receiptFile, setReceiptFile] = useState(null);
@@ -57,7 +55,6 @@ export default function PaymentFormModal({
     const openedOrder = orderSnapshotRef.current;
     acceptedVersion.current = openedOrder?.updated_at || null;
     setInvoiceNumber(openedOrder?.invoice_number || "");
-    setSavedInvoiceNumber(openedOrder?.invoice_number || "");
     setPaymentStatus("");
     setError("");
     setReceiptFile(null);
@@ -145,30 +142,28 @@ export default function PaymentFormModal({
   const invoiceEditable = canAssignInvoiceCode && canManagePayment && order.payment_status === PAYMENT_STATUS.PENDING
     && !correctionMode && !productionPartialResolutionMode;
   const invoiceValue = invoiceNumber.trim();
-  const storedInvoiceValue = String(savedInvoiceNumber || "").trim();
-  const canPayWithNewCashierInvoice = !showReceipt
-    && invoiceEditable
-    && order.invoice_assignment_mode === "cashier"
-    && paymentStatus === PAYMENT_STATUS.PAID
-    && Boolean(invoiceValue);
-  const canSaveInvoice = invoiceEditable && paymentStatus !== PAYMENT_STATUS.PAID
-    && Boolean(invoiceValue) && invoiceValue !== storedInvoiceValue && !loading && !versionConflict;
+  const storedInvoiceValue = String(order.invoice_number || "").trim();
+  const invoiceChanged = Boolean(invoiceValue) && invoiceValue !== storedInvoiceValue;
   const statusIsValid = options.some((option) => option.value === paymentStatus && option.value !== "");
-  const hasRequiredInvoice = Boolean(invoiceValue || order.invoice_number?.trim());
+  const hasRequiredInvoice = Boolean(invoiceValue || storedInvoiceValue);
   const creditIsEligible = paymentStatus !== PAYMENT_STATUS.CREDIT || Boolean(order.client_id && hasRequiredInvoice);
   const invoiceRequiredForPayment = !correctionMode
     && [PAYMENT_STATUS.PARTIAL, PAYMENT_STATUS.CREDIT, PAYMENT_STATUS.PAID].includes(paymentStatus);
   const invoiceMissing = invoiceRequiredForPayment && !hasRequiredInvoice;
   const invoiceMissingMessage = order.invoice_assignment_mode === "cashier"
     && canAssignInvoiceCode && canManagePayment && order.payment_status === PAYMENT_STATUS.PENDING
-    ? "Caja debe registrar y guardar el código de facturación antes de continuar."
+    ? "Registra el código de facturación para guardar el estado del pago."
     : "Ventas debe registrar el código de facturación antes de continuar.";
   const paidReceiptIsRequired = showReceipt && paymentStatus === PAYMENT_STATUS.PAID && !correctionMode && !productionPartialResolutionMode;
   const hasPaymentEvidence = Boolean(receiptFile || hasVerifiedPaymentReceipt);
   const paidReceiptIsEligible = !paidReceiptIsRequired || hasPaymentEvidence;
-  const canSubmit = canManagePayment && !loading && !versionConflict && statusIsValid && creditIsEligible
-    && (correctionMode || hasRequiredInvoice) && paidReceiptIsEligible
-    && (!invoiceEditable || invoiceValue === storedInvoiceValue || canPayWithNewCashierInvoice);
+  // Solo código: Caja guarda el código de facturación sin elegir estado; la orden sigue pendiente.
+  const invoiceOnly = invoiceEditable && !paymentStatus && Boolean(invoiceValue) && invoiceChanged;
+  const invoiceChangeAllowed = !invoiceChanged || invoiceEditable;
+  const canSubmit = canManagePayment && !loading && !versionConflict && invoiceChangeAllowed && (
+    invoiceOnly
+    || (statusIsValid && creditIsEligible && (correctionMode || hasRequiredInvoice) && paidReceiptIsEligible)
+  );
 
   const handleReceiptAccepted = async ([file]) => {
     if (!file) return;
@@ -191,38 +186,22 @@ export default function PaymentFormModal({
     setReceiptErrorKey((current) => current + 1);
   };
 
-  const handleAssignInvoiceCode = async () => {
-    if (!canSaveInvoice || !onAssignInvoiceCode) return;
-    setError("");
-    try {
-      const result = await onAssignInvoiceCode(invoiceValue, order);
-      if (result?.code === "ORDER_STALE") setVersionConflict(true);
-      else if (result?.ok === false) setError(result.message || "No se pudo guardar el código de facturación.");
-      else {
-        if (result?.order?.updated_at) {
-          acceptedVersion.current = result.order.updated_at;
-          orderSnapshotRef.current = result.order;
-        }
-        setInvoiceNumber(invoiceValue);
-        setSavedInvoiceNumber(invoiceValue);
-      }
-    } catch (saveError) {
-      if (saveError?.code === "ORDER_STALE") setVersionConflict(true);
-      else setError(saveError?.message || "No se pudo guardar el código de facturación.");
-    }
-  };
-
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setError("");
     try {
       const result = await onConfirm({
         paymentStatus,
+        invoiceOnly,
         receiptFile,
         invoiceNumber: invoiceValue || String(order.invoice_number || "").trim(),
         isPaymentCorrection: correctionMode,
         ...(productionPartialResolutionMode ? { isProductionPartialResolution: true } : {}),
       });
+      if (result?.order?.updated_at) {
+        acceptedVersion.current = result.order.updated_at;
+        orderSnapshotRef.current = result.order;
+      }
       if (result?.code === "ORDER_STALE") setVersionConflict(true);
       else if (result?.ok && nested) setFocusDrawerAfterClose(true);
       else if (result?.ok === false && result?.message) setError(result.message);
@@ -249,7 +228,6 @@ export default function PaymentFormModal({
       footer={(
         <div className="pq-dialog-actions pfm-actions">
           <button type="button" className="pq-btn pq-btn-secondary" onClick={onClose} disabled={loading}>Cancelar</button>
-          {canSaveInvoice && <button type="button" className="pq-btn pq-btn-secondary" onClick={handleAssignInvoiceCode} disabled={loading || !onAssignInvoiceCode}>Guardar código</button>}
           <button type="button" className="pq-btn pq-btn-primary" onClick={handleSubmit} disabled={!canSubmit}>
             {loading ? "Guardando..." : correctionMode ? "Guardar corrección" : "Guardar cambios"}
           </button>
@@ -270,9 +248,6 @@ export default function PaymentFormModal({
           />
         </label>
         {invoiceMissing && <p className="pfm-error" role="status">{invoiceMissingMessage}</p>}
-        {invoiceEditable && invoiceValue !== storedInvoiceValue && !canPayWithNewCashierInvoice && (
-          <p className="pfm-error" role="status">Guarda el código de facturación antes de registrar el pago.</p>
-        )}
         <label className="pfm-simple-field" htmlFor="pfm-payment-status">
           <span>Estado del pago</span>
           <select
