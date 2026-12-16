@@ -354,7 +354,7 @@ describe("NotificationCenter", () => {
       id: "production-authorized",
       type: "order_assigned",
       title: "Orden autorizada para Producción",
-      message: "La orden #09160e68 fue autorizada y está lista para Producción.",
+      message: "La orden #09160E68 fue autorizada y está lista para Producción.",
       metadata: { event_kind: "production_authorized" },
       created_at: new Date("2026-09-27T12:00:00Z").toISOString(),
       is_archived: false,
@@ -399,7 +399,7 @@ describe("NotificationCenter", () => {
       id: "raw-production-route",
       type: "order_assigned",
       title: "Orden enviada a Producción",
-      message: "La orden #09160e68 fue enviada a Producción.",
+      message: "La orden #09160E68 fue enviada a Producción.",
       metadata: { event_kind: "production_routed" },
     };
     const normalizedProductionRoute = {

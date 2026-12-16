@@ -2564,6 +2564,17 @@
   line-height: 1.35;
 }
 
+/* Day 6: the job description can span several lines. */
+.pq-info-panel .pq-info-row--wide {
+  align-items: start;
+}
+
+.pq-info-value--text {
+  font-weight: 500;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .pq-info-badge {
   display: inline-flex;
   align-items: center;

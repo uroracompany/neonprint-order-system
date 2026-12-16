@@ -681,7 +681,9 @@ export function OrderDetailModal({
     if (!persistedPreviewRef) return;
     setReviewAsset({ url: persistedPreviewRef, name: "Voucher de la orden", type: "image", variant: previewVariant, centered: true, resolvedUrl: displayPreview, ...previewDimensions });
   };
-  const sendToQuotationBlockReason = !canEditDesignerAssets ? readonlyMessage : filesBusy
+  // F1-20: "wait for the save" only while a file is really uploading or saving; `filesBusy` also covers missing or
+  // unconfigured files, which have their own message below.
+  const sendToQuotationBlockReason = !canEditDesignerAssets ? readonlyMessage : filesSaving
     ? "Espera a que termine el guardado de archivos."
     : !hasPersistedPreview ? "Guarda el Voucher antes de enviar a Caja."
     : "Configura el nombre de referencia, área y responsable de todos los archivos antes de enviar a Caja.";

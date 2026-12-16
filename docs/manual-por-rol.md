@@ -1,0 +1,158 @@
+# Manual de NeonPrint por puesto
+
+Guía corta para el trabajo diario en NeonPrint. Cada persona lee la parte general y la sección de su puesto.
+
+## Para todos
+
+### Entrar y salir
+
+- Entra en la dirección de NeonPrint con tu correo y contraseña. El sistema te lleva directo a tu módulo.
+- Usa NeonPrint en una computadora o tablet. En la tablet, gírala en horizontal si necesitas ver más columnas.
+- Al terminar el día, pulsa **Cerrar sesión** si la computadora es compartida.
+
+### La campana de avisos
+
+- La campana (arriba a la derecha) muestra cuántos avisos tienes sin leer.
+- **Toca un aviso para abrir la orden.** Se marca como leído solo.
+- Si el aviso dice que la orden "ya no está en tu lista", es porque ya se entregó, se archivó o pasó a otra persona.
+- Con los botones de cada aviso puedes marcarlo como leído, archivarlo o eliminarlo.
+
+### Alertas del navegador
+
+Las alertas del navegador te avisan aunque NeonPrint esté cerrado o en otra pestaña.
+
+1. Abre la campana.
+2. En "Notificaciones del navegador", pulsa **Permitir alertas**.
+3. Cuando el navegador lo pregunte, elige **Permitir**.
+
+Hazlo una vez en cada equipo o tablet que uses. Si dice "El permiso está bloqueado", hay que activarlo en la configuración del navegador; pide ayuda al administrador.
+
+### Si algo falla
+
+| Lo que ves | Qué significa | Qué hacer |
+|---|---|---|
+| Aviso naranja "Sin conexión con el servidor" abajo a la izquierda | Se cayó el internet o el servidor no responde | Revisa el wifi. Lo que hagas no se guarda hasta que vuelva la conexión; el aviso desaparece solo |
+| "Tu sesión expiró. Inicia sesión nuevamente." | La sesión venció, por ejemplo una tablet que estuvo dormida mucho tiempo | Vuelve a entrar con tu correo y contraseña |
+| Un mensaje con "(Ref. XXXX)" | Error inesperado del sistema | Toma una foto o anota la referencia y pásasela al administrador |
+| Una orden no aparece | Puede estar en otra pestaña (Archivadas, Devueltas) o asignada a otra persona | Revisa los filtros de arriba de la lista |
+
+### Lo que significan los estados
+
+| Estado | Dónde está la orden |
+|---|---|
+| Diseño | El diseñador la está preparando |
+| Caja | Esperando el pago o la autorización |
+| Producción | Los productores la están fabricando |
+| Terminación | En acabados |
+| Completada | Lista; la tiene Entrega |
+| Entregado | El cliente ya la recibió |
+
+Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
+
+---
+
+## Diseño
+
+**Tu trabajo:** crear la orden, subir los archivos de cada área y llevarla a Caja y luego a Producción.
+
+### Crear una orden
+
+1. Pulsa **Nueva Orden**.
+2. Busca el cliente. Si no existe, usa **Agregar**.
+3. Escribe la descripción del trabajo; es lo que leerán Caja, Producción y Entrega.
+4. Elige la fecha de entrega, o marca **Por definir**.
+5. Pega el voucher con **Ctrl+V** o arrástralo al recuadro.
+6. Pulsa **Crear orden**.
+
+### Subir los archivos
+
+1. En la tarjeta de la orden, pulsa **Archivos**.
+2. Pega (Ctrl+V) o arrastra los archivos. También puedes hacer doble clic en el recuadro para elegirlos.
+3. En cada archivo, escribe un **nombre de referencia** (por ejemplo "Banner lona 1x2") y elige el **área**: Digital, DTF o Ploteo.
+4. Si en el área hay una sola persona, el responsable se elige solo.
+5. Todo se guarda solo ("Guardado automático").
+
+### Enviar a Caja y a Producción
+
+1. Pulsa **Enviar a Caja** y confirma la persona de Caja.
+2. Cuando Caja registra el pago y autoriza, te llega el aviso "Orden autorizada para Producción".
+3. Abre la orden y pulsa **Enviar a Producción**. Los responsables de cada área ya vienen elegidos; revisa y confirma.
+
+### Si Caja te devuelve la orden
+
+Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
+
+---
+
+## Caja
+
+**Tu trabajo:** registrar el pago de cada orden y autorizarla para Producción.
+
+### Cobrar una orden
+
+1. Abre la orden desde la campana ("Nueva orden en Caja") o desde la lista.
+2. Revisa la descripción del trabajo, la fecha de entrega y el voucher.
+3. Pulsa **Gestionar pagos**, escribe el **código de facturación** tal como aparece en la factura y elige el estado:
+   - **Pagado:** el cliente pagó todo.
+   - **Pago parcial:** pagó una parte. La orden puede producirse, pero no se entrega hasta completar el pago.
+   - **Pago a crédito:** se entrega y se cobra después (sección **Créditos**).
+4. Pulsa **Guardar cambios**.
+5. Pulsa **Autorizar para Producción**. El diseñador recibe el aviso para enviarla a Producción.
+
+### Devolver una orden a Diseño
+
+Si falta algo (voucher equivocado, datos incompletos), pulsa **Devolver al Diseñador** y escribe el motivo. Cuando la corrijan, vuelve a ti.
+
+### Créditos
+
+En **Créditos** ves lo que cada cliente debe. Cuando pague, registra el cobro ahí.
+
+---
+
+## Producción (Digital, DTF y Ploteo)
+
+**Tu trabajo:** fabricar los archivos de tu área y marcar su avance.
+
+### Trabajar una orden
+
+1. Abre la orden desde la campana ("Nueva orden de producción") o desde la lista. Arriba de la lista están las órdenes con trabajo pendiente; las completadas y entregadas van al final.
+2. Lee la descripción del trabajo. El voucher está debajo.
+3. Pulsa **Ver mis archivos**. Solo puedes descargar y mover los archivos de tu área.
+4. Cuando lo imprimas, pulsa **Marcar en terminación**.
+5. Cuando esté terminado, pulsa **Marcar completado**.
+
+### El último archivo de la orden
+
+Si eres quien completa el último archivo pendiente, aparece **una sola ventana**: "Completar orden y enviar a Entrega". Elige la persona de Entrega (si hay una sola, ya viene elegida) y pulsa **Completar y enviar a Entrega**. Si cierras la ventana, no se guarda nada.
+
+### Si Entrega te devuelve un archivo
+
+Te llega el aviso "Archivo devuelto" con el motivo, que aparece junto al archivo. Corrígelo y pásalo otra vez por terminación y completado. Al completarlo vuelve solo a la misma persona de Entrega; no tienes que elegir.
+
+### Traspasar un archivo
+
+Si otra persona de tu área debe hacerlo, usa **Traspasar archivo**.
+
+---
+
+## Entrega
+
+**Tu trabajo:** entregar las órdenes completadas y registrar quién las entregó.
+
+### Entregar una orden
+
+1. Abre la orden desde la campana ("Nueva orden para entregar") o desde la lista.
+2. Revisa la descripción del trabajo, la fecha y el contacto del cliente.
+3. Pulsa **Registrar entrega**, indica quién la entregó (tú u otra persona, con su nombre), agrega un comentario si hace falta y pulsa **Confirmar entrega**.
+
+Si la tarjeta dice **Entrega bloqueada**, el pago no está completo: habla con Caja.
+
+### Devolver archivos a Producción
+
+Si un trabajo llegó con un defecto:
+
+1. Abre la orden y pulsa **Devolver archivos a producción**.
+2. Marca solo los archivos con problema (cada uno aparece con su nombre de referencia y su área) y escribe qué debe corregirse.
+3. Pulsa **Devolver**.
+
+Mientras Producción la corrige, la tarjeta puede decir **En terminación**: todavía no se puede entregar. Cuando vuelva, verás "Regresada de Producción" y podrás registrar la entrega.

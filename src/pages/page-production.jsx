@@ -345,8 +345,12 @@ export function OrderDetailModal({
 
       if (willCompleteOrder) {
         setPendingLastFile({ fileId, nextStatus });
-        setShowLastFileConfirm(true);
         setUpdating(false);
+        // F1-09: one window. A first completion goes straight to choosing Entrega, and that window says it completes
+        // the order. A rework has nothing to choose (it returns to the Entrega person who sent it back), so it keeps
+        // the confirmation; so does an order whose rework state is not loaded yet, which then explains the error.
+        if (!reworkHandoffsReady || reworkHandoff?.returning_delivery_id) setShowLastFileConfirm(true);
+        else setAssignDeliveryOpen(true);
         return;
       }
       await executeFileUpdate(fileId, nextStatus);
@@ -754,8 +758,8 @@ export function OrderDetailModal({
             aria-labelledby={`${detailTabsId}-tab-information`}
             hidden={activeDetailTab !== "information"}
           >
+          {/* F1-10: the producer reads what to make first; the voucher (payment proof) comes after. */}
           <div className="pp-info-top">
-            <OrderVoucherPreview order={order} />
             <div className="pp-info-top__side">
               <div className="pp-modal-card pp-work-details-card">
                 <div className="pp-modal-card-title">
@@ -841,10 +845,11 @@ export function OrderDetailModal({
                   </div>
                 </div>
                 <p className="pp-details-area-summary">
-                  Area {getProductionAreaLabel(areaCode)}: {areaSummary.completed}/{areaSummary.total} completados
+                  Área {getProductionAreaLabel(areaCode)}: {areaSummary.completed}/{areaSummary.total} completados
                 </p>
               </div>
             </div>
+            <OrderVoucherPreview order={order} />
           </div>
 
           <div className="pp-modal-card pp-team-progress-card">
@@ -1063,13 +1068,13 @@ export function OrderDetailModal({
     </Modal>
     {showLastFileConfirm && (
       <div className="pp-modal-overlay" onClick={cancelLastFileConfirmation} style={{ zIndex: 1100 }}>
-        <div className="pp-modal pp-modal-compact" onClick={(e) => e.stopPropagation()}>
+        <div className="pp-modal pp-modal-compact" role="dialog" aria-modal="true" aria-labelledby="pp-last-file-confirm-title" onClick={(e) => e.stopPropagation()}>
           <div className="pp-modal-header">
             <div>
-              <div className="pp-modal-title"><h3>Finalizar orden de producción</h3></div>
+              <div className="pp-modal-title"><h3 id="pp-last-file-confirm-title">Finalizar orden de producción</h3></div>
               <div className="pp-modal-subtitle" style={{ color: "#059669" }}>Confirmación requerida</div>
             </div>
-            <button className="pp-modal-close" onClick={cancelLastFileConfirmation}><Icons.Close /></button>
+            <button type="button" className="pp-modal-close" aria-label="Cerrar" onClick={cancelLastFileConfirmation}><Icons.Close aria-hidden="true" /></button>
           </div>
           <div className="pp-modal-body">
             <div className="pp-confirm-body">
@@ -1117,6 +1122,9 @@ export function OrderDetailModal({
       loading={assignDeliveryLoading}
       filterActive
       lockedDeliveryId={reworkHandoff?.returning_delivery_id || ""}
+      title="Completar orden y enviar a Entrega"
+      description="Es el último archivo pendiente: la orden pasará a Completada y llegará a la persona de Entrega que elijas."
+      confirmLabel="Completar y enviar a Entrega"
     />
     <ProductionFileTransferModal
       open={transferOpen}

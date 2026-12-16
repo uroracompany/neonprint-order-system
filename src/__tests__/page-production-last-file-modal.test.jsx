@@ -251,7 +251,7 @@ describe("Production last pending file confirmation", () => {
     expect(screen.queryByText(/Finalizar orden/i)).not.toBeInTheDocument();
   });
 
-  it("opens delivery assignment modal after confirming last file, then completes on assign", async () => {
+  it("opens one window to choose Entrega for the last file, then completes on assign (F1-09)", async () => {
     const onClose = vi.fn();
     const onFileStatusCommitted = vi.fn();
     supabase.rpc.mockImplementation(async (fnName) => {
@@ -273,19 +273,12 @@ describe("Production last pending file confirmation", () => {
 
     fireEvent.click(screen.getByTitle("Marcar completado"));
 
-    await waitFor(() => {
-      expect(screen.getByText(/Finalizar orden/i)).toBeInTheDocument();
-    });
+    expect(await screen.findByText("Completar orden y enviar a Entrega")).toBeInTheDocument();
+    expect(screen.getByText(/la orden pasará a Completada/)).toBeInTheDocument();
+    expect(screen.queryByText(/Finalizar orden/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Confirmar y completar orden"));
-
-    await waitFor(() => {
-      const select = screen.getByRole("combobox");
-      expect(select).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "delivery-user-1" } });
-    fireEvent.click(screen.getByText("Asignar Orden"));
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "delivery-user-1" } });
+    fireEvent.click(screen.getByText("Completar y enviar a Entrega"));
 
     await waitFor(() => {
       expect(supabase.rpc).toHaveBeenCalledWith("update_production_file_status", {
@@ -344,11 +337,9 @@ describe("Production last pending file confirmation", () => {
     }, { reworkHandoffsReady: true, onClose });
 
     fireEvent.click(screen.getByRole("button", { name: "Completado" }));
-    await screen.findByText(/Finalizar orden/i);
-    fireEvent.click(screen.getByText("Confirmar y completar orden"));
     await screen.findByRole("combobox");
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "delivery-user-1" } });
-    fireEvent.click(screen.getByText("Asignar Orden"));
+    fireEvent.click(screen.getByText("Completar y enviar a Entrega"));
 
     expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
     expect(screen.getByText("Estado actual: En terminación")).toBeInTheDocument();
@@ -376,7 +367,7 @@ describe("Production last pending file confirmation", () => {
     expect(supabase.rpc).not.toHaveBeenCalledWith("update_production_file_status", expect.anything());
   });
 
-  it("cancels final-file confirmation without writing or leaving the file locked", async () => {
+  it("cancels the final-file window without writing or leaving the file locked", async () => {
     supabase.rpc.mockImplementation(async (fnName) => {
       if (fnName === "will_complete_production_order") return { data: true, error: null };
       return { data: null, error: null };
@@ -388,15 +379,15 @@ describe("Production last pending file confirmation", () => {
     }, { reworkHandoffsReady: true });
 
     fireEvent.click(screen.getByRole("button", { name: "Completado" }));
-    await screen.findByText(/Finalizar orden/i);
+    await screen.findByText("Completar orden y enviar a Entrega");
     fireEvent.click(screen.getByText("Cancelar"));
 
-    expect(screen.queryByText(/Finalizar orden/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Completar orden y enviar a Entrega")).not.toBeInTheDocument();
     expect(supabase.rpc).not.toHaveBeenCalledWith("update_production_file_status", expect.anything());
     expect(screen.getByRole("button", { name: "Completado" })).toBeEnabled();
   });
 
-  it("only shows confirmation modal for the last pending file among several", async () => {
+  it("only opens the completion window for the last pending file among several", async () => {
     const willCompleteResponses = [false, true];
     supabase.rpc.mockImplementation(async (fnName) => {
       if (fnName === "will_complete_production_order") {
@@ -422,7 +413,7 @@ describe("Production last pending file confirmation", () => {
     fireEvent.click(screen.getAllByTitle("Marcar completado")[0]);
 
     await waitFor(() => {
-      expect(screen.queryByText(/Finalizar orden/i)).not.toBeInTheDocument();
+      expect(screen.queryByText("Completar orden y enviar a Entrega")).not.toBeInTheDocument();
       expect(supabase.rpc).toHaveBeenCalledWith("update_production_file_status", {
         p_file_id: "file-4",
         p_next_status: PRODUCTION_FILE_STATUS.COMPLETED,
@@ -452,7 +443,7 @@ describe("Production last pending file confirmation", () => {
     fireEvent.click(screen.getByTitle("Marcar completado"));
 
     await waitFor(() => {
-      expect(screen.getByText(/Finalizar orden/i)).toBeInTheDocument();
+      expect(screen.getByText("Completar orden y enviar a Entrega")).toBeInTheDocument();
     });
     expect(
       supabase.rpc.mock.calls.filter(([fnName]) => fnName === "will_complete_production_order")
@@ -461,14 +452,12 @@ describe("Production last pending file confirmation", () => {
       supabase.rpc.mock.calls.filter(([fnName]) => fnName === "update_production_file_status")
     ).toHaveLength(1);
 
-    fireEvent.click(screen.getByText("Confirmar y completar orden"));
-
     await waitFor(() => {
       expect(screen.getByRole("combobox")).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "delivery-user-1" } });
-    fireEvent.click(screen.getByText("Asignar Orden"));
+    fireEvent.click(screen.getByText("Completar y enviar a Entrega"));
 
     await waitFor(() => {
       expect(supabase.rpc).toHaveBeenCalledWith("update_production_file_status", {

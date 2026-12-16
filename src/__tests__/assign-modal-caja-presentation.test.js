@@ -55,7 +55,8 @@ describe("sistema visual compartido para los modales de asignación", () => {
 
   it("preserva el estado de carga, selección, validación y contenido específico por rol", () => {
     expect(assignModal).toContain("disabled={loading || (!selectedUserId && !allowUnassigned)}");
-    expect(assignModal).toContain("{loading ? \"Asignando...\" : \"Asignar Orden\"}");
+    expect(assignModal).toContain("{loading ? \"Asignando...\" : confirmLabel}");
+    expect(assignModal).toContain('confirmLabel = "Asignar Orden"');
     expect(assignModal).toContain("setSelectedUserId(e.target.value)");
     expect(assignModal).toContain("hasLockedDelivery");
     expect(assignModal).toContain("allowSelfAssignment");

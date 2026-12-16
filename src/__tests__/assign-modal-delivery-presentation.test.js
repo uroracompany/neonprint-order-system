@@ -20,7 +20,7 @@ describe("presentación del modal de asignación de Entrega", () => {
     expect(assignModal).toContain('role === "delivery"');
     expect(assignModal).toContain('<Icons.Truck aria-hidden="true" />');
     expect(assignModal).toContain('<Icons.Send aria-hidden="true" />');
-    expect(assignModal).toContain('loading ? "Asignando..." : "Asignar Orden"');
+    expect(assignModal).toContain('loading ? "Asignando..." : confirmLabel');
     expect(assignCss).toContain(".ams-assign-button--primary");
   });
 

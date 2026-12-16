@@ -51,6 +51,7 @@ export function AssignModal({
   allowUnassigned = false,
   title: customTitle,
   description: customDescription,
+  confirmLabel = "Asignar Orden",
 }) {
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -154,7 +155,7 @@ export function AssignModal({
             {role === "delivery"
               ? <Icons.Truck aria-hidden="true" />
               : <Icons.Send aria-hidden="true" />}
-            {loading ? "Asignando..." : "Asignar Orden"}
+            {loading ? "Asignando..." : confirmLabel}
           </button>
         </div>
       )}
