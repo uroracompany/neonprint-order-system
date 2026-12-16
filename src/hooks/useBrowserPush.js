@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toUserMessage } from "../utils/userFacingError";
+import { isTechnicalMessage } from "../utils/userFacingError";
 import { supabase } from "../../supabaseClient";
 
 const EDGE_PATH = "/functions/v1/browser-push";
@@ -21,6 +21,17 @@ export const describePushUnsupportedReason = () => {
   if (!("serviceWorker" in navigator)) missing.push("falta serviceWorker");
   if (!("PushManager" in window)) missing.push("falta PushManager");
   return missing.length ? `Motivo: ${missing.join("; ")}.` : "";
+};
+
+const PUSH_PREPARE_FAILURE_MESSAGE =
+  "No se pudieron preparar las notificaciones en este dispositivo. Recarga la página; si sigue igual, avisa a soporte.";
+
+// Browser push failures (DOMException, TypeError) come in English and technical; only this hook's
+// own Spanish errors are shown as they are (F5-01).
+export const toPushErrorMessage = (error, fallback) => {
+  const message = typeof error?.message === "string" ? error.message : "";
+  const isOwnMessage = error instanceof Error && error.name === "Error" && message && !isTechnicalMessage(message);
+  return isOwnMessage ? message : fallback;
 };
 
 const encodeApplicationServerKey = (key) => {
@@ -128,7 +139,11 @@ export default function useBrowserPush(userId) {
       if (current) await registerCurrentSubscription();
       else await registerCurrentSubscription({ createIfMissing: true });
     }).catch((pushError) => {
-      if (active) setError(toUserMessage(pushError, "No se pudieron preparar las notificaciones push.").message);
+      // Without permission push cannot work anyway; the panel already explains how to allow it.
+      if (active && Notification.permission === "granted") {
+        console.error("[browser-push] prepare failed", pushError);
+        setError(toPushErrorMessage(pushError, PUSH_PREPARE_FAILURE_MESSAGE));
+      }
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -183,7 +198,8 @@ export default function useBrowserPush(userId) {
       setPreferenceEnabled(true);
       return { ok: true };
     } catch (pushError) {
-      const message = pushError?.message || "No se pudieron activar las notificaciones push.";
+      console.error("[browser-push] enable failed", pushError);
+      const message = toPushErrorMessage(pushError, "No se pudieron activar las notificaciones en este dispositivo. Recarga la página e inténtalo de nuevo.");
       setError(message);
       return { ok: false, message };
     } finally {
@@ -207,7 +223,8 @@ export default function useBrowserPush(userId) {
       setSubscribed(false);
       return { ok: true };
     } catch (pushError) {
-      const message = pushError?.message || "No se pudo desactivar este dispositivo.";
+      console.error("[browser-push] disable failed", pushError);
+      const message = toPushErrorMessage(pushError, "No se pudo desactivar este dispositivo.");
       setError(message);
       return { ok: false, message };
     } finally {

@@ -1,6 +1,10 @@
 // Traduce errores tecnicos (Postgres, red, 5xx) a mensajes claros para el usuario final.
 // Los mensajes de negocio (excepciones en espanol levantadas por las RPC) se conservan tal cual.
 
+import { NETWORK_UNAVAILABLE_CODE, SESSION_EXPIRED_CODE } from "./resilientFetch";
+
+const READABLE_CLIENT_ERROR_CODES = new Set([NETWORK_UNAVAILABLE_CODE, SESSION_EXPIRED_CODE]);
+
 export const GENERIC_SERVER_MESSAGE = "El servicio no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
 
 const TECHNICAL_PATTERNS = [
@@ -48,6 +52,10 @@ export const buildSupportReference = () => {
  */
 export const toUserMessage = (error, fallback = GENERIC_SERVER_MESSAGE, { context = "" } = {}) => {
   const rawMessage = typeof error === "string" ? error : error?.message;
+  // Connection and session errors already carry a clear message (resilientFetch, ADR-0006).
+  if (READABLE_CLIENT_ERROR_CODES.has(error?.code) && rawMessage) {
+    return { message: rawMessage, reference: null, technical: false };
+  }
   const technical = isServerSideError(error) || isTechnicalMessage(rawMessage);
   if (!technical) {
     return { message: rawMessage || fallback, reference: null, technical: false };

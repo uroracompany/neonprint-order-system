@@ -4671,7 +4671,8 @@ label.pd-upload-btn {
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .pd-root .ps-cards-grid {
-    grid-template-columns: 1fr;
+    /* Tablet portrait fits two cards; phones fall back to one (T-01). */
+    grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr));
     max-width: none;
     gap: 16px;
     padding: 16px;

@@ -5,6 +5,7 @@ import ProtectedRoute from './ProtectedRoute'
 import ErrorBoundary from './components/ErrorBoundary'
 import { AuthProvider } from './contexts/AuthProvider'
 import AdminInterventionAlert from './components/orders/AdminInterventionAlert'
+import ConnectionStatusBanner from './components/ConnectionStatusBanner'
 import { lazyWithRetry } from './utils/lazyWithRetry'
 import { queryClient } from './queryClient'
 import './App.css'
@@ -26,6 +27,7 @@ function App() {
         <AuthProvider>
           <BrowserRouter>
             <AdminInterventionAlert />
+            <ConnectionStatusBanner />
             <Suspense fallback={<div className="app-route-loading">Cargando...</div>}>
               <Routes>
                 <Route path="/" element={<Lobby />} />

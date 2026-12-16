@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import useBrowserPush from "../hooks/useBrowserPush";
+import useBrowserPush, { toPushErrorMessage } from "../hooks/useBrowserPush";
 
 const authState = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -86,6 +86,32 @@ describe("useBrowserPush", () => {
     expect(MockNotification.requestPermission).not.toHaveBeenCalled();
     expect(registration.pushManager.subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }));
     expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining("/subscribe"), expect.objectContaining({ method: "POST" }));
+  });
+
+  it("keeps a failed worker registration silent while permission is blocked (F5-01)", async () => {
+    configureBrowser({ permission: "denied" });
+    navigator.serviceWorker.register.mockRejectedValue(new TypeError("Failed to register a ServiceWorker for scope ('http://x/') with script ('http://x/service-worker.js'): An unknown error occurred when fetching the script."));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useBrowserPush(userId));
+    await waitFor(() => expect(result.current.pushLoading).toBe(false));
+    expect(result.current.pushError).toBe("");
+  });
+
+  it("shows a Spanish message instead of the browser's English error once permission is granted (F5-01)", async () => {
+    configureBrowser({ permission: "granted" });
+    navigator.serviceWorker.register.mockRejectedValue(new TypeError("Failed to register a ServiceWorker for scope ('http://x/'): An unknown error occurred when fetching the script."));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useBrowserPush(userId));
+    await waitFor(() => expect(result.current.pushError).toMatch(/No se pudieron preparar las notificaciones en este dispositivo/));
+    expect(result.current.pushError).not.toMatch(/ServiceWorker/);
+  });
+
+  it("keeps this hook's own Spanish errors and hides browser or technical ones", () => {
+    expect(toPushErrorMessage(new Error("Inicia sesión para activar las notificaciones."), "fallback")).toBe("Inicia sesión para activar las notificaciones.");
+    expect(toPushErrorMessage(new DOMException("Registration failed - push service error", "AbortError"), "fallback")).toBe("fallback");
+    expect(toPushErrorMessage(new TypeError("Failed to fetch"), "fallback")).toBe("fallback");
+    expect(toPushErrorMessage(new Error("permission denied for function x"), "fallback")).toBe("fallback");
+    expect(toPushErrorMessage(null, "fallback")).toBe("fallback");
   });
 
   it("shows denied permission without repeatedly asking the browser", async () => {

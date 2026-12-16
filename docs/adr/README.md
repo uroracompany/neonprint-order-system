@@ -11,5 +11,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0003](0003-coordinador-realtime.md) | Un coordinador único para suscripciones Realtime | Vigente |
 | [0004](0004-css-por-pagina.md) | CSS por página junto con Tailwind | Vigente, con deuda |
 | [0005](0005-staging-aislado-de-produccion.md) | Staging en un proyecto Supabase separado | Vigente |
+| [0006](0006-red-y-sesion-en-el-cliente-supabase.md) | Errores de red y sesión vencida se resuelven en el cliente de Supabase | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.
