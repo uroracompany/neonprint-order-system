@@ -48,7 +48,7 @@ export const validateClientPayload = (payload) => {
   }
 
   if (!phone) {
-    errors.phone = "Escribe el numero de telefono del cliente.";
+    errors.phone = "Escribe el número de teléfono del cliente.";
   } else if (phoneDigits.length < 3) {
     errors.phone = "El telefono debe tener al menos 3 digitos.";
   }

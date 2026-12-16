@@ -1,3 +1,4 @@
+import { fixSpanishAccents } from "./spanishText";
 // LISTADO DE CONSTANTES Y CONFIGURACIONES PARA LA APLICACIÓN DE GESTIÓN DE ÓRDENES DE NEONPRINT
 
 // Opciones de materiales disponibles para las órdenes
@@ -48,8 +49,8 @@ export const PRODUCTION_FILE_STATUS = {
 
 export const PRODUCTION_FILE_STATUS_LABELS = {
   [PRODUCTION_FILE_STATUS.PENDING]: "Pendiente",
-  [PRODUCTION_FILE_STATUS.IN_PRODUCTION]: "En produccion",
-  [PRODUCTION_FILE_STATUS.IN_TERMINATION]: "En terminacion",
+  [PRODUCTION_FILE_STATUS.IN_PRODUCTION]: "En producción",
+  [PRODUCTION_FILE_STATUS.IN_TERMINATION]: "En terminación",
   [PRODUCTION_FILE_STATUS.COMPLETED]: "Completado",
 };
 
@@ -218,10 +219,10 @@ const UI_TERM_REPLACEMENTS = [
 
 export const formatUiTerms = (value) => {
   if (typeof value !== "string") return value;
-  return UI_TERM_REPLACEMENTS.reduce(
+  return fixSpanishAccents(UI_TERM_REPLACEMENTS.reduce(
     (text, [pattern, replacement]) => text.replace(pattern, replacement),
     value
-  );
+  ));
 };
 
 export const STATUS_LABELS = {

@@ -351,7 +351,7 @@ describe("Production last pending file confirmation", () => {
     fireEvent.click(screen.getByText("Asignar Orden"));
 
     expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
-    expect(screen.getByText("Estado actual: En terminacion")).toBeInTheDocument();
+    expect(screen.getByText("Estado actual: En terminación")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Completado" })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });

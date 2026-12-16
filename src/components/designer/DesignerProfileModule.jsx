@@ -416,7 +416,7 @@ export default function DesignerProfileModule({ authUser, fallbackProfile }) {
           icon={<Icons.Package />}
           label="Clasificacion"
           value={`${metrics.classification_rate || 0}%`}
-          sub="Archivos con area de produccion"
+          sub="Archivos con área de producción"
           tone="warning"
         />
       </div>
@@ -585,7 +585,7 @@ export default function DesignerProfileModule({ authUser, fallbackProfile }) {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <AnalyticsEmpty label="Sin archivos de produccion en el periodo" />
+              <AnalyticsEmpty label="Sin archivos de producción en el período" />
             )}
           </article>
         </div>

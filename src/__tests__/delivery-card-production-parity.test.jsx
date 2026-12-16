@@ -39,7 +39,10 @@ describe("Delivery card layout parity with Production", () => {
     expect(page).toContain('import "../css-components/page-production.css";');
     expect(productionStyles).toMatch(/\.pp-order-card-view\s*\{[^}]*background:\s*#091127;[^}]*color:\s*#ffffff;/s);
     expect(page).toContain("disabled={!canDeliver}");
-    expect(page).toContain('title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : "Registrar entrega"}');
+    expect(page).toContain('title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : waitingForTermination ? TERMINATION_DELIVERY_WAIT_MESSAGE : "Registrar entrega"}');
+    // F3-07: an order back in finishing says so instead of showing a dead "Registrar entrega".
+    expect(page).toMatch(/const waitingForTermination = !order\.is_archived_delivery\s*&& isOrderStatus\(order\.status, ORDER_STATUS\.IN_TERMINATION\);/);
+    expect(page).toContain('waitingForTermination ? "En terminación" : "Registrar entrega"');
     expect(page).toContain('className="table-action-btn view"');
     expect(page).toContain('className="table-action-btn archive"');
     expect(page).toContain('aria-label="Archivar orden"');

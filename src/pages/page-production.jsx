@@ -1137,6 +1137,14 @@ function DeliveryReworkBadge({ handoff }) {
   return <span className="pp-rework-badge" role="status">Devuelta por entrega</span>;
 }
 
+// F1-17: work still in the shop comes first; completed and then delivered orders follow (stable sort keeps the
+// existing order inside each group). They stay in "Activas" so the producer still sees what left the shop.
+const getProductionQueueRank = (order) => {
+  if (isOrderStatus(order.status, ORDER_STATUS.IN_DELIVERED)) return 2;
+  if (isOrderStatus(order.status, ORDER_STATUS.IN_COMPLETED)) return 1;
+  return 0;
+};
+
 export default function PageProduction() {
   const navigate = useNavigate();
   const { user: authUser, profile: authProfile, signOut } = useAuth();
@@ -1358,7 +1366,7 @@ export default function PageProduction() {
     const matchesOverdue = filterOverdue === "all" || isOrderOverdue(order);
 
     return matchesSearch && matchesStatus && matchesClient && matchesOverdue;
-  });
+  }).sort((a, b) => getProductionQueueRank(a) - getProductionQueueRank(b));
 
   const totalPages = Math.ceil(filteredOrders.length / PER_PAGE) || 1;
   const safePage = Math.min(page, totalPages);
@@ -1497,6 +1505,8 @@ export default function PageProduction() {
               pushError={notif.pushError}
               onEnablePush={notif.enablePush}
               onDisablePush={notif.disablePush}
+              orders={orders}
+              onOpenOrder={(order) => handleViewOrder(order)}
             />
             <button className="pp-refresh-btn" type="button" onClick={handleLogout} title="Cerrar sesión" aria-label="Cerrar sesión">
               <Icons.Logout />

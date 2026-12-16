@@ -3,7 +3,7 @@ import { toUserMessage } from "../utils/userFacingError";
 import { createPortal } from "react-dom";
 import { Icons } from "../utils/icons";
 import { formatDate, formatUiTerms } from "../utils/constants";
-import { filterActiveNotifications } from "../utils/notifications";
+import { filterActiveNotifications, findNotificationOrder, NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE } from "../utils/notifications";
 import { describePushUnsupportedReason } from "../hooks/useBrowserPush";
 import "./NotificationCenter.css";
 
@@ -176,6 +176,8 @@ export default function NotificationCenter({
   pushError = "",
   onEnablePush,
   onDisablePush,
+  orders,
+  onOpenOrder,
 }) {
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -228,6 +230,24 @@ export default function NotificationCenter({
     } catch {
       setActionError(fallbackMessage);
     }
+  };
+  // F5-02: a notification about an order opens that order. The page passes its own list (what this user may see) and
+  // its usual "view order" handler; an order no longer in that list explains why instead of doing nothing.
+  const canOpenOrders = typeof onOpenOrder === "function";
+  const handleOpenNotificationOrder = (notification) => {
+    if (!notification.is_read) {
+      Promise.resolve()
+        .then(() => onMarkAsRead?.(notification.id))
+        .catch(() => {});
+    }
+    const order = findNotificationOrder(notification, orders);
+    if (!order) {
+      setActionError(NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE);
+      return;
+    }
+    setActionError("");
+    setOpen(false);
+    onOpenOrder(order);
   };
   const toastRoot = typeof document !== "undefined" ? document.body : null;
   const toastStack = toasts.length > 0 && (
@@ -304,17 +324,39 @@ export default function NotificationCenter({
                   <p>No hay notificaciones</p>
                 </div>
               ) : (
-                activeNotifications.map((n) => (
+                activeNotifications.map((n) => {
+                  const title = formatUiTerms(getNotificationTitle(n));
+                  const orderCode = n.order_id ? `#${n.order_id.slice(0, 8).toUpperCase()}` : "";
+                  const opensOrder = canOpenOrders && Boolean(n.order_id);
+                  // Spans only: this content may sit inside a <button>.
+                  const content = (
+                    <>
+                      <span className="nc-item-head">
+                        <strong>{title}</strong>
+                        {orderCode && <span className="nc-item-order">{orderCode}</span>}
+                      </span>
+                      <span className="nc-item-msg">{formatUiTerms(n.message)}</span>
+                      <span className="nc-item-time">
+                        {formatDate(n.created_at)}
+                        {opensOrder && <span className="nc-item-open-hint" aria-hidden="true">Ver orden</span>}
+                      </span>
+                    </>
+                  );
+                  return (
                   <div key={n.id} className={`nc-item ${n.is_read ? "read" : "unread"}`}>
                     <div className="nc-item-dot" />
-                    <div className="nc-item-body">
-                      <div className="nc-item-head">
-                        <strong>{formatUiTerms(getNotificationTitle(n))}</strong>
-                        {n.order_id && <span className="nc-item-order">#{n.order_id.slice(0, 8).toUpperCase()}</span>}
-                      </div>
-                      <p className="nc-item-msg">{formatUiTerms(n.message)}</p>
-                      <span className="nc-item-time">{formatDate(n.created_at)}</span>
-                    </div>
+                    {opensOrder ? (
+                      <button
+                        type="button"
+                        className="nc-item-body nc-item-open"
+                        onClick={() => handleOpenNotificationOrder(n)}
+                        aria-label={`Ver orden ${orderCode}: ${title}`}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div className="nc-item-body">{content}</div>
+                    )}
                     <div className="nc-item-actions">
                       {!n.is_read && (
                         <button className="nc-action-btn mark-read" onClick={() => runAction(onMarkAsRead, n.id, "No se pudo marcar la notificación como leída.")} title="Marcar como leída">
@@ -329,7 +371,8 @@ export default function NotificationCenter({
                       </button>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
 

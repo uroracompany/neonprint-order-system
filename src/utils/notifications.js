@@ -10,7 +10,17 @@ export const isToastOnlyNotification = (notification) => (
   notification?.metadata?.delivery === "toast"
 );
 
-export const filterActiveNotifications = (notifications = []) => (
+export const NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE =
+  "Esta orden ya no está en tu lista: puede estar entregada, archivada o asignada a otra persona.";
+
+// The order a notification is about, when it is in the list the page shows this user.
+export const findNotificationOrder = (notification, orders) => {
+  const orderId = notification?.order_id;
+  if (!orderId || !Array.isArray(orders)) return null;
+  return orders.find((order) => order?.id === orderId) || null;
+};
+
+export const filterActiveNotifications =(notifications = []) => (
   Array.isArray(notifications) ? notifications.filter(isActiveNotification) : []
 );
 

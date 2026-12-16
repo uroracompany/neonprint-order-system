@@ -2,6 +2,7 @@
 // Los mensajes de negocio (excepciones en espanol levantadas por las RPC) se conservan tal cual.
 
 import { NETWORK_UNAVAILABLE_CODE, SESSION_EXPIRED_CODE } from "./resilientFetch";
+import { fixSpanishAccents } from "./spanishText";
 
 const READABLE_CLIENT_ERROR_CODES = new Set([NETWORK_UNAVAILABLE_CODE, SESSION_EXPIRED_CODE]);
 
@@ -58,7 +59,7 @@ export const toUserMessage = (error, fallback = GENERIC_SERVER_MESSAGE, { contex
   }
   const technical = isServerSideError(error) || isTechnicalMessage(rawMessage);
   if (!technical) {
-    return { message: rawMessage || fallback, reference: null, technical: false };
+    return { message: fixSpanishAccents(rawMessage || fallback), reference: null, technical: false };
   }
   const reference = buildSupportReference();
   console.error(`[${context || "error"}] ref=${reference}`, {

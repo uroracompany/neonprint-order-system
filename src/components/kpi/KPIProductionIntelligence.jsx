@@ -263,7 +263,7 @@ function GlobalView({ getDateBounds, onAreaClick }) {
 
   if (loading) return <LoadingState />
   if (error) return <ErrorState message={error} />
-  if (!data) return <ErrorState message="No hay datos de produccion disponibles." />
+  if (!data) return <ErrorState message="No hay datos de producción disponibles." />
 
   const { areas = [], trend = [], total_files = 0, total_completed = 0, comparison } = data
   const trendDates = [...new Set(trend.map(t => t.date))].sort()
@@ -513,7 +513,7 @@ function AreaKpiRail({ metrics }) {
 function AreaFlowCard({ chartDates, areaTrend, formatXAxis, chartControls }) {
   return (
     <section id="area-flow" className="kpi-area-surface kpi-area-flow-card">
-      <AreaSectionHeader title="Flujo del area" subtitle="Completados, en proceso y terminacion" />
+      <AreaSectionHeader title="Flujo del area" subtitle="Completados, en proceso y terminación" />
       <div className="kpi-area-chart-toolbar">
         <ChartControls {...chartControls} />
       </div>
@@ -993,7 +993,7 @@ export function ProductionAreaDetailView({ areaCode, onBack, period, customDateF
   const maxAging = Math.max(...agingBuckets.map(bucket => bucket.count || 0), 1)
   const slaCompliance = efficiencyMetrics.sla_compliance || 0
   const kpiMetrics = [
-    { label: 'Carga activa', value: formatNumber(activeLoad), detail: 'Pendiente, produccion y terminacion', color: '#0EA5E9', icon: Icons.Package },
+    { label: 'Carga activa', value: formatNumber(activeLoad), detail: 'Pendiente, producción y terminación', color: '#0EA5E9', icon: Icons.Package },
     { label: 'Completadas', value: formatNumber(completed), detail: 'Salida efectiva del area', color: '#10B981', icon: Icons.CheckCircle },
     { label: 'Retrasadas', value: formatNumber(slaMetrics.delayed_count ?? bottlenecks.length), detail: 'Mas de 3 dias sin avanzar', color: '#EF4444', icon: Icons.AlertCircle },
     { label: 'SLA', value: `${slaCompliance}%`, detail: 'Cumplimiento operativo', color: slaCompliance >= 80 ? '#10B981' : '#F59E0B', icon: Icons.Clock },

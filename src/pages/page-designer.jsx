@@ -1929,6 +1929,8 @@ export default function PageDesigner() {
               pushError={notif.pushError}
               onEnablePush={notif.enablePush}
               onDisablePush={notif.disablePush}
+              orders={orders}
+              onOpenOrder={(order) => handleViewOrder(order)}
             />
             {/* Botón de cerrar sesión en header */}
             <button

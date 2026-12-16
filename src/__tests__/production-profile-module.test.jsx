@@ -28,8 +28,8 @@ vi.mock("recharts", () => ({
 
 const fileStatusRows = [
   { key: "pending", name: "Pendiente", value: 1, percentage: 16.7 },
-  { key: "in_production", name: "En produccion", value: 2, percentage: 33.3 },
-  { key: "in_termination", name: "En terminacion", value: 1, percentage: 16.7 },
+  { key: "in_production", name: "En producción", value: 2, percentage: 33.3 },
+  { key: "in_termination", name: "En terminación", value: 1, percentage: 16.7 },
   { key: "completed", name: "Completado", value: 2, percentage: 33.3 },
 ];
 
@@ -81,7 +81,7 @@ describe("ProductionProfileModule", () => {
     expect(screen.getByTestId("pie-chart")).toBeInTheDocument();
     expect(screen.getAllByTestId("bar-chart")).toHaveLength(1);
     expect(screen.getByText("Pendiente")).toBeInTheDocument();
-    expect(screen.getAllByText("En produccion").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("En producción").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("33.3%")).toBeInTheDocument();
 
     const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);

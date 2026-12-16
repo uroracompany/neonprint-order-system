@@ -39,7 +39,7 @@ describe("DesignerNotificationsModule", () => {
       />
     );
 
-    expect(screen.getByText("Nueva asignacion")).toBeInTheDocument();
+    expect(screen.getByText("Nueva asignación")).toBeInTheDocument();
     expect(screen.getByText("Sin leer")).toBeInTheDocument();
     expect(screen.getByText("Pendiente")).toBeInTheDocument();
     expect(screen.getByText("Sistema")).toBeInTheDocument();
@@ -209,12 +209,12 @@ describe("DesignerNotificationsModule", () => {
 
     fireEvent.change(screen.getByPlaceholderText("Buscar notificaciones"), { target: { value: "correccion" } });
     expect(screen.getByText("Correccion requerida")).toBeInTheDocument();
-    expect(screen.queryByText("Nueva asignacion")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nueva asignación")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Buscar notificaciones"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Filtrar por tipo"), { target: { value: "order_returned" } });
     expect(screen.getByText("Correccion requerida")).toBeInTheDocument();
-    expect(screen.queryByText("Nueva asignacion")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nueva asignación")).not.toBeInTheDocument();
   });
 
   it("filters notifications by preset and custom date ranges", () => {

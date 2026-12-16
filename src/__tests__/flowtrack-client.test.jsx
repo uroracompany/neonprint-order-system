@@ -58,8 +58,8 @@ describe("FlowTrackClient order part subphases", () => {
     expect(screen.getAllByText("Letrero terminado")).toHaveLength(2);
     expect(screen.queryByText("Archivo 1")).not.toBeInTheDocument();
     expect(screen.getAllByText("Digital")).toHaveLength(2);
-    expect(screen.getAllByText("En produccion")).toHaveLength(2);
-    expect(screen.getAllByText("En terminacion")).toHaveLength(2);
+    expect(screen.getAllByText("En producción")).toHaveLength(2);
+    expect(screen.getAllByText("En terminación")).toHaveLength(2);
     expect(screen.getAllByText("Completado")).toHaveLength(2);
 
     expect(document.querySelectorAll(".ftc-file-chip.production")).toHaveLength(2);

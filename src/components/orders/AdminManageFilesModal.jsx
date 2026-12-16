@@ -228,7 +228,7 @@ export default function AdminManageFilesModal({
     if (!canManageOrderAssets) return setError(assetWorkflowMessage);
     if (!newFile) return setError("Selecciona un archivo.");
     if (!newFileLabel.trim()) return setError("Ingresa una etiqueta para el archivo.");
-    if (!newFileAreaCode) return setError("Selecciona un area de produccion.");
+    if (!newFileAreaCode) return setError("Selecciona un área de producción.");
     setAddingFile(true);
     setError("");
     try {

@@ -237,8 +237,8 @@ describe("AdminManageFilesModal", () => {
 
     const statusSelect = await screen.findByLabelText("Cambiar estado");
     expect(screen.getByRole("option", { name: "Pendiente" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "En produccion" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "En terminacion" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "En producción" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "En terminación" })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Completado" })).not.toBeInTheDocument();
     expect(statusSelect).toHaveValue("pending");
   });

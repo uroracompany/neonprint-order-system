@@ -278,7 +278,7 @@
   font-weight: 700;
   letter-spacing: 0.5px;
 }
-.nc-item-msg {  
+.nc-item-msg {
   font-size: 12px; color: #4a5e80;
   margin: 0 0 4px;
   line-height: 1.4;
@@ -288,7 +288,31 @@
   overflow: hidden;
 }
 .nc-item-time {
+  display: flex; align-items: center; gap: 8px;
   font-size: 10px; color: #8899b5;
+}
+/* F5-02: a notification about an order opens it. */
+.nc-item-open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.nc-item-open:focus-visible {
+  outline: 2px solid #1e40af;
+  outline-offset: 3px;
+}
+.nc-item-open-hint {
+  font-weight: 700;
+  color: #1e40af;
+}
+.nc-item-open:hover .nc-item-open-hint {
+  text-decoration: underline;
 }
 .nc-item-actions {
   display: flex;
