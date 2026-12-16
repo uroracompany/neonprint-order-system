@@ -102,7 +102,7 @@ describe("Designer card pagination", () => {
     expect(designerStyles).toMatch(/\.ps-cards-grid\s*\{[^}]*repeat\(auto-fill,\s*minmax\(min\(264px,\s*100%\),\s*1fr\)\)[^}]*justify-content:\s*start/s);
     const gridRule = designerStyles.match(/\.ps-cards-grid\s*\{([^}]*)\}/)?.[1] || "";
     expect(gridRule).toContain("minmax(min(264px, 100%), 1fr)");
-    expect(designerStyles).toMatch(/@media\s*\(max-width:\s*768px\)\s*\{\s*\.pd-root\s+\.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*1fr/s);
+    expect(designerStyles).toMatch(/@media\s*\(max-width:\s*768px\)\s*\{\s*\.pd-root\s+\.ps-cards-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(264px,\s*100%\),\s*1fr\)\)/s);
   });
 
   it("uses a full blue dashed border and keeps the blue subtitle without tile motion", () => {

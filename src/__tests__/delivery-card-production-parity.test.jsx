@@ -94,7 +94,7 @@ describe("Delivery card layout parity with Production", () => {
     const mobileStart = styles.lastIndexOf("@media (max-width: 768px)");
     const mobileEnd = styles.indexOf("\n@media", mobileStart + 1);
     const mobileLayout = styles.slice(mobileStart, mobileEnd === -1 ? undefined : mobileEnd);
-    expect(mobileLayout).toMatch(/\.dlv-orders-container \.pd-orders-grid,\s*\.dlv-orders-container \.pd-skeleton-grid\s*\{[^}]*grid-template-columns:\s*1fr;[^}]*gap:\s*16px/s);
+    expect(mobileLayout).toMatch(/\.dlv-orders-container \.pd-orders-grid,\s*\.dlv-orders-container \.pd-skeleton-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\(280px,\s*100%\),\s*1fr\)\);[^}]*gap:\s*16px/s);
     expect(mobileLayout).toMatch(/\.dlv-root \.pd-order-card,\s*\.dlv-orders-container \.pd-skeleton-grid \.pd-skeleton-card\s*\{[^}]*min-height:\s*200px/s);
     expect(styles).toMatch(/\.dlv-orders-container\s*\{[^}]*padding:\s*0 20px 18px/s);
   });
