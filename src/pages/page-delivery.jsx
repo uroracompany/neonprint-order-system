@@ -130,6 +130,14 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   const drawerRef = useRef(null);
   const orderId = order?.id;
   const deliveryConfirmations = order?.delivery_confirmations;
+  const savedConfirmation = Array.isArray(deliveryConfirmations)
+    ? deliveryConfirmations[0] || null
+    : deliveryConfirmations || null;
+  // F3-05: the open detail now follows remote changes, so the registration form must not be re-hydrated just because a
+  // fresh copy of the order arrived. It depends on the saved confirmation's content, not on the object identity.
+  const savedConfirmationKey = JSON.stringify(savedConfirmation
+    ? [savedConfirmation.executor_type || "", savedConfirmation.executor_name || "", savedConfirmation.delivery_comment || ""]
+    : null);
 
   useEffect(() => {
     if (!orderId) return undefined;
@@ -272,16 +280,14 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
   }, [order?.id]);
 
   useEffect(() => {
-    const confirmation = Array.isArray(deliveryConfirmations)
-      ? deliveryConfirmations[0] || null
-      : deliveryConfirmations || null;
-    setExecutorType(confirmation?.executor_type || "assigned_delivery");
-    setOtherExecutorName(confirmation?.executor_type === "other_person" ? confirmation.executor_name || "" : "");
-    setDeliveryComment(confirmation?.delivery_comment || "");
+    const [executorTypeSaved, executorNameSaved, deliveryCommentSaved] = JSON.parse(savedConfirmationKey) || [];
+    setExecutorType(executorTypeSaved || "assigned_delivery");
+    setOtherExecutorName(executorTypeSaved === "other_person" ? executorNameSaved || "" : "");
+    setDeliveryComment(deliveryCommentSaved || "");
     setDeliveryFormError("");
     // Opening (or closing) the registration dialog always starts from a clean form, never from a previous attempt.
     if (registerOpen) setActionError("");
-  }, [orderId, deliveryConfirmations, registerOpen]);
+  }, [orderId, savedConfirmationKey, registerOpen]);
 
   useEffect(() => {
     setRegisterOpen(false);
@@ -934,7 +940,15 @@ export default function PageDelivery() {
       .order("created_at", { ascending: false });
 
     if (!error && data) {
-      applyOrdersSnapshot({ orders: data, setOrders, setSelectedOrder });
+      // F3-05: an open detail follows remote changes (for example Caja completing a partial payment); an order that
+      // briefly drops out of a background snapshot keeps its detail open.
+      applyOrdersSnapshot({
+        orders: data,
+        setOrders,
+        setSelectedOrder,
+        preserveOpenOrderState: false,
+        preserveMissingOpenOrders: true,
+      });
       const orderIds = data.map((order) => order.id).filter(Boolean);
       if (orderIds.length === 0) {
         setReturnedFromProduction({});

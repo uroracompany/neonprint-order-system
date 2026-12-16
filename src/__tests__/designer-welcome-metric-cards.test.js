@@ -31,7 +31,9 @@ describe("Designer dashboard welcome and metric cards", () => {
     expect(rule(".pd-metric-card")).toMatch(/display:\s*flex/);
     expect(rule(".pd-metric-icon")).toMatch(/margin:\s*0/);
     expect(rule(".pd-metrics")).toMatch(/repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
-    expect(css).toMatch(/@media\s*\(max-width:\s*1100px\)[\s\S]*?\.pd-metrics\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    // F1-16: one compact row of four on tablets; two columns only below 700px.
+    expect(css).toMatch(/@media\s*\(max-width:\s*1100px\)[\s\S]*?\.pd-metrics\s*\{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+    expect(css).toMatch(/@media\s*\(max-width:\s*700px\)\s*\{\s*\.pd-metrics\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
     expect(css).toMatch(/@media\s*\(max-width:\s*560px\)[\s\S]*?\.pd-metrics\s*\{[^}]*grid-template-columns:\s*1fr/);
   });
 });

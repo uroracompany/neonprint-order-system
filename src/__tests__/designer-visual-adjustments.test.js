@@ -145,8 +145,9 @@ describe("Designer metric grid keeps its responsive columns", () => {
     );
   });
 
-  it("uses two columns at max-width 1100px", () => {
-    expect(metricGridsInMedia(1100).at(-1)).toMatch(/repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  it("keeps one compact row of four at max-width 1100px and two columns at 700px (F1-16)", () => {
+    expect(metricGridsInMedia(1100).at(-1)).toMatch(/repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+    expect(metricGridsInMedia(700).at(-1)).toMatch(/repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   });
 
   it("uses one column at max-width 560px", () => {

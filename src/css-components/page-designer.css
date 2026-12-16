@@ -3449,6 +3449,42 @@ label.pd-upload-btn {
     padding: 54px 20px 20px;
   }
 
+  /* F1-16: on a landscape tablet (1024 px) the four metrics stay in one compact row, so the order list is on screen. */
+  .pd-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .pd-metric-card {
+    min-height: 72px;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .pd-metric-icon {
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+  }
+
+  .pd-metric-value {
+    font-size: 22px;
+  }
+
+  .pd-metric-label {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pd-metric-icon {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
   .pd-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

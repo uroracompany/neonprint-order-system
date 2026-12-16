@@ -1,0 +1,14 @@
+# Text files are stored and checked out with LF on every OS. Several tests read SQL migrations and source files and
+# match multi-line text; with Windows CRLF checkouts they failed locally while passing in CI.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
