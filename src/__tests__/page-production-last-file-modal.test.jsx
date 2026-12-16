@@ -101,6 +101,7 @@ const renderProductionModalBase = (order, props = {}) => render(
     producerRole="ploteo_producer"
     onUpdateStatus={() => {}}
     onFileStatusCommitted={props.onFileStatusCommitted}
+    reworkHandoff={props.reworkHandoff}
     reworkHandoffsReady={props.reworkHandoffsReady ?? false}
     focusFilesOnOpen={props.focusFilesOnOpen}
     onFilesNavigationConsumed={props.onFilesNavigationConsumed}
@@ -299,6 +300,34 @@ describe("Production last pending file confirmation", () => {
     );
     expect(document.querySelector(".production-order-detail-drawer")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("sends a reworked order straight back to the Entrega person who returned it (F1-09)", async () => {
+    supabase.rpc.mockImplementation(async (fnName) => {
+      if (fnName === "will_complete_production_order") return { data: true, error: null };
+      if (fnName === "update_production_file_status") {
+        return { data: { ...makeFile("file-1", "ploteo", PRODUCTION_FILE_STATUS.COMPLETED), order_id: baseOrder.id }, error: null };
+      }
+      return { data: null, error: null };
+    });
+
+    renderProductionModal({
+      ...baseOrder,
+      order_production_files: [makeFile("file-1", "ploteo")],
+    }, { reworkHandoffsReady: true, reworkHandoff: { id: "handoff-1", returning_delivery_id: "delivery-user-1" } });
+
+    fireEvent.click(screen.getByTitle("Marcar completado"));
+    expect(await screen.findByText(/Volverá a la misma persona de Entrega que la devolvió/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Confirmar y completar orden"));
+
+    await waitFor(() => {
+      expect(supabase.rpc).toHaveBeenCalledWith("update_production_file_status", {
+        p_file_id: "file-1",
+        p_next_status: PRODUCTION_FILE_STATUS.COMPLETED,
+        p_delivery_id: "delivery-user-1",
+      });
+    });
+    expect(screen.queryByText("Asignar Orden")).not.toBeInTheDocument();
   });
 
   it("rolls back a failed final-file write after Delivery assignment and keeps retry context open", async () => {

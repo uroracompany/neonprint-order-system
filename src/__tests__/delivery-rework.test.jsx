@@ -33,4 +33,8 @@ describe("Delivery selective rework UI contract", () => {
     expect(deliveryPage).toContain("La devolución fue enviada correctamente a Producción.");
     expect(deliveryPage).toContain("inert={reworkOpen || isClosing}");
   });
+
+  it("closes the detail after a successful return because the order left Entrega (F3-01)", () => {
+    expect(deliveryPage).toMatch(/setReworkSuccess\("La devolución fue enviada correctamente a Producción\."\);\s*await onUpdateStatus\?\.\(\);[\s\S]{0,220}onClose\?\.\(\);\s*\} catch/);
+  });
 });

@@ -31,6 +31,7 @@ import {
   isOrderStatusIn,
   formatDate,
   getPaymentStatusLabel,
+  getOrderOriginLabel,
 } from "../utils/constants";
 import { requiresOrderAssetGateway } from "../utils/fileAccess";
 import { getQuoteNextAction } from "../utils/quoteNextAction";
@@ -298,7 +299,7 @@ const QuoteOrderInfoPanel = memo(function QuoteOrderInfoPanel({ order, sellerNam
         <div className="pq-info-row">
           <span className="pq-info-icon"><Icons.User /></span>
           <div className="pq-info-content">
-            <span className="pq-info-label">Vendedor</span>
+            <span className="pq-info-label">{getOrderOriginLabel(order)}</span>
             <strong className="pq-info-value">{sellerName}</strong>
           </div>
         </div>
@@ -3248,7 +3249,7 @@ export default function PageQuote() {
                           </div>
                         </div>
                         <div className="ps-order-card-fields">
-                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Users className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Vendedor</span></span><strong className="ps-order-card-value ps-order-card-seller-value" title={resolveSellerName(order, sellerDirectory)}>{resolveSellerName(order, sellerDirectory)}</strong></div></div>
+                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Users className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">{getOrderOriginLabel(order)}</span></span><strong className="ps-order-card-value ps-order-card-seller-value" title={resolveSellerName(order, sellerDirectory)}>{resolveSellerName(order, sellerDirectory)}</strong></div></div>
                           <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Package className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Tipo</span></span>{isUrgent ? <span className="acm-badge danger">911</span> : <span className="acm-badge neutral">Normal</span>}</div></div>
                           <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Receipt className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Pago</span></span><PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} /></div></div>
                           <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Calendar className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Fecha</span></span><span className="ps-order-card-value ps-order-card-date-value">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" })}</span></div></div>
