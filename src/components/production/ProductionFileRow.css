@@ -237,3 +237,11 @@
 }
 
 .pp-file-row__download.is-disabled:hover { background: #f1f5f9; }
+
+/* Producers work on tablets: give the file status buttons a 44 px touch target (T-03). */
+@media (pointer: coarse) {
+  .pp-file-row__segment {
+    height: 44px;
+    padding: 0 16px;
+  }
+}

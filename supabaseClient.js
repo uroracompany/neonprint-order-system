@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createResilientFetch } from "./src/utils/resilientFetch.js";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -316,7 +317,23 @@ export function clearAuthSessionStorage() {
   sessionOnlyStorage = null;
 }
 
+// Network failures and expired access tokens are handled once here, not per screen (ADR-0006).
+// authManager imports this module, so it is loaded lazily to avoid an import cycle.
+const resilientFetch = createResilientFetch({
+  baseFetch: (...args) => globalThis.fetch(...args),
+  refreshAccessToken: async (rejectedAccessToken) => {
+    const { refreshAuthSession } = await import("./src/utils/authManager.js");
+    const session = await refreshAuthSession({ forceRefresh: true, rejectedAccessToken });
+    return session?.access_token || null;
+  },
+  onSessionExpired: async () => {
+    const { expireAuthSession } = await import("./src/utils/authManager.js");
+    await expireAuthSession();
+  },
+});
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: resilientFetch },
   auth: {
     // Keep one refresh authority: Supabase's browser SDK manages refresh timing,
     // foreground visibility and its cross-tab lock for this stable client.

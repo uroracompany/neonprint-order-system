@@ -2175,6 +2175,8 @@ select.pd-input,
 
 .dlv-workbench-heading .pp-filters-count {
   flex: 0 0 auto;
+  /* page-production.css stretches the shared counter to 100% at <= 920px (T-02). */
+  width: auto;
 }
 
 .dlv-workbench .dlv-filters {
@@ -2716,7 +2718,8 @@ select.pd-input,
 @media (max-width: 768px) {
   .dlv-orders-container .pd-orders-grid,
   .dlv-orders-container .pd-skeleton-grid {
-    grid-template-columns: 1fr;
+    /* Tablet portrait fits two cards; phones fall back to one (T-01). */
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
     gap: 16px;
   }
 
