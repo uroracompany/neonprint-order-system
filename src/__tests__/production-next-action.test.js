@@ -65,6 +65,9 @@ describe("getProductionNextAction", () => {
 
   it("atrasada con trabajo propio abierto es peligro y usa singular/plural de días", () => {
     expect(run({ overdueDays: 1 })).toMatchObject({ id: "overdue-work", tone: "danger", title: "Atrasada 1 día" });
+    // Day 6: one open file reads "tu archivo", never "tus 1 archivo".
+    expect(run({ overdueDays: 1, own: own({ total: 1, inProduction: 1 }) }).detail).toContain("Completa tu archivo pendiente lo antes posible.");
+    expect(run({ overdueDays: 1, own: own({ total: 1, inProduction: 1 }) }).detail).not.toContain("tus 1");
     expect(run({ overdueDays: 4, own: own({ total: 3, inTermination: 3 }) })).toMatchObject({
       title: "Atrasada 4 días",
       detail: expect.stringContaining("3 archivos pendientes"),

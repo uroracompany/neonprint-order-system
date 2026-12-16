@@ -505,7 +505,7 @@ export default function KPIProductionInsights({ data, onAreaClick }) {
 
           <div className="kpi-production-insights-grid">
             <InsightTile
-              label="Area dominante"
+              label="Área dominante"
               value={dominantArea?.label || 'Sin datos'}
               detail={dominantArea ? `${formatNumber(dominantArea.value)} archivos, ${formatNumber(dominantArea.pct || 0, { decimals: 1 })}% del total` : 'Sin carga registrada'}
               icon={Icons.Package}
@@ -519,7 +519,7 @@ export default function KPIProductionInsights({ data, onAreaClick }) {
               tone="danger"
             />
             <InsightTile
-              label="Area mas eficiente"
+              label="Área más eficiente"
               value={fastestArea?.label || 'Sin datos'}
               detail={fastestArea ? `${formatDays(fastestArea.value)} de ciclo promedio` : 'Aun sin cierres medibles'}
               icon={Icons.TrendUp}

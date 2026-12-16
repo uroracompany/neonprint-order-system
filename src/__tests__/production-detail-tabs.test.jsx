@@ -62,7 +62,7 @@ describe("detalle de Producción con pestañas", () => {
     expect(screen.getByRole("tab", { name: "Información" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("abre en Información con el voucher, Estado y Detalles del Trabajo arriba y el resto debajo", () => {
+  it("abre en Información con Detalles del Trabajo primero, el voucher después y el resto debajo (F1-10)", () => {
     renderModal();
 
     const panel = screen.getByRole("tabpanel", { name: "Información" });
@@ -71,14 +71,14 @@ describe("detalle de Producción con pestañas", () => {
     const side = top.querySelector(".pp-info-top__side");
 
     expect(top).toContainElement(voucher);
-    // Right of the voucher: only Detalles del Trabajo (Estado moved to the header, Sistema removed).
+    // Before the voucher: only Detalles del Trabajo (Estado moved to the header, Sistema removed).
     expect(Array.from(side.children).map((node) => node.className)).toEqual([
       expect.stringContaining("pp-work-details-card"),
     ]);
-    // Then Progreso del equipo (full width); the client data now lives inside Detalles del Trabajo.
+    // Detalles del Trabajo, then the voucher, then Progreso del equipo (full width).
     const order = [
-      voucher,
       side.querySelector(".pp-work-details-card"),
+      voucher,
       panel.querySelector(".pp-team-progress-card"),
     ];
     order.forEach((node, index) => {

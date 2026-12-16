@@ -611,6 +611,11 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
                 <h4>Datos de la orden</h4>
               </div>
               <dl className="pd-detail-grid">
+                {/* Day 6: whoever hands the order over must know what it is. */}
+                <div className="full">
+                  <dt>Descripción del trabajo</dt>
+                  <dd>{order.description?.trim() || "Sin descripción del trabajo"}</dd>
+                </div>
                 <div>
                   <dt>Creada</dt>
                   <dd>{formatOrderDateTime(order.created_at, "Sin fecha")}</dd>
@@ -851,17 +856,19 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
                   const noteInvalid = selected && (note.trim().length < 1 || note.trim().length > 1000);
                   const rawName = file.filename || getFileNameFromUrl(file.url) || "Archivo sin nombre";
                   const displayName = truncateFilename(rawName);
+                  // F3-03: the reference name the designer gave each file tells two same-named files apart.
+                  const referenceName = file.public_label?.trim() || "";
                   const areaLabel = formatAreaLabel(PRODUCTION_AREA_LABELS[file.production_area_code] || file.production_area_code || "Área sin asignar");
                   return (
                     <article className="pd-rework-file" key={file.id}>
                       <label className="pd-rework-file-toggle">
-                        <input type="checkbox" checked={selected} onChange={() => toggleReworkFile(file.id)} disabled={!completed || reworkLoading} />
-                        <span><strong className="pd-rework-filename" title={rawName}>{displayName}</strong><small className="pd-rework-area">{areaLabel}</small></span>
+                        <input type="checkbox" aria-label={`Devolver ${referenceName || rawName} (${areaLabel})`} checked={selected} onChange={() => toggleReworkFile(file.id)} disabled={!completed || reworkLoading} />
+                        <span><strong className="pd-rework-filename" title={rawName}>{referenceName || displayName}</strong><small className="pd-rework-area">{referenceName ? `${areaLabel} · ${displayName}` : areaLabel}</small></span>
                       </label>
                       {!completed && <p className="pd-rework-correct">Este archivo no está completado y no puede devolverse.</p>}
                       {completed && !selected && <p className="pd-rework-correct pd-rework-correct--warning">Correcto: permanecerá completado si no lo seleccionas.</p>}
                       {selected && <div className="pd-rework-note">
-                        <label htmlFor={`rework-note-${file.id}`}>Motivo de devolución para <span className="pd-rework-filename-green">{file.filename || "este archivo"}</span></label>
+                        <label htmlFor={`rework-note-${file.id}`}>Motivo de devolución para <span className="pd-rework-filename-green">{referenceName || file.filename || "este archivo"}</span></label>
                         <textarea id={`rework-note-${file.id}`} value={note} onChange={(event) => updateReworkNote(file.id, event.target.value)} maxLength={1000} rows={3} disabled={reworkLoading} aria-invalid={noteInvalid || undefined} aria-describedby={noteInvalid ? `rework-note-error-${file.id}` : undefined} />
                         <span>{note.trim().length}/1000</span>
                         {noteInvalid && <p id={`rework-note-error-${file.id}`} className="pd-rework-note-error">Escribe una explicación de 1 a 1000 caracteres.</p>}

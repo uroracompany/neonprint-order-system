@@ -317,6 +317,21 @@ const QuoteOrderInfoPanel = memo(function QuoteOrderInfoPanel({ order, sellerNam
             <strong className="pq-info-value">{order.order_type === "orden 911" ? "911" : "Normal"}</strong>
           </div>
         </div>
+        {/* Day 6: Caja charges for the job, so it sees what the job is and when it is due. */}
+        <div className="pq-info-row">
+          <span className="pq-info-icon"><Icons.Calendar /></span>
+          <div className="pq-info-content">
+            <span className="pq-info-label">Fecha de entrega</span>
+            <strong className="pq-info-value">{order.delivery_date ? formatDate(order.delivery_date) : "Por definir"}</strong>
+          </div>
+        </div>
+        <div className="pq-info-row pq-info-row--wide">
+          <span className="pq-info-icon"><Icons.FileText /></span>
+          <div className="pq-info-content">
+            <span className="pq-info-label">Descripción del trabajo</span>
+            <strong className="pq-info-value pq-info-value--text">{order.description?.trim() || "Sin descripción del trabajo"}</strong>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -3069,7 +3084,7 @@ export default function PageQuote() {
                   />
                   {search && <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda"><Icons.X /></button>}
                 </label>
-                <span className="pp-filters-count"><Icons.Clipboard aria-hidden="true" /> {initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "�" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
+                <span className="pp-filters-count"><Icons.Clipboard aria-hidden="true" /> {initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
                 {(search || filterType !== "all" || filterStatus !== "all" || filterPayment !== "all" || filterDate !== "all" || filterClient !== "all" || filterSeller !== "all" || filterOverdue !== "all" || filterArchive !== "all") && (
                   <button type="button" className="pd-clear-filters" onClick={() => {
                     setSearch(""); setFilterType("all"); setFilterStatus("all"); setFilterPayment("all"); setFilterDate("all");
@@ -3249,7 +3264,7 @@ export default function PageQuote() {
                             <div className="ps-order-card-id-main"><Icons.Hash className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-id">Orden #{order.id?.slice(0, 8).toUpperCase()}</strong></div>
                             <span className="ps-order-card-header-badges">
                               <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                              {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producci�n">Lista para enviar</span>}
+                              {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
                               {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
                               {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
                               {isReturnedOrder(order) && <ReturnedBadge compact />}

@@ -199,6 +199,9 @@ export const UI_TERMS = {
 };
 
 const UI_TERM_REPLACEMENTS = [
+  // Caja registers payments; it does not quote. The server still writes "para cotizar" in the assignment notice.
+  [/\bNueva orden para cotizar\b/g, "Nueva orden en Caja"],
+  [/\buna nueva orden para cotizar\b/g, "una nueva orden en Caja"],
   [/\bCotización\b/g, UI_TERMS.cotizacion],
   [/\bCotizacion\b/g, UI_TERMS.cotizacion],
   [/\bcotización\b/g, UI_TERMS.cotizacion],

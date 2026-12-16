@@ -105,7 +105,9 @@ export function getProductionNextAction({
       id: "overdue-work",
       tone: "danger",
       title: `Atrasada ${plural(days, "día", "días")}`,
-      detail: withNote(`Completa tus ${plural(open, "archivo pendiente", "archivos pendientes")} lo antes posible.`),
+      detail: withNote(open === 1
+        ? "Completa tu archivo pendiente lo antes posible."
+        : `Completa tus ${plural(open, "archivo pendiente", "archivos pendientes")} lo antes posible.`),
       cta: FILES_CTA,
     };
   }

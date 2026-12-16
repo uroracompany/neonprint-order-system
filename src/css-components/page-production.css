@@ -2992,12 +2992,12 @@
 
 .pp-order-tab-panel[hidden] { display: none; }
 
-/* Información tab: voucher on the left, Estado + Detalles del Trabajo stacked on its right. */
+/* Información tab: Detalles del Trabajo first (left, or on top when stacked), voucher after it (F1-10). */
 .pp-order-tab-panel:not([hidden]) { display: grid; gap: 18px; align-content: start; }
 
 .pp-info-top {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 18px;
   align-items: start;
 }
