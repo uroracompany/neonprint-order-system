@@ -4776,7 +4776,19 @@
 .pq-root .pq-work-preview-image { display: block; width: 100%; max-height: 420px; object-fit: contain; }
 @keyframes pq-voucher-shimmer { to { background-position-x: -200%; } }
 
+/* F1-16: on a landscape tablet (1024 px) the four metrics stay in one compact row, so the order list is on screen. */
 @media (max-width: 1100px) {
+  .pq-root .pd-metrics.pq-metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .pq-root .pd-metric-card { min-height: 72px; padding: 10px 12px; gap: 10px; }
+  .pq-root .pd-metric-icon.pq-metric-icon { width: 36px; height: 36px; padding: 8px; }
+  .pq-root .pd-metric-value { font-size: 22px; }
+  .pq-root .pd-metric-label { margin-top: 4px; font-size: 12px; }
+  .pq-root .pd-dashboard-orders { margin-top: 10px; padding-top: 10px; }
+}
+@media (max-width: 900px) {
+  .pq-root .pd-metric-icon.pq-metric-icon { display: none; }
+}
+@media (max-width: 700px) {
   .pq-root .pd-metrics.pq-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {

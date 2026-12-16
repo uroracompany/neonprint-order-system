@@ -38,7 +38,7 @@ describe("delivery confirmation UI contracts", () => {
     expect(deliveryPage).toContain("DELIVERY_ORDER_SELECT");
     expect(deliveryPage).toContain("getDeliveryConfirmation(order)");
     expect(deliveryPage).toContain("Comentario de entrega (registro histórico)");
-    expect(deliveryPage).toContain("setExecutorType(confirmation?.executor_type || \"assigned_delivery\")");
+    expect(deliveryPage).toContain("setExecutorType(executorTypeSaved || \"assigned_delivery\")");
   });
 
   it("exposes confirmation details only through the explicit admin capability", () => {
@@ -88,11 +88,13 @@ describe("delivery confirmation UI contracts", () => {
 
   it("starts the registration dialog from a clean form every time it opens", () => {
     const source = deliveryPage.replace(/\r\n/g, "\n");
-    const effect = source.slice(source.indexOf("const confirmation = Array.isArray(deliveryConfirmations)"));
-    const body = effect.slice(0, effect.indexOf("\n  }, [orderId, deliveryConfirmations"));
-    expect(body).toContain('setExecutorType(confirmation?.executor_type || "assigned_delivery")');
+    const effect = source.slice(source.indexOf("const [executorTypeSaved, executorNameSaved, deliveryCommentSaved] = JSON.parse(savedConfirmationKey)"));
+    const body = effect.slice(0, effect.indexOf("\n  }, [orderId, savedConfirmationKey"));
+    expect(body).toContain('setExecutorType(executorTypeSaved || "assigned_delivery")');
     expect(body).toContain('setDeliveryFormError("")');
     expect(body).toContain('if (registerOpen) setActionError("")');
-    expect(effect).toContain("}, [orderId, deliveryConfirmations, registerOpen]);");
+    // F3-05: keyed on the saved confirmation's content, so a fresh copy of the order never resets a form being filled.
+    expect(effect).toContain("}, [orderId, savedConfirmationKey, registerOpen]);");
+    expect(source).toMatch(/preserveOpenOrderState: false,\s*preserveMissingOpenOrders: true,/);
   });
 });

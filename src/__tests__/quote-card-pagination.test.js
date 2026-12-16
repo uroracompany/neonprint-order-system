@@ -47,7 +47,7 @@ describe("paginación de tarjetas de Caja al estilo Diseñador", () => {
     const cardHoverRule = cardHoverRules.at(-1)?.[1] || "";
     expect(cardHoverRule).toMatch(/box-shadow:\s*none/);
     expect(cardHoverRule).toMatch(/transform:\s*none/);
-    expect(quoteCss).toMatch(/@media\s*\(max-width:\s*1100px\)[\s\S]*?\.pq-root \.pd-metrics\.pq-metrics-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s);
+    expect(quoteCss).toMatch(/@media\s*\(max-width:\s*1100px\)[\s\S]*?\.pq-root \.pd-metrics\.pq-metrics-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4,/s);
   });
 
   it("lets scoped Caja order cards shrink below 250px while capped at 340px", () => {
