@@ -1119,6 +1119,31 @@ function QuoteOrderCardsSkeleton() {
   );
 }
 
+// F2-06: defined at module scope. Declared inside PageQuote it was a new component type on every render, so React
+// destroyed and rebuilt the four metric cards on each keystroke anywhere on the page.
+const CARD_ACCENTS = [
+  { color: "#0284C7", bg: "#E0F2FE" },
+  { color: "#F59E0B", bg: "#FEF3C7" },
+  { color: "#10B981", bg: "#DCFCE7" },
+  { color: "#8B5CF6", bg: "#EDE9FE" },
+  { color: "#059669", bg: "#D1FAE5" },
+];
+
+function MetricCard({ icon, label, value, sub, subColor, accentIdx = 0 }) {
+  const acc = CARD_ACCENTS[accentIdx];
+  return (
+    <div className="pd-metric-card pq-metric-card">
+      <div className="pd-metric-glow" style={{ background: acc.bg }} />
+      <div className="pd-metric-icon pq-metric-icon" style={{ background: acc.bg, color: acc.color }}>{icon}</div>
+      <div className="pd-metric-copy">
+        <div className="pd-metric-value pq-metric-value">{value}</div>
+        <div className="pd-metric-label pq-metric-label">{label}</div>
+        {sub && <div className="pd-metric-sub pq-metric-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
 export default function PageQuote() {
   const navigate = useNavigate();
   const { user: authUser, profile: authProfile, signOut } = useAuth();
@@ -2739,35 +2764,12 @@ export default function PageQuote() {
   const initialOrdersPending = loading && !ordersInitializedRef.current;
   const initialOrdersFailed = Boolean(ordersLoadError && !ordersInitializedRef.current);
 
-  const CARD_ACCENTS = [
-    { color: "#0284C7", bg: "#E0F2FE" },
-    { color: "#F59E0B", bg: "#FEF3C7" },
-    { color: "#10B981", bg: "#DCFCE7" },
-    { color: "#8B5CF6", bg: "#EDE9FE" },
-    { color: "#059669", bg: "#D1FAE5" },
-  ];
-
   const metrics = [
     { label: "Órdenes asignadas", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.length, icon: <Icons.Orders />, accentIdx: 0, sub: "Activas en caja", subColor: "#1E40AF" },
     { label: "Pendientes de pago", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter(order => order.payment_status !== "pagado" && !order.is_archived_quote).length, icon: <Icons.Money />, accentIdx: 1, sub: "Requieren seguimiento" },
     { label: "Crédito pendiente", value: accountsReceivableLoading ? "..." : creditPendingInvoicesCount, icon: <Icons.Receipt />, accentIdx: 3, sub: "Por cobrar" },
     { label: "Pagadas hoy", value: initialOrdersPending || paidTodayLoading ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed || paidTodayError ? "—" : paidTodayOrderIds.length, icon: <Icons.Check />, accentIdx: 4, sub: "Pagos confirmados" },
   ];
-
-  function MetricCard({ icon, label, value, sub, subColor, accentIdx = 0 }) {
-    const acc = CARD_ACCENTS[accentIdx];
-    return (
-      <div className="pd-metric-card pq-metric-card">
-        <div className="pd-metric-glow" style={{ background: acc.bg }} />
-        <div className="pd-metric-icon pq-metric-icon" style={{ background: acc.bg, color: acc.color }}>{icon}</div>
-        <div className="pd-metric-copy">
-          <div className="pd-metric-value pq-metric-value">{value}</div>
-          <div className="pd-metric-label pq-metric-label">{label}</div>
-          {sub && <div className="pd-metric-sub pq-metric-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="pq-root">

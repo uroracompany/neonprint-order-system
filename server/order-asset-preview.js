@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import sharp from "sharp";
+import { loadSharp } from "./lazy-sharp.js";
 
 const MB = 1024 * 1024;
 const MAX_SOURCE_BYTES = 200 * MB;
@@ -112,6 +112,7 @@ export const isDesignerPreviewObjectPath = ({ orderId, objectKey } = {}) => (
 );
 
 export const createDesignerPreviewBuffer = async (response, { signal } = {}) => {
+  const sharp = await loadSharp();
   if (!response?.ok || !response.body) {
     throw new Error("No se pudo leer el archivo de origen para crear la vista previa.");
   }
