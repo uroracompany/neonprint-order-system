@@ -42,7 +42,7 @@ import {
 } from "../utils/archive";
 import { isOrderOverdue } from "../utils/orderDeadline";
 import OrderVoucherPreview from "../components/orders/OrderVoucherPreview";
-import { getFileNameFromUrl, toDisplayDate } from "../utils/constants";
+import { getFileNameFromUrl, getOrderOriginLabel, toDisplayDate } from "../utils/constants";
 import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
 
 const PAYMENT_DELIVERY_BLOCKED_MESSAGE = "No se puede entregar la orden hasta que esté totalmente pagada o aprobada a crédito.";
@@ -504,6 +504,9 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
       setReworkSelections({});
       setReworkSuccess("La devolución fue enviada correctamente a Producción.");
       await onUpdateStatus?.();
+      // The order went back to Production and left Entrega: close the detail so a stale
+      // "Completada" with "Registrar entrega" never stays on screen (F3-01).
+      onClose?.();
     } catch (error) {
       console.error("Error returning delivery files to production:", error);
       setReworkError(getReworkErrorMessage(error));
@@ -630,7 +633,7 @@ export function OrderDetailModal({ onClose, order, onUpdateStatus, onBlockedActi
               </div>
               <dl className="pd-detail-grid compact">
                 <div>
-                  <dt>Vendedor</dt>
+                  <dt>{getOrderOriginLabel(order)}</dt>
                   <dd>{sellerName || "No especificado"}</dd>
                 </div>
                 <div>
@@ -1216,7 +1219,7 @@ export default function PageDelivery() {
           <div className="pp-order-card-field">
             <Icons.Users className="pp-order-card-icon" aria-hidden="true" />
             <div className="pp-order-card-field-content">
-              <span className="pp-order-card-field-label">Vendedor</span>
+              <span className="pp-order-card-field-label">{getOrderOriginLabel(order)}</span>
               <strong className="pp-order-card-value" title={getSellerName(order, sellerDirectory)}>
                 {getSellerName(order, sellerDirectory)}
               </strong>

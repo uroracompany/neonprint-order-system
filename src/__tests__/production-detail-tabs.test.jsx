@@ -113,7 +113,8 @@ describe("detalle de Producción con pestañas", () => {
     const grid = details.querySelector(".pp-details-grid");
 
     expect(grid).toBeInTheDocument();
-    ["Cliente", "Vendedor", "Tipo de Orden", "Fecha de Creación"].forEach((label) => {
+    // The fixture has no seller_id, so the origin row reads "Creada por" (F2-04).
+    ["Cliente", "Creada por", "Tipo de Orden", "Fecha de Creación"].forEach((label) => {
       expect(grid).toHaveTextContent(label);
     });
     expect(details).toHaveTextContent("Cliente Demo");

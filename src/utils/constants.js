@@ -374,6 +374,8 @@ export const getFileNameFromUrl = (value) => {
   }
 };
 export const resolveSellerId = (order) => order?.seller_id || order?.created_by || null;
+// Orders created directly by a designer have no seller: label the person as their creator.
+export const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");
 // Determina si una orden puede ser archivada por el admin (debe estar completada o cancelada)
 export const isAdminArchivable = (order) => isOrderStatusIn(order?.status, [ORDER_STATUS.CANCELLED, ORDER_STATUS.IN_COMPLETED]);
 

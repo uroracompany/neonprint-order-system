@@ -18,7 +18,7 @@ import {
   canArchiveOrder,
   archiveOrder,
 } from "../utils/archive";
-import { ORDER_STATUS, FLOW_STEPS, FLOW_STEPS_EXTERNAL, isOrderStatus, isOrderStatusIn, isPaymentProductionEligible, ARCHIVE_MODULES, getFileNameFromUrl } from "../utils/constants";
+import { ORDER_STATUS, FLOW_STEPS, FLOW_STEPS_EXTERNAL, isOrderStatus, isOrderStatusIn, isPaymentProductionEligible, ARCHIVE_MODULES, getFileNameFromUrl, getOrderOriginLabel } from "../utils/constants";
 import { StatusBadge } from "../components/ui/Badge";
 import { Pagination } from "../components/ui/Pagination";
 import { ClientFilterSelect } from "../components/ui/ClientCombobox";
@@ -265,9 +265,6 @@ const sortDesignerFilesByStableKey = (files) => (
     getDesignerFileStableKey(left).localeCompare(getDesignerFileStableKey(right))
   ))
 );
-
-// Orders created directly by a designer have no seller: show who created them instead.
-const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");
 
 const getDesignerFilesFromOrder = (order) => {
   const seenUrls = new Map();

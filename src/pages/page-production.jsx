@@ -51,7 +51,7 @@ import { SecureImageGallery } from "../components/ui/SecureImage";
 import useProductionTransferCandidates from "../hooks/useProductionTransferCandidates";
 import useProductionOrderFiles from "../hooks/useProductionOrderFiles";
 import { getAvatarInitials } from "../utils/avatar-initials";
-import { getFileNameFromUrl } from "../utils/constants";
+import { getFileNameFromUrl, getOrderOriginLabel } from "../utils/constants";
 import {
   filterProductionOrdersForRoleParticipation,
   filterProductionOrdersByArchiveState,
@@ -371,6 +371,12 @@ export function OrderDetailModal({
       return;
     }
     setShowLastFileConfirm(false);
+    // A reworked order can only go back to the Entrega person who returned it (enforced by the
+    // server), so there is nothing to choose: send it straight back (F1-09).
+    if (reworkHandoff?.returning_delivery_id) {
+      void handleAssignDelivery(reworkHandoff.returning_delivery_id);
+      return;
+    }
     setAssignDeliveryOpen(true);
   };
 
@@ -772,7 +778,7 @@ export function OrderDetailModal({
                     <div className="pp-modal-row">
                       <span className="pp-modal-row-icon"><Icons.Users /></span>
                       <div>
-                        <p className="pp-modal-row-label">Vendedor</p>
+                        <p className="pp-modal-row-label">{getOrderOriginLabel(order)}</p>
                         <p className="pp-modal-row-value">{sellerName || "No especificado"}</p>
                       </div>
                     </div>
@@ -1075,6 +1081,7 @@ export function OrderDetailModal({
                 <Icons.AlertCircle size={16} />
                 <p className="pp-confirm-alert-text">
                   Al marcar este archivo como completado, la orden de producción cambiará automáticamente a estado <strong>Completada</strong>.
+                  {reworkHandoff?.returning_delivery_id && " Volverá a la misma persona de Entrega que la devolvió."}
                 </p>
               </div>
               <p className="pp-confirm-text">

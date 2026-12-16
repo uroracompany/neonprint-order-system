@@ -35,7 +35,7 @@ describe("Designer order Cards", () => {
     const fields = [...card.matchAll(/className="ps-order-card-field-label">([^<]+)<\/span>/g)].map((m) => m[1]);
     // The first field says "Vendedor" only when a seller exists; otherwise "Creada por" (F1-11).
     expect(fields).toEqual(["{getOrderOriginLabel(order)}", "Tipo", "Archivos", "Entrega"]);
-    expect(page).toContain('const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");');
+    expect(page).toContain("getOrderOriginLabel } from \"../utils/constants\"");
     // The voucher is shown apart from the production files count.
     expect(card).toContain('{getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}');
   });
