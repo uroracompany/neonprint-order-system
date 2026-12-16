@@ -423,7 +423,7 @@ export default function KPIProductionInsights({ data, onAreaClick }) {
         <MetricCard
           label="Trabajo activo"
           value={formatNumber(totals.active_files || 0)}
-          subtitle="Pendiente, produccion y terminacion"
+          subtitle="Pendiente, producción y terminación"
           icon={Icons.Package}
           color="#F97316"
           comparison={comparison.active_files}
@@ -470,7 +470,7 @@ export default function KPIProductionInsights({ data, onAreaClick }) {
       </div>
 
       {!hasAnyProductionData ? (
-        <EmptyState>No hay datos de produccion disponibles para el periodo seleccionado.</EmptyState>
+        <EmptyState>No hay datos de producción disponibles para el periodo seleccionado.</EmptyState>
       ) : (
         <>
           <div className="kpi-production-area-strip">
@@ -931,7 +931,7 @@ export default function KPIProductionInsights({ data, onAreaClick }) {
                 <span>{getPaginationRangeText(safeBottleneckPage, BOTTLENECK_PAGE_SIZE, bottlenecks.length)} · Mas de 3 dias sin avanzar</span>
               </div>
               <div className="ps-table-wrap kpi-production-bottleneck-table-wrap">
-                <table className="ps-table acm-table kpi-production-bottleneck-table" aria-label="Cuellos de botella de produccion">
+                <table className="ps-table acm-table kpi-production-bottleneck-table" aria-label="Cuellos de botella de producción">
                   <thead>
                     <tr>
                       <th>Orden</th>

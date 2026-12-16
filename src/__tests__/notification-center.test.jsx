@@ -447,4 +447,79 @@ describe("NotificationCenter", () => {
     expect(ordinary).toHaveClass("assigned");
     expect(ordinary.querySelector(".nc-toast-icon polyline")).not.toBeInTheDocument();
   });
+  describe("opening the order from a notification (F5-02)", () => {
+    const orderId = "a4236f4b-6e8c-4b8f-be32-672ab0ec185a";
+    const orderNotification = {
+      ...notifications[0],
+      id: "order-notification",
+      title: "Nueva orden",
+      message: "Orden de Cliente Demo lista para Caja.",
+      order_id: orderId,
+    };
+    const openBell = () => fireEvent.click(screen.getByRole("button", { name: "Notificaciones, 1 sin leer" }));
+
+    it("opens the order, marks the notification read and closes the panel", async () => {
+      const onMarkAsRead = vi.fn().mockResolvedValue({ ok: true });
+      const onOpenOrder = vi.fn();
+      const order = { id: orderId, client_name: "Cliente Demo" };
+      render(
+        <NotificationCenter
+          {...baseProps}
+          notifications={[orderNotification]}
+          unreadCount={1}
+          onMarkAsRead={onMarkAsRead}
+          orders={[{ id: "other" }, order]}
+          onOpenOrder={onOpenOrder}
+        />,
+      );
+      openBell();
+
+      fireEvent.click(screen.getByRole("button", { name: "Ver orden #A4236F4B: Nueva orden" }));
+
+      expect(onOpenOrder).toHaveBeenCalledWith(order);
+      await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("order-notification"));
+      expect(screen.queryByText("Orden de Cliente Demo lista para Caja.")).not.toBeInTheDocument();
+    });
+
+    it("explains instead of doing nothing when the order is no longer in the user's list", () => {
+      const onOpenOrder = vi.fn();
+      render(
+        <NotificationCenter
+          {...baseProps}
+          notifications={[orderNotification]}
+          unreadCount={1}
+          orders={[]}
+          onOpenOrder={onOpenOrder}
+        />,
+      );
+      openBell();
+
+      fireEvent.click(screen.getByRole("button", { name: /^Ver orden #A4236F4B/ }));
+
+      expect(onOpenOrder).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("Esta orden ya no está en tu lista");
+      expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
+    });
+
+    it("keeps notifications without an order, or without an opener, as plain text", () => {
+      render(
+        <NotificationCenter {...baseProps} notifications={[orderNotification]} unreadCount={1} orders={[]} />,
+      );
+      openBell();
+
+      expect(screen.queryByRole("button", { name: /^Ver orden/ })).not.toBeInTheDocument();
+      expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
+    });
+  });
+
+  it("wires every operational module's bell to open orders, and Caja's to browser push", () => {
+    for (const page of ["page-designer", "page-quote", "page-production", "page-delivery"]) {
+      const source = readFileSync(`src/pages/${page}.jsx`, "utf8");
+      const bell = source.slice(source.indexOf("<NotificationCenter"));
+      const props = bell.slice(0, bell.indexOf("/>"));
+      expect(props, page).toMatch(/orders=\{orders\}/);
+      expect(props, page).toMatch(/onOpenOrder=\{/);
+      expect(props, page).toMatch(/onEnablePush=\{notif\.enablePush\}/);
+    }
+  });
 });

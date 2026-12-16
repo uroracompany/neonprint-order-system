@@ -183,8 +183,8 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
   const dominantFileStatus = getDominantRow(fileStatusRows);
 
   const statusCards = useMemo(() => [
-    { key: "in_production", label: "En produccion", icon: <Icons.Package />, tone: "info" },
-    { key: "in_termination", label: "En terminacion", icon: <Icons.Clock />, tone: "termination" },
+    { key: "in_production", label: "En producción", icon: <Icons.Package />, tone: "info" },
+    { key: "in_termination", label: "En terminación", icon: <Icons.Clock />, tone: "termination" },
     { key: "delivered", label: "Entregadas", icon: <Icons.Truck />, tone: "cyan" },
     { key: "completed", label: "Completadas", icon: <Icons.Check />, tone: "success" },
     { key: "cancelled", label: "Canceladas", icon: <Icons.AlertCircle />, tone: "danger" },

@@ -306,7 +306,7 @@ export default function EditOrderModal({
       setMissingLabelIndices(missingLabels);
 
       const messages = [];
-      if (missingAreas.length > 0) messages.push("un tipo de produccion");
+      if (missingAreas.length > 0) messages.push("un tipo de producción");
       if (missingLabels.length > 0) messages.push("un nombre de representacion");
       if (messages.length > 0) {
         errors.order_files = `Cada archivo nuevo debe tener ${messages.join(" y ")}.`;

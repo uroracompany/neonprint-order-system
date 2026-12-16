@@ -134,8 +134,8 @@ describe("production file state transitions", () => {
 
   it.each([
     [PRODUCTION_FILE_STATUS.PENDING, "Pendiente", "pending"],
-    [PRODUCTION_FILE_STATUS.IN_PRODUCTION, "En produccion", "in_production"],
-    [PRODUCTION_FILE_STATUS.IN_TERMINATION, "En terminacion", "in_termination"],
+    [PRODUCTION_FILE_STATUS.IN_PRODUCTION, "En producción", "in_production"],
+    [PRODUCTION_FILE_STATUS.IN_TERMINATION, "En terminación", "in_termination"],
     [PRODUCTION_FILE_STATUS.COMPLETED, "Completado", "completed"],
   ])("shows the current status and %s tone", (status, label, tone) => {
     renderProductionModal({
@@ -311,8 +311,8 @@ describe("production file state transitions", () => {
 
     fireEvent.click(document.querySelectorAll(".pp-file-row")[0].querySelector("button[title='Marcar en terminación']"));
 
-    expect(screen.getAllByText("Estado actual: En terminacion")).toHaveLength(1);
-    expect(screen.getByText("Estado actual: En produccion")).toBeInTheDocument();
+    expect(screen.getAllByText("Estado actual: En terminación")).toHaveLength(1);
+    expect(screen.getByText("Estado actual: En producción")).toBeInTheDocument();
     expect(modal.scrollTop).toBe(96);
 
     await act(async () => {
@@ -323,8 +323,8 @@ describe("production file state transitions", () => {
       await request.promise;
     });
 
-    expect(screen.getAllByText("Estado actual: En terminacion")).toHaveLength(1);
-    expect(screen.getByText("Estado actual: En produccion")).toBeInTheDocument();
+    expect(screen.getAllByText("Estado actual: En terminación")).toHaveLength(1);
+    expect(screen.getByText("Estado actual: En producción")).toBeInTheDocument();
     expect(document.querySelector(".production-order-detail-drawer")).toBeInTheDocument();
     expect(document.querySelector(".pp-production-order-detail-content").scrollTop).toBe(96);
     expect(onClose).not.toHaveBeenCalled();
@@ -341,14 +341,14 @@ describe("production file state transitions", () => {
 
     renderProductionModal({ ...baseOrder, order_production_files: [makeFile("file-1")] });
     fireEvent.click(screen.getByRole("button", { name: "En terminación" }));
-    expect(screen.getByText("Estado actual: En terminacion")).toBeInTheDocument();
+    expect(screen.getByText("Estado actual: En terminación")).toBeInTheDocument();
 
     await act(async () => {
       request.resolve({ data: null, error: new Error("failed") });
       await request.promise;
     });
     expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
-    expect(screen.getByText("Estado actual: En produccion")).toBeInTheDocument();
+    expect(screen.getByText("Estado actual: En producción")).toBeInTheDocument();
     supabase.rpc.mockImplementation(async (fnName, args) => {
       if (fnName === "will_complete_production_order") return { data: false, error: null };
       if (fnName === "update_production_file_status") {
@@ -370,7 +370,7 @@ describe("production file state transitions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "En terminación" }));
     expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
-    expect(screen.getByText("Estado actual: En produccion")).toBeInTheDocument();
+    expect(screen.getByText("Estado actual: En producción")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "En terminación" })).toBeEnabled();
   });
 
@@ -444,7 +444,7 @@ describe("production file state transitions", () => {
       const card = document.querySelectorAll(".pp-file-row")[index];
       fireEvent.click(card.querySelector("button[title='Marcar en terminación']"));
       await waitFor(() => {
-        expect(card).toHaveTextContent("Estado actual: En terminacion");
+        expect(card).toHaveTextContent("Estado actual: En terminación");
         expect(card.querySelector("button[title='Marcar completado']")).toBeEnabled();
       });
     }

@@ -19,7 +19,7 @@ const STATUS_LABELS = {
   pending: "Pendiente",
   in_progress: "En proceso",
   in_design: "En diseño",
-  in_production: "En produccion",
+  in_production: "En producción",
   in_quality: "En control",
   ready: "Listo",
   in_delivered: "Entregado",

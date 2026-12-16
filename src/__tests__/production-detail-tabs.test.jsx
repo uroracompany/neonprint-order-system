@@ -249,7 +249,7 @@ describe("detalle de Producción con pestañas", () => {
       expect(row).toHaveAttribute("aria-disabled", "true");
       expect(row).toHaveTextContent("Banner del cliente");
       expect(row).toHaveTextContent("Digital · Asignado a Ana Pérez");
-      expect(row).toHaveTextContent("Estado actual: En terminacion");
+      expect(row).toHaveTextContent("Estado actual: En terminación");
       row.querySelectorAll(".pp-file-row__segment").forEach((segment) => expect(segment).toBeDisabled());
       expect(row.querySelector("a")).toBeNull();
       expect(row.querySelector(".pp-file-row__download.is-disabled")).toHaveAttribute("aria-label", expect.stringContaining("otra área"));
@@ -269,7 +269,7 @@ describe("detalle de Producción con pestañas", () => {
       useOverview(overviewRows("in_production"));
       const view = renderModal();
       fireEvent.click(await screen.findByRole("tab", { name: "Archivos (2)" }));
-      expect(await screen.findByText("Estado actual: En produccion", { selector: ".pp-file-row.is-readonly span" })).toBeInTheDocument();
+      expect(await screen.findByText("Estado actual: En producción", { selector: ".pp-file-row.is-readonly span" })).toBeInTheDocument();
 
       useOverview(overviewRows("completed"));
       view.rerender(<OrderDetailModal onClose={() => {}} order={order} producerRole="ploteo_producer" teamRefreshKey={1} />);

@@ -440,7 +440,7 @@ export default function PageSeller() {
     });
 
     if (!response.ok) {
-      throw new Error(result?.error || "No se pudo completar la accion.");
+      throw new Error(result?.error || "No se pudo completar la acción.");
     }
 
     return result;

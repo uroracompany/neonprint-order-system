@@ -31,7 +31,7 @@ describe("delivery confirmation UI contracts", () => {
     // The card opens the drawer with the registration dialog already open; nothing is marked delivered until Confirmar entrega.
     expect(quickHandler).toContain("setRegisterRequestOrderId(order?.id || null)");
     expect(quickHandler).not.toContain('rpc("delivery_mark_order_delivered"');
-    expect(deliveryPage).toContain('title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : "Registrar entrega"}');
+    expect(deliveryPage).toContain('title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : waitingForTermination ? TERMINATION_DELIVERY_WAIT_MESSAGE : "Registrar entrega"}');
   });
 
   it("uses the private relation for Delivery and displays structured or legacy data", () => {

@@ -33,7 +33,7 @@ export function Field({ label, required, optional, hint, error, errorId, errorRo
 }
 
 const ORDER_TYPE_OPTIONS = [
-  { val: "orden normal", label: "Orden Normal", desc: "Flujo estándar de produccion" },
+  { val: "orden normal", label: "Orden Normal", desc: "Flujo estándar de producción" },
   { val: "orden 911", label: "Orden 911", desc: "Urgente — prioridad maxima", urgent: true },
 ];
 

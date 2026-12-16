@@ -46,6 +46,8 @@ import { getFileNameFromUrl, getOrderOriginLabel, toDisplayDate } from "../utils
 import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
 
 const PAYMENT_DELIVERY_BLOCKED_MESSAGE = "No se puede entregar la orden hasta que esté totalmente pagada o aprobada a crédito.";
+// F3-07: an order back in finishing (e.g. during a rework) stays visible to its Delivery owner, but cannot be delivered yet.
+const TERMINATION_DELIVERY_WAIT_MESSAGE = "Podrás registrar la entrega cuando Producción la marque como completada.";
 const PER_PAGE = 15;
 
 const formatOrderDate = (value, fallback = "Por definir") => {
@@ -1176,6 +1178,8 @@ export default function PageDelivery() {
     const deliverBlocked = !order.is_archived_delivery
       && isOrderStatus(order.status, ORDER_STATUS.IN_COMPLETED)
       && !isPaymentDeliveryEligible(order.payment_status);
+    const waitingForTermination = !order.is_archived_delivery
+      && isOrderStatus(order.status, ORDER_STATUS.IN_TERMINATION);
 
     return (
       <article
@@ -1252,10 +1256,10 @@ export default function PageDelivery() {
               type="button"
               onClick={(event) => handleOpenDeliveryForm(event, order.id)}
               disabled={!canDeliver}
-              title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : "Registrar entrega"}
+              title={deliverBlocked ? PAYMENT_DELIVERY_BLOCKED_MESSAGE : waitingForTermination ? TERMINATION_DELIVERY_WAIT_MESSAGE : "Registrar entrega"}
             >
-              <Icons.Check />
-              {deliverBlocked ? "Entrega bloqueada" : "Registrar entrega"}
+              {waitingForTermination ? <Icons.Clock aria-hidden="true" /> : <Icons.Check />}
+              {deliverBlocked ? "Entrega bloqueada" : waitingForTermination ? "En terminación" : "Registrar entrega"}
             </button>
           )}
 
@@ -1367,6 +1371,8 @@ export default function PageDelivery() {
               pushError={notif.pushError}
               onEnablePush={notif.enablePush}
               onDisablePush={notif.disablePush}
+              orders={orders}
+              onOpenOrder={(order) => handleViewOrder(order, null)}
             />
             <button className="ps-icon-btn pd-logout-btn" type="button" onClick={handleLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
               <Icons.Logout />

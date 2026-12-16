@@ -2797,6 +2797,14 @@ export default function PageQuote() {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
+              pushState={notif.pushState}
+              pushEnabled={notif.pushEnabled}
+              pushLoading={notif.pushLoading}
+              pushError={notif.pushError}
+              onEnablePush={notif.enablePush}
+              onDisablePush={notif.disablePush}
+              orders={orders}
+              onOpenOrder={handleViewOrder}
             />
             <button className="pq-logout-btn" type="button" onClick={handleLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
               <Icons.Logout />
