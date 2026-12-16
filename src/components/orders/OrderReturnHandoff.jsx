@@ -6,7 +6,7 @@ export function ReturnedToCashierBadge({ compact = false }) {
   );
 }
 
-export function OrderReturnHandoffPanel({ incomingHandoff, acknowledgementHandoff, history = [], onAcknowledge, acknowledging = false }) {
+export function OrderReturnHandoffPanel({ incomingHandoff, acknowledgementHandoff, history = [], onAcknowledge, acknowledging = false, hideIncomingReason = false }) {
   if (!incomingHandoff && !acknowledgementHandoff && !history.length) return null;
 
   return (
@@ -18,7 +18,8 @@ export function OrderReturnHandoffPanel({ incomingHandoff, acknowledgementHandof
       {incomingHandoff && (
         <div style={{ padding: 13, border: "1px solid #FECACA", borderRadius: 10, background: "#FEF2F2", marginBottom: 10 }}>
           <strong style={{ color: "#991B1B", fontSize: 13 }}>Devuelta por {incomingHandoff.cashier_name}</strong>
-          <p style={{ margin: "7px 0 0", color: "#7F1D1D", fontSize: 13, lineHeight: 1.5 }}>{incomingHandoff.return_reason}</p>
+          {/* The page may already show the reason in its next-action banner (Designer, F2-02). */}
+          {!hideIncomingReason && <p style={{ margin: "7px 0 0", color: "#7F1D1D", fontSize: 13, lineHeight: 1.5 }}>{incomingHandoff.return_reason}</p>}
         </div>
       )}
       {acknowledgementHandoff && (

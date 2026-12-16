@@ -669,6 +669,9 @@ export function OrderDetailModal({
     canRouteToProduction,
     quoteWait: showProductionAction ? quoteStageWait : null,
   });
+  // F2-02: the return reason is shown once. The next-action banner carries it when it is the "returned" banner; the
+  // separate card and the handoff box only repeat it when the banner is showing something else (e.g. a pending review).
+  const reasonInBanner = nextAction?.id === "returned" && Boolean(returnedReason);
   const nextActionHandlers = {
     files: { run: handleShowFiles },
     voucher: canManageVoucher ? { run: () => onEditOrder(order) } : null,
@@ -1000,7 +1003,7 @@ export function OrderDetailModal({
             error={reviewError}
           />
 
-          {isReturnedOrder(order) && (
+          {isReturnedOrder(order) && !reasonInBanner && !returnHandoff?.return_reason && (
             <div className="designer-order-modal__card">
               <div className="designer-order-modal__card-title">
                 <Icons.X />
@@ -1011,7 +1014,7 @@ export function OrderDetailModal({
               </div>
             </div>
           )}
-          <OrderReturnHandoffPanel incomingHandoff={returnHandoff} history={returnHistory} />
+          <OrderReturnHandoffPanel incomingHandoff={returnHandoff} history={returnHistory} hideIncomingReason={reasonInBanner} />
           </>}
           </div>
           <div className={`designer-order-tab-panel${activeTab === "files" ? " is-active" : ""}`} role="tabpanel" id={`${tabsId}-panel-files`} aria-labelledby={`${tabsId}-tab-files`}

@@ -1,7 +1,7 @@
 import { createHmac, createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import sharp from "sharp";
+import { loadSharp } from "./lazy-sharp.js";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "./auth-middleware.js";
 import { getEnvValue, getSupabaseAdminEnv, internalError, jsonResponse } from "./admin-user-utils.js";
@@ -84,6 +84,7 @@ export const verifyPaymentReceiptBytes = async ({ bytes, declaredContentType } =
   if (!data.byteLength || data.byteLength > PAYMENT_IMAGE_MAX_BYTES || !PAYMENT_IMAGE_TYPES.has(declared)) {
     return { valid: false, error: PAYMENT_IMAGE_ERROR };
   }
+  const sharp = await loadSharp();
   let decoder;
   try {
     decoder = sharp(data, { failOn: "warning", limitInputPixels: PAYMENT_IMAGE_MAX_PIXELS, page: 0, pages: 1 });
@@ -613,7 +614,37 @@ export const listR2OrderObjects = async ({
   return { objects, nextContinuationToken: nextContinuationToken || null };
 };
 
-const requireAuthenticated = async (authHeader = "", env = process.env) => {
+// The token's claimed subject, read without verification. It is only used to start the profile read early; the
+// profile is used only after auth.getUser() has verified the token and returned that same user id.
+const readUnverifiedTokenSubject = (accessToken) => {
+  try {
+    const payload = accessToken.split(".")[1];
+    if (!payload) return null;
+    const json = Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+    const sub = JSON.parse(json)?.sub;
+    return typeof sub === "string" && sub ? sub : null;
+  } catch {
+    return null;
+  }
+};
+
+const readProfile = (supabaseAdmin, userId) => supabaseAdmin
+  .from("profiles")
+  .select("id,name,email,role,employment_status,deleted_at")
+  .eq("id", userId)
+  .single();
+
+export const createSupabaseAdminClient = (env = process.env) => {
+  const envResult = getSupabaseAdminEnv(env);
+  if (envResult.error) return { error: envResult.error };
+  return {
+    supabaseAdmin: createClient(envResult.supabaseUrl, envResult.serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }),
+  };
+};
+
+const requireAuthenticated = async (authHeader = "", env = process.env, { supabaseAdmin: injectedClient } = {}) => {
   const envResult = getSupabaseAdminEnv(env);
   if (envResult.error) return { authorized: false, response: envResult.error };
   const { supabaseUrl, serviceRoleKey } = envResult;
@@ -622,20 +653,21 @@ const requireAuthenticated = async (authHeader = "", env = process.env) => {
     return { authorized: false, response: jsonResponse(401, { error: "Token de autenticacion requerido." }) };
   }
 
-  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+  const supabaseAdmin = injectedClient || createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // F1-05: the profile read starts together with the token check instead of after it (one round trip less).
+  const claimedUserId = readUnverifiedTokenSubject(accessToken);
+  const earlyProfile = claimedUserId ? readProfile(supabaseAdmin, claimedUserId) : null;
   const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
   const user = authData?.user;
   if (authError || !user?.id) {
     return { authorized: false, response: jsonResponse(401, { error: "Tu sesion expiro o no es valida." }) };
   }
 
-  const { data: profile, error: profileError } = await supabaseAdmin
-    .from("profiles")
-    .select("id,name,email,role,employment_status,deleted_at")
-    .eq("id", user.id)
-    .single();
+  const { data: profile, error: profileError } = claimedUserId === user.id
+    ? await earlyProfile
+    : await readProfile(supabaseAdmin, user.id);
 
   if (profileError || !profile) {
     return { authorized: false, response: jsonResponse(403, { error: "No se encontro el perfil del usuario." }) };
@@ -667,12 +699,14 @@ const userCanAccessOrder = async ({ supabaseAdmin, order, userId, role }) => {
   return !error && Array.isArray(data) && data.length > 0;
 };
 
-const loadOrderForAccess = async ({ supabaseAdmin, orderId, userId, role }) => {
-  const { data: order, error } = await supabaseAdmin
-    .from("orders")
-    .select("*")
-    .eq("id", orderId)
-    .single();
+const readOrderRow = (supabaseAdmin, orderId) => supabaseAdmin
+  .from("orders")
+  .select("*")
+  .eq("id", orderId)
+  .single();
+
+const loadOrderForAccess = async ({ supabaseAdmin, orderId, userId, role, preloadedOrder }) => {
+  const { data: order, error } = preloadedOrder || await readOrderRow(supabaseAdmin, orderId);
 
   if (error || !order) {
     return { error: jsonResponse(404, { error: "No se encontro la orden." }) };
@@ -1608,31 +1642,45 @@ const findCanonicalAssetRecord = async ({ supabaseAdmin, assetRef, bucket: reque
 };
 
 export async function handleResolveOrderAssetDownload(payload = {}, env = process.env) {
-  const auth = await requireAuthenticated(env.authHeader, env);
+  const assetRef = String(payload?.assetRef || payload?.url || "").trim();
+  const assetId = String(payload?.assetId || "").trim();
+  const client = createSupabaseAdminClient(env);
+  if (client.error) return client.error;
+  const lookupClient = client.supabaseAdmin;
+
+  // F1-05: the file and its order are read while the session is being verified, instead of one after the other.
+  // Nothing read here is used or returned unless the session is valid: an invalid session gets the same 401/403 as
+  // before, and the access rules below (order access, read validation, canonical path) are unchanged.
+  const lookup = (async () => {
+    if (!assetRef && !assetId) return { missingRef: true };
+    let fileRecords;
+    let error;
+    if (assetId) {
+      ({ data: fileRecords, error } = await lookupClient
+        .from("order_files")
+        .select("*")
+        .eq("id", assetId)
+        .eq("status", "uploaded")
+        .is("deleted_at", null));
+    } else {
+      ({ records: fileRecords, error } = await findCanonicalAssetRecord({
+        supabaseAdmin: lookupClient,
+        assetRef,
+        bucket: String(payload?.bucket || "").trim(),
+        env,
+      }));
+    }
+    if (error || !Array.isArray(fileRecords) || fileRecords.length !== 1) return { fileRecords, error };
+    const orderRow = await readOrderRow(lookupClient, fileRecords[0].order_id);
+    return { fileRecords, error, orderRow };
+  })().catch((lookupError) => ({ error: lookupError }));
+
+  const auth = await requireAuthenticated(env.authHeader, env, { supabaseAdmin: lookupClient });
   if (!auth.authorized) return auth.response;
   const { supabaseAdmin, user, profile } = auth;
 
-  const assetRef = String(payload?.assetRef || payload?.url || "").trim();
-  const assetId = String(payload?.assetId || "").trim();
-  if (!assetRef && !assetId) return jsonResponse(400, { error: "Falta la referencia segura del archivo." });
-
-  let fileRecords;
-  let error;
-  if (assetId) {
-    ({ data: fileRecords, error } = await supabaseAdmin
-      .from("order_files")
-      .select("*")
-      .eq("id", assetId)
-      .eq("status", "uploaded")
-      .is("deleted_at", null));
-  } else {
-    ({ records: fileRecords, error } = await findCanonicalAssetRecord({
-      supabaseAdmin,
-      assetRef,
-      bucket: String(payload?.bucket || "").trim(),
-      env,
-    }));
-  }
+  const { missingRef, fileRecords, error, orderRow } = await lookup;
+  if (missingRef) return jsonResponse(400, { error: "Falta la referencia segura del archivo." });
 
   if (error) return internalError("No se pudo consultar el archivo.", "FILE_LOOKUP_FAILED");
   if (!Array.isArray(fileRecords) || fileRecords.length !== 1) {
@@ -1641,7 +1689,7 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
   const fileRecord = fileRecords[0];
   const orderId = fileRecord.order_id;
 
-  const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role });
+  const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role, preloadedOrder: orderRow });
   if (access.error) return access.error;
 
   const readAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category: fileRecord.category, action: "read" });
