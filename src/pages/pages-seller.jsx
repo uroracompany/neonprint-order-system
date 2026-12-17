@@ -43,6 +43,8 @@ import SellerOrderDetail from "../components/orders/SellerOrderDetail";
 import SemiAdminOperationalPanel from "../components/orders/SemiAdminOperationalPanel";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import ReturnToDesignerModal from "../components/orders/ReturnToDesignerModal";
+import StageTakeoverReasonModal from "../components/orders/StageTakeoverReasonModal";
+import { needsStageTakeoverReason } from "../utils/semiAdminStageTakeover";
 import OrderReviewBadge from "../components/orders/OrderReviewBadge";
 import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";
 import { loadClients, searchClients } from "../utils/clients";
@@ -78,9 +80,13 @@ const canSellerEditOrder = (order, isSemiAdmin = false) => (
   (!isSemiAdmin || isOrderStatus(order.status, ORDER_STATUS.PENDING))
 );
 
+// Owner decision D3 (2026-12-17): a semi_admin cancels any unpaid order before Production, with a reason.
+const SEMI_ADMIN_MIN_REASON_LENGTH = 10;
+const isOwnOrder = (order, actorId) => Boolean(actorId) && (order?.seller_id === actorId || order?.created_by === actorId);
+
 const canSemiAdminCancelOrder = (order, actorId) => (
   Boolean(actorId) &&
-  (order?.seller_id === actorId || order?.created_by === actorId) &&
+  Boolean(order) &&
   !order?.is_archived &&
   !isOrderStatus(order?.status, ORDER_STATUS.CANCELLED) &&
   isOrderStatusIn(order?.status, [ORDER_STATUS.PENDING, ORDER_STATUS.IN_DESIGN, ORDER_STATUS.IN_QUOTE]) &&
@@ -217,7 +223,7 @@ function ReturnedBadge({ compact = false }) {
   );
 }
 
-function CancelOrderModal({ open, onClose, onConfirm, order, loading }) {
+function CancelOrderModal({ open, onClose, onConfirm, order, loading, minReasonLength = 1 }) {
   const [reason, setReason] = useState("");
   const reasonId = useId();
 
@@ -283,6 +289,11 @@ function CancelOrderModal({ open, onClose, onConfirm, order, loading }) {
                 disabled={loading}
                 rows={4}
               />
+              {minReasonLength > 1 && (
+                <p style={{ margin: "6px 0 0", fontSize: 12, color: "#64748b" }}>
+                  Mínimo {minReasonLength} caracteres ({reason.trim().length}/{minReasonLength}). Se avisará al vendedor y a los responsables.
+                </p>
+              )}
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button 
@@ -295,7 +306,7 @@ function CancelOrderModal({ open, onClose, onConfirm, order, loading }) {
               <button 
                 className="ps-btn-submit" 
                 onClick={() => onConfirm(reason)}
-                disabled={loading || !reason.trim()}
+                disabled={loading || reason.trim().length < Math.max(1, minReasonLength)}
                 style={{ background: "#EF4444", border: "1px solid #DC2626" }}
               >
                 {loading ? "Cancelando..." : "Sí, cancelar orden"}
@@ -343,6 +354,8 @@ export default function PageSeller() {
   const [sellerProductionSaving, setSellerProductionSaving] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
   const [editingAssetsOnly, setEditingAssetsOnly] = useState(false);
+  const [editingAsDesignResponsible, setEditingAsDesignResponsible] = useState(false);
+  const [semiAdminStageTakeover, setSemiAdminStageTakeover] = useState(null);
   const [productionCatalog, setProductionCatalog] = useState({ materials: {}, terminations: {} });
   const [productionAreas, setProductionAreas] = useState([]);
   const [showMaterialModal, setShowMaterialModal] = useState(false);
@@ -741,7 +754,7 @@ export default function PageSeller() {
   const handleCancelOrder = (order) => {
     if (!canCancelOrder(order, { isSemiAdmin, actorId: authUser?.id })) {
       showToast(isSemiAdmin
-        ? "Solo puedes cancelar tus órdenes activas previas a Producción con pago pendiente."
+        ? "Solo puedes cancelar órdenes activas previas a Producción con pago pendiente."
         : "La orden no está disponible para cancelar.", "error");
       return;
     }
@@ -781,6 +794,10 @@ export default function PageSeller() {
     
     if (!String(reason || "").trim()) {
       showToast("Debes indicar el motivo de cancelacion", "error");
+      return;
+    }
+    if (isSemiAdmin && String(reason).trim().length < SEMI_ADMIN_MIN_REASON_LENGTH) {
+      showToast("Indica un motivo de al menos 10 caracteres.", "error");
       return;
     }
     
@@ -934,17 +951,45 @@ export default function PageSeller() {
     if (result) setSemiAdminQuoteAssignment(null);
   }, [handleSemiAdminOperation, semiAdminQuoteAssignment]);
 
+  // Owner decision D5: taking a stage from its current responsible asks for a reason first.
+  const requestSemiAdminStageResponsibility = useCallback(async (order, stage, assigneeId) => {
+    const targetOrder = order || selectedOrder;
+    if (!targetOrder?.id || !stage || !assigneeId) return null;
+    if (needsStageTakeoverReason(targetOrder, stage, assigneeId, authUser?.id)) {
+      setSemiAdminStageTakeover({ order: targetOrder, stage, assigneeId });
+      return { pending: true };
+    }
+    return handleSemiAdminOperation("stage_responsibility", { stage, assignee_id: assigneeId }, targetOrder);
+  }, [authUser?.id, handleSemiAdminOperation, selectedOrder]);
+
+  const handleConfirmSemiAdminStageTakeover = useCallback(async (reason) => {
+    const takeover = semiAdminStageTakeover;
+    if (!takeover?.order?.id || String(reason || "").trim().length < SEMI_ADMIN_MIN_REASON_LENGTH) return;
+    const result = await handleSemiAdminOperation(
+      "stage_responsibility",
+      { stage: takeover.stage, assignee_id: takeover.assigneeId, reason: String(reason).trim() },
+      takeover.order
+    );
+    if (result) setSemiAdminStageTakeover(null);
+  }, [handleSemiAdminOperation, semiAdminStageTakeover]);
+
+  const handleSemiAdminPanelAction = useCallback((action, payload = {}) => (
+    action === "stage_responsibility"
+      ? requestSemiAdminStageResponsibility(selectedOrder, payload.stage, payload.assignee_id)
+      : handleSemiAdminOperation(action, payload)
+  ), [handleSemiAdminOperation, requestSemiAdminStageResponsibility, selectedOrder]);
+
   const handleConfirmSemiAdminQuoteResponsibilityReassignment = useCallback(async (quoteId) => {
     if (!semiAdminQuoteResponsibilityReassignment) return;
-    const result = await handleSemiAdminOperation("stage_responsibility", { stage: "quote", assignee_id: quoteId });
+    const result = await requestSemiAdminStageResponsibility(semiAdminQuoteResponsibilityReassignment, "quote", quoteId);
     if (result) setSemiAdminQuoteResponsibilityReassignment(null);
-  }, [handleSemiAdminOperation, semiAdminQuoteResponsibilityReassignment]);
+  }, [requestSemiAdminStageResponsibility, semiAdminQuoteResponsibilityReassignment]);
 
   const handleConfirmSemiAdminDesignReassignment = useCallback(async (designerId) => {
     if (!semiAdminDesignReassignment) return;
-    const result = await handleSemiAdminOperation("stage_responsibility", { stage: "design", assignee_id: designerId });
+    const result = await requestSemiAdminStageResponsibility(semiAdminDesignReassignment, "design", designerId);
     if (result) setSemiAdminDesignReassignment(null);
-  }, [handleSemiAdminOperation, semiAdminDesignReassignment]);
+  }, [requestSemiAdminStageResponsibility, semiAdminDesignReassignment]);
 
   const handleOpenSemiAdminProductionAssignment = useCallback(async () => {
     if (!selectedOrder?.id || semiAdminOperationLoading) return;
@@ -1257,6 +1302,8 @@ export default function PageSeller() {
   // â”€â”€ Funcion para archivar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleArchiveOrder = (order) => {
     if (!canArchiveOrder(order, ARCHIVE_MODULES.SELLER, user?.id)) return;
+    // Owner decision D4: a semi_admin archives only its own orders.
+    if (isSemiAdmin && !isOwnOrder(order, authUser?.id)) return;
     setArchivingOrder(order);
   }
  
@@ -1566,7 +1613,7 @@ export default function PageSeller() {
                                       <Icons.Trash />
                                     </button>
                                   )}
-                                  {!isSemiAdmin && canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) ? (
+                                  {canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) && (!isSemiAdmin || isOwnOrder(o, authUser?.id)) ? (
                                     <button 
                                       className="table-action-btn archive"
                                       onClick={() => handleArchiveOrder(o)}
@@ -1655,7 +1702,7 @@ export default function PageSeller() {
                                   {canCancelOrder(o, { isSemiAdmin, actorId: authUser?.id }) && (
                                     <button className="card-action-btn cancel" type="button" onClick={(event) => { event.stopPropagation(); handleCancelOrder(o); }} title="Cancelar orden" aria-label="Cancelar orden"><Icons.Trash /></button>
                                   )}
-                                  {!isSemiAdmin && canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) ? (
+                                  {canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) && (!isSemiAdmin || isOwnOrder(o, authUser?.id)) ? (
                                     <button className="card-action-btn archive" type="button" onClick={(event) => { event.stopPropagation(); handleArchiveOrder(o); }} title="Archivar" aria-label="Archivar orden"><Icons.Archived /></button>
                                   ) : o.is_archived ? (
                                     <button className="card-action-btn archive" type="button" disabled title="Orden archivada" aria-label="Orden archivada"><Icons.Archived /></button>
@@ -1715,6 +1762,7 @@ export default function PageSeller() {
         onClose={() => {
           setEditingOrder(null);
           setEditingAssetsOnly(false);
+          setEditingAsDesignResponsible(false);
         }}
         order={editingOrder}
         onUpdated={handleOrderUpdated}
@@ -1725,7 +1773,7 @@ export default function PageSeller() {
         onClientSearch={handleClientSearch}
         editMode="seller"
         appearance="designer"
-        salesMinimalEdit
+        salesMinimalEdit={!(isSemiAdmin && editingAsDesignResponsible)}
         isSemiAdmin={isSemiAdmin}
         actorId={authUser?.id || ""}
         assetsOnly={editingAssetsOnly}
@@ -1758,10 +1806,16 @@ export default function PageSeller() {
           <SemiAdminOperationalPanel
             order={selectedOrder}
             productionCatalog={productionCatalog}
-            onAction={handleSemiAdminOperation}
+            onAction={handleSemiAdminPanelAction}
             onLoadCatalog={loadSemiAdminOperationalCatalog}
             onOpenDesignEditor={() => {
               setEditingAssetsOnly(true);
+              setEditingOrder(selectedOrder);
+            }}
+            onOpenOrderEditor={() => {
+              // Design hat: the full designer edit, including the work description Caja requires.
+              setEditingAssetsOnly(false);
+              setEditingAsDesignResponsible(true);
               setEditingOrder(selectedOrder);
             }}
             onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}
@@ -1863,7 +1917,15 @@ export default function PageSeller() {
         onConfirm={handleConfirmSemiAdminQuoteResponsibilityReassignment}
         loading={semiAdminOperationLoading}
       />
-      <CancelOrderModal open={!!cancelingOrder} onClose={() => setCancelingOrder(null)} order={cancelingOrder} onConfirm={handleConfirmCancel} loading={cancelLoading} />
+      <StageTakeoverReasonModal
+        open={!!semiAdminStageTakeover}
+        stage={semiAdminStageTakeover?.stage}
+        order={semiAdminStageTakeover?.order}
+        onClose={() => { if (!semiAdminOperationLoading) setSemiAdminStageTakeover(null); }}
+        onConfirm={handleConfirmSemiAdminStageTakeover}
+        loading={semiAdminOperationLoading}
+      />
+      <CancelOrderModal open={!!cancelingOrder} onClose={() => setCancelingOrder(null)} order={cancelingOrder} onConfirm={handleConfirmCancel} loading={cancelLoading} minReasonLength={isSemiAdmin ? SEMI_ADMIN_MIN_REASON_LENGTH : 1} />
       <ArchiveOrderModal open={!!archivingOrder} onClose={() => setArchivingOrder(null)} order={archivingOrder} onConfirm={handleConfirmArchiveOrder} loading={archiveLoading} />
       
       <CreateClientModal

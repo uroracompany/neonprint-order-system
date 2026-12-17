@@ -180,6 +180,7 @@ const makeSellerOrderClient = ({
     if (name === "seller_send_order_to_designer") Object.assign(order, { status: "in_Design", designer_id: args.p_designer_id, return_reason: null, returned_to_designer_at: null });
     if (name === "seller_send_order_to_quote") Object.assign(order, { status: "in_Quote", quote_id: args.p_quote_id, return_reason: null, returned_to_designer_at: null });
     if (name === "seller_set_order_archive") Object.assign(order, { is_archived: args.p_archived });
+    if (name === "semi_admin_set_order_archive") Object.assign(order, { is_archived: args.p_archived });
     return { data: { ...order }, error: null };
   });
 
@@ -1130,7 +1131,7 @@ describe("handleSellerOrderAction", () => {
     expect(partial.status).toBe(409);
   });
 
-  it("allows Semi-Administración to cancel only its owned unpaid pre-production orders", async () => {
+  it("allows Semi-Administración to cancel any unpaid pre-production order with a 10-character reason", async () => {
     currentClient = makeSellerOrderClient({
       tokenUserId: "semi-1",
       currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
@@ -1144,24 +1145,74 @@ describe("handleSellerOrderAction", () => {
       ],
     });
 
-    for (const id of ["pending", "design", "quote"]) {
-      const result = await handleSellerOrderAction({ action: "cancel", order_id: id, reason: "Cliente desistió" }, env);
+    const shortReason = await handleSellerOrderAction({ action: "cancel", order_id: "pending", reason: "Desistió" }, env);
+    const missingReason = await handleSellerOrderAction({ action: "cancel", order_id: "pending", reason: "" }, env);
+    expect(shortReason.status).toBe(400);
+    expect(missingReason.status).toBe(400);
+
+    // Owner decision D3 (2026-12-17): a foreign unpaid order before Production can be cancelled too.
+    for (const id of ["pending", "design", "quote", "foreign"]) {
+      const result = await handleSellerOrderAction({ action: "cancel", order_id: id, reason: "Cliente desistió del trabajo" }, env);
       expect(result.status).toBe(200);
       expect(result.body.order.status).toBe("cancelled");
     }
 
-    const foreign = await handleSellerOrderAction({ action: "cancel", order_id: "foreign", reason: "No autorizado" }, env);
-    const production = await handleSellerOrderAction({ action: "cancel", order_id: "production", reason: "Ya inició" }, env);
-    const paid = await handleSellerOrderAction({ action: "cancel", order_id: "paid", reason: "Pagada" }, env);
-    const missingReason = await handleSellerOrderAction({ action: "cancel", order_id: "pending", reason: "" }, env);
+    const production = await handleSellerOrderAction({ action: "cancel", order_id: "production", reason: "La orden ya inició producción" }, env);
+    const paid = await handleSellerOrderAction({ action: "cancel", order_id: "paid", reason: "La orden ya está pagada" }, env);
 
-    expect(foreign.status).toBe(403);
     expect(production.status).toBe(409);
     expect(paid.status).toBe(409);
-    expect(missingReason.status).toBe(400);
     expect(currentClient.rpc).toHaveBeenCalledWith("semi_admin_cancel_owned_unpaid_order", expect.objectContaining({
       p_order_id: "pending",
       p_expected_updated_at: "2026-09-06T10:00:00.000Z",
+    }));
+  });
+
+  it("lets Semi-Administración archive only its own finished orders (owner decision D4)", async () => {
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
+      orders: [
+        { id: "own-done", seller_id: "semi-1", status: "in_Delivered", payment_status: "pagado", updated_at: "2026-12-17T10:00:00.000Z" },
+        { id: "foreign-done", seller_id: "seller-2", created_by: "seller-2", status: "in_Delivered", payment_status: "pagado", updated_at: "2026-12-17T10:00:00.000Z" },
+        { id: "own-active", created_by: "semi-1", status: "in_Design", payment_status: "Pending_Payment", updated_at: "2026-12-17T10:00:00.000Z" },
+      ],
+    });
+
+    const own = await handleSellerOrderAction({ action: "archive", order_id: "own-done" }, env);
+    const foreign = await handleSellerOrderAction({ action: "archive", order_id: "foreign-done" }, env);
+    const active = await handleSellerOrderAction({ action: "archive", order_id: "own-active" }, env);
+
+    expect(own.status).toBe(200);
+    expect(own.body.order.is_archived).toBe(true);
+    expect(currentClient.rpc).toHaveBeenCalledWith("semi_admin_set_order_archive", expect.objectContaining({ p_order_id: "own-done", p_archived: true }));
+    expect(foreign.status).toBe(403);
+    expect(foreign.body.code).toBe("SEMI_ADMIN_ARCHIVE_OWN_ONLY");
+    expect(active.status).toBe(409);
+    expect(currentClient.rpc).not.toHaveBeenCalledWith("seller_set_order_archive", expect.anything());
+  });
+
+  it("forwards the stage takeover reason to the audited Semi-Admin command (owner decision D5)", async () => {
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true },
+      orders: [
+        { id: "design", seller_id: "seller-2", designer_id: "designer-2", status: "in_Design", payment_status: "Pending_Payment", updated_at: "2026-12-17T10:00:00.000Z" },
+      ],
+    });
+
+    await handleSellerOrderAction({
+      action: "stage_responsibility",
+      order_id: "design",
+      stage: "design",
+      assignee_id: "semi-1",
+      reason: "  El cliente necesita cambios hoy  ",
+    }, env);
+
+    expect(currentClient.rpc).toHaveBeenCalledWith("semi_admin_execute_order_command", expect.objectContaining({
+      p_order_id: "design",
+      p_action: "stage_responsibility",
+      p_payload: expect.objectContaining({ stage: "design", assignee_id: "semi-1", reason: "El cliente necesita cambios hoy" }),
     }));
   });
 
