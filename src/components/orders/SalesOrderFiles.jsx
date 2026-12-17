@@ -11,8 +11,9 @@ const KNOWN_STATUSES = [
 ];
 
 // Owner decision 2026-12-16: Sales sees its order's files the way Production does (name, size, area, download and the
-// production status), but the status can never be changed from Sales.
-export default function SalesOrderFiles({ order, references = null }) {
+// production status), but the status can never be changed from Sales. Reference images belong to Diseño and are not
+// shown here.
+export default function SalesOrderFiles({ order }) {
   const files = getProductionFiles(order);
   const count = files.length;
 
@@ -48,7 +49,6 @@ export default function SalesOrderFiles({ order, references = null }) {
       ) : (
         <p className="ps-sales-order-files__empty" role="status">Diseño aún no ha subido los archivos de producción.</p>
       )}
-      {references}
     </section>
   );
 }

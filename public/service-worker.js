@@ -33,3 +33,24 @@ self.addEventListener("notificationclick", (event) => {
     return self.clients.openWindow(destination);
   }));
 });
+
+// The browser can renew or drop a push subscription on its own. Subscribe again with the same options and tell any open
+// NeonPrint window, which saves the new device on the server (useBrowserPush). With no window open, the app saves it the
+// next time it is opened.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const options = event.oldSubscription?.options;
+  event.waitUntil((async () => {
+    try {
+      if (!event.newSubscription && options?.applicationServerKey) {
+        await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: options.applicationServerKey,
+        });
+      }
+    } catch {
+      // Permission may be gone; the app shows that state when it is opened.
+    }
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    clients.forEach((client) => client.postMessage({ type: "neonprint:push-subscription-changed" }));
+  })());
+});

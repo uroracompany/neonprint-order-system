@@ -114,6 +114,35 @@ describe("useBrowserPush", () => {
     expect(toPushErrorMessage(null, "fallback")).toBe("fallback");
   });
 
+  it("registers the device again when the worker reports a renewed subscription", async () => {
+    configureBrowser({ permission: "granted", existingSubscription: subscription });
+    const workerListeners = {};
+    navigator.serviceWorker.addEventListener = vi.fn((type, handler) => { workerListeners[type] = handler; });
+    navigator.serviceWorker.removeEventListener = vi.fn();
+    const { result } = renderHook(() => useBrowserPush(userId));
+    await waitFor(() => expect(result.current.pushState).toBe("active"));
+    const subscribeCalls = () => globalThis.fetch.mock.calls.filter(([url]) => String(url).includes("/subscribe")).length;
+    const before = subscribeCalls();
+
+    // Within the minimum gap, coming back to the tab does not call the server again.
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(subscribeCalls()).toBe(before);
+
+    await act(async () => { workerListeners.message({ data: { type: "neonprint:push-subscription-changed" } }); });
+    await waitFor(() => expect(subscribeCalls()).toBe(before + 1));
+    expect(result.current.pushState).toBe("active");
+  });
+
+  it("shows a permission the browser reset when the app comes back to the screen", async () => {
+    configureBrowser({ permission: "granted", existingSubscription: subscription });
+    const { result } = renderHook(() => useBrowserPush(userId));
+    await waitFor(() => expect(result.current.pushState).toBe("active"));
+
+    MockNotification.permission = "default";
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(result.current.pushState).toBe("permission-needed");
+  });
+
   it("shows denied permission without repeatedly asking the browser", async () => {
     configureBrowser({ permission: "denied" });
     const { result } = renderHook(() => useBrowserPush(userId));

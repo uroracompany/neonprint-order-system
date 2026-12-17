@@ -3,6 +3,13 @@ import { isTechnicalMessage } from "../utils/userFacingError";
 import { supabase } from "../../supabaseClient";
 
 const EDGE_PATH = "/functions/v1/browser-push";
+// Owner decision 2026-12-16: once alerts are on they must stay on. The device is registered again when the app comes
+// back to the screen (at most every REFRESH_MIN_GAP_MS), every REFRESH_INTERVAL_MS while it stays open, and right away
+// when the service worker reports that the browser renewed the subscription. That restores a device the server dropped
+// as expired or a subscription the browser rotated, without asking the user again.
+const REFRESH_MIN_GAP_MS = 10 * 60 * 1000;
+const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const PUSH_SUBSCRIPTION_CHANGED_MESSAGE = "neonprint:push-subscription-changed";
 const preferenceKey = (userId) => `neonprint:web-push-enabled:${userId}`;
 const isPushSupported = () => (
   typeof window !== "undefined"
@@ -80,6 +87,7 @@ export default function useBrowserPush(userId) {
   const [error, setError] = useState("");
   const sessionRef = useRef(null);
   const userIdRef = useRef(userId);
+  const lastRefreshRef = useRef(0);
 
   userIdRef.current = userId;
 
@@ -138,6 +146,7 @@ export default function useBrowserPush(userId) {
       if (!active) return;
       if (current) await registerCurrentSubscription();
       else await registerCurrentSubscription({ createIfMissing: true });
+      lastRefreshRef.current = Date.now();
     }).catch((pushError) => {
       // Without permission push cannot work anyway; the panel already explains how to allow it.
       if (active && Notification.permission === "granted") {
@@ -150,6 +159,46 @@ export default function useBrowserPush(userId) {
 
     return () => { active = false; };
   }, [registerCurrentSubscription, registerWorker, supported, userId]);
+
+  // Keeps an enabled device registered over time (see REFRESH_MIN_GAP_MS).
+  useEffect(() => {
+    if (!userId || !supported || !preferenceEnabled) return undefined;
+    let active = true;
+    const refresh = async ({ force = false } = {}) => {
+      // A permission revoked or reset by the browser is shown as it is; it cannot be granted again without the user.
+      setPermission(Notification.permission);
+      if (Notification.permission !== "granted") {
+        setSubscribed(false);
+        return;
+      }
+      if (!force && Date.now() - lastRefreshRef.current < REFRESH_MIN_GAP_MS) return;
+      lastRefreshRef.current = Date.now();
+      try {
+        const ok = await registerCurrentSubscription({ createIfMissing: true });
+        if (active && ok) setError("");
+      } catch (refreshError) {
+        // Silent: the next refresh retries; the panel keeps showing the last known state.
+        console.warn("[browser-push] refresh failed", refreshError);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const handleWorkerMessage = (event) => {
+      if (event?.data?.type === PUSH_SUBSCRIPTION_CHANGED_MESSAGE) void refresh({ force: true });
+    };
+    const interval = window.setInterval(() => { void refresh({ force: true }); }, REFRESH_INTERVAL_MS);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleVisibility);
+    navigator.serviceWorker?.addEventListener?.("message", handleWorkerMessage);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleVisibility);
+      navigator.serviceWorker?.removeEventListener?.("message", handleWorkerMessage);
+    };
+  }, [preferenceEnabled, registerCurrentSubscription, supported, userId]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -196,6 +245,7 @@ export default function useBrowserPush(userId) {
       if (!active) throw new Error("No se pudo registrar este dispositivo para recibir notificaciones.");
       localStorage.setItem(preferenceKey(userId), "true");
       setPreferenceEnabled(true);
+      lastRefreshRef.current = Date.now();
       return { ok: true };
     } catch (pushError) {
       console.error("[browser-push] enable failed", pushError);

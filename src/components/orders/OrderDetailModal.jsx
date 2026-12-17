@@ -657,8 +657,9 @@ export default function OrderDetailModal({
     const deliveryLabel = deliveryDate && !Number.isNaN(deliveryDate.getTime())
       ? deliveryDate.toLocaleDateString("es-DO")
       : "Por definir";
-    // The Voucher is shown in Información (as in Diseño); Archivos counts production files and references.
-    const fileCount = getProductionFiles(order).length + referenceImageUrls.length;
+    // The Voucher is shown in Información (as in Diseño). Owner decision 2026-12-16: reference images belong to Diseño,
+    // so Sales only sees and counts the production files.
+    const fileCount = getProductionFiles(order).length;
     const returned = isReturnedOrder(order);
 
     const designerInformation = (
@@ -729,7 +730,7 @@ export default function OrderDetailModal({
           <Icons.Paperclip />
           <h4 id={`order-${order.id}-files-title`}>Archivos adjuntos</h4>
         </div>
-        <SalesOrderFiles order={order} references={referenceImagesBlock || null} />
+        <SalesOrderFiles order={order} />
       </section>
     );
 
