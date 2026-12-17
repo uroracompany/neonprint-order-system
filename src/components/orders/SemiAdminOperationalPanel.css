@@ -131,3 +131,7 @@
   .sa-op-design-action, .sa-op-design-action--forward, .sa-op-design-return { grid-template-columns: 1fr; align-items: stretch; }
   .sa-op-design-action .sa-op-button, .sa-op-design-return .sa-op-button { width: 100%; }
 }
+
+/* Owner decision D1: Caja payment for the semi_admin Caja responsible. */
+.sa-op-cashier-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+.sa-op-cashier-confirm { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: var(--text-sub); font-size: 12px; font-weight: 600; }

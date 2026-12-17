@@ -181,6 +181,10 @@ const makeSellerOrderClient = ({
     if (name === "seller_send_order_to_quote") Object.assign(order, { status: "in_Quote", quote_id: args.p_quote_id, return_reason: null, returned_to_designer_at: null });
     if (name === "seller_set_order_archive") Object.assign(order, { is_archived: args.p_archived });
     if (name === "semi_admin_set_order_archive") Object.assign(order, { is_archived: args.p_archived });
+    if (name === "quote_assign_invoice_code") Object.assign(order, { invoice_number: args.p_invoice_number, updated_at: "2026-12-17T11:00:00.000Z" });
+    if (name === "quote_save_cashier_payment") Object.assign(order, { invoice_number: args.p_invoice_number, payment_status: args.p_payment_status, updated_at: "2026-12-17T12:00:00.000Z" });
+    if (name === "authorize_order_for_production") Object.assign(order, { production_authorized_at: "2026-12-17T13:00:00.000Z", production_authorized_by: "semi-1" });
+    if (name === "quote_resolve_production_partial_payment_cashier") Object.assign(order, { payment_status: args.p_target_status });
     return { data: { ...order }, error: null };
   });
 
@@ -1216,6 +1220,88 @@ describe("handleSellerOrderAction", () => {
     }));
   });
 
+  describe("Semi-Admin Caja payment (owner decision D1)", () => {
+    const semiProfile = { id: "semi-1", name: "Semi", email: "semi@example.com", role: "semi_admin", employment_status: true };
+    const baseOrder = { status: "in_Quote", payment_status: "Pending_Payment", invoice_assignment_mode: "cashier", invoice_number: "", updated_at: "2026-12-17T10:00:00.000Z" };
+
+    it("saves the Caja code first and then a partial payment for the Caja responsible", async () => {
+      currentClient = makeSellerOrderClient({
+        tokenUserId: "semi-1",
+        currentProfile: semiProfile,
+        orders: [{ ...baseOrder, id: "own-caja", quote_id: "semi-1" }],
+      });
+
+      const result = await handleSellerOrderAction({ action: "cashier_payment", order_id: "own-caja", payment_status: "parcial", invoice_number: " FAC-1 " }, env);
+
+      expect(result.status).toBe(200);
+      expect(result.body.order.payment_status).toBe("parcial");
+      expect(currentClient.rpc).toHaveBeenNthCalledWith(1, "quote_assign_invoice_code", { p_order_id: "own-caja", p_invoice_number: "FAC-1", p_expected_updated_at: "2026-12-17T10:00:00.000Z" });
+      expect(currentClient.rpc).toHaveBeenNthCalledWith(2, "quote_save_cashier_payment", { p_order_id: "own-caja", p_invoice_number: "FAC-1", p_payment_status: "parcial", p_expected_updated_at: "2026-12-17T11:00:00.000Z" });
+    });
+
+    it("registers Pagado in one call and rejects credit, other Caja and missing codes", async () => {
+      currentClient = makeSellerOrderClient({
+        tokenUserId: "semi-1",
+        currentProfile: semiProfile,
+        orders: [
+          { ...baseOrder, id: "own-caja", quote_id: "semi-1" },
+          { ...baseOrder, id: "other-caja", quote_id: "quote-1", seller_id: "semi-1" },
+        ],
+      });
+
+      const credit = await handleSellerOrderAction({ action: "cashier_payment", order_id: "own-caja", payment_status: "credito", invoice_number: "FAC-1" }, env);
+      const missingCode = await handleSellerOrderAction({ action: "cashier_payment", order_id: "own-caja", payment_status: "pagado", invoice_number: " " }, env);
+      const otherCaja = await handleSellerOrderAction({ action: "cashier_payment", order_id: "other-caja", payment_status: "pagado", invoice_number: "FAC-1" }, env);
+      expect(credit.status).toBe(403);
+      expect(credit.body.code).toBe("SEMI_ADMIN_CREDIT_FORBIDDEN");
+      expect(missingCode.status).toBe(400);
+      expect(otherCaja.status).toBe(403);
+      expect(otherCaja.body.code).toBe("CASHIER_PAYMENT_OWNERSHIP_REQUIRED");
+      expect(currentClient.rpc).not.toHaveBeenCalled();
+
+      const paid = await handleSellerOrderAction({ action: "cashier_payment", order_id: "own-caja", payment_status: "pagado", invoice_number: "FAC-1" }, env);
+      expect(paid.status).toBe(200);
+      expect(currentClient.rpc).toHaveBeenCalledTimes(1);
+      expect(currentClient.rpc).toHaveBeenCalledWith("quote_save_cashier_payment", expect.objectContaining({ p_payment_status: "pagado", p_invoice_number: "FAC-1" }));
+    });
+
+    it("authorizes Production only after payment and completes a partial payment in Production", async () => {
+      currentClient = makeSellerOrderClient({
+        tokenUserId: "semi-1",
+        currentProfile: semiProfile,
+        orders: [
+          { ...baseOrder, id: "pending", quote_id: "semi-1" },
+          { ...baseOrder, id: "partial", quote_id: "semi-1", payment_status: "parcial", invoice_number: "FAC-1" },
+          { ...baseOrder, id: "in-production", quote_id: "semi-1", status: "in_Production", payment_status: "parcial", invoice_number: "FAC-1" },
+        ],
+      });
+
+      const pending = await handleSellerOrderAction({ action: "authorize_production", order_id: "pending" }, env);
+      expect(pending.status).toBe(409);
+
+      const authorized = await handleSellerOrderAction({ action: "authorize_production", order_id: "partial" }, env);
+      expect(authorized.status).toBe(200);
+      expect(currentClient.rpc).toHaveBeenCalledWith("authorize_order_for_production", { p_order_id: "partial", p_expected_updated_at: "2026-12-17T10:00:00.000Z" });
+
+      const notInProduction = await handleSellerOrderAction({ action: "cashier_complete_payment", order_id: "partial" }, env);
+      expect(notInProduction.status).toBe(409);
+
+      const completed = await handleSellerOrderAction({ action: "cashier_complete_payment", order_id: "in-production" }, env);
+      expect(completed.status).toBe(200);
+      expect(completed.body.order.payment_status).toBe("pagado");
+      expect(currentClient.rpc).toHaveBeenCalledWith("quote_resolve_production_partial_payment_cashier", expect.objectContaining({ p_order_id: "in-production", p_target_status: "pagado" }));
+    });
+
+    it("keeps the Caja payment actions for Semi-Administración only", async () => {
+      currentClient = makeSellerOrderClient({ orders: [{ ...baseOrder, id: "o1", seller_id: "seller-1", quote_id: "seller-1" }] });
+
+      const result = await handleSellerOrderAction({ action: "cashier_payment", order_id: "o1", payment_status: "pagado", invoice_number: "FAC-1" }, env);
+
+      expect(result.status).toBe(403);
+      expect(result.body.code).toBe("SEMI_ADMIN_ONLY");
+    });
+  });
+
   it("assigns only active profiles with the expected role", async () => {
     currentClient = makeSellerOrderClient({
       profiles: [
@@ -1426,7 +1512,18 @@ describe("handleSellerOrderAction", () => {
       p_payload: expect.objectContaining({ stage: "quote", assignee_id: "cashier-1" }),
     }));
 
-    for (const assigneeId of ["semi-2", "inactive-cashier"]) {
+    // Owner decision D1: an active Semi-Admin may hold Caja.
+    currentClient.rpc.mockClear();
+    const semiAdminCashier = await handleSellerOrderAction({
+      action: "stage_responsibility",
+      order_id: "semi-in-quote",
+      stage: "quote",
+      assignee_id: "semi-2",
+      expected_updated_at: "2026-09-28T10:00:00.000Z",
+    }, env);
+    expect(semiAdminCashier.status).toBe(200);
+
+    for (const assigneeId of ["inactive-cashier"]) {
       currentClient.rpc.mockClear();
       const rejected = await handleSellerOrderAction({
         action: "stage_responsibility",

@@ -83,7 +83,8 @@ export function AssignModal({
       query = query.eq("id", lockedDeliveryId);
     }
 
-    const semiAdminQuery = allowSelfAssignment && role !== "quote"
+    // Owner decision D1: a semi_admin may also hold Caja, so self-assignment lists semi_admins for every role.
+    const semiAdminQuery = allowSelfAssignment
       ? listActiveSemiAdmins()
       : Promise.resolve({ data: [], error: null });
 

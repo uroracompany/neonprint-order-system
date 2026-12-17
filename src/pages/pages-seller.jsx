@@ -1900,6 +1900,8 @@ export default function PageSeller() {
         order={semiAdminQuoteAssignment}
         role="quote"
         filterActive
+        allowSelfAssignment
+        currentUserId={authUser?.id || ""}
         title="Enviar a Caja"
         description="Selecciona el responsable de Caja que recibirá la orden."
         onConfirm={handleConfirmSemiAdminQuoteAssignment}
@@ -1911,9 +1913,12 @@ export default function PageSeller() {
         order={semiAdminQuoteResponsibilityReassignment}
         role="quote"
         filterActive
+        allowSelfAssignment
+        currentUserId={authUser?.id || ""}
+        currentResponsibleId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}
         defaultUserId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}
         title="Cambiar responsable de Caja / Cotización"
-        description="Selecciona el cotizador responsable de esta orden."
+        description="Selecciona quién cobra esta orden: Caja o un Semi-Administrador."
         onConfirm={handleConfirmSemiAdminQuoteResponsibilityReassignment}
         loading={semiAdminOperationLoading}
       />

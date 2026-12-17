@@ -21,17 +21,19 @@ describe("Semi-Admin Cotización solo acepta perfiles Caja", () => {
   const sellerPage = read("src/pages/pages-seller.jsx");
   const handler = read("server/seller-order-actions-handler.js");
 
-  it("filtra los tres selectores quote de Semi-Admin por rol, vigencia y baja, sin autoasignación", () => {
+  it("filtra los tres selectores quote de Semi-Admin por rol, vigencia y baja; solo los de Semi-Admin aceptan Semi-Administración (D1)", () => {
     expect(assignModal).toContain('.or("employment_status.eq.true,employment_status.is.null")');
     expect(assignModal).toContain('.is("deleted_at", null)');
-    expect(assignModal).toContain("allowSelfAssignment && role !== \"quote\"");
+    expect(assignModal).toContain("const semiAdminQuery = allowSelfAssignment\n");
 
     const quoteMounts = sellerPage.split("<AssignModal").slice(1)
       .map((component) => component.slice(0, component.indexOf("/>") + 2))
       .filter((component) => component.includes('role="quote"'));
     expect(quoteMounts).toHaveLength(3);
-    expect(quoteMounts.every((mount) => !mount.includes("allowSelfAssignment"))).toBe(true);
     expect(quoteMounts.filter((mount) => mount.includes("filterActive")).length).toBe(3);
+    // Ventas' own "Enviar a Caja" keeps Caja-only candidates; the two Semi-Admin Caja selectors allow Semi-Admin.
+    expect(quoteMounts.filter((mount) => mount.includes("allowSelfAssignment\n"))).toHaveLength(2);
+    expect(quoteMounts.find((mount) => mount.includes("sendingToQuotation"))).not.toContain("allowSelfAssignment");
   });
 
   it("enforce quote-only active/non-deleted assignees in every Semi-Admin SQL path", () => {
