@@ -1,11 +1,51 @@
-.acm-badge.pd-new-order-badge {
-  background: #166534;
-  border-color: #166534;
-  color: #fff;
-  border-radius: 999px;
+/* Owner decision 2026-12-16: a new order is shown with a green glow on its own card or table row, not a badge.
+   The marker rendered by NewOrderBadge is visually hidden; the card or row that contains it is highlighted. */
+.np-new-order-marker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
-.acm-badge.pd-new-order-badge--compact {
-  font-size: 10px;
-  padding: 3px 8px;
+/* Cards: Designer/Sales/Caja workbench cards and Production/Delivery cards. The doubled class only raises
+   specificity above the page card rules, so the glow wins without !important. */
+:is(.ps-order-card.ps-order-card, .pp-order-card.pp-order-card):has(.np-new-order-marker) {
+  border-color: #22c55e;
+  background-image: linear-gradient(180deg, rgba(34, 197, 94, 0.1) 0, rgba(34, 197, 94, 0) 72px);
+  box-shadow: 0 0 0 1px #22c55e, 0 6px 18px rgba(22, 163, 74, 0.16);
+  animation: np-new-order-glow 1.8s ease-out 0s 3;
+}
+
+/* Table rows: a green accent at the start of the row and a light green tint. */
+tr:has(.np-new-order-marker) > td {
+  background-color: #f0fdf4;
+  animation: np-new-order-row-flash 1.8s ease-out 0s 3;
+}
+
+tr:has(.np-new-order-marker) > td:first-child {
+  box-shadow: inset 4px 0 0 #22c55e;
+}
+
+@keyframes np-new-order-glow {
+  0% { box-shadow: 0 0 0 1px #22c55e, 0 0 0 0 rgba(34, 197, 94, 0.55), 0 6px 18px rgba(22, 163, 74, 0.16); }
+  70% { box-shadow: 0 0 0 1px #22c55e, 0 0 0 12px rgba(34, 197, 94, 0), 0 6px 18px rgba(22, 163, 74, 0.16); }
+  100% { box-shadow: 0 0 0 1px #22c55e, 0 0 0 0 rgba(34, 197, 94, 0), 0 6px 18px rgba(22, 163, 74, 0.16); }
+}
+
+@keyframes np-new-order-row-flash {
+  0% { background-color: #bbf7d0; }
+  100% { background-color: #f0fdf4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.ps-order-card.ps-order-card, .pp-order-card.pp-order-card):has(.np-new-order-marker),
+  tr:has(.np-new-order-marker) > td {
+    animation: none;
+  }
 }

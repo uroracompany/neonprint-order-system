@@ -190,6 +190,23 @@ describe("browser push delivery contract", () => {
     expect(harness.showNotification.mock.calls[0][1]).not.toHaveProperty("silent");
   });
 
+  it("subscribes again when the browser renews the push subscription and tells open windows", async () => {
+    const client = { url: "https://neonprint.example/designer", postMessage: vi.fn() };
+    const harness = createWorkerHarness([client]);
+    const subscribe = vi.fn().mockResolvedValue({});
+    harness.self.registration.pushManager = { subscribe };
+    let completion;
+    harness.handlers.pushsubscriptionchange({
+      oldSubscription: { options: { applicationServerKey: "server-key" } },
+      newSubscription: null,
+      waitUntil: (promise) => { completion = promise; },
+    });
+    await completion;
+
+    expect(subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: "server-key" });
+    expect(client.postMessage).toHaveBeenCalledWith({ type: "neonprint:push-subscription-changed" });
+  });
+
   it("focuses and navigates an existing same-origin window when a notification is clicked", async () => {
     const client = {
       url: "https://neonprint.example/designer",

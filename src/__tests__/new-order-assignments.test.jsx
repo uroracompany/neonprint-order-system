@@ -22,9 +22,15 @@ describe("new order assignments", () => {
     });
   });
 
-  it("uses the requested visible label", () => {
-    render(<NewOrderBadge compact />);
-    expect(screen.getByText("Nueva")).toBeVisible();
+  it("marks a new order with a green highlight instead of a visible badge", () => {
+    const { container } = render(<NewOrderBadge compact />);
+    // Screen readers still hear it; sighted users see the card glow (NewOrderBadge.css).
+    expect(screen.getByText("Orden nueva")).toHaveClass("np-new-order-marker");
+    expect(container.querySelector(".pd-new-order-badge")).toBeNull();
+    const css = readProjectFile("src/components/orders/NewOrderBadge.css");
+    expect(css).toContain(":is(.ps-order-card.ps-order-card, .pp-order-card.pp-order-card):has(.np-new-order-marker)");
+    expect(css).toContain("tr:has(.np-new-order-marker) > td");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
   it("creates user-scoped receipts for each supported assignment flow", () => {
