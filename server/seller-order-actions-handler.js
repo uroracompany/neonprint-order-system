@@ -1299,8 +1299,9 @@ const handleStageResponsibility = (payload, auth, env) => handleSemiAdminOrderCo
     const assignee = await assertAssigneeRole(
       auth.supabaseAdmin,
       payload.assignee_id || payload.assigneeId,
-      "quote",
-      "un usuario de caja",
+      // Owner decision D1: a semi_admin can hold Caja and register its payments.
+      ["quote", "semi_admin"],
+      "un usuario de Caja o Semi-Administración",
       env,
       { requireNotDeleted: true }
     );
@@ -1522,6 +1523,93 @@ async function handleList(payload, auth, env) {
   });
 }
 
+// Owner decision D1 (2026-12-17): the semi_admin who is the order's Caja responsible registers payment
+// (pagado or parcial, never credit) and authorizes Production. The Caja RPCs run with the user's JWT and
+// check role, ownership (quote_id), order state and audit proofs again.
+const SEMI_ADMIN_CASHIER_PAYMENT_STATUSES = new Set(["pagado", "parcial"]);
+const SEMI_ADMIN_PRODUCTION_STAGE_STATUSES = new Set(["in_Production", "in_Termination", "in_Completed"]);
+
+async function loadSemiAdminCashierOrder(payload, auth, env) {
+  const roleError = requireSemiAdminAction(auth);
+  if (roleError) return { response: roleError };
+  const loaded = await loadOwnedOrder(auth.supabaseAdmin, getOrderId(payload), auth.profile, env);
+  if (loaded.response) return loaded;
+  if (!loaded.order.quote_id || loaded.order.quote_id !== auth.profile?.id) {
+    return { response: jsonResponse(403, { error: "Solo el responsable asignado de Caja puede gestionar el pago de esta orden.", code: "CASHIER_PAYMENT_OWNERSHIP_REQUIRED" }) };
+  }
+  const expectedUpdatedAt = payload.expected_updated_at || payload.expectedUpdatedAt || loaded.order.updated_at;
+  return { order: loaded.order, expectedUpdatedAt, supabase: buildAuthenticatedSupabase(auth, env) };
+}
+
+async function handleSemiAdminCashierPayment(payload, auth, env) {
+  const paymentStatus = normalizeKey(payload.payment_status || payload.paymentStatus);
+  if (paymentStatus === "credito") {
+    return jsonResponse(403, { error: "El crédito solo lo aprueba Caja o Administración.", code: "SEMI_ADMIN_CREDIT_FORBIDDEN" });
+  }
+  if (!SEMI_ADMIN_CASHIER_PAYMENT_STATUSES.has(paymentStatus)) {
+    return jsonResponse(400, { error: "Selecciona Pagado o Parcial." });
+  }
+  const invoiceNumber = normalizeText(payload.invoice_number || payload.invoiceNumber);
+  if (!invoiceNumber) {
+    return jsonResponse(400, { error: "Registra el código de facturación para guardar el pago." });
+  }
+  const loaded = await loadSemiAdminCashierOrder(payload, auth, env);
+  if (loaded.response) return loaded.response;
+  if (loaded.order.status !== ORDER_STATUS.IN_QUOTE) {
+    return jsonResponse(409, { error: "La orden debe estar en Caja para registrar el pago.", code: "CASHIER_PAYMENT_STATUS_INVALID" });
+  }
+  let workingOrder = loaded.order;
+  let expectedUpdatedAt = loaded.expectedUpdatedAt;
+  // Parcial needs the Caja code saved first; Pagado assigns code and payment in one transaction.
+  if (paymentStatus === "parcial" && invoiceNumber !== normalizeText(workingOrder.invoice_number)) {
+    const assigned = await callSellerOrderCommand(loaded.supabase, "quote_assign_invoice_code", {
+      p_order_id: workingOrder.id,
+      p_invoice_number: invoiceNumber,
+      p_expected_updated_at: expectedUpdatedAt,
+    }, workingOrder, env);
+    if (assigned.response) return assigned.response;
+    workingOrder = { ...workingOrder, ...assigned.order };
+    expectedUpdatedAt = assigned.order.updated_at;
+  }
+  const result = await callSellerOrderCommand(loaded.supabase, "quote_save_cashier_payment", {
+    p_order_id: workingOrder.id,
+    p_invoice_number: invoiceNumber,
+    p_payment_status: paymentStatus,
+    p_expected_updated_at: expectedUpdatedAt,
+  }, workingOrder, env);
+  if (result.response) return result.response;
+  return jsonResponse(200, { order: result.order });
+}
+
+async function handleSemiAdminAuthorizeProduction(payload, auth, env) {
+  const loaded = await loadSemiAdminCashierOrder(payload, auth, env);
+  if (loaded.response) return loaded.response;
+  if (loaded.order.status !== ORDER_STATUS.IN_QUOTE || !isPaymentProductionEligible(loaded.order.payment_status)) {
+    return jsonResponse(409, { error: "Registra el pago en Caja antes de autorizar Producción.", code: "CASHIER_AUTHORIZATION_PAYMENT_REQUIRED" });
+  }
+  const result = await callSellerOrderCommand(loaded.supabase, "authorize_order_for_production", {
+    p_order_id: loaded.order.id,
+    p_expected_updated_at: loaded.expectedUpdatedAt,
+  }, loaded.order, env);
+  if (result.response) return result.response;
+  return jsonResponse(200, { order: result.order });
+}
+
+async function handleSemiAdminCompletePayment(payload, auth, env) {
+  const loaded = await loadSemiAdminCashierOrder(payload, auth, env);
+  if (loaded.response) return loaded.response;
+  if (loaded.order.payment_status !== "parcial" || !SEMI_ADMIN_PRODUCTION_STAGE_STATUSES.has(loaded.order.status)) {
+    return jsonResponse(409, { error: "Solo una orden con pago parcial en Producción puede completarse aquí.", code: "CASHIER_COMPLETION_NOT_ELIGIBLE" });
+  }
+  const result = await callSellerOrderCommand(loaded.supabase, "quote_resolve_production_partial_payment_cashier", {
+    p_order_id: loaded.order.id,
+    p_target_status: "pagado",
+    p_expected_updated_at: loaded.expectedUpdatedAt,
+  }, loaded.order, env);
+  if (result.response) return result.response;
+  return jsonResponse(200, { order: result.order });
+}
+
 const ACTION_HANDLERS = {
   list: handleList,
   detail: handleDetail,
@@ -1543,6 +1631,9 @@ const ACTION_HANDLERS = {
   return_quote_to_previous_stage: (payload, auth, env) => handleSemiAdminCatalogCommand(payload, auth, env, "return_quote_to_previous_stage"),
   send_design_to_quote: (payload, auth, env) => handleSemiAdminCatalogCommand(payload, auth, env, "send_design_to_quote"),
   return_design_to_sales: (payload, auth, env) => handleSemiAdminCatalogCommand(payload, auth, env, "return_design_to_sales"),
+  cashier_payment: handleSemiAdminCashierPayment,
+  authorize_production: handleSemiAdminAuthorizeProduction,
+  cashier_complete_payment: handleSemiAdminCompletePayment,
 };
 
 export async function handleSellerOrderAction(payload = {}, env = process.env) {

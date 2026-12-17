@@ -22,11 +22,40 @@ function makeProfilesQuery(data) {
 describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
   beforeEach(() => from.mockReset());
 
-  it("lists only active, non-deleted Caja profiles and never adds Semi-Admin self-assignment", async () => {
+  it("lists only active, non-deleted Caja profiles when self-assignment is off", async () => {
     const query = makeProfilesQuery([
       { id: "cashier-1", name: "Caja Uno", role: "quote" },
     ]);
     from.mockReturnValue(query);
+
+    render(
+      <AssignModal
+        open
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+        order={{ id: "order-1", client_name: "Cliente" }}
+        loading={false}
+        role="quote"
+        filterActive
+      />,
+    );
+
+    expect(await screen.findByRole("option", { name: "Caja Uno" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Asignarme a mí/ })).not.toBeInTheDocument();
+    expect(from).toHaveBeenCalledTimes(1);
+    expect(query.filters).toContainEqual(["eq", "role", "quote"]);
+    expect(query.filters).toContainEqual(["or", "employment_status.eq.true,employment_status.is.null"]);
+    expect(query.filters).toContainEqual(["is", "deleted_at", null]);
+  });
+
+  it("adds active Semi-Admins and self-assignment to Caja for Semi-Admin (owner decision D1)", async () => {
+    const query = makeProfilesQuery([
+      { id: "cashier-1", name: "Caja Uno", role: "quote" },
+    ]);
+    const semiAdminQuery = makeProfilesQuery([
+      { id: "semi-1", name: "Semi", role: "semi_admin" },
+    ]);
+    from.mockReturnValueOnce(query).mockReturnValueOnce(semiAdminQuery);
 
     render(
       <AssignModal
@@ -43,12 +72,13 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
     );
 
     expect(await screen.findByRole("option", { name: "Caja Uno" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Yo (Semi-Administrador)" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Asignarme a mí/ })).not.toBeInTheDocument();
-    expect(from).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("option", { name: "Yo (Semi-Administrador)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asignarme a mí como responsable de Caja" })).toBeInTheDocument();
+    expect(from).toHaveBeenCalledTimes(2);
     expect(query.filters).toContainEqual(["eq", "role", "quote"]);
-    expect(query.filters).toContainEqual(["or", "employment_status.eq.true,employment_status.is.null"]);
-    expect(query.filters).toContainEqual(["is", "deleted_at", null]);
+    expect(semiAdminQuery.filters).toContainEqual(["eq", "role", "semi_admin"]);
+    expect(semiAdminQuery.filters).toContainEqual(["eq", "employment_status", true]);
+    expect(semiAdminQuery.filters).toContainEqual(["is", "deleted_at", null]);
   });
 
   it("does not keep a historical Semi-Admin quote assignee as the selected default", async () => {
