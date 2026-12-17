@@ -20,6 +20,9 @@ import OrderReviewCard from "./OrderReviewCard";
 import { OrderReturnHandoffPanel } from "./OrderReturnHandoff";
 import OrderParticipationTimeline from "./OrderParticipationTimeline";
 import OrderTrackingLink from "./OrderTrackingLink";
+import OrderVoucherPreview from "./OrderVoucherPreview";
+import SalesOrderFiles from "./SalesOrderFiles";
+import { getProductionFiles } from "../../utils/production";
 import "./OrderDetailModal.css";
 import { getOrderDescriptionText, MISSING_DESCRIPTION_SHORT_LABEL } from "../../utils/orderCompletion";
 
@@ -507,6 +510,46 @@ export default function OrderDetailModal({
       </div>
   );
 
+  const referenceImagesBlock = referenceImageUrls.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <p style={{ fontSize: 12, fontWeight: 600, color: "var(--text-sub)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                <Icons.Image /> Imágenes de referencia
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+                {referenceImageUrls.map((url, index) => {
+                  const referenceKey = getReferenceAssetKey(url, index);
+                  const referenceUrl = resolvedAssetUrls[referenceKey];
+                  const referenceUnavailable = assetResolutionErrors[referenceKey];
+
+                  return referenceUrl ? (
+                    <a key={referenceKey} href={referenceUrl} target="_blank" rel="noreferrer" style={{ textDecoration: "none", flex: "0 0 auto" }}>
+                      <img
+                        src={referenceUrl}
+                        alt={`Ref ${index + 1}`}
+                        style={{
+                          width: 120,
+                          height: 120,
+                          objectFit: "cover",
+                          borderRadius: "var(--radius-md)",
+                          border: "1px solid var(--border)",
+                          cursor: "pointer",
+                          transition: "transform 0.2s, box-shadow 0.2s",
+                        }}
+                        onMouseEnter={(event) => { event.target.style.transform = "scale(1.05)"; event.target.style.boxShadow = "0 4px 16px rgba(0,0,0,0.15)"; }}
+                        onMouseLeave={(event) => { event.target.style.transform = "scale(1)"; event.target.style.boxShadow = "none"; }}
+                      />
+                    </a>
+                  ) : (
+                    <div key={referenceKey} className="order-detail-img-loading" style={{ width: 120, height: 120 }}>
+                      {!referenceUnavailable && <span className="ps-btn-spinner" />}
+                      {referenceUnavailable ? "No disponible" : "Cargando..."}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+
   const filesBody = hasAssets && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: order.preview_image && orderFileUrls.length > 0 ? "1fr 1fr" : "1fr", gap: 16 }}>
@@ -573,45 +616,7 @@ export default function OrderDetailModal({
               </div>
             )}
           </div>
-          {referenceImageUrls.length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <p style={{ fontSize: 12, fontWeight: 600, color: "var(--text-sub)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                <Icons.Image /> Imágenes de referencia
-              </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-                {referenceImageUrls.map((url, index) => {
-                  const referenceKey = getReferenceAssetKey(url, index);
-                  const referenceUrl = resolvedAssetUrls[referenceKey];
-                  const referenceUnavailable = assetResolutionErrors[referenceKey];
-
-                  return referenceUrl ? (
-                    <a key={referenceKey} href={referenceUrl} target="_blank" rel="noreferrer" style={{ textDecoration: "none", flex: "0 0 auto" }}>
-                      <img
-                        src={referenceUrl}
-                        alt={`Ref ${index + 1}`}
-                        style={{
-                          width: 120,
-                          height: 120,
-                          objectFit: "cover",
-                          borderRadius: "var(--radius-md)",
-                          border: "1px solid var(--border)",
-                          cursor: "pointer",
-                          transition: "transform 0.2s, box-shadow 0.2s",
-                        }}
-                        onMouseEnter={(event) => { event.target.style.transform = "scale(1.05)"; event.target.style.boxShadow = "0 4px 16px rgba(0,0,0,0.15)"; }}
-                        onMouseLeave={(event) => { event.target.style.transform = "scale(1)"; event.target.style.boxShadow = "none"; }}
-                      />
-                    </a>
-                  ) : (
-                    <div key={referenceKey} className="order-detail-img-loading" style={{ width: 120, height: 120 }}>
-                      {!referenceUnavailable && <span className="ps-btn-spinner" />}
-                      {referenceUnavailable ? "No disponible" : "Cargando..."}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {referenceImagesBlock}
         </>
   );
 
@@ -652,11 +657,13 @@ export default function OrderDetailModal({
     const deliveryLabel = deliveryDate && !Number.isNaN(deliveryDate.getTime())
       ? deliveryDate.toLocaleDateString("es-DO")
       : "Por definir";
-    const fileCount = (order.preview_image ? 1 : 0) + orderFileUrls.length + referenceImageUrls.length;
+    // The Voucher is shown in Información (as in Diseño); Archivos counts production files and references.
+    const fileCount = getProductionFiles(order).length + referenceImageUrls.length;
     const returned = isReturnedOrder(order);
 
     const designerInformation = (
       <>
+        {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" className="ps-sales-detail-voucher" />}
         <div className="designer-order-modal__content-grid">
           <div className="designer-order-modal__card">
             <div className="designer-order-modal__card-title">
@@ -722,7 +729,7 @@ export default function OrderDetailModal({
           <Icons.Paperclip />
           <h4 id={`order-${order.id}-files-title`}>Archivos adjuntos</h4>
         </div>
-        {filesBody || <p role="status">Esta orden aún no tiene archivos adjuntos.</p>}
+        <SalesOrderFiles order={order} references={referenceImagesBlock || null} />
       </section>
     );
 
