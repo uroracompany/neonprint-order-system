@@ -11,7 +11,7 @@ const order = {
 };
 
 describe("acciones de devolución del panel SemiAdmin", () => {
-  it("habilita Devolver a Ventas con un carácter y conserva el estilo azul", async () => {
+  it("exige 10 caracteres para Devolver a Ventas y conserva el estilo azul", async () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
     render(
@@ -28,13 +28,15 @@ describe("acciones de devolución del panel SemiAdmin", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveClass("sa-op-button--return");
 
-    await user.type(input, "A");
+    await user.type(input, "Corto");
+    expect(button).toBeDisabled();
+    await user.type(input, " motivo");
     expect(button).toBeEnabled();
     await user.click(button);
 
     expect(onAction).toHaveBeenCalledWith("return_design_to_sales", {
       order_id: order.id,
-      reason: "A",
+      reason: "Corto motivo",
     });
   });
 

@@ -18,6 +18,7 @@ const order = {
   id: "order-1",
   status: "in_Design",
   designer_id: "semi-1",
+  description: "Lona 2x1 m a full color",
   updated_at: "2026-09-05T13:45:00.000Z",
   order_file_url: ["supabase://order-docs/orders/order-1/design/art.pdf"],
   preview_image: "supabase://order-previews/orders/order-1/preview/work-order.png",
@@ -66,6 +67,17 @@ describe("Semi-Admin advanced configuration", () => {
     expect(screen.queryByText("Para enviar la orden a Caja debes adjuntar al menos un archivo de diseño y una Orden de Trabajo.")).not.toBeInTheDocument();
     expect(screen.queryByText("Continuar a Caja")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar a Caja" })).not.toBeInTheDocument();
+  });
+
+  it("asks for the work description before Caja and opens the full order editor (plan 20261217 A1)", async () => {
+    const user = userEvent.setup();
+    const onOpenOrderEditor = vi.fn();
+    renderPanel({ ...order, description: "   " }, { onOpenOrderEditor });
+
+    await screen.findByText("Falta la descripción del trabajo");
+    expect(screen.queryByRole("button", { name: "Enviar a Caja" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Completar descripción" }));
+    expect(onOpenOrderEditor).toHaveBeenCalledOnce();
   });
 
   it("opens the Caja assignment modal flow only after both required assets exist", async () => {

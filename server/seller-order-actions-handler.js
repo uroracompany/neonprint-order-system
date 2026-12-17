@@ -90,8 +90,10 @@ const isPaymentPaid = (value) => ["pagado", "paid"].includes(normalizeKey(value)
 const isPaymentCredit = (value) => ["credito", "crédito", "credit"].includes(normalizeKey(value));
 const isPaymentProductionEligible = (value) => isPaymentPaid(value) || isPaymentPartial(value) || isPaymentCredit(value);
 const SEMI_ADMIN_CANCELLABLE_STATUSES = new Set(["Pending", "in_Design", "in_Quote"]);
-const isSemiAdminCancellableOrder = (order, profile) => (
-  isOwnedByProfile(order, profile)
+// Owner decision D3 (2026-12-17): a semi_admin cancels any unpaid order before Production, with a reason.
+const SEMI_ADMIN_MIN_REASON_LENGTH = 10;
+const isSemiAdminCancellableOrder = (order) => (
+  Boolean(order)
   && !order?.is_archived
   && order?.operational_status !== "blocked"
   && SEMI_ADMIN_CANCELLABLE_STATUSES.has(normalizeText(order?.status))
@@ -773,15 +775,14 @@ async function handleCancel(payload, auth, env) {
   const expectedUpdatedAt = payload.expected_updated_at || payload.expectedUpdatedAt || loaded.order.updated_at;
 
   if (isSemiAdminProfile(auth.profile)) {
-    if (!isOwnedByProfile(loaded.order, auth.profile)) {
-      return jsonResponse(403, { error: "Solo puedes cancelar órdenes propias.", code: "ORDER_COMMAND_FORBIDDEN" });
+    if (reason.length < SEMI_ADMIN_MIN_REASON_LENGTH) {
+      return jsonResponse(400, { error: "Indica un motivo de cancelación de al menos 10 caracteres." });
     }
-    if (!reason) return jsonResponse(400, { error: "Debes indicar el motivo de cancelacion." });
     if (!timestampsMatch(loaded.order.updated_at, expectedUpdatedAt)) {
       return jsonResponse(409, { error: "La orden cambio mientras la editabas. Actualiza los datos e intenta nuevamente." });
     }
-    if (!isSemiAdminCancellableOrder(loaded.order, auth.profile)) {
-      return jsonResponse(409, { error: "Semi-Administración solo puede cancelar órdenes propias, activas, preproducción y con pago pendiente." });
+    if (!isSemiAdminCancellableOrder(loaded.order)) {
+      return jsonResponse(409, { error: "Semi-Administración solo puede cancelar órdenes activas, previas a Producción y con pago pendiente." });
     }
     const updated = await callSellerOrderCommand(
       buildAuthenticatedSupabase(auth, env),
@@ -1009,11 +1010,14 @@ async function handleSendToQuote(payload, auth, env) {
 }
 
 async function handleArchive(payload, auth, env) {
-  if (isSemiAdminProfile(auth.profile)) {
-    return jsonResponse(403, { error: "Archivar órdenes está reservado para Administración.", code: "SEMI_ADMIN_DESTRUCTIVE_ACTION_FORBIDDEN" });
-  }
+  const semiAdminActor = isSemiAdminProfile(auth.profile);
   const loaded = await loadOwnedOrder(auth.supabaseAdmin, getOrderId(payload), auth.profile, env);
   if (loaded.response) return loaded.response;
+
+  // Owner decision D4 (2026-12-17): a semi_admin archives its own orders with the seller's rules.
+  if (semiAdminActor && !isOwnedByProfile(loaded.order, auth.profile)) {
+    return jsonResponse(403, { error: "Solo puedes archivar tus propias órdenes.", code: "SEMI_ADMIN_ARCHIVE_OWN_ONLY" });
+  }
 
   if (isPaymentPartial(loaded.order.payment_status)) {
     return jsonResponse(409, { error: "No se puede archivar una orden con pago parcial." });
@@ -1026,7 +1030,7 @@ async function handleArchive(payload, auth, env) {
   const expectedUpdatedAt = payload.expected_updated_at || payload.expectedUpdatedAt || loaded.order.updated_at;
   const updated = await callSellerOrderCommand(
     buildAuthenticatedSupabase(auth, env),
-    "seller_set_order_archive",
+    semiAdminActor ? "semi_admin_set_order_archive" : "seller_set_order_archive",
     { p_order_id: loaded.order.id, p_archived: true, p_expected_updated_at: expectedUpdatedAt },
     loaded.order,
     env
@@ -1286,6 +1290,8 @@ const handleStageResponsibility = (payload, auth, env) => handleSemiAdminOrderCo
     p_assignee_id: payload.assignee_id || payload.assigneeId,
     p_expected_updated_at: expectedUpdatedAt,
     p_production_area_code: normalizeText(payload.production_area_code || payload.productionAreaCode) || null,
+    // Owner decision D5: taking a stage from another person needs a reason (validated in SQL).
+    p_reason: normalizeText(payload.reason) || null,
   }),
   "order",
   async () => {
