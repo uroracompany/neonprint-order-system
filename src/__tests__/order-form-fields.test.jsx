@@ -38,8 +38,8 @@ describe("OrderFormFields compartido", () => {
     expect(screen.getByRole("button", { name: "Cliente registrado" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nombre del cliente/)).toHaveValue("Cliente de prueba");
     expect(screen.getByLabelText(/Nombre del cliente/)).toBeDisabled();
-    expect(screen.getByLabelText(/Telefono \/ Contacto/)).toHaveValue("8295550101");
-    expect(screen.getByLabelText(/Telefono \/ Contacto/)).toBeDisabled();
+    expect(screen.getByLabelText(/Teléfono \/ Contacto/)).toHaveValue("8295550101");
+    expect(screen.getByLabelText(/Teléfono \/ Contacto/)).toBeDisabled();
     expect(screen.getByLabelText(/Número de Facturación/)).toHaveValue("FAC-100");
     expect(screen.getByLabelText(/Número de Facturación/)).toBeDisabled();
     expect(screen.getByLabelText(/Descripción del trabajo/)).toHaveValue("Letrero luminoso");

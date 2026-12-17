@@ -13,13 +13,14 @@ const detailSource = designerSource.slice(
 
 describe("Designer workbench drawer UX", () => {
   it("opens the card Files action at design files while Ver orden keeps the default open", () => {
-    const orderCardStart = designerSource.indexOf('data-order-type={isUrgent ? "911" : "normal"}');
+    const orderCardStart = designerSource.indexOf('orderType={isUrgent ? "911" : "normal"}');
     const cardActions = designerSource.slice(
       orderCardStart,
       designerSource.indexOf("canDesignerSendInternalOrderToQuote(order", orderCardStart),
     );
 
-    expect(cardActions).toMatch(/className="card-action-btn view-text"[\s\S]*?handleViewOrder\(order\)[\s\S]*?aria-label="Ver orden"/);
+    // The shared "Ver orden" button calls onView; the Designer passes its default open (stage 1A).
+    expect(cardActions).toContain("onView={() => handleViewOrder(order)}");
     expect(cardActions).toMatch(/className="card-action-btn files-icon"[\s\S]*?handleViewOrder\(order,\s*\{\s*focusDesignFiles:\s*true\s*\}\)[\s\S]*?aria-label="Archivos"/);
     expect(designerSource).toContain("focusDesignFilesOnOpen={pendingFilesNavigationOrderId === selectedOrder.id}");
     expect(designerSource).toContain("onDesignFilesNavigationConsumed={setPendingFilesNavigationOrderId}");
@@ -29,7 +30,7 @@ describe("Designer workbench drawer UX", () => {
     expect(detailSource).toContain('useState("information")');
     expect(detailSource).toContain("const handleShowFiles = useCallback(() => setActiveTab(\"files\"), [])");
     expect(detailSource).toContain("onClick={handleShowFiles}");
-    expect(detailSource).toContain('role="tablist"');
+    expect(detailSource).toContain("<WorkbenchDetailTabs");
     expect(detailSource.indexOf("Subir archivos")).toBeLessThan(detailSource.indexOf("Link de seguimiento"));
   });
 

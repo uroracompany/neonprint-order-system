@@ -37,7 +37,7 @@ describe("order editing with textual delivery dates", () => {
   });
 
   it("does not render asset upload controls for an administrator outside the permitted stage", () => {
-    expect(editModal).toContain("{canEditAssets ? (");
+    expect(editModal).toContain("{salesMinimalEdit ? null : canEditAssets ? (");
     expect(editModal).toContain("const adminChanges = {");
     expect(editModal).toContain("if (canEditAssets) {");
     expect(editModal).toContain('["in_Quote", "cancelled", "in_Delivered"].includes(order?.status)');

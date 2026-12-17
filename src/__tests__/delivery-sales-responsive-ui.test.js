@@ -17,19 +17,18 @@ describe("Delivery and Sales responsive UI contracts", () => {
   });
 
   it("keeps Sales actions labelled while their mobile representation is compact", () => {
-    expect(sellerPage).toContain('aria-label="Actualizar órdenes"');
-    expect(sellerPage).toContain('aria-label="Nuevo cliente"');
-    expect(sellerPage).toContain('aria-label="Nueva orden"');
-    expect(sellerCss).toContain(".ps-topbar-client-inner,");
-    expect(sellerCss).toContain("font-size: 0;");
+    // Stage 1B: Sales uses the Designer's workbench top bar ("Recargar", "Nueva orden") plus its own labelled buttons.
+    const topbar = readProjectFile("src/components/workbench/WorkbenchTopbar.jsx");
+    expect(topbar).toContain('aria-label="Recargar"');
+    expect(topbar).toContain('aria-label="Nueva orden"');
+    expect(sellerPage).toContain('aria-label="Agregar cliente"');
+    expect(sellerPage).not.toContain("<span>Mi perfil</span>");
   });
 
   it("contains the dense Sales table and workbench instead of overflowing the viewport", () => {
     expect(sellerCss).toContain(".ps-table-wrap {");
     expect(sellerCss).toContain("overscroll-behavior-inline: contain;");
     expect(sellerCss).toContain(".ps-table {\n  min-width: 760px;");
-    expect(sellerCss).toContain(".ps-main .pp-workbench-tabs {");
-    expect(sellerCss).toContain("max-width: calc(100vw - 108px);");
   });
 
   it("preserves existing operational handlers and shared status badges", () => {

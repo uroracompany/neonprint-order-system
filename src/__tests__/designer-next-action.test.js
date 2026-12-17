@@ -103,4 +103,34 @@ describe("getDesignerNextAction", () => {
       expect(action({ ...quote, quoteWait: "files", overdueDays: 1 })).toMatchObject({ tone: "danger" });
     });
   });
+
+  describe("Sales order the designer completes (plan 20261216-ventas-crea-diseno-completa)", () => {
+    const salesCompletion = { missingDescription: true, missingVoucher: true };
+
+    it("asks to complete description and Voucher before files or Caja", () => {
+      expect(action({ salesCompletion, isReturned: true, canSendToCashier: true })).toMatchObject({
+        id: "complete-sales-order",
+        tone: "warning",
+        title: "Completa la orden de Ventas",
+        detail: "Agrega la descripción del trabajo y el voucher para poder enviarla a Caja.",
+        cta: { target: "complete-order", label: "Completar orden" },
+      });
+      expect(action({ salesCompletion: { missingDescription: true, missingVoucher: false } }).detail)
+        .toBe("Agrega la descripción del trabajo para poder enviarla a Caja.");
+    });
+
+    it("keeps blocked and pending-review first, and escalates when overdue", () => {
+      expect(action({ salesCompletion, hasPendingReview: true }).id).toBe("pending-review");
+      expect(action({ salesCompletion, isBlocked: true, canAct: false }).id).toBe("blocked");
+      expect(action({ salesCompletion, overdueDays: 2 })).toMatchObject({
+        tone: "danger",
+        title: "Atrasada 2 días · completa la orden de Ventas",
+      });
+    });
+
+    it("falls back to the normal steps once the order is complete", () => {
+      expect(action({ salesCompletion: { missingDescription: false, missingVoucher: false }, canSendToCashier: true }).id)
+        .toBe("ready-cashier");
+    });
+  });
 });

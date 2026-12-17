@@ -11,8 +11,9 @@ describe("acción Enviar a Diseño de Ventas", () => {
   it("usa la variante violeta y el pincel en tabla reciente, tabla completa y tarjeta móvil", () => {
     const designActions = sellerPage.match(/(?:table|card)-action-btn design[\s\S]{0,260}?setSendingToDesigner\(o\)[\s\S]{0,180}?<Icons\.Brush\s*\/>/g) || [];
 
-    expect(designActions).toHaveLength(3);
-    expect(designActions.filter((action) => action.includes("table-action-btn design"))).toHaveLength(2);
+    // Orders table and workbench card (the recent-orders panel was removed in stage 1B).
+    expect(designActions).toHaveLength(2);
+    expect(designActions.filter((action) => action.includes("table-action-btn design"))).toHaveLength(1);
     expect(designActions.filter((action) => action.includes("card-action-btn design"))).toHaveLength(1);
     for (const action of designActions) {
       expect(action).toContain('title="Enviar a Diseño"');

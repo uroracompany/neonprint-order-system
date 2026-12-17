@@ -92,7 +92,8 @@ describe("Semi-Admin actions in order assignment records", () => {
 
   it("keeps the new direct-assignment controls separate from the existing row action wrappers", () => {
     expect(page).toContain('className="table-actions" data-row-action');
-    expect(page).toContain('className="ps-order-card-actions">');
+    // Stage 1B: card actions are the shared WorkbenchCardActions; Semi-Admin buttons render inside them.
+    expect(page).toContain('{renderSemiAdminRowActions(o, "card")}');
     expect(page).not.toContain("table-actions--semi-admin");
     expect(page).not.toContain("ps-order-card-actions--semi-admin");
     expect(page).toContain("className={`semi-admin-direct-actions semi-admin-direct-actions--${variant}`}");

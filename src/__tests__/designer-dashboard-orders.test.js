@@ -38,22 +38,25 @@ describe("Designer orders dashboard integration", () => {
   });
 
   it("preserves the management filters, archive tabs, views, pagination and row actions", () => {
-    const filtersStart = workbench.indexOf('<div className="pp-filters">');
+    // Stage 1A: the search row and the category tabs are the shared WorkbenchFilters; the Designer passes its
+    // categories and its own quick filters as children.
+    const filtersStart = workbench.indexOf("<WorkbenchFilters");
     const workbenchPanelStart = workbench.indexOf('<div className={`pp-workbench-panel');
     const filters = workbench.slice(filtersStart, workbenchPanelStart);
+    const sharedFilters = readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8");
     const workbenchHeading = workbench.slice(workbenchPanelStart, workbench.indexOf('<div className="pp-workbench-body">', workbenchPanelStart));
-    ["value={search}", "value={filterType}", "value={filterStatus}", "value={filterClient}"]
+    ["search={search}", "value={filterType}", "value={filterStatus}", "value={filterClient}"]
       .forEach((control) => expect(filters).toContain(control));
     expect(page).not.toContain("filterDate");
     expect(page).toContain("filterOverdue");
     expect(filters).not.toContain("<FilterSelect");
     expect(filters).toContain("Todas las fechas");
     expect(filters).toContain("Atrasadas");
-    expect(filters).toContain('className="pd-filter-toolbar-row"');
-    const searchRowStart = filters.indexOf('className="pd-filter-toolbar-row"');
-    const switchRowStart = filters.indexOf('className="pd-filter-switch-row"');
-    const searchRow = filters.slice(searchRowStart, switchRowStart);
-    const switchRow = filters.slice(switchRowStart);
+    expect(sharedFilters).toContain('className="pd-filter-toolbar-row"');
+    const searchRowStart = sharedFilters.indexOf('className="pd-filter-toolbar-row"');
+    const switchRowStart = sharedFilters.indexOf('className="pd-filter-switch-row"');
+    const searchRow = sharedFilters.slice(searchRowStart, switchRowStart);
+    const switchRow = sharedFilters.slice(switchRowStart);
     expect(searchRow).toContain("pp-filter-search");
     expect(searchRow).toContain("pp-filters-count");
     expect(switchRow).not.toContain("pp-filters-count");
@@ -62,16 +65,19 @@ describe("Designer orders dashboard integration", () => {
     expect(filters).toContain('prefix="Estado"');
     expect(filters).toContain('prefix="Cliente"');
     expect(filters).toContain("scrollable");
-    expect(filters).toContain('className="pd-filter-switch-row"');
-    expect(filters).toContain('<div className="pp-workbench-tabs" role="group"');
-    expect(filters.indexOf("<DesignerOrderTypeFilter")).toBeGreaterThan(filters.indexOf("<span>Devueltas</span>"));
+    expect(sharedFilters).toContain('className="pd-filter-switch-row"');
+    expect(sharedFilters).toContain('<div className="pp-workbench-tabs" role="group"');
+    // The module's quick filters render after the category buttons, inside the same group.
+    expect(sharedFilters.indexOf("{children}")).toBeGreaterThan(sharedFilters.indexOf("categories.map"));
+    expect(filters.indexOf("<DesignerOrderTypeFilter")).toBeGreaterThan(filters.indexOf('label: "Devueltas"'));
     expect(filters.indexOf('prefix="Estado"')).toBeGreaterThan(filters.indexOf("<DesignerOrderTypeFilter"));
     expect(filters.indexOf('prefix="Cliente"')).toBeGreaterThan(filters.indexOf('prefix="Estado"'));
     expect(workbenchHeading).not.toContain('<div className="pp-workbench-tabs"');
     expect(workbenchHeading).toContain('onClick={() => setViewMode("table")}');
     expect(workbenchHeading).toContain('onClick={() => setViewMode("cards")}');
-    ["setFilterArchive(\"all\")", "setFilterArchive(\"active\")", "setFilterArchive(\"archived\")", "setFilterArchive(\"cancelled\")", "setFilterArchive(\"returned\")"]
-      .forEach((control) => expect(filters).toContain(control));
+    ["id: \"all\"", "id: \"active\"", "id: \"archived\"", "id: \"cancelled\"", "id: \"returned\""]
+      .forEach((category) => expect(filters).toContain(category));
+    expect(filters).toContain("onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}");
     expect(workbench).toContain("<Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />");
     expect(workbench).toContain("setEditingOrder(order)");
     expect(workbench).toContain("handleOpenSendToQuotation(order)");
@@ -81,16 +87,18 @@ describe("Designer orders dashboard integration", () => {
   });
 
   it("places filters in a separate card above the workbench card", () => {
-    const filtersStart = workbench.indexOf('<div className="pp-filters">');
+    // Stage 1A: the filter card is the shared WorkbenchFilters (its root is <div className="pp-filters">).
+    const filtersStart = workbench.indexOf("<WorkbenchFilters");
     const panelStart = workbench.indexOf('<div className={`pp-workbench-panel');
     expect(filtersStart).toBeGreaterThanOrEqual(0);
     expect(panelStart).toBeGreaterThan(filtersStart);
-    expect(workbench.slice(filtersStart, panelStart)).toMatch(/<\/div>\s*$/);
-    expect(workbench.slice(panelStart)).not.toContain('className="pp-filters"');
-    expect((workbench.match(/className="pp-filters"/g) || [])).toHaveLength(1);
+    expect(workbench.slice(filtersStart, panelStart)).toMatch(/<\/WorkbenchFilters>\s*$/);
+    expect(workbench.slice(panelStart)).not.toContain("<WorkbenchFilters");
+    expect((workbench.match(/<WorkbenchFilters\b/g) || [])).toHaveLength(1);
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8")).toContain('<div className="pp-filters">');
     expect(workbench).toContain("Todos los estados");
     expect(workbench).toContain("Todos los clientes");
-    expect(workbench).toContain("{filteredOrders.length} resultado");
+    expect(workbench).toContain("resultCount={filteredOrders.length}");
   });
 
   it("styles the standalone filter card locally and keeps its responsive layout", () => {

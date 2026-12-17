@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Icons } from "../../utils/icons";
 import { formatPhone } from "../../utils/clients";
+import { getOrderDescriptionText } from "../../utils/orderCompletion";
 
 const ORDERS_PAGE_SIZE = 5;
 
@@ -221,7 +222,7 @@ export default function ClientDetailPanel({ supabase, clientId, onBack, onViewOr
                       tabIndex={0}
                     >
                       <td className="td-pad">{order.invoice_number || "---"}</td>
-                      <td className="td-pad pq-clients-desc-cell">{order.description || "---"}</td>
+                      <td className="td-pad pq-clients-desc-cell">{getOrderDescriptionText(order)}</td>
                       <td className="td-pad">
                         <span className={`acm-badge ${statusCfg.cls}`}>{statusCfg.label}</span>
                       </td>

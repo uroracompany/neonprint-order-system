@@ -51,7 +51,7 @@ describe("global order event reviews", () => {
     expect(detailModal).toContain("pendingReview = null");
     expect(reviewCard).toContain("Cambios pendientes");
     expect(reviewCard).toContain("Entendido");
-    expect(sellerCss).toContain(".ps-order-review-badge");
+    expect(sellerCss).not.toContain(".ps-order-review-badge"); // the badge renders .order-review-badge
   });
 
   it("unifies durable reviews for every assigned module", () => {

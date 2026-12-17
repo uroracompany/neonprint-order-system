@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -9,11 +9,6 @@ const sellerCss = readFileSync(
 
 const sellerPage = readFileSync(
   resolve("src/pages/pages-seller.jsx"),
-  "utf8",
-);
-
-const sellerProfileModule = readFileSync(
-  resolve("src/components/seller/SellerProfileModule.jsx"),
   "utf8",
 );
 
@@ -80,29 +75,20 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("onMouseEnter={e => e.currentTarget.style.borderColor");
   });
 
-  it("renders the seller banner as a professional action header", () => {
-    const greeting = getCssBlock(sellerCss, ".ps-greeting");
-    const greetingCount = getCssBlock(sellerCss, ".ps-greeting-count");
-    const primaryAction = getCssBlock(sellerCss, ".ps-greeting-btn.primary");
-    const secondaryAction = getCssBlock(sellerCss, ".ps-greeting-btn.secondary");
-
-    expect(sellerPage).not.toContain("Buen dia");
-    expect(sellerPage).not.toContain("👋");
-    expect(sellerPage).toContain("Bienvenido,");
-    expect(sellerPage).toContain("Crear Ordenes");
-    expect(sellerPage).toContain("Nuevo Cliente");
-    expect(sellerPage).toContain("activeOrdersCount");
-    expect(sellerPage).toContain("Ordenes activas");
-
-    expect(greeting).toContain("display: flex;");
-    expect(greeting).toContain("justify-content: space-between;");
-    expect(greetingCount).toContain("border: 1px solid #dbe3ef;");
-    expect(greetingCount).toContain("border-radius: 20px;");
-    expect(greetingCount).toContain("background: #f8fafc;");
-    expect(primaryAction).toContain("background: var(--primary);");
-    expect(primaryAction).toContain("box-shadow: 0 4px 14px var(--primary-glow);");
-    expect(secondaryAction).toContain("border: 1.5px solid var(--border);");
-    expect(secondaryAction).toContain("background: var(--surface-alt);");
+  it("uses the Designer workbench header and compact metrics instead of the sidebar and greeting banner", () => {
+    // Stage 1B (plan 20261216-seller-semiadmin-admin-modules): Sales looks like the Designer.
+    expect(sellerPage).not.toContain("<Sidebar");
+    expect(sellerPage).not.toContain("<GreetingBanner");
+    expect(sellerPage).toContain('<div className="pd-root ps-seller-workbench">');
+    expect(sellerPage).toContain("<WorkbenchTopbar");
+    expect(sellerPage).toContain("title={`${sellerModuleTitle} — ${sellerDisplayName}`}");
+    expect(sellerPage).toContain("onNewOrder={() => setShowCreate(true)}");
+    expect(sellerPage).toContain('aria-label="Agregar cliente"');
+    expect(sellerPage).toContain('<div className="pd-metrics" aria-busy={!ordersLoaded}>');
+    expect(sellerPage).toContain("{sellerMetrics.map((metric) => <WorkbenchMetricCard key={metric.label} {...metric} />)}");
+    for (const label of ["Pendientes", "En diseño", "En caja", "Devueltas"]) {
+      expect(sellerPage).toContain(`label: "${label}"`);
+    }
   });
 
   it("aligns seller filters and tables with the client-management surface states", () => {
@@ -133,8 +119,8 @@ describe("Seller visual contract with Admin clients", () => {
   });
 
   it("uses the order-management avatar pattern for seller client rows and cards", () => {
-    const avatar = getCssBlock(sellerCss, ".ps-root .acm-avatar");
-    const avatarSmall = getCssBlock(sellerCss, ".ps-root .acm-avatar-small");
+    const avatar = getCssBlock(sellerCss, ".ps-seller-workbench .acm-avatar");
+    const avatarSmall = getCssBlock(sellerCss, ".ps-seller-workbench .acm-avatar-small");
     const clientCell = getCssBlock(sellerCss, ".ps-client-cell");
     const clientCellMain = getCssBlock(sellerCss, ".ps-client-cell-main");
     const avatarUsages = sellerPage.match(/className="acm-avatar acm-avatar-small"/g) || [];
@@ -152,7 +138,9 @@ describe("Seller visual contract with Admin clients", () => {
     expect(clientCellMain).toContain("flex-direction: column;");
     expect(sellerPage).toContain('import { getAvatarInitials } from "../utils/avatar-initials";');
     expect(sellerPage).toContain("{getAvatarInitials(o.client_name)}");
-    expect(avatarUsages.length).toBeGreaterThanOrEqual(3);
+    // The table keeps the avatar; cards use the shared workbench card header (client icon + name), like the Designer.
+    expect(avatarUsages.length).toBeGreaterThanOrEqual(1);
+    expect(sellerPage).toContain("<OrderWorkbenchCard");
   });
 
   it("opens seller order details from rows while keeping row actions isolated", () => {
@@ -186,14 +174,14 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("const filtered = useMemo");
     expect(sellerPage).not.toContain("const paginated =");
     expect(sellerPage).toContain("const [ordersTotal, setOrdersTotal] = useState(0);");
-    expect(sellerPage).toContain("const [recentOrders, setRecentOrders] = useState([]);");
+    // The server still returns recent_orders for other callers; the redesigned Sales page ignores it.
+    expect(sellerPage).not.toContain("setRecentOrders");
     expect(sellerPage).toContain("const [sellerSummary, setSellerSummary] = useState(EMPTY_SELLER_SUMMARY);");
     expect(sellerPage).toContain("pageSize: isReturnedFilter ? 500 : (viewMode === \"cards\" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE)");
     expect(sellerPage).toContain("search: debouncedSearch");
     expect(sellerPage).toContain("orders.map(o =>");
-    expect(sellerPage).toContain("recentOrders.map(o =>");
-    expect(sellerPage).toContain("resultCount={!ordersLoaded || ordersError ? undefined : ordersTotal}");
-    expect(sellerPage).toContain("resultLabel={`resultado${ordersTotal !== 1 ? \"s\" : \"\"}`}");
+    expect(sellerPage).toContain("orders.map((o) =>");
+    expect(sellerPage).toContain("resultCount={!ordersLoaded || ordersError ? 0 : ordersTotal}");
     expect(sellerOrderActionsHandler).toContain("list: handleList");
     expect(sellerOrderActionsHandler).toContain("const SELLER_LIST_COLUMNS = [");
     expect(sellerOrderActionsHandler).toContain(".select(SELLER_LIST_COLUMNS, { count: \"exact\" })");
@@ -211,10 +199,10 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("No hay Ã");
     expect(sellerPage).not.toContain("No hay Ã³rdenes");
     expect(sellerPage).toContain("Cargando órdenes...");
-    expect(sellerPage).toContain("<OrderTableSkeletonRows columns={4} rows={5} />");
     expect(sellerPage).toContain("<OrderTableSkeletonRows columns={7} rows={SELLER_ORDER_PAGE_SIZE} />");
+    expect(sellerPage).toContain("<WorkbenchOrderCardsSkeleton count={SELLER_CARD_PAGE_SIZE} />");
     expect(sellerPage).not.toContain("Cargando Ordenes...");
-    expect(sellerPage).toContain("No hay Ordenes disponibles");
+    expect(sellerPage).toContain("No hay órdenes disponibles");
     expect(sellerPage).toContain("const visibleOrdersLoadIdRef = useRef(0);");
     expect(sellerPage).toContain("const visibleOrdersLoadingRef = useRef(false);");
     expect(sellerPage).toContain("visibleOrdersLoadingRef.current = true;");
@@ -236,31 +224,21 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("const EMPTY_FORM");
     expect(sellerPage).not.toContain("function ProductionAreaSelect");
     expect(sellerPage).not.toContain("function Field(");
-    expect(sellerPage).toContain('import SharedCreateOrderModal from "../components/orders/CreateOrderModal";');
+    expect(sellerPage).toContain('import SharedCreateOrderModal, { Modal } from "../components/orders/CreateOrderModal";');
+    expect(sellerPage).not.toContain("function Modal(");
     expect(sellerPage).toContain('import SharedEditOrderModal from "../components/orders/EditOrderModal";');
     expect(sellerPage).toContain('import SharedOrderDetailModal from "../components/orders/OrderDetailModal";');
     expect(sellerPage).toContain('export { default as OrderDetailModal } from "../components/orders/OrderDetailModal";');
   });
 
   it("keeps seller order tables compact while preserving full details in the modal", () => {
-    const dashboardRecentTable = getSourceSlice(
-      sellerPage,
-      '<thead><tr>{["Cliente", "Facturacion", "Estado", ""].map',
-      '{activeTab === "orders" && ('
-    );
+    // The recent-orders panel was removed with the dashboard (stage 1B); the orders table keeps its compact columns.
+    expect(sellerPage).not.toContain('<thead><tr>{["Cliente", "Facturacion", "Estado", ""].map');
     const ordersTable = getSourceSlice(
       sellerPage,
       '<thead><tr>{["Cliente", "Facturacion", "Estado", "Pago", "Tipo", "Fecha", "Acciones"].map',
-      '<Pagination currentPage={safePage}'
+      ") : loading ? ("
     );
-
-    expect(dashboardRecentTable).not.toContain('"Descripcion"');
-    expect(dashboardRecentTable).not.toContain('"Material"');
-    expect(dashboardRecentTable).not.toContain("td-desc");
-    expect(dashboardRecentTable).not.toContain("td-mat");
-    expect(dashboardRecentTable).toContain("td-invoice");
-    expect(dashboardRecentTable).toContain("o.invoice_number");
-    expect(dashboardRecentTable).toContain("colSpan={4}");
 
     expect(ordersTable).not.toContain('"Descripcion"');
     expect(ordersTable).not.toContain('"Material"');
@@ -272,131 +250,16 @@ describe("Seller visual contract with Admin clients", () => {
     expect(ordersTable).toContain("o.invoice_number");
     expect(ordersTable).toContain("colSpan={7}");
 
-    expect(orderDetailModal).toContain("{order.description}");
+    expect(orderDetailModal).toContain("{getOrderDescriptionText(order)}");
     expect(orderDetailModal).toContain('{ label: "Material", value: order.material');
   });
 
-  it("uses the shared returned-order indicator in recent seller orders", () => {
-    const dashboardRecentTable = getSourceSlice(
-      sellerPage,
-      '<thead><tr>{["Cliente", "Facturacion", "Estado", ""].map',
-      '{activeTab === "orders" && ('
-    );
-
-    expect(dashboardRecentTable).toContain("recentOrders.map(o =>");
-    expect(dashboardRecentTable).toContain("{isReturnedOrder(o) && <ReturnedBadge compact />}");
+  it("uses the shared returned-order indicator in the seller table and cards", () => {
+    expect(sellerPage.match(/\{isReturnedOrder\(o\) && <ReturnedBadge compact \/>\}/g)).toHaveLength(2);
   });
 
-  it("adds a private seller profile tab and visual profile module", () => {
-    const profileSurfaces = getSourceSlice(
-      sellerCss,
-      ".ps-profile-hero,",
-      ".ps-profile-hero {"
-    );
-    const rankingPanel = getCssBlock(sellerCss, ".ps-profile-ranking-panel");
-    const avatarLarge = getCssBlock(sellerCss, ".ps-root .acm-avatar-large");
-    const activeStatus = getCssBlock(sellerCss, ".ps-root .acm-profile-status.active");
-
-    expect(sellerPage).toContain('import SellerProfileModule from "../components/seller/SellerProfileModule";');
-    expect(sellerPage).toContain('{ id: "profile", label: "Mi Perfil", icon: <Icons.User /> }');
-    expect(sellerPage).toContain('profile: "Mi Perfil"');
-    expect(sellerPage).toContain('activeTab === "profile"');
-    expect(sellerPage).toContain('<SellerProfileModule authUser={authUser} fallbackProfile={authProfile} />');
-
-    expect(sellerProfileModule).toContain('adminApiFetch("/api/seller-profile", { period })');
-    expect(sellerProfileModule).toContain("ProfilePeriodControl");
-    expect(viteConfig).toContain("import { handleSellerProfile } from './server/seller-profile-handler.js'");
-    expect(viteConfig).toContain('createApiHandler("/api/seller-profile", handleSellerProfile)');
-    expect(sellerProfileModule).toContain("Ranking privado");
-    expect(sellerProfileModule).toContain("Tu posicion actual");
-    expect(sellerProfileModule).toContain("`#${ranking.position}`");
-    expect(sellerProfileModule).not.toContain("TOP #");
-    expect(sellerProfileModule).toContain("Ordenes completadas");
-    expect(sellerProfileModule).toContain("Tasa de finalizacion");
-    expect(sellerProfileModule).toContain("Analiticas personales");
-    expect(sellerProfileModule).toContain("Dashboard de rendimiento");
-    expect(sellerProfileModule).toContain("Normales vs 911");
-    expect(sellerProfileModule).toContain("Disenador mas asignado");
-    expect(sellerProfileModule).toContain("Mas utilizados");
-    expect(sellerProfileModule).toContain("Mas frecuentes");
-    expect(sellerProfileModule).not.toContain("Ventas realizadas");
-    expect(sellerProfileModule).not.toContain("RD$");
-    expect(sellerProfileModule).not.toContain("formatMoney");
-    expect(sellerProfileModule).not.toContain("sales_total");
-    expect(sellerProfileModule).toContain("Objetivos");
-    expect(sellerProfileModule).not.toContain("topSellers");
-    expect(sellerProfileModule).not.toContain("leader.name");
-    expect(sellerProfileModule).not.toContain("seller.name");
-
-    expect(profileSurfaces).toContain(".ps-profile-ranking-panel");
-    expect(profileSurfaces).toContain(".ps-profile-goals-panel");
-    expect(profileSurfaces).toContain(".ps-profile-metric-card");
-    expect(profileSurfaces).toContain(".ps-profile-analytics-card");
-    expect(profileSurfaces).toContain("border: 1px solid var(--seller-client-border);");
-    expect(profileSurfaces).toContain("border-radius: var(--seller-client-radius);");
-    expect(profileSurfaces).toContain("box-shadow: var(--seller-client-shadow);");
-    expect(rankingPanel).toContain("display: grid;");
-    expect(getCssBlock(sellerCss, ".ps-profile-metric-card")).toContain("display: flex;");
-    expect(avatarLarge).toContain("width: 88px;");
-    expect(avatarLarge).toContain("height: 88px;");
-    expect(avatarLarge).toContain("border: 3px solid var(--green);");
-    expect(activeStatus).toContain("border-color: #bbf7d0;");
-    expect(activeStatus).toContain("background: #f0fdf4;");
-  });
-
-  it("adds private personal analytics to seller profile with Recharts and trend controls", () => {
-    const analyticsCard = getCssBlock(sellerCss, ".ps-profile-analytics-card");
-    const fullAnalyticsCard = getCssBlock(sellerCss, ".ps-profile-analytics-card.full");
-    const donutCenter = getCssBlock(sellerCss, ".ps-profile-donut-center");
-    const trendTabs = getCssBlock(sellerCss, ".ps-profile-trend-tabs");
-    const statusGrid = getCssBlock(sellerCss, ".ps-profile-status-grid");
-    const trendCard = getSourceSlice(
-      sellerProfileModule,
-      '<article className="ps-profile-analytics-card wide">',
-      '<article className="ps-profile-analytics-card ps-profile-designer-card">'
-    );
-    const statusCard = getSourceSlice(
-      sellerProfileModule,
-      '<article className="ps-profile-analytics-card full ps-profile-status-summary-card">',
-      '</section>'
-    );
-
-    expect(sellerProfileModule).toContain('} from "recharts";');
-    expect(sellerProfileModule).toContain("ResponsiveContainer");
-    expect(sellerProfileModule).toContain("PieChart");
-    expect(sellerProfileModule).toContain("LineChart");
-    expect(sellerProfileModule).toContain("BarChart");
-    expect(sellerProfileModule).toContain('key: "dia", label: "Dia"');
-    expect(sellerProfileModule).toContain('key: "30d", label: "30 dias"');
-    expect(sellerProfileModule).toContain('key: "3m", label: "3 meses"');
-    expect(sellerProfileModule).toContain('key: "mensual", label: "Mensual"');
-    expect(sellerProfileModule).toContain("analytics.order_types");
-    expect(sellerProfileModule).toContain("analytics.top_materials");
-    expect(sellerProfileModule).toContain("analytics.top_clients");
-    expect(sellerProfileModule).toContain("status_summary");
-    expect(sellerProfileModule).toContain("const dominantOrderType = getDominantOrderType(orderTypeRows);");
-    expect(sellerProfileModule).toContain('className="ps-profile-donut-center"');
-    expect(sellerProfileModule).toContain("formatPercentage(dominantOrderType.percentage)");
-    expect(sellerProfileModule).toContain("{dominantOrderType.name}");
-    expect(sellerProfileModule).toContain('className="ps-profile-analytics-card full ps-profile-status-summary-card"');
-    expect(trendCard).toContain("Registros de ordenes");
-    expect(trendCard).not.toContain("Resumen de ordenes");
-    expect(statusCard).toContain("Resumen de ordenes");
-    expect(statusCard).not.toContain("Registros de ordenes");
-    expect(sellerProfileModule).not.toContain("Ventas realizadas");
-    expect(sellerProfileModule).not.toContain("RD$");
-    expect(sellerProfileModule).not.toContain("sales_total");
-
-    expect(analyticsCard).toContain("border: 1px solid var(--seller-client-border);");
-    expect(analyticsCard).toContain("border-radius: var(--seller-client-radius);");
-    expect(analyticsCard).toContain("box-shadow: var(--seller-client-shadow);");
-    expect(fullAnalyticsCard).toContain("grid-column: 1 / -1;");
-    expect(fullAnalyticsCard).toContain("width: 100%;");
-    expect(donutCenter).toContain("position: absolute;");
-    expect(donutCenter).toContain("transform: translate(-50%, -50%);");
-    expect(donutCenter).toContain("text-align: center;");
-    expect(trendTabs).toContain("border: 1px solid var(--seller-client-border);");
-    expect(trendTabs).toContain("border-radius: 11px;");
-    expect(statusGrid).toContain("grid-template-columns: repeat(5, minmax(0, 1fr));");
+  it("removes the seller profile module (owner decision 2026-12-16)", () => {
+    expect(sellerPage).not.toContain("SellerProfileModule");
+    expect(existsSync(resolve("src/components/seller/SellerProfileModule.jsx"))).toBe(false);
   });
 });

@@ -26,12 +26,15 @@ const getActionContainerContents = (className) => {
 describe("Sales order View Details action order", () => {
   it("places the existing eye action first in recent, table, and card records", () => {
     const tableContainers = getActionContainerContents("table-actions");
-    const cardContainers = getActionContainerContents("ps-order-card-actions");
+    // Stage 1B: cards use the shared workbench card, whose actions always start with "Ver orden".
+    const card = readFileSync("src/components/workbench/OrderWorkbenchCard.jsx", "utf8");
+    const cardActions = card.slice(card.indexOf("export function WorkbenchCardActions"));
+    expect(cardActions.indexOf('className="card-action-btn view-text"')).toBeLessThan(cardActions.indexOf("{children}"));
+    expect(page).toContain("<WorkbenchCardActions onView={() => handleViewOrder(o)}>");
 
-    expect(tableContainers).toHaveLength(2);
-    expect(cardContainers).toHaveLength(1);
+    expect(tableContainers).toHaveLength(1);
 
-    for (const contents of [...tableContainers, ...cardContainers]) {
+    for (const contents of tableContainers) {
       const firstAction = contents.trimStart();
       expect(firstAction).toMatch(/^<button className="(?:table|card)-action-btn view"/);
       expect(firstAction.slice(0, firstAction.indexOf("</button>") + "</button>".length)).toContain("<Icons.Eye />");

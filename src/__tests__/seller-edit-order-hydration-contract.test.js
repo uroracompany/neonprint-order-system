@@ -18,6 +18,7 @@ describe("seller edit order hydration contract", () => {
   it("routes every seller edit control through the detail-loading handler", () => {
     const editHandlerCalls = sellerPage.match(/handleEditOrder\(o\)/g) || [];
 
-    expect(editHandlerCalls).toHaveLength(3);
+    // Orders table and workbench card (the recent-orders panel was removed in stage 1B).
+    expect(editHandlerCalls).toHaveLength(2);
   });
 });

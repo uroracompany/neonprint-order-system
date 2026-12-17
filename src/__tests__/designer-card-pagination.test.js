@@ -89,7 +89,9 @@ describe("Designer card pagination", () => {
     expect(designerPage).toContain("window.getComputedStyle(grid).gridTemplateColumns");
     expect(designerPage).toContain("ref={cardGridRef}");
     expect(designerPage).toContain("{cardPage.showCreateTile && (");
-    expect(designerPage).toContain('className="ps-order-create-tile" onClick={() => setShowCreate(true)}');
+    // Stage 1A: the create tile is the shared workbench tile, wired to the create modal.
+    expect(designerPage).toContain("<WorkbenchCreateTile onCreate={() => setShowCreate(true)} />");
+    expect(readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8")).toContain('<button type="button" className="ps-order-create-tile" onClick={onCreate}>');
     expect(designerPage).toContain("{filteredOrders.length === 0 && (");
     expect(designerPage).toContain('open={showCreate}');
     expect(designerPage).toContain("const PER_PAGE = 15;");

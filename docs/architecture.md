@@ -97,6 +97,8 @@ Pending → in_Design → in_Quote → in_Production → in_Termination → in_C
 
 `admin` ve y puede intervenir en todas las etapas. Los valores canónicos están en `ORDER_STATUS` (`src/utils/constants.js`).
 
+**Ventas crea, Diseño completa (2026-12-16).** Ventas crea la orden con cliente, tipo y fecha opcional (`salesMinimalCreate` en `CreateOrderModal`, `salesMinimalEdit` en `EditOrderModal`); la descripción queda `null`. El diseñador asignado la completa con `designer_update_full_order`, que ya no exige ser el creador, y `designer_send_order_to_quote_with_files` rechaza el envío a Caja sin descripción. La regla de "por completar" está en `src/utils/orderCompletion.js`. Migración: `supabase/migrations/20261216210000_sales_minimal_create_designer_completes.sql`.
+
 ## 6. Archivos
 
 `order_files` es el registro canónico. `STORAGE_PROVIDER` decide el destino: `supabase` (por defecto), `r2`, o `hybrid` (a R2 solo los archivos de `order-docs` por encima de `R2_UPLOAD_THRESHOLD_MB`). `payment-invoice` es privado y se entrega con URL firmada. Ver [ADR-0002](adr/0002-almacenamiento-hibrido-supabase-r2.md).

@@ -20,9 +20,10 @@ export const getActiveDesignerAssetRole = (designType) => (
     : DESIGN_ASSET_ROLE.INTERNAL_DELIVERABLE
 );
 
+// Plan 20261216-ventas-crea-diseno-completa: the assigned designer edits the order whoever created it, so a Sales
+// order can get its description, Voucher, date and reference images from Diseño (designer_update_full_order).
 export const canEditDesignerFullOrder = (order, actorId) => Boolean(
   actorId
-  && order?.created_by === actorId
   && order?.designer_id === actorId
   && isOrderStatus(order?.status, ORDER_STATUS.IN_DESIGN)
   && !order?.is_archived

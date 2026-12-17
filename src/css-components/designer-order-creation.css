@@ -4,9 +4,15 @@
   gap: 20px;
 }
 
-.pd-order-create-layout > .pd-order-create-fields {
+.pd-order-create-layout > .pd-order-create-fields,
+.pd-order-create-layout > .pd-order-create-uploads {
   flex: 1 1 0;
   min-width: 0;
+}
+
+.pd-order-create-uploads .ps-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
 }
 
 .pd-order-create-fields .ps-form-grid {
@@ -230,7 +236,8 @@
   height: 16px;
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher {
+.pd-order-create-voucher .file-upload-zone--designer-voucher,
+.pd-order-create-uploads .file-upload-zone--designer-voucher {
   border: 1.5px dashed #2457e6;
   border-radius: 10px;
   background: #f8fbff;
@@ -238,25 +245,30 @@
   cursor: pointer;
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher:hover:not(.is-disabled) {
+.pd-order-create-voucher .file-upload-zone--designer-voucher:hover:not(.is-disabled),
+.pd-order-create-uploads .file-upload-zone--designer-voucher:hover:not(.is-disabled) {
   border-color: #1d4ed8;
 }
 
 .pd-order-create-voucher .file-upload-zone--designer-voucher:focus-visible,
-.pd-order-create-voucher .file-upload-zone--designer-voucher.is-focused {
+.pd-order-create-voucher .file-upload-zone--designer-voucher.is-focused,
+.pd-order-create-uploads .file-upload-zone--designer-voucher:focus-visible,
+.pd-order-create-uploads .file-upload-zone--designer-voucher.is-focused {
   border: 1.5px dashed #2457e6;
   border-color: #2457e6;
   outline: 3px solid rgba(36, 87, 230, 0.16);
   outline-offset: 2px;
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher.is-drag-over {
+.pd-order-create-voucher .file-upload-zone--designer-voucher.is-drag-over,
+.pd-order-create-uploads .file-upload-zone--designer-voucher.is-drag-over {
   border: 1.5px solid #2457e6;
   background: #eef4ff;
   box-shadow: 0 0 0 5px rgba(36, 87, 230, 0.14);
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher.is-error {
+.pd-order-create-voucher .file-upload-zone--designer-voucher.is-error,
+.pd-order-create-uploads .file-upload-zone--designer-voucher.is-error {
   border-color: #dc2626;
 }
 
@@ -546,6 +558,24 @@
   font-weight: 400;
 }
 
+@media (max-width: 820px) {
+  .pd-order-create-layout--uploads {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pd-order-create-layout--uploads > .pd-order-create-fields,
+  .pd-order-create-layout--uploads > .pd-order-create-uploads {
+    flex: none;
+  }
+}
+
+@media (max-width: 450px) {
+  .pd-order-create-layout--uploads .pd-order-type-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 700px) {
   .pd-order-create-layout {
     flex-direction: column;
@@ -586,3 +616,29 @@
   }
 }
 
+/* Plan 20261216-ventas-crea-diseno-completa: a Sales order the designer still has to complete. */
+.pd-create-order-modal .pd-order-completion-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #fcd34d;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.pd-create-order-modal .pd-order-completion-banner svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pd-create-order-modal .pd-order-ref-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}

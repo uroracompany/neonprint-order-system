@@ -6,9 +6,11 @@ const page = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
 const css = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
 const sellerCss = readFileSync(resolve("src/css-components/page-seller.css"), "utf8");
 const quoteCss = readFileSync(resolve("src/css-components/page-quote.css"), "utf8");
-const header = page.indexOf('<div className="ps-order-card-header">');
-const actionStart = page.indexOf('<div className="ps-order-card-actions">', header);
-const card = page.slice(header, actionStart);
+// Stage 1A: the card markup lives in the shared workbench card; the Designer composes it with its fields and actions.
+const cardSource = readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8");
+const cardComponent = cardSource.slice(cardSource.indexOf("export default function OrderWorkbenchCard"), cardSource.indexOf("export function WorkbenchCardField"));
+const designerCard = page.slice(page.indexOf("<OrderWorkbenchCard"), page.indexOf("</WorkbenchCardActions>"));
+const card = cardComponent + designerCard;
 
 function rule(selector, source = css) {
   const escaped = selector.replaceAll(".", "\\.");
@@ -27,24 +29,29 @@ describe("Designer order Cards", () => {
   });
 
   it("keeps the order header, information fields and actions organized", () => {
-    expect(page).toContain('className="ps-order-card-header"');
-    expect(page).toContain('className="ps-order-card-fields"');
-    expect(page).toContain('className="ps-order-card-actions"');
-    expect(card).toMatch(/ps-order-card-title-row[\s\S]*?order\.client_name[\s\S]*?StatusBadge/);
-    expect(card).toMatch(/ps-order-card-id-row[\s\S]*?ps-order-card-id[\s\S]*?order\.id\?\.slice\(0, 8\)/);
-    const fields = [...card.matchAll(/className="ps-order-card-field-label">([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(cardComponent).toContain('className="ps-order-card-header"');
+    expect(cardComponent).toContain('className="ps-order-card-fields"');
+    expect(cardComponent).toContain('className="ps-order-card-actions"');
+    expect(page).toContain("<OrderWorkbenchCard");
+    expect(cardComponent).toContain('const clientName = order?.client_name || "Sin cliente";');
+    expect(cardComponent).toMatch(/ps-order-card-title-row[\s\S]*?\{clientName\}[\s\S]*?StatusBadge/);
+    expect(cardComponent).toMatch(/ps-order-card-id-row[\s\S]*?ps-order-card-id[\s\S]*?order\?\.id\?\.slice\(0, 8\)/);
+    const fields = [...designerCard.matchAll(/<WorkbenchCardField icon=\{Icons\.\w+\} label=(?:\{([^}]+\))\}|"([^"]+)")>/g)].map((m) => m[1] || m[2]);
     // The first field says "Vendedor" only when a seller exists; otherwise "Creada por" (F1-11).
-    expect(fields).toEqual(["{getOrderOriginLabel(order)}", "Tipo", "Archivos", "Entrega"]);
+    expect(fields).toEqual(["getOrderOriginLabel(order)", "Tipo", "Archivos", "Entrega"]);
     expect(page).toContain("getOrderOriginLabel } from \"../utils/constants\"");
     // The voucher is shown apart from the production files count.
     expect(card).toContain('{getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}');
   });
 
   it("shows seven field icons and excludes avatar, phone and creation date", () => {
-    for (const icon of ["User", "Clock", "Hash", "Users", "Package", "Paperclip", "Calendar"]) {
-      expect(card).toContain('<Icons.' + icon + ' className="ps-order-card-icon" aria-hidden="true" />');
+    for (const icon of ["User", "Clock", "Hash"]) {
+      expect(cardComponent).toContain('<Icons.' + icon + ' className="ps-order-card-icon" aria-hidden="true" />');
     }
-    expect(card.match(/className="ps-order-card-icon"/g)).toHaveLength(7);
+    expect(cardComponent.match(/className="ps-order-card-icon"/g)).toHaveLength(3);
+    const fieldIcons = [...designerCard.matchAll(/<WorkbenchCardField icon=\{Icons\.(\w+)\}/g)].map((m) => m[1]);
+    expect(fieldIcons).toEqual(["Users", "Package", "Paperclip", "Calendar"]);
+    expect(cardSource).toContain('createElement(icon, { className: "ps-order-card-icon", "aria-hidden": "true" })');
     expect(card).not.toContain("acm-avatar");
     expect(card).not.toContain("client_contact");
     expect(card).not.toContain("order.created_at");
@@ -59,9 +66,11 @@ describe("Designer order Cards", () => {
   });
 
   it("preserves card actions, permission gates and copy-link action", () => {
-    const actions = page.slice(actionStart, page.indexOf("</div>\n                      </div>", actionStart));
-    const viewButton = actions.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
-    expect(viewButton).toMatch(/className="card-action-btn view-text" data-designer-order-open=\{order\.id\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?<span className="ps-order-card-view-label">Ver orden<\/span>\s*<Icons\.Eye aria-hidden="true" \/>/);
+    const actions = designerCard.slice(designerCard.indexOf("<WorkbenchCardActions"));
+    const viewButton = cardSource.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
+    expect(viewButton).toMatch(/className="card-action-btn view-text" \{\.\.\.viewButtonProps\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); onView\?\.\(event\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?<span className="ps-order-card-view-label">Ver orden<\/span>\s*<Icons\.Eye aria-hidden="true" \/>/);
+    expect(actions).toContain("onView={() => handleViewOrder(order)}");
+    expect(actions).toContain('viewButtonProps={{ "data-designer-order-open": order.id }}');
     expect(css).toMatch(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
     for (const permission of ["canEditDesignerFullOrder(order, user?.id)", "canDesignerSendInternalOrderToQuote(order, user?.id)", "canDesignerRouteInternalOrderToProduction(order, user?.id)", "canDesignerReturnInternalOrderToSales(order, user?.id)", "_canArchiveDesignerOrder(order)"]) {
       expect(actions).toContain(permission);
@@ -181,10 +190,10 @@ describe("Designer card overdue presentation", () => {
   const cssSrc = css;
 
   it("keeps the overdue pill out of the card header and shows it only in the detail modal", () => {
-    const headerStart = pageSrc.indexOf('className="ps-order-card-header"');
-    const headerEnd = pageSrc.indexOf('<div className="ps-order-card-fields">', headerStart);
+    const headerStart = cardSource.indexOf('className="ps-order-card-header"');
+    const headerEnd = cardSource.indexOf('<div className="ps-order-card-fields">', headerStart);
     expect(headerStart).toBeGreaterThan(-1);
-    expect(pageSrc.slice(headerStart, headerEnd)).not.toMatch(/<StatusBadge[^>]*\border=\{order\}/);
+    expect(cardSource.slice(headerStart, headerEnd)).not.toMatch(/<StatusBadge[^>]*\border=\{order\}/);
     expect(pageSrc).toMatch(/<StatusBadge status=\{order\.status\} className="acm-badge" bordered order=\{order\} \/>/);
   });
 

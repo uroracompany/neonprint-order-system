@@ -6,6 +6,9 @@ import { buildDesignerGeneralChanges } from "../../utils/designerFullOrderEdit";
 import { formatPhone, searchClients } from "../../utils/clients";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../../utils/uploadOrderAsset";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
+import { normalizeAssetUrls } from "../../utils/orderAssets";
+import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
+import { describeCompletionGaps, getOrderCompletionGaps } from "../../utils/orderCompletion";
 import { Icons } from "../../utils/icons";
 import { Field } from "./CreateOrderModal";
 import FileUploadZone from "../ui/FileUploadZone";
@@ -33,7 +36,14 @@ export default function DesignerEditOrderModal({
   const [voucherUploadProgress, setVoucherUploadProgress] = useState(null);
   const [voucherError, setVoucherError] = useState("");
   const [removeCurrentVoucher, setRemoveCurrentVoucher] = useState(false);
+  const [newRefImages, setNewRefImages] = useState([]);
+  const [refImagesError, setRefImagesError] = useState("");
   const previewInputRef = useRef(null);
+  const refImagesInputRef = useRef(null);
+  const existingRefImages = normalizeAssetUrls(order?.reference_images);
+  // A Sales order arrives with only client, type and date: the designer completes description and Voucher.
+  const completionGaps = getOrderCompletionGaps(order);
+  const salesOrderToComplete = Boolean(order?.seller_id) && completionGaps.needsCompletion;
   const imageSource = newVoucherUrl || (removeCurrentVoucher ? "" : existingVoucherUrl);
   const voucherImageLoaded = Boolean(imageSource && loadedVoucherSource === imageSource);
   const voucherImageFailed = Boolean(imageSource && failedVoucherSource === imageSource);
@@ -68,6 +78,8 @@ export default function DesignerEditOrderModal({
     setVoucherError("");
     setVoucherUploadProgress(null);
     setRemoveCurrentVoucher(false);
+    setNewRefImages([]);
+    setRefImagesError("");
   }, [open, order]);
 
   useEffect(() => {
@@ -155,6 +167,21 @@ export default function DesignerEditOrderModal({
         if (!previewImage) throw new Error("No se pudo registrar el nuevo Voucher.");
         changes.preview_image = previewImage;
       }
+      if (newRefImages.length > 0) {
+        const uploadedRefs = [];
+        for (let index = 0; index < newRefImages.length; index += 1) {
+          const file = await compressImage(newRefImages[index]);
+          const fileName = buildStorageSafeFileName(file, `ref-${index}-`);
+          const refUrl = await uploadOrderAsset({
+            bucket: "order-docs",
+            path: `orders/${order.id}/ref-images/${fileName}`,
+            file,
+          });
+          if (!refUrl) throw new Error("No se pudo registrar una imagen de referencia.");
+          uploadedRefs.push(refUrl);
+        }
+        changes.reference_images = [...existingRefImages, ...uploadedRefs];
+      }
       const { error: saveError } = await supabase.rpc("designer_update_full_order", {
         p_order_id: order.id,
         p_expected_updated_at: order.updated_at,
@@ -203,6 +230,12 @@ export default function DesignerEditOrderModal({
       )}
     >
       <form id="designer-full-order-edit-form" className="ps-form pd-order-create-fields" onSubmit={handleSave}>
+        {salesOrderToComplete && (
+          <div className="pd-order-completion-banner" role="note">
+            <Icons.AlertCircle aria-hidden="true" />
+            <span>Orden creada por Ventas: {describeCompletionGaps(completionGaps)} para enviarla a Caja.</span>
+          </div>
+        )}
         {error && <div className="ps-form-error" role="alert">{error}</div>}
         <OrderFormFields
           mode="edit"
@@ -230,7 +263,72 @@ export default function DesignerEditOrderModal({
           showInvoiceNumber={false}
           showDesignType={false}
           showDesignFilesPreview={false}
-          showReferenceImages={false}
+          showReferenceImages
+          referenceImages={(
+            <div className="col-full">
+              <Field
+                label="Imágenes de referencia"
+                error={refImagesError}
+                hint={existingRefImages.length > 0
+                  ? `La orden ya tiene ${existingRefImages.length} ${existingRefImages.length === 1 ? "imagen" : "imágenes"} de referencia.`
+                  : undefined}
+              >
+                {existingRefImages.length + newRefImages.length < REF_IMAGE_CONFIG.MAX_COUNT && (
+                  <FileUploadZone
+                    mode="image"
+                    multiple
+                    inputRef={refImagesInputRef}
+                    maxFiles={REF_IMAGE_CONFIG.MAX_COUNT}
+                    existingCount={existingRefImages.length + newRefImages.length}
+                    buttonLabel="Subir imágenes"
+                    hint={`Máximo ${REF_IMAGE_CONFIG.MAX_COUNT} imágenes por orden.`}
+                    onFilesAccepted={async (rawFiles, { showError } = {}) => {
+                      const validFiles = [];
+                      const errors = [];
+                      for (const file of rawFiles) {
+                        const result = await canDecodeAsImage(file);
+                        if (result.valid) validFiles.push(file);
+                        else errors.push(`"${file.name}": ${result.error}`);
+                      }
+                      const combined = [...newRefImages, ...validFiles];
+                      const validation = validateReferenceImages(combined);
+                      const tooMany = existingRefImages.length + combined.length > REF_IMAGE_CONFIG.MAX_COUNT;
+                      const message = [
+                        ...errors,
+                        ...(!validation.valid ? validation.errors : []),
+                        ...(tooMany ? [`Solo se permiten hasta ${REF_IMAGE_CONFIG.MAX_COUNT} imágenes de referencia por orden.`] : []),
+                      ].join(". ");
+                      if (message) {
+                        setRefImagesError(message);
+                        showError?.(message);
+                      }
+                      if (!validation.valid || tooMany) return;
+                      if (!message) setRefImagesError("");
+                      setNewRefImages(combined);
+                    }}
+                  />
+                )}
+                {newRefImages.length > 0 && (
+                  <ul className="ps-files-list pd-order-ref-list" aria-label="Imágenes de referencia nuevas">
+                    {newRefImages.map((file, index) => (
+                      <li key={`${file.name}-${index}`} className="ps-file-item">
+                        <span className="ps-file-name">{file.name}</span>
+                        <button
+                          type="button"
+                          className="ps-file-remove"
+                          aria-label={`Quitar ${file.name}`}
+                          disabled={saving}
+                          onClick={() => setNewRefImages((previous) => previous.filter((_, currentIndex) => currentIndex !== index))}
+                        >
+                          <Icons.X aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Field>
+            </div>
+          )}
           designerVoucher={(
             <Field label="Voucher" required error={voucherError}>
               <FileUploadZone

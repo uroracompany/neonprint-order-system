@@ -70,7 +70,7 @@ describe("global overdue order filters contract", () => {
     const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
 
     expect(sellerPage).toContain("overdue: filterOverdue === \"overdue\"");
-    expect(sellerPage).toContain('id: "overdue"');
+    expect(sellerPage).toMatch(/prefix="Entrega"[\s\S]*?value=\{filterOverdue\}[\s\S]*?onChange=\{setFilterOverdue\}/);
     expect(sellerPage).toContain('setFilterOverdue("all"); setPage(1);');
     expect(sellerPage).toContain("filterArchive, filterOverdue");
   });

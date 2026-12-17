@@ -93,6 +93,7 @@ import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { toUserMessage } from "../utils/userFacingError";
 import "../css-components/page-seller.css";
 import "../css-components/page-admin.css";
+import { getOrderDescriptionText } from "../utils/orderCompletion";
 
 const KPIModule = lazy(() => import("../components/kpi/KPIModule"));
 const MaterialDetailModal = lazy(() => import("../components/kpi/MaterialDetailModal"));
@@ -465,7 +466,7 @@ function OrderDetailInfo({ order, usersById, assignmentAction = null }) {
 
             <div style={{ paddingTop: 14, borderTop: "1px solid var(--border)" }}>
               <p style={{ fontSize: 13, color: "var(--text-sub)", lineHeight: 1.6, margin: 0 }}>
-                {order.description}
+                {getOrderDescriptionText(order)}
               </p>
             </div>
           </div>
@@ -1192,7 +1193,7 @@ function OrderDetailModal({ open, order, usersById, onClose, onEdit, onCancel })
             <div><span>Material</span><strong>{order.material || "No definido"}</strong></div>
             <div><span>Fecha</span><strong>{formatDate(order.created_at)}</strong></div>
           </div>
-          <div className="pa-detail-description">{order.description || "Sin descripción"}</div>
+          <div className="pa-detail-description">{getOrderDescriptionText(order)}</div>
         </div>
         <div className="pa-panel">
           <div className="pa-panel-title">Diseños y caja</div>
