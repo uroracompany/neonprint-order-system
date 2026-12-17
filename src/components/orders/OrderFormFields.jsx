@@ -336,7 +336,8 @@ export default function OrderFormFields({
   if (sideUploads) {
     const hasUploads = (showDesignFilesPreview && designFilesPreview) || (showReferenceImages && referenceImages);
     // Without uploads (Sales minimal create) the form is a single column, as wide as the Designer's fields.
-    if (!hasUploads) return fields;
+    // It still needs the Designer field wrapper: the order-type cards and date row are styled through it.
+    if (!hasUploads) return <div className="pd-order-create-fields">{fields}</div>;
     return (
       <OrderFormLayout split fields={fields}>
         {hasUploads && (

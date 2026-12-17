@@ -21,6 +21,13 @@ const renderModal = (props = {}) => render(
 );
 
 describe("ReturnToDesignerModal", () => {
+  it("says \"a Ventas\" when Diseño returns the order to Sales", () => {
+    renderModal({ targetOverride: "sales", order: { ...externalOrder, order_design_type: "INTERNAL_DESING" } });
+    expect(screen.getByRole("dialog", { name: "Devolver a Ventas" })).toBeInTheDocument();
+    expect(screen.getByText(/devolver esta orden a Ventas para correcciones/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Devolver a Ventas" })).toBeDisabled();
+  });
+
   it("preserves Caja external and internal target presentation", () => {
     const { rerender } = renderModal();
 

@@ -85,14 +85,19 @@ export default function ReturnToDesignerModal({
 
   if (!open || !order) return null;
 
+  // "al Vendedor" / "al Diseñador", but "a Ventas" (an area, not a person).
+  const isArea = targetLabel === "Ventas";
+  const targetTitle = isArea ? `a ${targetLabel}` : `al ${targetLabel}`;
+  const targetText = isArea ? `a ${targetLabel}` : `al ${targetLabel.toLowerCase()}`;
+
   return (
     <div className="rtd-overlay" onClick={(event) => event.target === event.currentTarget && handleClose()}>
       <div ref={dialogRef} className="rtd-dialog" role="dialog" aria-modal="true" aria-labelledby="rtd-title" aria-describedby="rtd-description" tabIndex={loading ? 0 : -1} onKeyDown={handleDialogKeyDown}>
         <div className="rtd-icon" aria-hidden="true"><Icons.ArrowLeft /></div>
         <button ref={closeButtonRef} type="button" className="rtd-close" onClick={handleClose} disabled={loading} aria-label="Cerrar"><Icons.Close /></button>
-        <h3 className="rtd-title" id="rtd-title">{`Devolver al ${targetLabel}`}</h3>
+        <h3 className="rtd-title" id="rtd-title">{`Devolver ${targetTitle}`}</h3>
         <p className="rtd-text" id="rtd-description">
-          {`¿Estás seguro de que deseas devolver esta orden al ${targetLabel.toLowerCase()} para correcciones? El estado cambiará a "${nextStatusLabel}".`}
+          {`¿Estás seguro de que deseas devolver esta orden ${targetText} para correcciones? El estado cambiará a "${nextStatusLabel}".`}
         </p>
         <div className="rtd-form-group">
           <label className="rtd-input-label" htmlFor="return-to-designer-reason">Razón de la devolución</label>
@@ -109,7 +114,7 @@ export default function ReturnToDesignerModal({
         <div className="rtd-actions">
           <button type="button" className="rtd-button rtd-button--secondary" onClick={handleClose} disabled={loading}>Cancelar</button>
           <button type="button" className="rtd-button rtd-button--return" onClick={handleConfirm} disabled={loading || !canConfirm}>
-            {loading ? "Devolviendo..." : `Devolver al ${targetLabel}`}
+            {loading ? "Devolviendo..." : `Devolver ${targetTitle}`}
           </button>
         </div>
       </div>

@@ -107,6 +107,10 @@ describe("CreateOrderModal close behavior", () => {
     expect(screen.queryByRole("complementary", { name: "Archivos de la orden" })).not.toBeInTheDocument();
     expect(screen.getByText(/^Falta:/)).toHaveTextContent("Falta: cliente, tipo de orden");
     expect(screen.getByRole("dialog")).toHaveClass("narrow");
+    // The order-type cards keep the Designer style (hidden native radio) in the single-column form.
+    const normalOption = screen.getByRole("radio", { name: "Normal" });
+    expect(normalOption).toHaveClass("pd-order-type-input");
+    expect(normalOption.closest(".pd-order-create-fields")).not.toBeNull();
   });
 
   it("envía la orden mínima de Ventas sin descripción y con fecha Por definir", async () => {

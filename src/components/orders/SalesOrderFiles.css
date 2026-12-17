@@ -1,0 +1,42 @@
+/* Sales order detail: production-style file list (status visible, never changeable) and the Voucher card. */
+.ps-sales-order-files {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ps-sales-order-files__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ps-sales-order-files__count {
+  color: #5b6b8a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ps-sales-order-files__list {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ps-sales-order-files__empty {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed #dde3ef;
+  border-radius: 12px;
+  color: #5b6b8a;
+  font-size: 13px;
+}
+
+.ps-sales-order-files .pp-file-row.is-status-locked .pp-file-row__segment:disabled {
+  cursor: default;
+}
+
+.ovp-card.ps-sales-detail-voucher {
+  margin-bottom: 16px;
+}

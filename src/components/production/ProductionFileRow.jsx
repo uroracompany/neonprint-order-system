@@ -37,6 +37,8 @@ export default function ProductionFileRow({
   readOnlyNote = "",
   // The order was already sent to Delivery: completed files can no longer be reverted.
   revertLocked = false,
+  // Sales follows the production status of its own order's files: visible and downloadable, never changeable.
+  statusLocked = false,
   children,
 }) {
   const [opening, setOpening] = useState(false);
@@ -44,7 +46,7 @@ export default function ProductionFileRow({
   const sizeValue = Number(sizeBytes);
   const size = Number.isFinite(sizeValue) && sizeValue > 0 ? formatFileSize(sizeValue) : "";
   const isCompleted = status === PRODUCTION_FILE_STATUS.COMPLETED;
-  const allowed = isCompleted && revertLocked ? [] : (ALLOWED_TARGETS[status] || []);
+  const allowed = statusLocked || (isCompleted && revertLocked) ? [] : (ALLOWED_TARGETS[status] || []);
 
   const handleDownload = async (event) => {
     if (!requiresOrderAssetGateway(url)) return;
@@ -63,7 +65,7 @@ export default function ProductionFileRow({
 
   return (
     <article
-      className={`pp-file-row${readOnly ? " is-readonly" : ""}`}
+      className={`pp-file-row${readOnly ? " is-readonly" : ""}${statusLocked ? " is-status-locked" : ""}`}
       data-status={statusTone}
       aria-busy={opening || updating || undefined}
       aria-disabled={readOnly || undefined}
