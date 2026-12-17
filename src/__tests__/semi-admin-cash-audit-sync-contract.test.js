@@ -45,7 +45,7 @@ describe("Semi-Admin Caja/audit synchronization contract", () => {
     expect(panel).toContain('hasAction("route_production")');
     expect(panel).toContain("onOpenQuoteReturn");
     expect(editor).toContain("keepOpenAfterAssetSave");
-    expect(editor).toContain("hideStripe={semiAdminVariant}");
+    expect(editor).toContain("hideStripe={semiAdminVariant || designerLook}");
     expect(sellerPage).not.toContain("onOpenPayment={() => setSemiAdminPaymentOrder(selectedOrder)}");
   });
 

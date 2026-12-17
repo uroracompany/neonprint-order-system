@@ -68,7 +68,7 @@ describe("designer required assets guard", () => {
     expect(designerPage).toContain("const hasConfiguredDesignerFile = (order) => {");
     expect(designerPage).toContain("productionFile.production_area_code");
     expect(designerPage).toContain("const hasRequiredCashierAssets = (order) => Boolean(getPreviewImage(order)) && hasConfiguredDesignerFile(order);");
-    expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasConfiguredFile && !hasChanges;");
+    expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasOrderDescription && hasConfiguredFile && !hasChanges;");
     expect(designerPage).toContain("Guarda el Voucher antes de enviar a Caja.");
     expect(designerPage).toContain("Configura el nombre de referencia, área y responsable de todos los archivos antes de enviar a Caja.");
     expect(designerPage).toContain("disabled={!canSendToQuotation || quotationSending}");

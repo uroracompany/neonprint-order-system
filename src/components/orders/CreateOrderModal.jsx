@@ -41,10 +41,10 @@ const EMPTY_FORM = {
   reference_images: [],
 };
 
-const getInitialForm = (creationMode = "seller") => ({
+const getInitialForm = (creationMode = "seller", internalDesignOnly = false, cashierInvoiceOnly = false) => ({
   ...EMPTY_FORM,
-  invoice_assignment_mode: creationMode === "designer" ? "cashier" : "seller",
-  design_type: creationMode === "designer" ? "INTERNAL_DESING" : "",
+  invoice_assignment_mode: creationMode === "designer" || cashierInvoiceOnly ? "cashier" : "seller",
+  design_type: creationMode === "designer" || internalDesignOnly ? "INTERNAL_DESING" : "",
   order_type: creationMode === "designer" ? "orden normal" : "",
 });
 
@@ -752,13 +752,25 @@ export default function CreateOrderModal({
   creationMode = "seller",
   catalogError = "",
   onRetryCatalogs,
+  // "designer": the Sales form with the Designer's look (stage 1B). Fields, rules and submission are unchanged.
+  appearance = "default",
+  // Owner decision 2026-12-16: Sales only creates internal-design orders. Even a design the client brings is
+  // adjusted by Diseño, so the order is always "INTERNAL_DESING" and the design-type choice is hidden.
+  internalDesignOnly = false,
+  // Owner decision 2026-12-16: in Sales, Caja always assigns the invoice number, as it does for the Designer,
+  // so the form hides the invoice field and sends invoice_assignment_mode "cashier".
+  cashierInvoiceOnly = false,
+  // Plan 20261216-ventas-crea-diseno-completa (owner decision 2026-12-16): Sales only picks the client, the order
+  // type and, if the client shared it, the delivery date (empty means "Por definir"). The assigned designer adds
+  // the work description, the Voucher and the reference images, so the form hides them and sends no description.
+  salesMinimalCreate = false,
 }) {
   const designerVoucherErrorId = useId().replace(/:/g, "");
   const fileInputRef = useRef(null);
   const previewInputRef = useRef(null);
   const refImagesInputRef = useRef(null);
 
-  const [form, setForm] = useState(() => getInitialForm(creationMode));
+  const [form, setForm] = useState(() => getInitialForm(creationMode, internalDesignOnly, cashierInvoiceOnly));
   const [clientLookupVisible, setClientLookupVisible] = useState(false);
   const [designerVoucherUrl, setDesignerVoucherUrl] = useState("");
   const [loadedDesignerVoucherFile, setLoadedDesignerVoucherFile] = useState(null);
@@ -793,6 +805,21 @@ export default function CreateOrderModal({
     );
     if (!deliveryDateReady) designerMissingRequirements.push("fecha de entrega o Por definir");
     if (!form.design_preview) designerMissingRequirements.push("Voucher");
+  }
+  // Sales with the Designer's look shows the same "Falta: …" line in the footer. Validation on submit is unchanged.
+  const salesDesignerLook = !isDesignerCreate && appearance === "designer";
+  const salesMissingRequirements = [];
+  if (salesDesignerLook) {
+    if (!form.client_id || !form.client_name.trim() || !form.client_phone.trim()) salesMissingRequirements.push("cliente");
+    if (form.invoice_assignment_mode !== "cashier" && !form.invoice_number.trim()) salesMissingRequirements.push("número de facturación");
+    if (!salesMinimalCreate && !form.description.trim()) salesMissingRequirements.push("descripción");
+    if (!form.order_type) salesMissingRequirements.push("tipo de orden");
+    if (!form.design_type) salesMissingRequirements.push("tipo de diseño");
+    if (!salesMinimalCreate && !form.indefinido && !form.delivery_date) salesMissingRequirements.push("fecha de entrega o Por definir");
+    if (form.design_type === "EXTERNAL_DESING") {
+      if (form.design_files.length === 0) salesMissingRequirements.push("archivos de diseño");
+      if (!form.design_preview) salesMissingRequirements.push("imagen de orden de trabajo");
+    }
   }
   const designerRequirementsReady = designerMissingRequirements.length === 0
     && !designerBusinessDateLoading
@@ -838,14 +865,14 @@ export default function CreateOrderModal({
   const resetForm = useCallback(() => {
     clearOrderDraft(userId);
     createRequestIdRef.current = null;
-    setForm(getInitialForm(creationMode));
+    setForm(getInitialForm(creationMode, internalDesignOnly, cashierInvoiceOnly));
     setError("");
     setFieldErrors({});
     setMissingLabelIndices([]);
     setMissingAreaIndices([]);
     setPendingDetailsIndices([]);
     setDetailsFileIndex(null);
-  }, [creationMode, userId]);
+  }, [creationMode, userId, internalDesignOnly, cashierInvoiceOnly]);
 
   useEffect(() => {
     if (!open) resetForm();
@@ -930,7 +957,7 @@ export default function CreateOrderModal({
     if (!form.client_phone.trim()) {
       errors.client_phone = "Selecciona un cliente registrado con telefono.";
     }
-    if (!form.description.trim()) {
+    if (!salesMinimalCreate && !form.description.trim()) {
       errors.description = "La descripción del trabajo es requerida.";
     }
     if (!form.order_type) {
@@ -942,7 +969,7 @@ export default function CreateOrderModal({
     if (form.invoice_assignment_mode !== "cashier" && !form.invoice_number.trim()) {
       errors.invoice_number = "El número de facturación es requerido.";
     }
-    if (!form.indefinido && !form.delivery_date) {
+    if (!salesMinimalCreate && !form.indefinido && !form.delivery_date) {
       errors.delivery_date = "Selecciona una fecha de entrega o marca 'Por definir'.";
     }
     if (isDesignerCreate && !form.indefinido && form.delivery_date && !isValidDateKey(form.delivery_date)) {
@@ -1000,12 +1027,12 @@ export default function CreateOrderModal({
         ? "Revisa los campos marcados en rojo e inténtalo de nuevo."
         : "Por favor, corrige los errores en el formulario.");
       requestAnimationFrame(() => {
-        const el = document.querySelector(isDesignerCreate
+        const el = document.querySelector(isDesignerCreate || appearance === "designer"
           ? ".pd-create-order-modal .ps-field-error"
           : ".ps-field-error");
         el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
         if (errors.client_id || errors.client_name || errors.client_phone) {
-          document.querySelector(isDesignerCreate ? '[aria-label="Cliente"]' : '[aria-label="Cliente registrado"]')?.focus();
+          document.querySelector(isDesignerCreate || appearance === "designer" ? '[aria-label="Cliente"]' : '[aria-label="Cliente registrado"]')?.focus();
         } else {
           el?.querySelector('input:not([type="file"]), textarea, [role="radio"], [role="button"]')?.focus();
         }
@@ -1157,10 +1184,10 @@ export default function CreateOrderModal({
           client_name: form.client_name.trim(),
           client_contact: form.client_phone.trim() || null,
           invoice_number: form.invoice_number.trim(),
-          invoice_assignment_mode: creationMode === "designer"
+          invoice_assignment_mode: creationMode === "designer" || cashierInvoiceOnly
             ? "cashier"
             : (form.invoice_assignment_mode === "cashier" ? "cashier" : "seller"),
-          description: form.description.trim(),
+          description: salesMinimalCreate ? null : form.description.trim(),
           material: "",
           termination_type: null,
           order_type: form.order_type,
@@ -1376,6 +1403,19 @@ export default function CreateOrderModal({
               existingCount={form.reference_images.length}
               buttonLabel="Subir imágenes"
               hint="Imágenes de referencia (Máx 3, 20MB c/u. Soporta JPG, PNG, WebP, GIF, HEIC y HEIF)"
+              {...(appearance === "designer" ? {
+                // Same drop zone as the Designer's Voucher: paste, drag or double-click.
+                className: "file-upload-zone--designer-voucher",
+                doubleClickToSelect: true,
+                "aria-label": "Imágenes de referencia. Pega (Ctrl+V) o arrastra imágenes aquí. Doble clic para elegir archivos. Máximo 3, 20 MB cada una.",
+                children: (
+                  <>
+                    <img src="/images/designer-voucher-upload.png" alt="" draggable="false" className="pd-voucher-upload-illustration" />
+                    <span className="pd-voucher-upload-copy">Pega (Ctrl+V) o arrastra imágenes de referencia</span>
+                    <span className="pd-voucher-upload-details">JPG, PNG, WebP, GIF, HEIC o HEIF · máx. 3 de 20 MB · doble clic para elegir</span>
+                  </>
+                ),
+              } : {})}
               onFilesAccepted={async (rawFiles, { showError }) => {
                 const validFiles = [];
                 const errors = [];
@@ -1432,10 +1472,10 @@ export default function CreateOrderModal({
       open={open}
       onClose={handleClose}
       title="Nueva Orden"
-      wide={isDesignerCreate}
+      wide={isDesignerCreate || (appearance === "designer" && !salesMinimalCreate)}
       stickyHeader
       hideStripe
-      className={`ps-create-order-modal ps-modal-form-visual${isDesignerCreate ? " pd-create-order-modal" : ""}`}
+      className={`ps-create-order-modal ps-modal-form-visual${isDesignerCreate || appearance === "designer" ? " pd-create-order-modal" : ""}`}
       bodyClassName={`client-focus-body${clientLookupVisible ? " is-client-focus-active" : ""}`}
       bodyOverlay={<div className="client-focus-overlay" aria-hidden="true" />}
       footerClassName={clientLookupVisible ? "is-client-focus-active" : ""}
@@ -1452,6 +1492,24 @@ export default function CreateOrderModal({
             <div className="ps-form-actions">
               <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
               <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading || !designerRequirementsReady}>
+                {loading ? (
+                  <><span className="ps-btn-spinner" /> Guardando...</>
+                ) : (
+                  <><Icons.Plus aria-hidden="true" /> Crear orden</>
+                )}
+              </button>
+            </div>
+          </div>
+        ) : appearance === "designer" ? (
+          <div className="pd-create-order-footer">
+            <p className="pd-create-order-readiness" role="status" aria-live="polite">
+              {salesMissingRequirements.length > 0
+                ? `Falta: ${salesMissingRequirements.join(", ")}`
+                : "Todo listo para crear la orden."}
+            </p>
+            <div className="ps-form-actions">
+              <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
+              <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
                 {loading ? (
                   <><span className="ps-btn-spinner" /> Guardando...</>
                 ) : (
@@ -1497,11 +1555,12 @@ export default function CreateOrderModal({
         onAddNewClient={onAddNewClient}
         clientFieldDisabled={clientFieldDisabled}
         fieldErrors={fieldErrors}
-        showClientDetails={!isDesignerCreate}
-        showInvoiceNumber={!isDesignerCreate}
-        showDesignType={!isDesignerCreate}
-        showDesignFilesPreview={!isDesignerCreate && form.design_type === "EXTERNAL_DESING"}
-        showReferenceImages={!isDesignerCreate}
+        showClientDetails={!isDesignerCreate && appearance !== "designer"}
+        showInvoiceNumber={!isDesignerCreate && !cashierInvoiceOnly}
+        showDesignType={!isDesignerCreate && !internalDesignOnly}
+        showDesignFilesPreview={!isDesignerCreate && !internalDesignOnly && form.design_type === "EXTERNAL_DESING"}
+        showReferenceImages={!isDesignerCreate && !salesMinimalCreate}
+        showDescription={!salesMinimalCreate}
         designerVoucher={isDesignerCreate ? (
           <Field
             label="Voucher"
@@ -1569,6 +1628,7 @@ export default function CreateOrderModal({
         ) : null}
         designFilesPreview={designFilesPreview}
         referenceImages={referenceImages}
+        appearance={appearance}
       />
     </Modal>
     <ProductionFileDetailsModal

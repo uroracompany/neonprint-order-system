@@ -41,7 +41,9 @@ describe("Designer order detail screen", () => {
     const handlerEnd = pageDesigner.indexOf("const handleViewOrder", handlerStart);
     const returnHandler = pageDesigner.slice(handlerStart, handlerEnd);
 
-    expect(page.match(/data-designer-order-open={order\.id}/g)).toHaveLength(2);
+    // Table row plus the card, which passes the attribute to the shared "Ver orden" button (stage 1A).
+    expect(page.match(/data-designer-order-open={order\.id}/g)).toHaveLength(1);
+    expect(page).toContain('viewButtonProps={{ "data-designer-order-open": order.id }}');
     expect(returnHandler).toContain("focusedOrderIdRef.current");
     expect(returnHandler).toContain("action.dataset.designerOrderOpen === focusedOrderIdRef.current");
     expect(returnHandler).toContain('fallback.scrollIntoView({ block: "nearest" })');
@@ -58,12 +60,16 @@ describe("Designer order detail screen", () => {
     expect(styles).toMatch(/\.designer-order-detail-view\s*\{[^}]*width:\s*100%/s);
     expect(styles).toMatch(/\.designer-order-detail-view\s+\.designer-order-modal__body\s*\{[^}]*overflow:\s*visible/s);
     expect(styles).toMatch(/@media\s*\(max-width:\s*760px\)[\s\S]*?\.designer-order-detail-view/);
-    expect(detail).toContain('role="tablist"');
-    expect(detail).toContain('role="tabpanel"');
-    expect(detail).toContain('aria-selected={activeTab === tab}');
-    expect(detail).toContain('tabIndex={activeTab === "history" ? 0 : -1}');
-    expect(detail).toContain('tabIndex={activeTab === "information" ? 0 : -1}');
-    expect(detail).toContain('tabIndex={activeTab === "files" ? 0 : -1}');
+    // Stage 1A: tabs and panels are the shared workbench parts; the detail declares its three panels.
+    const parts = readFileSync(resolve("src/components/workbench/WorkbenchDetailParts.jsx"), "utf8");
+    expect(parts).toContain('role="tablist"');
+    expect(parts).toContain('role="tabpanel"');
+    expect(parts).toContain("aria-selected={activeTab === tab}");
+    expect(parts).toContain("tabIndex={active ? 0 : -1}");
+    expect(detail).toContain("<WorkbenchDetailTabs");
+    for (const tab of ["history", "information", "files"]) {
+      expect(detail).toContain(`<WorkbenchTabPanel tab="${tab}" activeTab={activeTab} idPrefix={tabsId}`);
+    }
   });
 
   it("keeps the complete Designer detail content and actions available", () => {

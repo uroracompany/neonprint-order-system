@@ -157,7 +157,8 @@ const getBusinessDateKey = (nowValue) => {
   return `${byType.year}-${byType.month}-${byType.day}`;
 };
 
-const isStatus = (order, status) => normalizeText(order?.status) === status;
+// Stored statuses use mixed case ("Pending", "in_Design"); compare without case so the summary counts real rows.
+const isStatus = (order, status) => normalizeKey(order?.status) === normalizeKey(status);
 
 const isReturnedOrder = (order) => {
   if (!order?.return_reason) return false;

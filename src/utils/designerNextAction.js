@@ -21,8 +21,10 @@ const overdueLabel = (days) => `Atrasada ${plural(days, "día", "días")}`;
  * @param {boolean} input.canSendToCashier
  * @param {boolean} input.canRouteToProduction
  * @param {null|"payment"|"authorization"|"files"} input.quoteWait  why Production cannot be started yet
+ * @param {null|{ missingDescription: boolean, missingVoucher: boolean }} input.salesCompletion
+ *   a Sales order the designer still has to complete (plan 20261216-ventas-crea-diseno-completa)
  * @returns {null | { id: string, tone: "danger"|"warning"|"info"|"success", title: string, detail: string,
- *   cta?: { target: "files"|"voucher"|"send-cashier"|"send-production"|"acknowledge-review", label: string } }}
+ *   cta?: { target: "files"|"voucher"|"complete-order"|"send-cashier"|"send-production"|"acknowledge-review", label: string } }}
  */
 export function getDesignerNextAction({
   canAct = false,
@@ -38,6 +40,7 @@ export function getDesignerNextAction({
   canSendToCashier = false,
   canRouteToProduction = false,
   quoteWait = null,
+  salesCompletion = null,
 } = {}) {
   if (isBlocked) {
     return {
@@ -64,6 +67,20 @@ export function getDesignerNextAction({
   }
 
   if (stage === "design") {
+    // A Sales order arrives with only client, type and date: first the designer completes description and Voucher.
+    if (salesCompletion?.missingDescription || salesCompletion?.missingVoucher) {
+      const parts = [];
+      if (salesCompletion.missingDescription) parts.push("la descripción del trabajo");
+      if (salesCompletion.missingVoucher) parts.push("el voucher");
+      return {
+        id: "complete-sales-order",
+        tone: isOverdue ? "danger" : "warning",
+        title: isOverdue ? `${overdueLabel(overdueDays)} · completa la orden de Ventas` : "Completa la orden de Ventas",
+        detail: `Agrega ${parts.join(" y ")} para poder enviarla a Caja.`,
+        cta: { target: "complete-order", label: "Completar orden" },
+      };
+    }
+
     if (isReturned) {
       const reason = String(returnReason || "").trim();
       return {

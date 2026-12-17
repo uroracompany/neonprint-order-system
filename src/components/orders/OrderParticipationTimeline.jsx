@@ -114,10 +114,10 @@ export function OrderParticipationTimelineContent({ timeline = [], loading = fal
   );
 }
 
-export default function OrderParticipationTimeline({ orderId }) {
+export default function OrderParticipationTimeline({ orderId, sectionClassName = "" }) {
   const { timeline, loading, error } = useOrderParticipation(orderId);
 
   if (!orderId) return null;
 
-  return <OrderParticipationTimelineContent timeline={timeline} loading={loading} error={error} />;
+  return <OrderParticipationTimelineContent timeline={timeline} loading={loading} error={error} sectionClassName={sectionClassName} />;
 }

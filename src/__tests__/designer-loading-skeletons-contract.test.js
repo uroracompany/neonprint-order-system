@@ -30,7 +30,9 @@ describe("Designer loading skeleton contracts", () => {
   it("renders fifteen six-column table rows and ten cards, with initial error/retry and quiet refresh", () => {
     expect(page).toContain("<DesignerOrderTableSkeleton rows={PER_PAGE} columns={6}");
     expect(page).toContain("const DESIGNER_CARD_PAGE_SIZE = 10;");
-    expect(page).toContain("Array.from({ length: DESIGNER_CARD_PAGE_SIZE }");
+    // Stage 1A: the card skeleton lives in the shared workbench and receives the Designer's page size.
+    expect(page).toContain("<DesignerOrderCardsSkeleton count={DESIGNER_CARD_PAGE_SIZE} />");
+    expect(read("src/components/workbench/WorkbenchPrimitives.jsx")).toContain("Array.from({ length: count }");
     expect(page).toContain("initialOrdersFailed ? (");
     expect(page).toContain("<OrdersLoadError onRetry={fetchOrders} />");
     expect(page).toContain("if (isInitialLoad) {");

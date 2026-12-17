@@ -68,9 +68,10 @@ describe("Designer workbench drawer UX", () => {
     expect(page.match(/<details className="ps-order-action-menu"/g)).toHaveLength(1);
     expect(page).toContain("Más acciones para la orden");
 
-    const cardStart = page.indexOf("initialOrdersPending ? <DesignerOrderCardsSkeleton />");
+    const cardStart = page.indexOf("initialOrdersPending ? <DesignerOrderCardsSkeleton count={DESIGNER_CARD_PAGE_SIZE} />");
     const cardActions = page.slice(cardStart, page.indexOf("<Pagination currentPage", cardStart));
-    expect(cardActions).toContain('<div className="ps-order-card-actions">');
+    expect(cardActions).toContain("<WorkbenchCardActions");
+    expect(readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8")).toContain('<div className="ps-order-card-actions">');
     expect(cardActions).not.toContain('<details className="ps-order-action-menu"');
     expect(cardActions).toContain("canDesignerSendInternalOrderToQuote(order, user?.id)");
     expect(cardActions).toContain("canDesignerRouteInternalOrderToProduction(order, user?.id)");

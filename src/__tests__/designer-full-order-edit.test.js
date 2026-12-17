@@ -72,11 +72,13 @@ describe("Designer full order editing", () => {
     expect(sellerOrder.map((file) => file.id)).toEqual(["seller-legacy"]);
   });
 
-  it("allows full editing only for the assigned Designer who created an unblocked in-Design order", () => {
+  it("allows full editing only for the assigned Designer of an unblocked in-Design order, whoever created it", () => {
     const order = { created_by: "designer-1", designer_id: "designer-1", status: "in_Design" };
 
     expect(canEditDesignerFullOrder(order, "designer-1")).toBe(true);
-    expect(canEditDesignerFullOrder({ ...order, created_by: "seller-1" }, "designer-1")).toBe(false);
+    // Plan 20261216-ventas-crea-diseno-completa: the designer completes the orders that Sales assigns.
+    expect(canEditDesignerFullOrder({ ...order, created_by: "seller-1", seller_id: "seller-1" }, "designer-1")).toBe(true);
+    expect(canEditDesignerFullOrder({ ...order, created_by: "seller-1" }, "seller-1")).toBe(false);
     expect(canEditDesignerFullOrder({ ...order, designer_id: "designer-2" }, "designer-1")).toBe(false);
     expect(canEditDesignerFullOrder({ ...order, status: "in_Quote" }, "designer-1")).toBe(false);
     expect(canEditDesignerFullOrder({ ...order, operational_status: "blocked" }, "designer-1")).toBe(false);

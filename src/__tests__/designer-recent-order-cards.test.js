@@ -16,18 +16,19 @@ describe("Designer dashboard recent orders removal", () => {
 
   it("keeps the filter card separate and above the workbench card", () => {
     const ordersSection = dashboard.slice(dashboard.indexOf('<section className="pq-section pd-dashboard-orders">'));
-    const toolbar = ordersSection.indexOf('<div className="pp-filters">');
+    // Stage 1A: the filter card is the shared WorkbenchFilters, placed before the workbench panel.
+    const toolbar = ordersSection.indexOf("<WorkbenchFilters");
     const workbench = ordersSection.indexOf('<div className={`pp-workbench-panel');
     expect(toolbar).toBeGreaterThanOrEqual(0);
     expect(workbench).toBeGreaterThan(toolbar);
-    expect(ordersSection.slice(toolbar, workbench)).toMatch(/<\/div>\s*$/);
-    expect(ordersSection.slice(workbench)).not.toContain('className="pp-filters"');
-    expect((ordersSection.match(/className="pp-filters"/g) || [])).toHaveLength(1);
+    expect(ordersSection.slice(toolbar, workbench)).toMatch(/<\/WorkbenchFilters>\s*$/);
+    expect(ordersSection.slice(workbench)).not.toContain("<WorkbenchFilters");
+    expect((ordersSection.match(/<WorkbenchFilters\b/g) || [])).toHaveLength(1);
     const filterCard = ordersSection.slice(toolbar, workbench);
     const workbenchHeading = ordersSection.slice(workbench, ordersSection.indexOf('<div className="pp-workbench-body">', workbench));
-    expect(filterCard).toContain('<div className="pp-workbench-tabs"');
-    ["setFilterArchive(\"all\")", "setFilterArchive(\"active\")", "setFilterArchive(\"archived\")", "setFilterArchive(\"cancelled\")", "setFilterArchive(\"returned\")"]
-      .forEach((control) => expect(filterCard).toContain(control));
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8")).toContain('<div className="pp-workbench-tabs"');
+    ["id: \"all\"", "id: \"active\"", "id: \"archived\"", "id: \"cancelled\"", "id: \"returned\""]
+      .forEach((category) => expect(filterCard).toContain(category));
     expect(workbenchHeading).not.toContain('<div className="pp-workbench-tabs"');
     expect(workbenchHeading).toContain('onClick={() => setViewMode("table")}');
     expect(workbenchHeading).toContain('onClick={() => setViewMode("cards")}');

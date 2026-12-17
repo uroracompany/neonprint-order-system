@@ -42,6 +42,21 @@ const DESIGN_TYPE_OPTIONS = [
   { val: "EXTERNAL_DESING", label: "Diseño Externo", desc: "El cliente entrega su diseño" },
 ];
 
+// Sales keeps its own edit controls and upload rules in both layouts.
+export function OrderFormLayout({ split, fields, children }) {
+  if (!split) return <>{fields}{children}</>;
+  return (
+    <div className="pd-order-create-layout pd-order-create-layout--uploads" data-testid="designer-look-order-layout">
+      <div className="pd-order-create-fields">{fields}</div>
+      {children && (
+        <aside className="pd-order-create-uploads" aria-label="Archivos de la orden">
+          {children}
+        </aside>
+      )}
+    </div>
+  );
+}
+
 export default function OrderFormFields({
   mode = "create",
   creationMode = "seller",
@@ -65,9 +80,14 @@ export default function OrderFormFields({
   showDesignType = true,
   showDesignFilesPreview = false,
   showReferenceImages = true,
+  // Plan 20261216-ventas-crea-diseno-completa: Sales does not write the work description; the designer adds it.
+  showDescription = true,
   designerVoucher = null,
   designFilesPreview = null,
   referenceImages = null,
+  // "designer" gives a non-designer form (Sales) the Designer's look: icon type cards, date row and a two-column layout
+  // with the uploads on the right. Only presentation changes; the fields, rules and validation stay the caller's.
+  appearance = "default",
 }) {
   const idPrefix = useId().replace(/:/g, "");
   const isEdit = mode === "edit";
@@ -75,6 +95,10 @@ export default function OrderFormFields({
   const invoiceRequired = values.invoice_assignment_mode !== "cashier";
   const isDesignerOrderForm = creationMode === "designer";
   const isDesignerCreate = creationMode === "designer" && mode !== "edit";
+  const designerLook = isDesignerOrderForm || appearance === "designer";
+  const sideUploads = appearance === "designer" && !isDesignerOrderForm;
+  // Sales creating with the Designer's look picks the client the same way the Designer does: one "Cliente" search box.
+  const clientAutocomplete = isDesignerCreate || (appearance === "designer" && !isEdit);
   const clientSelectionError = fieldErrors.client_id || (!showClientDetails && (fieldErrors.client_name || fieldErrors.client_phone));
   const clientSelectionErrorId = `${idPrefix}-client-error`;
   const descriptionErrorId = `${idPrefix}-description-error`;
@@ -92,15 +116,15 @@ export default function OrderFormFields({
     <div className="ps-form-grid" data-testid="order-form-fields" data-form-mode={mode}>
       <div className="col-full client-field-focus">
         <Field
-          label={isDesignerOrderForm ? "Cliente" : "Cliente registrado"}
+          label={isDesignerOrderForm || clientAutocomplete ? "Cliente" : "Cliente registrado"}
           required
-          hint={isDesignerOrderForm ? undefined : "Busca y selecciona un cliente registrado."}
+          hint={isDesignerOrderForm || clientAutocomplete ? undefined : "Busca y selecciona un cliente registrado."}
           error={clientSelectionError}
           errorId={clientSelectionErrorId}
           errorRole={clientSelectionError && !isDesignerOrderForm ? "alert" : undefined}
-          htmlFor={isDesignerCreate ? `${idPrefix}-client-name` : undefined}
+          htmlFor={clientAutocomplete ? `${idPrefix}-client-name` : undefined}
         >
-          {isDesignerCreate ? (
+          {clientAutocomplete ? (
             <ClientNameAutocomplete
               clients={clients}
               loading={clientsLoading}
@@ -144,7 +168,7 @@ export default function OrderFormFields({
             </Field>
           </div>
           <div className="col-full">
-            <Field label="Telefono / Contacto" required hint="Se completa desde el cliente registrado" error={fieldErrors.client_phone} htmlFor={`${idPrefix}-client-phone`}>
+            <Field label="Teléfono / Contacto" required hint="Se completa desde el cliente registrado" error={fieldErrors.client_phone} htmlFor={`${idPrefix}-client-phone`}>
               <div className="ps-input-icon-wrap">
                 <span className="ps-input-icon"><Icons.Phone /></span>
                 <input id={`${idPrefix}-client-phone`} className="ps-form-input with-icon" placeholder={PHONE_PLACEHOLDER} value={values.client_phone || values.client_contact || ""} readOnly disabled maxLength="12" />
@@ -185,9 +209,9 @@ export default function OrderFormFields({
           </label>
         )}
       </div>}
-      <div className="col-full">
+      {showDescription && <div className="col-full">
         <Field
-          label={isDesignerOrderForm ? "Descripción del trabajo" : "Descripcion del trabajo"}
+          label="Descripción del trabajo"
           required
           error={fieldErrors.description}
           errorId={isDesignerCreate ? descriptionErrorId : undefined}
@@ -203,7 +227,7 @@ export default function OrderFormFields({
             onChange={(event) => onChange("description", event.target.value)}
           />
         </Field>
-      </div>
+      </div>}
       <div className="col-full">
         <Field
           label="Tipo de orden"
@@ -212,16 +236,16 @@ export default function OrderFormFields({
           errorId={isDesignerCreate ? orderTypeErrorId : undefined}
         >
           <div
-            className={`ps-order-type-group${isDesignerOrderForm ? " pd-order-type-group" : ""}`}
-            role={isDesignerOrderForm ? "radiogroup" : undefined}
-            aria-label={isDesignerOrderForm ? "Tipo de orden" : undefined}
+            className={`ps-order-type-group${designerLook ? " pd-order-type-group" : ""}`}
+            role={designerLook ? "radiogroup" : undefined}
+            aria-label={designerLook ? "Tipo de orden" : undefined}
             aria-invalid={isDesignerOrderForm && fieldErrors.order_type ? "true" : undefined}
             aria-describedby={isDesignerOrderForm && fieldErrors.order_type ? orderTypeErrorId : undefined}
           >
             {ORDER_TYPE_OPTIONS.map((option) => (
-              <label key={option.val} className={`ps-order-type-card${isDesignerOrderForm ? " pd-order-type-option" : ""} ${values.order_type === option.val ? "selected" : ""} ${option.urgent ? "urgent" : ""}`}>
+              <label key={option.val} className={`ps-order-type-card${designerLook ? " pd-order-type-option" : ""} ${values.order_type === option.val ? "selected" : ""} ${option.urgent ? "urgent" : ""}`}>
                 <input
-                  className={isDesignerOrderForm ? "pd-order-type-input" : undefined}
+                  className={designerLook ? "pd-order-type-input" : undefined}
                   type="radio"
                   name={`${idPrefix}-order_type`}
                   value={option.val}
@@ -229,15 +253,15 @@ export default function OrderFormFields({
                   aria-invalid={isDesignerOrderForm && fieldErrors.order_type ? "true" : undefined}
                   aria-describedby={isDesignerOrderForm && fieldErrors.order_type ? orderTypeErrorId : undefined}
                   onChange={() => onChange("order_type", option.val)}
-                  style={isDesignerOrderForm ? undefined : { display: "none" }}
+                  style={designerLook ? undefined : { display: "none" }}
                 />
                 <div className="ps-order-type-label">
-                  {isDesignerOrderForm && (option.urgent
+                  {designerLook && (option.urgent
                     ? <Icons.AlertCircle className="pd-order-type-icon" aria-hidden="true" />
                     : <Icons.Clock className="pd-order-type-icon" aria-hidden="true" />)}
-                  <span>{isDesignerOrderForm ? (option.urgent ? "911—Urgente" : "Normal") : option.label}</span>
+                  <span>{designerLook ? (option.urgent ? "911—Urgente" : "Normal") : option.label}</span>
                 </div>
-                {!isDesignerOrderForm && <div className="ps-order-type-desc">{option.desc}</div>}
+                {!designerLook && <div className="ps-order-type-desc">{option.desc}</div>}
               </label>
             ))}
           </div>
@@ -245,18 +269,23 @@ export default function OrderFormFields({
       </div>
       {showDesignType && <div className="col-full">
         <Field label="Tipo de diseño" required error={fieldErrors.design_type}>
-          <div className="ps-order-type-group">
+          <div className={`ps-order-type-group${designerLook ? " pd-order-type-group" : ""}`} role={designerLook ? "radiogroup" : undefined} aria-label={designerLook ? "Tipo de diseño" : undefined}>
             {DESIGN_TYPE_OPTIONS.map((option) => (
-              <label key={option.val} className={`ps-order-type-card ${values.design_type === option.val ? "selected" : ""}`}>
-                <input type="radio" name={`${idPrefix}-design_type`} value={option.val} checked={values.design_type === option.val} disabled={designTypeDisabled} onChange={() => onChange("design_type", option.val)} style={{ display: "none" }} />
-                <div className="ps-order-type-label">{option.label}</div>
-                <div className="ps-order-type-desc">{option.desc}</div>
+              <label key={option.val} className={`ps-order-type-card${designerLook ? " pd-order-type-option" : ""} ${values.design_type === option.val ? "selected" : ""}`} title={designerLook ? option.desc : undefined}>
+                <input className={designerLook ? "pd-order-type-input" : undefined} type="radio" name={`${idPrefix}-design_type`} value={option.val} checked={values.design_type === option.val} disabled={designTypeDisabled} onChange={() => onChange("design_type", option.val)} style={designerLook ? undefined : { display: "none" }} />
+                <div className="ps-order-type-label">
+                  {designerLook && (option.val === "EXTERNAL_DESING"
+                    ? <Icons.Upload className="pd-order-type-icon" aria-hidden="true" />
+                    : <Icons.Brush className="pd-order-type-icon" aria-hidden="true" />)}
+                  <span>{option.label}</span>
+                </div>
+                {!designerLook && <div className="ps-order-type-desc">{option.desc}</div>}
               </label>
             ))}
           </div>
         </Field>
       </div>}
-      {showDesignFilesPreview && designFilesPreview}
+      {showDesignFilesPreview && !sideUploads && designFilesPreview}
       <div className="col-full">
         <Field
           label="Fecha de entrega"
@@ -268,7 +297,7 @@ export default function OrderFormFields({
           labelEnd={creationMode === "designer" && !isDesignerOrderForm ? indefiniteDateToggle : null}
           hint={deliveryDateLoading ? <span role="status">Verificando fecha de entrega…</span> : undefined}
         >
-          <div className={`ps-date-row${isDesignerOrderForm ? " pd-date-row" : ""}`}>
+          <div className={`ps-date-row${designerLook ? " pd-date-row" : ""}`}>
             <div className="ps-input-icon-wrap" style={{ flex: 1 }}>
               <span className="ps-input-icon"><Icons.Calendar /></span>
               <input
@@ -289,7 +318,7 @@ export default function OrderFormFields({
           </div>
         </Field>
       </div>
-      {showReferenceImages && referenceImages}
+      {showReferenceImages && !sideUploads && referenceImages}
     </div>
   );
 
@@ -301,6 +330,22 @@ export default function OrderFormFields({
           {designerVoucher}
         </aside>
       </div>
+    );
+  }
+
+  if (sideUploads) {
+    const hasUploads = (showDesignFilesPreview && designFilesPreview) || (showReferenceImages && referenceImages);
+    // Without uploads (Sales minimal create) the form is a single column, as wide as the Designer's fields.
+    if (!hasUploads) return fields;
+    return (
+      <OrderFormLayout split fields={fields}>
+        {hasUploads && (
+          <div className="ps-form-grid">
+            {showDesignFilesPreview && designFilesPreview}
+            {showReferenceImages && referenceImages}
+          </div>
+        )}
+      </OrderFormLayout>
     );
   }
 

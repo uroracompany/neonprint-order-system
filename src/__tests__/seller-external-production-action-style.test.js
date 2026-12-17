@@ -12,8 +12,9 @@ describe("acción externa Enviar a producción de Ventas", () => {
     const productionActions = sellerPage.match(/(?:table|card)-action-btn production[\s\S]{0,500}?handleOpenSellerProductionAssignment\(o\)[\s\S]{0,240}?<Icons\.Send\s*\/>/g) || [];
 
     expect(sellerPage).toContain("canSellerRouteExternalOrderToProduction(o, { actorId: authUser?.id, isSemiAdmin })");
-    expect(productionActions).toHaveLength(3);
-    expect(productionActions.filter((action) => action.includes("table-action-btn production"))).toHaveLength(2);
+    // Orders table and workbench card (the recent-orders panel was removed in stage 1B).
+    expect(productionActions).toHaveLength(2);
+    expect(productionActions.filter((action) => action.includes("table-action-btn production"))).toHaveLength(1);
     expect(productionActions.filter((action) => action.includes("card-action-btn production"))).toHaveLength(1);
     for (const action of productionActions) {
       expect(action).toContain('title="Enviar a producción"');

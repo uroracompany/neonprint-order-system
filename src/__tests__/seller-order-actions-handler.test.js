@@ -250,6 +250,21 @@ describe("handleSellerOrderAction", () => {
     });
   });
 
+  it("counts stored mixed-case statuses in the Sales summary", async () => {
+    currentClient = makeSellerOrderClient({
+      orders: [
+        { id: "p1", seller_id: "seller-1", status: "Pending", payment_status: "Pending_Payment", created_at: "2026-07-28T10:00:00.000Z", is_archived: false, order_design_type: "INTERNAL_DESING" },
+        { id: "p2", seller_id: "seller-1", status: "Pending", payment_status: "Pending_Payment", created_at: "2026-07-28T09:00:00.000Z", is_archived: false, order_design_type: "EXTERNAL_DESING", return_reason: "Falta arte" },
+        { id: "c1", seller_id: "seller-1", status: "cancelled", payment_status: "Pending_Payment", created_at: "2026-07-27T09:00:00.000Z", is_archived: false },
+      ],
+    });
+
+    const result = await handleSellerOrderAction({ action: "list", page: 1, pageSize: 10 }, { ...env, now: "2026-07-28T12:00:00.000Z" });
+
+    expect(result.status).toBe(200);
+    expect(result.body.summary).toMatchObject({ pending: 2, returned: 1, active: 2 });
+  });
+
   it("retains ownership fields in Semi-Admin list and recent-order projections", async () => {
     currentClient = makeSellerOrderClient({
       tokenUserId: "semi-1",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toUserMessage } from "../../utils/userFacingError";
 import { supabase } from "../../../supabaseClient";
 import { Icons } from "../../utils/icons";
@@ -30,6 +30,7 @@ import {
   ProductionFileDetailsModal,
 } from "./CreateOrderModal";
 import OrderEditModalShell from "./OrderEditModalShell";
+import { OrderFormLayout } from "./OrderFormFields";
 import "./EditOrderModal.css";
 
 const SEMI_ADMIN_ASSET_EDITABLE_STATUSES = new Set([
@@ -55,6 +56,11 @@ export default function EditOrderModal({
   clientsLoading = false,
   onClientSearch,
   editMode = "admin",
+  appearance = "default",
+  // Plan 20261216-ventas-crea-diseno-completa: Sales edits only the client and the delivery date of its order.
+  // The work description, the Voucher and the reference images belong to the assigned designer, so this edit
+  // hides them and never sends those keys (the SQL keeps the stored values when a key is absent).
+  salesMinimalEdit: salesMinimalEditRequested = false,
   lockClientIdentity = false,
   assetsOnly = false,
   requireWorkOrder = false,
@@ -106,6 +112,9 @@ export default function EditOrderModal({
   const existingFileReplaceInputRef = useRef(null);
   const [replaceExistingFileIndex, setReplaceExistingFileIndex] = useState(null);
   const isSellerEdit = editMode === "seller";
+  const designerLook = isSellerEdit && !assetsOnly && appearance === "designer";
+  const salesMinimalEdit = Boolean(salesMinimalEditRequested && isSellerEdit && !assetsOnly);
+  const fieldId = useId();
   const normalizedOrderStatus = String(order?.status || "").trim().toLowerCase();
   const isCashierInvoice = order?.invoice_assignment_mode === "cashier";
   const isOwnedByActor = Boolean(actorId && (
@@ -284,7 +293,7 @@ export default function EditOrderModal({
       if (!form.client_contact.trim()) {
         errors.client_contact = "Selecciona un cliente registrado con telefono.";
       }
-      if (!form.description.trim()) {
+      if (!salesMinimalEdit && !form.description.trim()) {
         errors.description = "La descripcion es requerida.";
       }
       if (order?.delivery_date && !form.delivery_date) {
@@ -696,6 +705,12 @@ export default function EditOrderModal({
         delivery_date: form.delivery_date || null,
         ...assetChanges,
       };
+    if (salesMinimalEdit) {
+      delete sellerChanges.description;
+      delete sellerChanges.order_file_url;
+      delete sellerChanges.preview_image;
+      delete sellerChanges.reference_images;
+    }
     if (lockClientIdentity) {
       delete sellerChanges.client_id;
       delete sellerChanges.client_name;
@@ -917,19 +932,7 @@ export default function EditOrderModal({
     />
   );
 
-  return (
-    <>
-    <OrderEditModalShell
-      clientLookupVisible={clientLookupVisible}
-      open={open}
-      onClose={onClose}
-      title={assetsOnly ? `Gestionar archivos #${order?.id?.slice(0, 8).toUpperCase()}` : `Editar Orden #${order?.id?.slice(0, 8).toUpperCase()}`}
-      hideStripe={semiAdminVariant}
-      className={semiAdminVariant ? "ps-edit-order-modal--semi-admin" : ""}
-    >
-      {error && <div className="ps-form-error">{error}</div>}
-
-      {!assetsOnly && (
+  const fields = !assetsOnly && (
         <>
           <div className="ps-form-section-title">
             <span className="ps-form-section-num">1</span> Datos del cliente
@@ -983,26 +986,49 @@ export default function EditOrderModal({
                 />
               </Field>
             </div>
-            <div className="col-full">
-              <Field label="Descripcion" required error={fieldErrors.description}>
-                <textarea className="ps-form-input textarea" value={form.description} onChange={event => set("description", event.target.value)} />
+            {!salesMinimalEdit && <div className="col-full">
+              <Field label="Descripción" htmlFor={`${fieldId}-description`} required error={fieldErrors.description}>
+                <textarea id={`${fieldId}-description`} className="ps-form-input textarea" value={form.description} onChange={event => set("description", event.target.value)} />
               </Field>
-            </div>
+            </div>}
             <div className="col-full">
-              <Field label="Fecha de entrega" optional error={fieldErrors.delivery_date}>
+              <Field label="Fecha de entrega" htmlFor={`${fieldId}-date`} optional error={fieldErrors.delivery_date}>
                 <div className="ps-input-icon-wrap">
                   <span className="ps-input-icon"><Icons.Calendar /></span>
-                  <input className="ps-form-input with-icon" type="date" value={form.delivery_date} min={getMinimumDeliveryDate()} onChange={event => set("delivery_date", event.target.value)} />
+                  <input id={`${fieldId}-date`} className="ps-form-input with-icon" type="date" value={form.delivery_date} min={getMinimumDeliveryDate()} onChange={event => set("delivery_date", event.target.value)} />
                 </div>
               </Field>
             </div>
           </div>
         </>
-      )}
+  );
+  const actions = (
+    <div className="ps-form-actions">
+      <button type="button" className="ps-btn-cancel" onClick={onClose}>Cancelar</button>
+      <button type="button" className="ps-btn-submit" onClick={handleSubmit} disabled={loading || assetRemovalLoading}>
+        {loading ? "Guardando..." : assetsOnly ? "Guardar archivos ->" : designerLook ? "Guardar cambios" : "Guardar Cambios ->"}
+      </button>
+    </div>
+  );
 
-      {canEditAssets ? (
+  return (
+    <>
+    <OrderEditModalShell
+      clientLookupVisible={clientLookupVisible}
+      open={open}
+      onClose={onClose}
+      title={assetsOnly ? `Gestionar archivos #${order?.id?.slice(0, 8).toUpperCase()}` : `Editar Orden #${order?.id?.slice(0, 8).toUpperCase()}`}
+      hideStripe={semiAdminVariant || designerLook}
+      wide={designerLook && !salesMinimalEdit}
+      stickyHeader={designerLook}
+      footer={designerLook ? actions : null}
+      className={designerLook ? "ps-create-order-modal ps-modal-form-visual pd-create-order-modal" : semiAdminVariant ? "ps-edit-order-modal--semi-admin" : ""}
+    >
+      {error && <div className="ps-form-error" role="alert">{error}</div>}
+      <OrderFormLayout split={designerLook && !salesMinimalEdit} fields={fields}>
+      {salesMinimalEdit ? null : canEditAssets ? (
         <>
-          <div className="ps-form-section-title" style={{ marginTop: 20 }}>
+          <div className="ps-form-section-title" style={designerLook ? undefined : { marginTop: 20 }}>
             <span className="ps-form-section-num">{assetsOnly ? <Icons.Paperclip /> : "3"}</span> Archivos e imagen de orden de trabajo
           </div>
           <div className="ps-form-grid">
@@ -1153,12 +1179,8 @@ export default function EditOrderModal({
         <div className="ps-form-error" role="status">{assetWorkflowMessage}</div>
       )}
 
-      <div className="ps-form-actions">
-        <button className="ps-btn-cancel" onClick={onClose}>Cancelar</button>
-        <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading || assetRemovalLoading}>
-          {loading ? "Guardando..." : assetsOnly ? "Guardar archivos ->" : "Guardar Cambios ->"}
-        </button>
-      </div>
+      </OrderFormLayout>
+      {!designerLook && actions}
     </OrderEditModalShell>
     <ProductionFileDetailsModal
       open={Boolean(selectedDetailsFile || selectedExistingDetailsFile)}

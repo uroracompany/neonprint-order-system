@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../../supabaseClient";
 import { getProfileName } from "../../services/profilesService";
 import { Icons } from "../../utils/icons";
@@ -6,7 +6,9 @@ import {
   ORDER_STATUS,
   getFileNameFromUrl,
   isOrderStatusIn,
+  toDisplayDate,
 } from "../../utils/constants";
+import { formatPhone } from "../../utils/clients";
 import { getOrderFiles, getReferenceImages, hasAnyOrderAsset } from "../../utils/orderAssets";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
 import { FlowTracker, FlowTrackerExternal } from "../FlowTracker";
@@ -19,6 +21,7 @@ import { OrderReturnHandoffPanel } from "./OrderReturnHandoff";
 import OrderParticipationTimeline from "./OrderParticipationTimeline";
 import OrderTrackingLink from "./OrderTrackingLink";
 import "./OrderDetailModal.css";
+import { getOrderDescriptionText, MISSING_DESCRIPTION_SHORT_LABEL } from "../../utils/orderCompletion";
 
 const ACTIVE_WORKFLOW_STATUSES_FOR_SELLER = [
   ORDER_STATUS.IN_DESIGN,
@@ -56,6 +59,10 @@ function ReturnedBadge({ compact = false }) {
   );
 }
 
+function ContinuousDetail({ children, files, history }) {
+  return <>{children}{files}{history}</>;
+}
+
 export default function OrderDetailModal({
   open,
   onClose,
@@ -77,10 +84,17 @@ export default function OrderDetailModal({
   adminIntervention = null,
   adminActions = null,
   productionAction = null,
+  detailSections = ContinuousDetail,
   showDeliveryConfirmation = false,
   closeOnBackdrop = true,
   closeOnEscape = true,
+  // "designer" shows the order in the Designer's side drawer (Sales). Other screens keep the centered modal.
+  appearance = "default",
 }) {
+  const DetailSections = detailSections;
+  const designerLook = appearance === "designer";
+  const [drawerClosing, setDrawerClosing] = useState(false);
+  const drawerCloseTimeoutRef = useRef(null);
   const hasOrder = Boolean(order);
   const created = hasOrder ? new Date(order.created_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" }) : "";
   const orderFileUrls = getOrderFiles(order);
@@ -106,14 +120,16 @@ export default function OrderDetailModal({
       return;
     }
 
+    let active = true;
+    setDesignerName("");
     getProfileName(order.designer_id)
       .then(({ data }) => {
-        if (data?.name) {
-          setDesignerName(data.name);
-        } else {
-          setDesignerName("Diseñador");
-        }
+        if (active) setDesignerName(data?.name || "");
+      })
+      .catch(() => {
+        if (active) setDesignerName("");
       });
+    return () => { active = false; };
   }, [designerNameProp, order?.designer_id]);
 
   useEffect(() => {
@@ -189,6 +205,12 @@ export default function OrderDetailModal({
     };
   }, [showDeliveryConfirmation, open, order?.id, deliveryConfirmationRefreshKey]);
 
+  useEffect(() => {
+    if (open) setDrawerClosing(false);
+  }, [open, order?.id]);
+
+  useEffect(() => () => window.clearTimeout(drawerCloseTimeoutRef.current), []);
+
   if (!hasOrder) return null;
 
   const isExternalDesign = order.order_design_type === "EXTERNAL_DESING";
@@ -201,41 +223,7 @@ export default function OrderDetailModal({
   const legacyDeliveryNote = !deliveryConfirmation ? String(order.delivery_note || "").trim() : "";
   const visibleDeliveryConfirmation = deliveryConfirmation || legacyDeliveryNote;
 
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={`Orden #${order.id?.slice(0, 8).toUpperCase()}`}
-      wide
-      className="order-detail-modal"
-      closeOnBackdrop={closeOnBackdrop}
-      closeOnEscape={closeOnEscape}
-      hideStripe
-      stickyHeader
-      overlayClassName="order-detail-modal-overlay"
-    >
-      <div className="order-detail-shell">
-        <div className="order-detail-flow" role="region" aria-label="Progreso de la orden" tabIndex={0}>
-          {isExternalDesign ? (
-            <FlowTrackerExternal status={order.status} />
-          ) : (
-            <FlowTracker status={order.status} />
-          )}
-        </div>
-
-        {(adminActions || productionAction) && (
-          <section className="order-detail-actions-panel" aria-label="Acciones de la orden">
-            <div className="order-detail-actions-copy">
-              <strong>Acciones de la orden</strong>
-              <span>Gestiona esta orden sin volver al listado.</span>
-            </div>
-            {productionAction}
-            {adminActions}
-          </section>
-        )}
-
-        {adminIntervention}
-
+  const information = (
       <div className="order-detail-content-grid">
         <div className="order-detail-column">
           <div className="order-detail-section" style={{
@@ -288,7 +276,7 @@ export default function OrderDetailModal({
                 <Icons.FileText /> Descripción de la orden
               </p>
               <p style={{ fontSize: 13, color: "var(--text)", fontWeight: 600, lineHeight: 1.6, margin: 0 }}>
-                {order.description}
+                {getOrderDescriptionText(order)}
               </p>
             </div>
           </div>
@@ -517,21 +505,10 @@ export default function OrderDetailModal({
           </div>
         </div>
       </div>
+  );
 
-      {hasAssets && (
-        <div className="order-detail-section" style={{
-          background: "var(--surface)",
-          padding: 20,
-        }}>
-          <p style={{
-            fontSize: 11, fontWeight: 700, color: "#1E40AF",
-            textTransform: "uppercase", letterSpacing: "0.07em",
-            marginBottom: 16,
-            display: "flex", alignItems: "center", gap: 8
-          }}>
-            <Icons.Paperclip /> Archivos Adjuntos
-          </p>
-
+  const filesBody = hasAssets && (
+        <>
           <div style={{ display: "grid", gridTemplateColumns: order.preview_image && orderFileUrls.length > 0 ? "1fr 1fr" : "1fr", gap: 16 }}>
             {order.preview_image && (() => {
               const previewKey = getPreviewAssetKey(order.preview_image);
@@ -561,7 +538,7 @@ export default function OrderDetailModal({
                   </a>
                 ) : (
                   <div className="order-detail-img-loading" style={{ height: 120 }}>
-                    <span className="ps-btn-spinner" />
+                    {!previewUnavailable && <span className="ps-btn-spinner" />}
                     {previewUnavailable ? "Imagen no disponible" : "Cargando imagen..."}
                   </div>
                 )}
@@ -627,7 +604,7 @@ export default function OrderDetailModal({
                     </a>
                   ) : (
                     <div key={referenceKey} className="order-detail-img-loading" style={{ width: 120, height: 120 }}>
-                      <span className="ps-btn-spinner" />
+                      {!referenceUnavailable && <span className="ps-btn-spinner" />}
                       {referenceUnavailable ? "No disponible" : "Cargando..."}
                     </div>
                   );
@@ -635,11 +612,247 @@ export default function OrderDetailModal({
               </div>
             </div>
           )}
+        </>
+  );
+
+  const files = hasAssets && (
+        <div className="order-detail-section" style={{
+          background: "var(--surface)",
+          padding: 20,
+        }}>
+          <p style={{
+            fontSize: 11, fontWeight: 700, color: "#1E40AF",
+            textTransform: "uppercase", letterSpacing: "0.07em",
+            marginBottom: 16,
+            display: "flex", alignItems: "center", gap: 8
+          }}>
+            <Icons.Paperclip /> Archivos Adjuntos
+          </p>
+          {filesBody}
         </div>
-      )}
+  );
 
-      <OrderParticipationTimeline orderId={order.id} />
+  if (designerLook) {
+    const handleDrawerClose = () => {
+      if (drawerClosing) return;
+      setDrawerClosing(true);
+      // Same timing as the Designer drawer: keep it mounted past its 200 ms closing animation.
+      drawerCloseTimeoutRef.current = window.setTimeout(() => {
+        setDrawerClosing(false);
+        onClose?.();
+      }, 280);
+    };
+    const infoRow = (Icon, label, value) => (
+      <div className="designer-order-modal__info-row">
+        <Icon />
+        <div><span>{label}</span>{value}</div>
+      </div>
+    );
+    const deliveryDate = order.delivery_date ? toDisplayDate(order.delivery_date) : null;
+    const deliveryLabel = deliveryDate && !Number.isNaN(deliveryDate.getTime())
+      ? deliveryDate.toLocaleDateString("es-DO")
+      : "Por definir";
+    const fileCount = (order.preview_image ? 1 : 0) + orderFileUrls.length + referenceImageUrls.length;
+    const returned = isReturnedOrder(order);
 
+    const designerInformation = (
+      <>
+        <div className="designer-order-modal__content-grid">
+          <div className="designer-order-modal__card">
+            <div className="designer-order-modal__card-title">
+              <Icons.User />
+              <h4>Información del Cliente</h4>
+            </div>
+            <div className="designer-order-modal__rows">
+              {infoRow(Icons.User, "Cliente", <strong>{order.client_name || "No especificado"}</strong>)}
+              {infoRow(Icons.Phone, "Teléfono", order.client_contact ? (
+                <a href={`https://wa.me/${order.client_contact.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="pd-whatsapp-btn">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                  {formatPhone(order.client_contact)}
+                </a>
+              ) : <strong>No especificado</strong>)}
+              {infoRow(Icons.Package, "Tipo de Orden", <strong>{order.order_type === "orden 911" ? "⚡ 911 - Urgente" : "Normal"}</strong>)}
+              {infoRow(Icons.Calendar, "Fecha de Creación", <strong>{created}</strong>)}
+              {infoRow(Icons.FileText, "Núm. Facturación", <strong>{order.invoice_number || (order.invoice_assignment_mode === "cashier" ? "Lo asigna Caja" : "No especificado")}</strong>)}
+            </div>
+          </div>
+
+          <div className="designer-order-modal__card">
+            <div className="designer-order-modal__card-title">
+              <Icons.Clipboard />
+              <h4>Trabajo</h4>
+              {returned && <ReturnedBadge />}
+            </div>
+            <div className="designer-order-modal__rows">
+              {infoRow(Icons.FileText, "Descripción", <strong>{getOrderDescriptionText(order, MISSING_DESCRIPTION_SHORT_LABEL)}</strong>)}
+              {infoRow(Icons.Package, "Material", <strong>{order.material || "No especificado"}</strong>)}
+              {infoRow(Icons.Package, "Terminación", <strong>{order.termination_type || "No especificada"}</strong>)}
+              {infoRow(Icons.Calendar, "Fecha de entrega", <strong>{deliveryLabel}</strong>)}
+              {infoRow(Icons.Money, "Pago", <strong><PaymentBadge status={order.payment_status} className="acm-badge" bordered /></strong>)}
+              {order.designer_id && infoRow(Icons.Brush, "Diseñador", <strong>{designerName || "Asignado"}</strong>)}
+            </div>
+          </div>
+        </div>
+
+        <OrderReviewCard
+          pendingReview={pendingReview}
+          onAcknowledge={onAcknowledgeReview}
+          acknowledging={reviewAcknowledging}
+          error={reviewError}
+        />
+
+        {returned && !returnHandoff?.return_reason && (
+          <div className="designer-order-modal__card">
+            <div className="designer-order-modal__card-title">
+              <Icons.X />
+              <h4>Motivo de devolución</h4>
+            </div>
+            <div className="pd-return-note">
+              <p>{order.return_reason}</p>
+            </div>
+          </div>
+        )}
+        <OrderReturnHandoffPanel incomingHandoff={returnHandoff} history={returnHistory} />
+      </>
+    );
+
+    const designerFiles = (
+      <section className="designer-order-modal__card" aria-labelledby={`order-${order.id}-files-title`}>
+        <div className="designer-order-modal__card-title">
+          <Icons.Paperclip />
+          <h4 id={`order-${order.id}-files-title`}>Archivos adjuntos</h4>
+        </div>
+        {filesBody || <p role="status">Esta orden aún no tiene archivos adjuntos.</p>}
+      </section>
+    );
+
+    const canRunPrimary = shouldShowPrimaryAction && Boolean(primaryActionHandler);
+
+    return (
+      <Modal
+        open={open}
+        onClose={handleDrawerClose}
+        title={(
+          <>
+            <span className="designer-order-detail-title-label">Orden #{order.id?.slice(0, 8).toUpperCase()}</span>
+            <span role="group" aria-label="Estado actual de la orden">
+              <SharedStatusBadge status={order.status} className="acm-badge" bordered order={order} />
+            </span>
+          </>
+        )}
+        headerActions={(
+          <OrderTrackingLink
+            orderId={order.id}
+            trackingToken={order.tracking_token}
+            compact
+            compactLabel="Link de seguimiento"
+          />
+        )}
+        footer={(canRunPrimary || productionAction) ? (
+          <div className="designer-order-modal__footer">
+            {canRunPrimary && (
+              <button
+                type="button"
+                className="designer-order-modal__button designer-order-modal__button--quotation"
+                onClick={() => primaryActionHandler(order)}
+              >
+                <Icons.Send aria-hidden="true" />
+                {primaryLabel}
+              </button>
+            )}
+            {productionAction}
+          </div>
+        ) : null}
+        wide
+        stickyHeader
+        hideStripe
+        closeOnBackdrop={closeOnBackdrop}
+        closeOnEscape={closeOnEscape}
+        className={`designer-order-detail-drawer${drawerClosing ? " is-closing" : ""}`}
+        overlayClassName={`designer-order-detail-drawer-overlay${drawerClosing ? " is-closing" : ""}`}
+      >
+        <section className="designer-order-detail-view" aria-label="Detalles de la orden">
+          <div className="designer-order-modal">
+            <div className="designer-order-modal__body">
+              {adminIntervention}
+              {adminActions && (
+                <section className="order-detail-actions-panel" aria-label="Acciones de la orden">
+                  {adminActions}
+                </section>
+              )}
+              <DetailSections
+                key={order.id}
+                order={order}
+                designerName={designerName}
+                returned={isReturningToCashier || returned}
+                canAssign={canRunPrimary}
+                canSendToProduction={Boolean(productionAction)}
+                fileCount={fileCount}
+                flow={(
+                  <section className="designer-order-modal__flow-section" aria-label="Progreso de la orden">
+                    <div className="designer-order-modal__flow" tabIndex={0} aria-label="Etapas de la orden">
+                      {isExternalDesign ? <FlowTrackerExternal status={order.status} /> : <FlowTracker status={order.status} />}
+                    </div>
+                  </section>
+                )}
+                files={designerFiles}
+                history={<OrderParticipationTimeline orderId={order.id} sectionClassName="designer-order-modal__history" />}
+              >
+                {designerInformation}
+              </DetailSections>
+            </div>
+          </div>
+        </section>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={`Orden #${order.id?.slice(0, 8).toUpperCase()}`}
+      wide
+      className="order-detail-modal"
+      closeOnBackdrop={closeOnBackdrop}
+      closeOnEscape={closeOnEscape}
+      hideStripe
+      stickyHeader
+      overlayClassName="order-detail-modal-overlay"
+    >
+      <div className="order-detail-shell">
+        <div className="order-detail-flow" role="region" aria-label="Progreso de la orden" tabIndex={0}>
+          {isExternalDesign ? (
+            <FlowTrackerExternal status={order.status} />
+          ) : (
+            <FlowTracker status={order.status} />
+          )}
+        </div>
+
+        {(adminActions || productionAction) && (
+          <section className="order-detail-actions-panel" aria-label="Acciones de la orden">
+            <div className="order-detail-actions-copy">
+              <strong>Acciones de la orden</strong>
+              <span>Gestiona esta orden sin volver al listado.</span>
+            </div>
+            {productionAction}
+            {adminActions}
+          </section>
+        )}
+
+        {adminIntervention}
+        <DetailSections
+          key={order.id}
+          order={order}
+          designerName={designerName}
+          returned={isReturningToCashier || isReturnedOrder(order)}
+          canAssign={shouldShowPrimaryAction && Boolean(primaryActionHandler)}
+          canSendToProduction={Boolean(productionAction)}
+          files={files}
+          history={<OrderParticipationTimeline orderId={order.id} />}
+        >
+          {information}
+        </DetailSections>
       </div>
     </Modal>
   );

@@ -57,6 +57,22 @@ import DesignerAssetReviewDrawer from "../components/designer/DesignerAssetRevie
 import { getOrderDeadlineState, isOrderOverdue } from "../utils/orderDeadline";
 import { getDesignerNextAction } from "../utils/designerNextAction";
 import { toUserMessage } from "../utils/userFacingError";
+import {
+  WorkbenchMetricCard as MetricCard,
+  WorkbenchSkeletonLine as DesignerSkeletonLine,
+  WorkbenchVoucherSkeleton as DesignerVoucherSkeleton,
+  WorkbenchOrderTableSkeleton as DesignerOrderTableSkeleton,
+  WorkbenchOrderCardsSkeleton as DesignerOrderCardsSkeleton,
+  WorkbenchOrdersLoadError as OrdersLoadError,
+  WorkbenchHistorySkeleton as DesignerHistorySkeleton,
+  WorkbenchReturnedBadge as ReturnedBadge,
+  WorkbenchAttachmentIndicator as AttachmentIndicator,
+} from "../components/workbench/WorkbenchPrimitives";
+import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
+import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
+import { WorkbenchDetailTabs, WorkbenchNextActionBanner, WorkbenchTabPanel } from "../components/workbench/WorkbenchDetailParts";
+import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
+import { getOrderCompletionGaps, getOrderDescriptionText } from "../utils/orderCompletion";
 
 const EDITED_ORDERS_STORAGE_KEY = "pd_edited_orders";
 const PER_PAGE = 15;
@@ -129,6 +145,22 @@ const DESIGNER_ORDER_SELECT = [
 ].join(", ");
 const isReturnedOrder = isReturnedDesignerOrder;
 
+// Plan 20261216-ventas-crea-diseno-completa: a Sales order in Diseño that still lacks its description or Voucher.
+const isSalesOrderToComplete = (order) => Boolean(
+  order?.seller_id
+  && isOrderStatus(order?.status, ORDER_STATUS.IN_DESIGN)
+  && !order?.is_archived_designer
+  && getOrderCompletionGaps(order).needsCompletion
+);
+
+function OrderToCompleteBadge() {
+  return (
+    <span className="acm-badge warning pd-new-order-badge--compact" title="Falta la descripción o el voucher que agrega Diseño">
+      Por completar
+    </span>
+  );
+}
+
 const canDesignerRouteInternalOrderToProduction = (order, actorId) => {
   const productionFiles = getActiveDesignerFiles(order);
   const filesReady = productionFiles.length > 0 && productionFiles.every((file) => (
@@ -168,6 +200,8 @@ const canDesignerSendInternalOrderToQuote = (order, actorId) => {
     && !order?.is_archived_designer
     && order?.operational_status !== "blocked"
     && filesReady
+    // Plan 20261216-ventas-crea-diseno-completa: Caja only receives orders with a work description.
+    && Boolean(String(order?.description || "").trim())
   );
 };
 
@@ -177,13 +211,7 @@ const canDesignerReturnInternalOrderToSales = (order, actorId) => Boolean(
   && order?.operational_status !== "blocked"
 );
 
-function ReturnedBadge({ compact = false }) {
-  return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title="Orden devuelta por caja">
-      Devuelta
-    </span>
-  );
-}
+
 
 
 
@@ -193,19 +221,6 @@ const getInitials = (name) => String(name || "?")
   .slice(0, 2)
   .map((part) => part[0]?.toUpperCase())
   .join("") || "?";
-
-function AttachmentIndicator({ compact = false }) {
-  return (
-    <span
-      className={`pd-attachment-indicator${compact ? " compact" : ""}`}
-      title="Esta orden tiene archivos adjuntos"
-      aria-label="Esta orden tiene archivos adjuntos"
-    >
-      <Icons.File />
-      {!compact && <span>Adjuntos</span>}
-    </span>
-  );
-}
 
 const parseOrderFileUrls = (value) => {
   if (!value) return [];
@@ -314,92 +329,6 @@ const getDesignerFilesFromOrder = (order) => {
 
   return files;
 };
-
-const CARD_ACCENTS = [
-  { color: "#0f1e40", bg: "#F1F5F9", glow: "#F1F5F9" },
-  { color: "#1E40AF", bg: "#dbeafe", glow: "#dbeafe" },
-  { color: "#EF4444", bg: "#FEE2E2", glow: "#FEE2E2" },
-  { color: "#F97316", bg: "#FFF7ED", glow: "#FFF7ED" },
-];
-
-function MetricCard({ icon, label, value, sub, accentIdx = 0 }) {
-  const acc = CARD_ACCENTS[accentIdx];
-  return (
-    <div className="pd-metric-card">
-      <div className="pd-metric-glow" style={{ background: acc.glow }} />
-      <div className="pd-metric-icon" style={{ background: acc.bg, color: acc.color }}>
-        {icon}
-      </div>
-      <div className="pd-metric-copy">
-        <div className="pd-metric-value">{value}</div>
-        <div className="pd-metric-label">{label}</div>
-        {sub && <div className="pd-metric-sub" style={{ color: acc.color }}>{sub}</div>}
-      </div>
-    </div>
-  );
-}
-
-function DesignerSkeletonLine({ className = "" }) {
-  return <span className={`pd-skeleton-shape ${className}`} aria-hidden="true" />;
-}
-
-function DesignerVoucherSkeleton({ overlay = false }) {
-  return (
-    <div className={`pd-preview-skeleton${overlay ? " pd-preview-skeleton--overlay" : ""}`} aria-busy="true">
-      <DesignerSkeletonLine className="pd-preview-skeleton__image" />
-      <span className="pd-sr-only" role="status" aria-live="polite">Cargando voucher...</span>
-    </div>
-  );
-}
-
-function DesignerOrderTableSkeleton({ rows, columns }) {
-  return (
-    <>
-      <tr className="pd-sr-only"><td colSpan={columns}><span role="status" aria-live="polite">Cargando órdenes...</span></td></tr>
-      {Array.from({ length: rows }, (_, rowIndex) => (
-        <tr className="pd-skeleton-row" aria-hidden="true" key={rowIndex}>
-          {Array.from({ length: columns }, (_, columnIndex) => (
-            <td key={columnIndex}>
-              {columnIndex === 0 ? <div className="pd-skeleton-client"><DesignerSkeletonLine className="pd-skeleton-avatar" /><DesignerSkeletonLine className="pd-skeleton-line pd-skeleton-line--client" /></div> :
-                columnIndex === columns - 1
-                  ? <DesignerSkeletonLine className="pd-skeleton-action" />
-                  : <DesignerSkeletonLine className={`pd-skeleton-line pd-skeleton-line--cell-${columnIndex}`} />}
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
-function DesignerOrderCardsSkeleton() {
-  return (
-    <div className="ps-cards-grid pd-skeleton-region" aria-busy="true" aria-label="Cargando órdenes">
-      <span className="pd-sr-only" role="status" aria-live="polite">Cargando órdenes...</span>
-      {Array.from({ length: DESIGNER_CARD_PAGE_SIZE }, (_, index) => (
-        <article className="ps-order-card pd-order-card-skeleton" aria-hidden="true" key={index}>
-          <div className="ps-order-card-client"><DesignerSkeletonLine className="pd-skeleton-avatar" /><div className="ps-order-card-client-main"><DesignerSkeletonLine className="pd-skeleton-line pd-skeleton-line--client" /><div className="ps-order-card-client-badges"><DesignerSkeletonLine className="pd-skeleton-pill" /></div></div></div>
-          <div className="ps-order-card-fields">{[0, 1, 2, 3].map((field) => <div className="ps-order-card-field" key={field}><DesignerSkeletonLine className="pd-skeleton-line pd-skeleton-line--label" /><DesignerSkeletonLine className="pd-skeleton-line pd-skeleton-line--value" /></div>)}</div>
-          <div className="ps-order-card-footer"><DesignerSkeletonLine className="pd-skeleton-line pd-skeleton-line--date" /><div className="ps-order-card-actions"><DesignerSkeletonLine className="pd-skeleton-action" /><DesignerSkeletonLine className="pd-skeleton-action" /></div></div>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-function OrdersLoadError({ onRetry }) {
-  return <div className="pd-orders-load-error" role="alert"><span>No se pudieron cargar las órdenes.</span><button type="button" onClick={onRetry}>Reintentar</button></div>;
-}
-
-function DesignerHistorySkeleton() {
-  return (
-    <section className="order-detail-section designer-order-modal__history pd-history-skeleton" aria-busy="true" aria-label="Historial de participación" style={{ background: "var(--surface)", padding: 16, marginBottom: 18 }}>
-      <p><Icons.Clock /> Historial de Participación</p>
-      <span className="pd-sr-only" role="status" aria-live="polite">Cargando historial...</span>
-      {[0, 1, 2].map((item) => <div className="pd-history-skeleton-row" aria-hidden="true" key={item}><DesignerSkeletonLine className="pd-history-skeleton-icon" /><div><DesignerSkeletonLine className="pd-skeleton-line pd-history-skeleton-name" /><DesignerSkeletonLine className="pd-skeleton-line pd-history-skeleton-description" /><DesignerSkeletonLine className="pd-skeleton-line pd-history-skeleton-date" /></div></div>)}
-    </section>
-  );
-}
 
 export function OrderDetailModal({
   open = true,
@@ -645,7 +574,9 @@ export function OrderDetailModal({
     && !order.is_archived && !order.is_archived_admin && !order.is_archived_designer
     && order.operational_status !== "blocked");
   const hasConfiguredFile = hasConfiguredDesignerFile(order);
-  const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasConfiguredFile && !hasChanges;
+  const hasOrderDescription = Boolean(String(order.description || "").trim());
+  const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasOrderDescription && hasConfiguredFile && !hasChanges;
+  const salesCompletion = isSalesOrderToComplete(order) ? getOrderCompletionGaps(order) : null;
   const canManageVoucher = Boolean(canEditFiles && onEditOrder && canEditDesignerFullOrder(order, currentUserId));
   const deadlineState = getOrderDeadlineState(order);
   const isAssignedDesigner = Boolean(currentUserId && currentUserId === order.designer_id);
@@ -668,6 +599,7 @@ export function OrderDetailModal({
     canSendToCashier: canSendToQuotation,
     canRouteToProduction,
     quoteWait: showProductionAction ? quoteStageWait : null,
+    salesCompletion,
   });
   // F2-02: the return reason is shown once. The next-action banner carries it when it is the "returned" banner; the
   // separate card and the handoff box only repeat it when the banner is showing something else (e.g. a pending review).
@@ -675,6 +607,7 @@ export function OrderDetailModal({
   const nextActionHandlers = {
     files: { run: handleShowFiles },
     voucher: canManageVoucher ? { run: () => onEditOrder(order) } : null,
+    "complete-order": canManageVoucher ? { run: () => onEditOrder(order) } : null,
     "send-cashier": { run: () => (returnHandoff ? onReturnToCashier?.(returnHandoff) : onSendToQuotation?.(order)), disabled: !canSendToQuotation || quotationSending },
     "send-production": { run: () => onOpenProductionAssignment(order), disabled: !canRouteToProduction || productionActionLoading },
     "acknowledge-review": onAcknowledgeReview ? { run: onAcknowledgeReview, disabled: reviewAcknowledging } : null,
@@ -689,6 +622,7 @@ export function OrderDetailModal({
   const sendToQuotationBlockReason = !canEditDesignerAssets ? readonlyMessage : filesSaving
     ? "Espera a que termine el guardado de archivos."
     : !hasPersistedPreview ? "Guarda el Voucher antes de enviar a Caja."
+    : !hasOrderDescription ? "Agrega la descripción del trabajo antes de enviar a Caja."
     : "Configura el nombre de referencia, área y responsable de todos los archivos antes de enviar a Caja.";
   return (
     <Modal
@@ -784,44 +718,27 @@ export function OrderDetailModal({
         <div className="designer-order-modal__stripe"></div>
         {/* Body del modal de detalles de orden de diseñador */}
         <div className="designer-order-modal__body">
-          <div className="designer-order-tabs" role="tablist" aria-label="Secciones de la orden"
-            onKeyDown={(event) => {
-              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-              if (!keys.includes(event.key) || event.target.getAttribute("role") !== "tab") return;
-              const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
-              const index = tabs.indexOf(event.target);
-              const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-                : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-              event.preventDefault();
-              tabs[next].focus();
-              tabs[next].click();
-            }}>
-            {[
+          <WorkbenchDetailTabs
+            tabs={[
               ["information", "Información"],
               ["files", `Archivos (${uniqueFiles.length.toLocaleString("es-DO")})`],
               ["history", "Historial"],
-            ].map(([tab, label]) => (
-              <button key={tab} type="button" role="tab" id={`${tabsId}-tab-${tab}`}
-                aria-selected={activeTab === tab} aria-controls={`${tabsId}-panel-${tab}`}
-                tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className={`designer-order-tab-panel${activeTab === "history" ? " is-active" : ""}`} role="tabpanel" id={`${tabsId}-panel-history`} aria-labelledby={`${tabsId}-tab-history`}
-            tabIndex={activeTab === "history" ? 0 : -1} hidden={activeTab !== "history"}>
-            {activeTab === "history" && (participation.loading ? <DesignerHistorySkeleton /> : (
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            idPrefix={tabsId}
+          />
+          <WorkbenchTabPanel tab="history" activeTab={activeTab} idPrefix={tabsId}>
+            {participation.loading ? <DesignerHistorySkeleton /> : (
               <OrderParticipationTimelineContent
                 timeline={participationTimeline}
                 loading={false}
                 error={participation.error}
                 sectionClassName="designer-order-modal__history"
               />
-            ))}
-          </div>
-          <div className={`designer-order-tab-panel${activeTab === "information" ? " is-active" : ""}`} role="tabpanel" id={`${tabsId}-panel-information`} aria-labelledby={`${tabsId}-tab-information`}
-            tabIndex={activeTab === "information" ? 0 : -1} hidden={activeTab !== "information"}>
-          {activeTab === "information" && <>
+            )}
+          </WorkbenchTabPanel>
+          <WorkbenchTabPanel tab="information" activeTab={activeTab} idPrefix={tabsId}>
           {/* Sección de progreso de la orden de diseñador*/}
           <section className="designer-order-modal__flow-section" aria-label="Progreso de la orden">
             <div className="designer-order-modal__flow" tabIndex={0} aria-label="Etapas de la orden">
@@ -832,24 +749,12 @@ export function OrderDetailModal({
             </div>
           </section>
 
-          {nextAction && (
-            <section
-              className={`designer-order-detail-missing-files designer-order-detail-next-action is-${nextAction.tone}`}
-              role={nextAction.tone === "danger" ? "alert" : "status"}
-              aria-label="Siguiente acción de la orden"
-              data-next-action={nextAction.id}
-            >
-              <div className="designer-order-detail-missing-files__copy">
-                <strong>{nextAction.title}</strong>
-                <span>{nextAction.detail}</span>
-              </div>
-              {nextAction.cta && nextActionHandler && (
-                <button type="button" onClick={nextActionHandler.run} disabled={Boolean(nextActionHandler.disabled)}>
-                  {nextAction.cta.target === "send-cashier" && returnHandoff ? "Regresar a Caja" : nextAction.cta.label}
-                </button>
-              )}
-            </section>
-          )}
+          <WorkbenchNextActionBanner
+            action={nextAction}
+            onRun={nextActionHandler?.run}
+            disabled={nextActionHandler?.disabled}
+            ctaLabel={nextAction?.cta?.target === "send-cashier" && returnHandoff ? "Regresar a Caja" : undefined}
+          />
 
           <section className="designer-order-modal__card designer-order-modal__voucher-card designer-order-detail-voucher" aria-labelledby="designer-order-voucher-title">
             <div className="designer-order-modal__card-title designer-order-modal__card-title--voucher">
@@ -966,7 +871,7 @@ export function OrderDetailModal({
               <div className="designer-order-modal__rows">
                 <div className="designer-order-modal__info-row">
                   <Icons.FileText />
-                  <div><span>Descripción</span><strong>{order.description || "Sin descripción"}</strong></div>
+                  <div><span>Descripción</span><strong>{getOrderDescriptionText(order, "Sin descripción: agrégala en Editar")}</strong></div>
                 </div>
                 <div className="designer-order-modal__info-row">
                   <Icons.Package />
@@ -1015,10 +920,8 @@ export function OrderDetailModal({
             </div>
           )}
           <OrderReturnHandoffPanel incomingHandoff={returnHandoff} history={returnHistory} hideIncomingReason={reasonInBanner} />
-          </>}
-          </div>
-          <div className={`designer-order-tab-panel${activeTab === "files" ? " is-active" : ""}`} role="tabpanel" id={`${tabsId}-panel-files`} aria-labelledby={`${tabsId}-tab-files`}
-            tabIndex={activeTab === "files" ? 0 : -1} hidden={activeTab !== "files"}>
+          </WorkbenchTabPanel>
+          <WorkbenchTabPanel tab="files" activeTab={activeTab} idPrefix={tabsId} keepMounted>
             <DesignerOrderFiles
               key={order.id}
               orderId={order.id}
@@ -1031,7 +934,7 @@ export function OrderDetailModal({
               onBusyChange={setFilesBusy}
               onActivityChange={setFilesSaving}
             />
-          </div>
+          </WorkbenchTabPanel>
           </div>
           {/* <div className="pd-status-bar">
             <div className="pd-status-item">
@@ -1622,6 +1525,7 @@ export default function PageDesigner() {
   const archivedOrdersCount = useMemo(() => orders.filter((order) => order.is_archived_designer).length, [orders]);
   const cancelledOrdersCount = useMemo(() => orders.filter((order) => isOrderStatus(order.status, ORDER_STATUS.CANCELLED)).length, [orders]);
   const returnedOrdersCount = useMemo(() => orders.filter((order) => isReturnedOrder(order)).length, [orders]);
+  const toCompleteOrdersCount = useMemo(() => orders.filter((order) => isSalesOrderToComplete(order)).length, [orders]);
   const initialOrdersPending = loading && !ordersInitializedRef.current;
   const initialOrdersFailed = Boolean(ordersLoadError && !ordersInitializedRef.current);
 
@@ -1644,7 +1548,8 @@ export default function PageDesigner() {
         (filterArchive === "active" && !order.is_archived_designer) ||
         (filterArchive === "archived" && order.is_archived_designer) ||
         (filterArchive === "cancelled" && isOrderStatus(order.status, ORDER_STATUS.CANCELLED)) ||
-        (filterArchive === "returned" && isReturnedOrder(order));
+        (filterArchive === "returned" && isReturnedOrder(order)) ||
+        (filterArchive === "to-complete" && isSalesOrderToComplete(order));
       return matchesSearch && matchesType && matchesStatus && matchesClient && matchesOverdue && matchesArchive;
     });
   }, [filterArchive, filterClient, filterOverdue, filterStatus, filterType, orders, search]);
@@ -1870,55 +1775,13 @@ export default function PageDesigner() {
     <div className="pd-root">
       {/* Main content */}
       <div className="pd-main-wrap" ref={mainScrollRef}>
-        <header className="pd-topbar">
-          <div className="pd-topbar-left">
-            <div className="pd-header-title-group">
-              {/* Logo */}
-              <img src={Logo} alt="Logo NeonPrint" className="pd-header-logo" />
-              <div>
-                <div className="pd-page-title">{pageTitle} — {displayName}</div>
-                <div className="pd-page-date">{todayLabel}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right side of the top bar */}
-          <div className="pd-topbar-right">
-            {/* Button for creating new orders */}
-            <button
-              className="ps-topbar-new-btn"
-              type="button"
-              onClick={() => setShowCreate(true)}
-              aria-label="Nueva orden"
-            >
-              <div className="ps-topbar-new-inner"><Icons.Plus /> Nueva Orden</div>
-              <div className="ps-topbar-new-stripe" />
-            </button>
-            {/* Button for creating new clients */}
-            <button
-              className="pd-topbar-catalog-btn"
-              type="button"
-              onClick={() => openNewClientModal()}
-              aria-label="Agregar cliente"
-            >
-              <Icons.User />
-              <span>Agregar cliente</span>
-            </button>
-            {/* Button for creating materials */}
-            <button
-              className="pd-topbar-catalog-btn"
-              type="button"
-              onClick={openMaterialModal}
-              aria-label="Agregar material"
-            >
-              <Icons.Package />
-              <span>Agregar material</span>
-            </button>
-            <button className="ps-icon-btn" onClick={fetchOrders} title="Recargar" aria-label="Recargar">
-              <Icons.Refresh />
-            </button>
-
-            {/* Notificaciones */}
+        <WorkbenchTopbar
+          title={`${pageTitle} — ${displayName}`}
+          dateLabel={todayLabel}
+          onNewOrder={() => setShowCreate(true)}
+          onRefresh={fetchOrders}
+          onLogout={handleLogout}
+          notifications={(
             <NotificationCenter
               notifications={notif.notifications}
               unreadCount={notif.unreadCount}
@@ -1937,17 +1800,29 @@ export default function PageDesigner() {
               orders={orders}
               onOpenOrder={(order) => handleViewOrder(order)}
             />
-            {/* Botón de cerrar sesión en header */}
-            <button
-              className="ps-icon-btn pd-logout-btn"
-              type="button"
-              onClick={handleLogout}
-              aria-label="Cerrar sesión"
-            >
-              <Icons.Logout />
-            </button>
-          </div>
-        </header>
+          )}
+        >
+          {/* Button for creating new clients */}
+          <button
+            className="pd-topbar-catalog-btn"
+            type="button"
+            onClick={() => openNewClientModal()}
+            aria-label="Agregar cliente"
+          >
+            <Icons.User />
+            <span>Agregar cliente</span>
+          </button>
+          {/* Button for creating materials */}
+          <button
+            className="pd-topbar-catalog-btn"
+            type="button"
+            onClick={openMaterialModal}
+            aria-label="Agregar material"
+          >
+            <Icons.Package />
+            <span>Agregar material</span>
+          </button>
+        </WorkbenchTopbar>
         {/* Main content container */}
         <main className="pd-main-content">
           {notificationOrderError && (
@@ -1994,99 +1869,71 @@ export default function PageDesigner() {
 
 
             <section className="pq-section pd-dashboard-orders">
-              <div className="pp-filters">
-                <div className="pd-filter-toolbar-row">
-                  <label className="pp-filter-control pp-filter-search">
-                    <Icons.Search />
-                    <input
-                      type="search"
-                      placeholder="Buscar por cliente, ID o descripción..."
-                      value={search}
-                      onChange={e => { setSearch(e.target.value); setPage(1); }}
-                    />
-                    {search && (
-                      <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda">
-                        <Icons.X />
-                      </button>
-                    )}
-                  </label>
-                  <span className="pp-filters-count"><Icons.Clipboard /> {filteredOrders.length} resultado{filteredOrders.length !== 1 ? "s" : ""}</span>
-                  {hasDesignerActiveFilters && (
-                    <button type="button" className="pd-clear-filters" onClick={clearDesignerFilters}>
-                      Limpiar filtros
-                    </button>
-                  )}
-                </div>
-
-                <div className="pd-filter-switch-row">
-                  <div className="pp-workbench-tabs" role="group" aria-label="Categorías de órdenes">
-                  <button type="button" className={filterArchive === "all" ? "active" : ""} onClick={() => { setFilterArchive("all"); setPage(1); }} aria-pressed={filterArchive === "all"}>
-                    <Icons.Clipboard /><span>Todas</span>
-                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : allOrdersCount}</strong>
-                  </button>
-                  <button type="button" className={filterArchive === "active" ? "active" : ""} onClick={() => { setFilterArchive("active"); setPage(1); }} aria-pressed={filterArchive === "active"}>
-                    <Icons.Package /><span>Activas</span>
-                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrdersCountTab}</strong>
-                  </button>
-                  <button type="button" className={filterArchive === "archived" ? "active" : ""} onClick={() => { setFilterArchive("archived"); setPage(1); }} aria-pressed={filterArchive === "archived"}>
-                    <Icons.Archive /><span>Archivadas</span>
-                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : archivedOrdersCount}</strong>
-                  </button>
-                  <button type="button" className={filterArchive === "cancelled" ? "active" : ""} onClick={() => { setFilterArchive("cancelled"); setPage(1); }} aria-pressed={filterArchive === "cancelled"}>
-                    <Icons.Trash /><span>Canceladas</span>
-                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : cancelledOrdersCount}</strong>
-                  </button>
-                  <button type="button" className={filterArchive === "returned" ? "active" : ""} onClick={() => { setFilterArchive("returned"); setPage(1); }} aria-pressed={filterArchive === "returned"}>
-                    <Icons.ArrowLeft /><span>Devueltas</span>
-                    <strong>{initialOrdersPending ? <DesignerSkeletonLine className="pd-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedOrdersCount}</strong>
-                  </button>
-                  <DesignerOrderTypeFilter value={filterType} onChange={v => { setFilterType(v); setPage(1); }} />
-                  <DesignerQuickFilter
-                    prefix="Estado"
-                    heading="Estado de la orden"
-                    options={[
-                      { value: "all", label: "Todos los estados", triggerLabel: "Todos" },
-                      { value: ORDER_STATUS.IN_DESIGN, label: "En Diseño", triggerLabel: "Diseño" },
-                      { value: ORDER_STATUS.IN_QUOTE, label: "Caja" },
-                      { value: ORDER_STATUS.IN_PRODUCTION, label: "Producción" },
-                      { value: ORDER_STATUS.IN_COMPLETED, label: "Completada" },
-                    ]}
-                    value={filterStatus}
-                    onChange={v => { setFilterStatus(v); setPage(1); }}
-                  />
-                  <DesignerQuickFilter
-                    prefix="Cliente"
-                    heading="Filtrar por cliente"
-                    description="Selecciona un cliente registrado"
-                    icon={Icons.Users}
-                    options={[
-                      { value: "all", label: "Todos los clientes", triggerLabel: "Todos" },
-                      ...clients.map(c => ({ value: c.id, label: c.name })),
-                    ]}
-                    value={filterClient}
-                    onChange={v => { setFilterClient(v); setPage(1); }}
-                    scrollable
-                  />
-                  <DesignerQuickFilter
-                    prefix="Entrega"
-                    heading="Fecha de entrega"
-                    icon={Icons.AlertCircle}
-                    options={[
-                      { value: "all", label: "Todas las fechas", triggerLabel: "Todas" },
-                      { value: "overdue", label: "Atrasadas" },
-                    ]}
-                    value={filterOverdue}
-                    onChange={v => { setFilterOverdue(v); setPage(1); }}
-                  />
-                  </div>
-                </div>
-              </div>
+              <WorkbenchFilters
+                search={search}
+                onSearchChange={(value) => { setSearch(value); setPage(1); }}
+                searchPlaceholder="Buscar por cliente, ID o descripción..."
+                resultCount={filteredOrders.length}
+                showClear={hasDesignerActiveFilters}
+                onClear={clearDesignerFilters}
+                categories={[
+                  { id: "all", label: "Todas", icon: Icons.Clipboard, count: allOrdersCount },
+                  { id: "active", label: "Activas", icon: Icons.Package, count: activeOrdersCountTab },
+                  { id: "archived", label: "Archivadas", icon: Icons.Archive, count: archivedOrdersCount },
+                  { id: "cancelled", label: "Canceladas", icon: Icons.Trash, count: cancelledOrdersCount },
+                  { id: "returned", label: "Devueltas", icon: Icons.ArrowLeft, count: returnedOrdersCount },
+                  { id: "to-complete", label: "Por completar", icon: Icons.AlertCircle, count: toCompleteOrdersCount },
+                ]}
+                activeCategory={filterArchive}
+                onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}
+                countsPending={initialOrdersPending}
+                countsFailed={initialOrdersFailed}
+              >
+                <DesignerOrderTypeFilter value={filterType} onChange={v => { setFilterType(v); setPage(1); }} />
+                <DesignerQuickFilter
+                  prefix="Estado"
+                  heading="Estado de la orden"
+                  options={[
+                    { value: "all", label: "Todos los estados", triggerLabel: "Todos" },
+                    { value: ORDER_STATUS.IN_DESIGN, label: "En Diseño", triggerLabel: "Diseño" },
+                    { value: ORDER_STATUS.IN_QUOTE, label: "Caja" },
+                    { value: ORDER_STATUS.IN_PRODUCTION, label: "Producción" },
+                    { value: ORDER_STATUS.IN_COMPLETED, label: "Completada" },
+                  ]}
+                  value={filterStatus}
+                  onChange={v => { setFilterStatus(v); setPage(1); }}
+                />
+                <DesignerQuickFilter
+                  prefix="Cliente"
+                  heading="Filtrar por cliente"
+                  description="Selecciona un cliente registrado"
+                  icon={Icons.Users}
+                  options={[
+                    { value: "all", label: "Todos los clientes", triggerLabel: "Todos" },
+                    ...clients.map(c => ({ value: c.id, label: c.name })),
+                  ]}
+                  value={filterClient}
+                  onChange={v => { setFilterClient(v); setPage(1); }}
+                  scrollable
+                />
+                <DesignerQuickFilter
+                  prefix="Entrega"
+                  heading="Fecha de entrega"
+                  icon={Icons.AlertCircle}
+                  options={[
+                    { value: "all", label: "Todas las fechas", triggerLabel: "Todas" },
+                    { value: "overdue", label: "Atrasadas" },
+                  ]}
+                  value={filterOverdue}
+                  onChange={v => { setFilterOverdue(v); setPage(1); }}
+                />
+              </WorkbenchFilters>
 
               <div className={`pp-workbench-panel${viewMode === "cards" ? " pd-workbench-panel--cards" : ""}`}>
                 <div className="pp-workbench-heading">
                   <div>
                     <span className="pp-workbench-kicker">Bandeja de trabajo</span>
-                    <h3 data-designer-orders-heading tabIndex={-1}>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : "Órdenes activas"}</h3>
+                    <h3 data-designer-orders-heading tabIndex={-1}>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : filterArchive === "to-complete" ? "Órdenes por completar" : "Órdenes activas"}</h3>
                   </div>
                   <div className="pp-workbench-tools">
                     <div className="pp-workbench-view-toggle" aria-label="Modo de vista">
@@ -2153,7 +2000,7 @@ export default function PageDesigner() {
                                     <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
                                     <span className="ps-client-cell-badges">
                                       {isReturnedOrder(order) && <ReturnedBadge compact />}
-                                      {isNewOrder(order) && <NewOrderBadge compact />}
+                                      {isSalesOrderToComplete(order) ? <OrderToCompleteBadge /> : isNewOrder(order) && <NewOrderBadge compact />}
                                       <OrderReviewBadge review={pendingOrderReviews[order.id]} />
                                       {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
                                       {getEditLabel(order) && <span className="acm-badge warning">{getEditLabel(order)}</span>}
@@ -2223,13 +2070,9 @@ export default function PageDesigner() {
                     </table>
                   </div>
                 ) : (
-                  initialOrdersPending ? <DesignerOrderCardsSkeleton /> : initialOrdersFailed ? <OrdersLoadError onRetry={fetchOrders} /> : <div className="ps-cards-grid" ref={cardGridRef}>
+                  initialOrdersPending ? <DesignerOrderCardsSkeleton count={DESIGNER_CARD_PAGE_SIZE} /> : initialOrdersFailed ? <OrdersLoadError onRetry={fetchOrders} /> : <div className="ps-cards-grid" ref={cardGridRef}>
                     {cardPage.showCreateTile && (
-                      <button type="button" className="ps-order-create-tile" onClick={() => setShowCreate(true)}>
-                        <span className="ps-order-create-tile__icon"><Icons.Plus /></span>
-                        <strong>Crear orden</strong>
-                        <span>Agregar una orden de trabajo</span>
-                      </button>
+                      <WorkbenchCreateTile onCreate={() => setShowCreate(true)} />
                     )}
                     {filteredOrders.length === 0 && (
                       <p className="ps-table-empty ps-order-cards-empty">No hay órdenes que coincidan con los filtros.</p>
@@ -2237,67 +2080,37 @@ export default function PageDesigner() {
                     {paginatedOrders.map(order => {
                       const fileCount = (orderFiles?.[order.id] || getDesignerFilesFromOrder(order)).length;
                       const isUrgent = String(order.order_type || "").toLowerCase().includes("911");
+                      const originName = sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar";
                       return (
-                      // Card for each order
-                      <div
+                      // Card for each order (shared workbench card, stage 1A)
+                      <OrderWorkbenchCard
                         key={order.id}
-                        className="ps-order-card"
-                        onClick={() => handleViewOrder(order)}
-                        data-order-type={isUrgent ? "911" : "normal"}
-                      >
-                        {/* Card header */}
-                        <div className="ps-order-card-header">
-                          <div className="ps-order-card-title-row">
-                            <div className="ps-order-card-header-item ps-order-card-client-item">
-                              <Icons.User className="ps-order-card-icon" aria-hidden="true" />
-                              <strong className="ps-order-card-client-name" title={order.client_name || "Sin cliente"}>
-                                {order.client_name || "Sin cliente"}
+                        order={order}
+                        onOpen={() => handleViewOrder(order)}
+                        orderType={isUrgent ? "911" : "normal"}
+                        badges={(
+                          <>
+                            {isReturnedOrder(order) && <ReturnedBadge compact />}
+                            {isSalesOrderToComplete(order) ? <OrderToCompleteBadge /> : isNewOrder(order) && <NewOrderBadge compact />}
+                            <OrderReviewBadge review={pendingOrderReviews[order.id]} />
+                            {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
+                            {getEditLabel(order) && <span className="acm-badge warning">{getEditLabel(order)}</span>}
+                          </>
+                        )}
+                        fields={(
+                          <>
+                            <WorkbenchCardField icon={Icons.Users} label={getOrderOriginLabel(order)}>
+                              <strong className="ps-order-card-value" title={originName}>
+                                {originName}
                               </strong>
-                            </div>
-                            <div className="ps-order-card-header-item ps-order-card-status-item">
-                              <Icons.Clock className="ps-order-card-icon" aria-hidden="true" />
-                              <StatusBadge status={order.status} className="acm-badge" bordered />
-                            </div>
-                          </div>
-                          <div className="ps-order-card-id-row">
-                            <div className="ps-order-card-id-main">
-                              <Icons.Hash className="ps-order-card-icon" aria-hidden="true" />
-                              <strong className="ps-order-card-id">Orden #{order.id?.slice(0, 8).toUpperCase()}</strong>
-                            </div>
-                            <span className="ps-order-card-header-badges">
-                              {isReturnedOrder(order) && <ReturnedBadge compact />}
-                              {isNewOrder(order) && <NewOrderBadge compact />}
-                              <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                              {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
-                              {getEditLabel(order) && <span className="acm-badge warning">{getEditLabel(order)}</span>}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="ps-order-card-fields">
-                          <div className="ps-order-card-field">
-                            <Icons.Users className="ps-order-card-icon" aria-hidden="true" />
-                            <div className="ps-order-card-field-content">
-                              <span className="ps-order-card-field-label">{getOrderOriginLabel(order)}</span>
-                              <strong className="ps-order-card-value" title={sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar"}>
-                                {sellerNames[order.seller_id] || sellerNames[order.created_by] || "Sin asignar"}
-                              </strong>
-                            </div>
-                          </div>
-                          <div className="ps-order-card-field">
-                            <Icons.Package className="ps-order-card-icon" aria-hidden="true" />
-                            <div className="ps-order-card-field-content">
-                              <span className="ps-order-card-field-label">Tipo</span>
+                            </WorkbenchCardField>
+                            <WorkbenchCardField icon={Icons.Package} label="Tipo">
                               {isUrgent
                                 ? <span className="acm-badge danger">911</span>
                                 : <span className="acm-badge neutral">Normal</span>
                               }
-                            </div>
-                          </div>
-                          <div className="ps-order-card-field">
-                            <Icons.Paperclip className="ps-order-card-icon" aria-hidden="true" />
-                            <div className="ps-order-card-field-content">
-                              <span className="ps-order-card-field-label">Archivos</span>
+                            </WorkbenchCardField>
+                            <WorkbenchCardField icon={Icons.Paperclip} label="Archivos">
                               <span className="ps-order-card-files">
                                 {fileCount > 0
                                   ? <span className="acm-badge info">{fileCount} {fileCount === 1 ? "Archivo" : "Archivos"}</span>
@@ -2305,12 +2118,8 @@ export default function PageDesigner() {
                                 }
                                 {getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}
                               </span>
-                            </div>
-                          </div>
-                          <div className="ps-order-card-field">
-                            <Icons.Calendar className="ps-order-card-icon" aria-hidden="true" />
-                            <div className="ps-order-card-field-content">
-                              <span className="ps-order-card-field-label">Entrega</span>
+                            </WorkbenchCardField>
+                            <WorkbenchCardField icon={Icons.Calendar} label="Entrega">
                               <span
                                 className={`ps-order-card-value ps-order-card-delivery${isOrderOverdue(order) ? " is-overdue" : ""}`}
                                 title={isOrderOverdue(order) ? `Entrega vencida hace ${getOrderDeadlineState(order).daysOverdue} ${getOrderDeadlineState(order).daysOverdue === 1 ? "día" : "días"}` : undefined}
@@ -2319,16 +2128,14 @@ export default function PageDesigner() {
                                   ? new Date(`${String(order.delivery_date).slice(0, 10)}T12:00:00`).toLocaleDateString("es-DO")
                                   : <><Icons.AlertCircle aria-hidden="true" /><span>Sin fecha</span></>}
                               </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="ps-order-card-actions">
-                          <button className="card-action-btn view-text" data-designer-order-open={order.id} onClick={(event) => { event.stopPropagation(); handleViewOrder(order); }} title="Ver orden" aria-label="Ver orden">
-                            <span className="ps-order-card-view-label">Ver orden</span>
-                            <Icons.Eye aria-hidden="true" />
-                          </button>
-                          <div className="ps-order-card-action-buttons">
+                            </WorkbenchCardField>
+                          </>
+                        )}
+                        actions={(
+                          <WorkbenchCardActions
+                            onView={() => handleViewOrder(order)}
+                            viewButtonProps={{ "data-designer-order-open": order.id }}
+                          >
                             <button className="card-action-btn files-icon" onClick={(event) => { event.stopPropagation(); handleViewOrder(order, { focusDesignFiles: true }); }} title="Abrir archivos de la orden" aria-label="Archivos">
                               <Icons.Paperclip />
                             </button>
@@ -2360,9 +2167,9 @@ export default function PageDesigner() {
                                 <OrderTrackingLink orderId={order.id} trackingToken={order.tracking_token} compact />
                               </span>
                             )}
-                          </div>
-                        </div>
-                      </div>
+                          </WorkbenchCardActions>
+                        )}
+                      />
                       );
                     })}
                   </div>

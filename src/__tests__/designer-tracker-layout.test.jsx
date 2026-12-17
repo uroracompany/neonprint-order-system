@@ -128,7 +128,7 @@ describe("Designer order tracker layout", () => {
     expect(designerDetailSource).not.toContain("authorizationBadge=");
     expect(designerDetailSource).toContain("<DesignerOrderFiles");
     expect(designerDetailSource).toContain("isReturnedOrder(order) && <ReturnedBadge />");
-    expect(designerDetailSource).toContain('order.description || "Sin descripción"');
+    expect(designerDetailSource).toContain('getOrderDescriptionText(order, "Sin descripción: agrégala en Editar")');
     expect(designerDetailSource).toContain('order.material || "No especificado"');
   });
 
@@ -226,7 +226,8 @@ describe("Designer order tracker layout", () => {
   it("places participation history in an accessible tab and keeps its section gutters", () => {
     const historySection = designerStyles.match(/\.designer-order-modal__history\s*\{([^}]*)\}/)?.[1] || "";
 
-    expect(designerDetailSource).toContain('role="tablist"');
+    expect(designerDetailSource).toContain("<WorkbenchDetailTabs");
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchDetailParts.jsx"), "utf8")).toContain('role="tablist"');
     expect(designerDetailSource).toContain('["history", "Historial"]');
     expect(historySection).toContain("margin-left: var(--designer-order-modal-section-gutter, 20px)");
     expect(historySection).toContain("margin-right: var(--designer-order-modal-section-gutter, 20px)");

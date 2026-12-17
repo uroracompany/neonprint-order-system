@@ -10,13 +10,15 @@ describe("acción directa de Diseño Externo desde Ventas hacia Caja", () => {
   const sellerHandler = readProjectFile("server/seller-order-actions-handler.js");
 
   it("aparece en ambas tablas de Ventas y abre el flujo existente de asignación a Caja", () => {
-    const rowActions = sellerPage.match(/renderSellerExternalQuoteAction\(o\)/g) || [];
-    const actionRenderer = sellerPage.match(/const renderSellerExternalQuoteAction = \(order\) => \{([\s\S]*?)\n\s{2}\};/)?.[1] || "";
+    // Orders table and workbench card (the recent-orders panel was removed in stage 1B).
+    const rowActions = sellerPage.match(/renderSellerExternalQuoteAction\(o(?:, "card")?\)/g) || [];
+    const actionRenderer = sellerPage.match(/const renderSellerExternalQuoteAction = \(order, variant = "table"\) => \{([\s\S]*?)\n\s{2}\};/)?.[1] || "";
+    expect(actionRenderer).toContain('variant === "card" ? "card-action-btn send-icon" : "table-action-btn quote"');
 
     expect(rowActions).toHaveLength(2);
     expect(actionRenderer).toContain("<Icons.Send />");
     expect(actionRenderer).not.toContain("<Icons.Money />");
-    expect(sellerPage).toContain('className="table-action-btn quote"');
+    expect(sellerPage).toContain('"table-action-btn quote"');
     expect(sellerPage).toContain('title="Enviar a Caja"');
     expect(sellerPage).toContain('aria-label="Enviar a Caja"');
     expect(sellerPage).toContain("handleSendToQuotation(order)");
