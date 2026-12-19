@@ -1,4 +1,5 @@
-.credit-reminder-overlay {
+.credit-reminder-overlay,
+.ps-modal-overlay.credit-reminder-overlay {
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -86,7 +87,8 @@
   text-transform: uppercase;
 }
 
-.credit-reminder-header h2 {
+.credit-reminder-header h2,
+.credit-reminder-heading h2 {
   margin: 0;
   color: var(--credit-reminder-text);
   font-size: 20px;
@@ -120,6 +122,23 @@
   gap: 16px;
   padding: 18px 22px 22px;
   overflow: auto;
+}
+
+.credit-reminder--quote .credit-reminder-quote-dialog {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+}
+
+.credit-reminder-quote-dialog .ps-modal-header {
+  flex-shrink: 0;
+  padding: 22px 22px 16px;
+  border-color: var(--credit-reminder-border);
+}
+
+.credit-reminder-quote-dialog .credit-reminder-body {
+  min-height: 0;
+  padding: 18px 22px 22px;
 }
 
 .credit-reminder-hero {
@@ -468,7 +487,8 @@
 }
 
 @media (max-width: 640px) {
-  .credit-reminder-overlay {
+  .credit-reminder-overlay,
+  .ps-modal-overlay.credit-reminder-overlay {
     align-items: flex-end;
     padding: 12px;
   }
@@ -476,6 +496,16 @@
   .credit-reminder-modal {
     max-height: calc(100vh - 24px);
     border-radius: 16px;
+  }
+
+  .credit-reminder--quote .credit-reminder-quote-dialog {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .credit-reminder-quote-dialog .ps-modal-header,
+  .credit-reminder-quote-dialog .credit-reminder-body {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
   .credit-reminder-header,

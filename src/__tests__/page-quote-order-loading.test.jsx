@@ -42,7 +42,7 @@ const makeBuilder = (table) => {
 vi.mock("../../supabaseClient", () => ({
   supabase: {
     from: vi.fn((table) => makeBuilder(table)),
-    rpc: vi.fn(async (name) => rpcResponses[name] ?? ({ data: null, error: null })),
+  rpc: vi.fn(async (name) => rpcResponses[name] ?? ({ data: name === "quote_credit_workspace" ? [] : null, error: null })),
     channel: vi.fn(() => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() })),
     removeChannel: vi.fn(),
   },
@@ -102,7 +102,7 @@ vi.mock("../components/orders/OrderReturnHandoff", () => ({
 vi.mock("../components/orders/ReturnToDesignerModal", () => ({ default: () => null }));
 vi.mock("../components/ui/ArchiveOrderModal", () => ({ default: () => null }));
 vi.mock("../components/ui/SettleCreditModal", () => ({
-  default: ({ open, onClose }) => open ? <div role="dialog" aria-label="mock-settlement"><button onClick={onClose}>Cerrar liquidación</button></div> : null,
+  default: ({ open, onClose, onConfirm, loading, error }) => open ? <div role="dialog" aria-label="mock-settlement"><button onClick={onClose}>Cerrar liquidación</button><button onClick={onConfirm} disabled={loading}>Confirmar liquidación</button>{error && <p role="alert">{error}</p>}</div> : null,
 }));
 vi.mock("../components/ui/CreditReminderModals", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -114,6 +114,7 @@ vi.mock("../components/ui/Pagination", () => ({ Pagination: () => null }));
 vi.mock("../components/ui/SecureImage", () => ({ SecureImageLink: () => null }));
 
 import PageQuote from "../pages/page-quote";
+import { supabase } from "../../supabaseClient";
 
 // Testing Library's default 1000 ms async timeout also covers the time each getByRole query takes
 // over the large Caja DOM. On a busy CI worker one query alone can approach that budget, so findBy*/
@@ -179,6 +180,37 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("Caja order loading recovery", () => {
+  it("settles another cashier's archived credit with both confirmed versions", async () => {
+    const creditOrder = order("foreign-credit", {
+      quote_id: "other-cashier", client_id: "shared-client", invoice_number: "FAC-ARCH",
+      payment_status: "credito", status: "delivered", is_archived: true,
+      updated_at: "2026-12-02T10:00:00.000Z",
+    });
+    const client = { id: "shared-client", name: "Cliente compartido", phone: "555-0102" };
+    const row = { id: "shared-receivable", order_id: creditOrder.id, client_id: client.id,
+      invoice_number: "FAC-ARCH", status: "open", can_settle: true, updated_at: "2026-12-03T10:00:00.000Z",
+      order_context: creditOrder, client_context: client };
+    rpcResponses.quote_credit_workspace = { data: [row], error: null };
+    rpcResponses.settle_credit_orders_checked = { data: { resolved_count: 1, resolved_order_ids: [creditOrder.id] }, error: null };
+    render(<PageQuote />);
+    fireEvent.click(screen.getByRole("button", { name: "Créditos" }));
+    const clientRow = (await screen.findByText(client.name)).closest("tr");
+    fireEvent.click(within(clientRow).getByRole("button", { name: `Ver facturas de ${client.name}` }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ver orden de la factura FAC-ARCH" }));
+    const context = await screen.findByRole("dialog", { name: "Detalle financiero" });
+    expect(within(context).getByText("FAC-ARCH")).toBeInTheDocument();
+    fireEvent.click(within(context).getByRole("button", { name: "Cerrar modal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Marcar factura FAC-ARCH como saldada" }));
+    const confirmation = await screen.findByRole("dialog", { name: "mock-settlement" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Confirmar liquidación" }));
+    await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith("settle_credit_orders_checked", {
+      p_order_ids: [creditOrder.id], p_expected_versions: { [creditOrder.id]: {
+        receivable_updated_at: row.updated_at, order_updated_at: creditOrder.updated_at,
+      } }, p_receipt_url: null, p_notes: null,
+    }));
+    await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+  }, 30000);
+
   it("keeps native checkbox, reminder and settlement keyboard actions inside credit invoice rows", async () => {
     const user = userEvent.setup();
     const creditOrder = order("credit-keyboard", {
@@ -192,10 +224,11 @@ describe("Caja order loading recovery", () => {
       Promise.resolve({ data: [creditOrder], error: null }),
     );
     tableResponses.clients = [{ id: "credit-client", name: "Cliente crédito", phone: "555-0101" }];
-    tableResponses.accounts_receivable = [{
+    rpcResponses.quote_credit_workspace = { data: [{
       id: "receivable-1", order_id: creditOrder.id, client_id: "credit-client", invoice_number: "FAC-KEY",
-      status: "open", original_amount: 100, balance: 100, issued_at: "2026-12-01T10:00:00.000Z",
-    }];
+      status: "open", can_settle: true, issued_at: "2026-12-01T10:00:00.000Z",
+      order_context: creditOrder, client_context: tableResponses.clients[0],
+    }], error: null };
     render(<PageQuote />);
 
     await user.click(screen.getByRole("button", { name: "Créditos" }));
@@ -226,7 +259,7 @@ describe("Caja order loading recovery", () => {
     fireEvent.click(document.querySelector(".pq-order-detail-close"));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Orden #CREDIT-K" })).not.toBeInTheDocument());
 
-    const reminderButton = screen.getByRole("button", { name: "Crear recordatorio para la factura FAC-KEY" });
+    const reminderButton = screen.getByRole("button", { name: "Crear recordatorio para 1 facturas pendientes" });
     reminderButton.focus();
     await user.keyboard(" ");
     expect(await screen.findByRole("dialog", { name: "mock-reminder" })).toBeInTheDocument();
@@ -319,6 +352,7 @@ describe("Caja order loading recovery", () => {
     fireEvent.click(screen.getByText("Cliente partial-error"));
     fireEvent.click((await screen.findAllByRole("button", { name: /Gestionar pago/ })).pop());
     await screen.findByRole("heading", { name: "Resolver pago" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cerrar modal" })).toHaveFocus());
     fireEvent.change(screen.getByLabelText("Estado del pago"), { target: { value: "pagado" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
 

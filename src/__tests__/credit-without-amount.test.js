@@ -21,7 +21,7 @@ describe("pago a credito sin monto interno", () => {
     const quote = readProjectFile("src/pages/page-quote.jsx");
 
     expect(dashboard).not.toContain('supabase.rpc("settle_credit_orders"');
-    expect(quote).toContain('supabase.rpc("settle_credit_orders"');
+    expect(quote).toContain('supabase.rpc("settle_credit_orders_checked"');
     expect(dashboard).not.toContain('supabase.rpc("record_client_payment"');
     expect(quote).toContain('rpc("mark_order_as_credit", {');
     expect(quote).toContain("p_expected_updated_at: order.updated_at,");

@@ -113,7 +113,7 @@ describe("modulo de gestion de creditos", () => {
     expect(dashboard).not.toContain('supabase.rpc("settle_credit_orders"');
     expect(dashboard).not.toContain("openCreditSettlementModal");
     expect(dashboard).not.toContain("Marcar todas como saldadas");
-    expect(quote).toContain('supabase.rpc("settle_credit_orders"');
+    expect(quote).toContain('supabase.rpc("settle_credit_orders_checked"');
     expect(dashboard).toContain("toggleCreditOrderSelection");
     expect(dashboard).toContain("toggleAllCreditOrdersForClient");
   });

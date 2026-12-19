@@ -1,4 +1,5 @@
 import { Icons } from "../../utils/icons";
+import { Modal } from "../orders/CreateOrderModal";
 import "./CreditReminderModals.css";
 
 const defaultFormatCreditDate = (value) => value || "---";
@@ -6,6 +7,26 @@ const defaultIsOpenCreditReceivable = (item) => item?.status === "open";
 
 function getVariantClass(variant) {
   return variant === "quote" ? "credit-reminder--quote" : "credit-reminder--admin";
+}
+
+function ReminderDialog({ variant, title, titleId, kicker, closeLabel, onClose, busy, children }) {
+  const close = () => { if (!busy) onClose?.(); };
+  if (variant === "quote") {
+    return <Modal open onClose={close} closeOnEscape={!busy} closeOnBackdrop={!busy}
+      className="credit-reminder-modal credit-reminder-quote-dialog" overlayClassName="credit-reminder-overlay credit-reminder--quote"
+      bodyClassName="credit-reminder-body" hideStripe headerContent={<div className="credit-reminder-heading"><span className="credit-reminder-kicker">{kicker}</span><h2>{title}</h2></div>}>
+      {children}
+    </Modal>;
+  }
+  return <div className={`credit-reminder-overlay ${getVariantClass(variant)}`} onClick={event => event.target === event.currentTarget && close()}>
+    <div className="credit-reminder-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div className="credit-reminder-header">
+        <div><span className="credit-reminder-kicker">{kicker}</span><h2 id={titleId}>{title}</h2></div>
+        <button className="credit-reminder-close" onClick={close} disabled={busy} aria-label={closeLabel}><Icons.Close /></button>
+      </div>
+      <div className="credit-reminder-body">{children}</div>
+    </div>
+  </div>;
 }
 
 export function CreditReminderCreateModal({
@@ -35,6 +56,7 @@ export function CreditReminderCreateModal({
   const hasValidVisibilityScope = visibilityOptions.length === 0
     || visibilityOptions.some(option => option.value === activeVisibilityScope);
   const canSubmitReminder = hasOpenCreditOrders && hasReminderNote && hasReminderAt && hasValidVisibilityScope;
+  const editing = variant === "quote" && Boolean(target?.reminder);
 
   const handleReminderAtChange = (event) => {
     const selectedValue = event.target.value;
@@ -46,19 +68,8 @@ export function CreditReminderCreateModal({
   };
 
   return (
-    <div className={`credit-reminder-overlay ${getVariantClass(variant)}`} onClick={event => event.target === event.currentTarget && onClose?.()}>
-      <div className="credit-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="credit-reminder-create-title">
-        <div className="credit-reminder-header">
-          <div>
-            <span className="credit-reminder-kicker">Seguimiento personalizado</span>
-            <h2 id="credit-reminder-create-title">Crear recordatorio de credito</h2>
-          </div>
-          <button className="credit-reminder-close" onClick={onClose} aria-label="Cerrar recordatorio">
-            <Icons.Close />
-          </button>
-        </div>
-
-        <div className="credit-reminder-body">
+    <ReminderDialog variant={variant} busy={saving} onClose={onClose} titleId="credit-reminder-create-title" closeLabel="Cerrar recordatorio"
+      kicker="Seguimiento personalizado" title={editing ? "Editar recordatorio de crédito" : "Crear recordatorio de crédito"}>
           <div className="credit-reminder-hero">
             <span className="credit-reminder-icon"><Icons.Clock /></span>
             <div>
@@ -66,6 +77,7 @@ export function CreditReminderCreateModal({
               <p>{target?.client?.phone || "Sin telefono"}</p>
             </div>
           </div>
+          {variant === "quote" && <p className="credit-reminder-help">{editing ? "Se actualizará el recordatorio existente, compartido con todo Caja." : "Un recordatorio por cliente, compartido con todo Caja."}</p>}
 
           <label className="credit-reminder-field">
             <span>Fecha y hora del recordatorio</span>
@@ -75,6 +87,7 @@ export function CreditReminderCreateModal({
               min={minReminderAt || undefined}
               onChange={handleReminderAtChange}
               required
+              disabled={saving}
               aria-required="true"
             />
             <small>Selecciona una fecha futura antes de continuar.</small>
@@ -140,6 +153,7 @@ export function CreditReminderCreateModal({
               onChange={(event) => onFormChange?.(prev => ({ ...prev, note: event.target.value }))}
               placeholder="Ej. Llamar para confirmar seguimiento acordado."
               required
+              disabled={saving}
               aria-required="true"
             />
             <small>Describe la razon del recordatorio antes de continuar.</small>
@@ -153,9 +167,7 @@ export function CreditReminderCreateModal({
               {saving ? "Guardando..." : "Guardar recordatorio"}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+    </ReminderDialog>
   );
 }
 
@@ -163,18 +175,7 @@ export function CreditPendingAlertModal({ open, invoiceCount, clientCount, clien
   if (!open) return null;
 
   return (
-    <div className="credit-reminder-overlay credit-reminder--quote" onClick={event => event.target === event.currentTarget && onClose?.()}>
-      <div className="credit-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="credit-pending-alert-title">
-        <div className="credit-reminder-header">
-          <div>
-            <span className="credit-reminder-kicker">Seguimiento de Caja</span>
-            <h2 id="credit-pending-alert-title">Créditos pendientes</h2>
-          </div>
-          <button className="credit-reminder-close" onClick={onClose} aria-label="Cerrar resumen de créditos">
-            <Icons.Close />
-          </button>
-        </div>
-        <div className="credit-reminder-body">
+    <ReminderDialog variant="quote" busy={saving} onClose={onClose} kicker="Seguimiento de Caja" title="Créditos pendientes">
           <div className="credit-reminder-hero credit-reminder-hero--due">
             <span className="credit-reminder-icon"><Icons.Receipt /></span>
             <div>
@@ -207,9 +208,7 @@ export function CreditPendingAlertModal({ open, invoiceCount, clientCount, clien
               Revisar pendientes
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+    </ReminderDialog>
   );
 }
 
@@ -225,20 +224,11 @@ export function CreditCustomReminderDueModal({
 }) {
   if (!open) return null;
 
-  return (
-    <div className={`credit-reminder-overlay ${getVariantClass(variant)}`} onClick={event => event.target === event.currentTarget && onClose?.()}>
-      <div className="credit-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="credit-reminder-due-title">
-        <div className="credit-reminder-header">
-          <div>
-            <span className="credit-reminder-kicker">Atencion requerida</span>
-            <h2 id="credit-reminder-due-title">Recordatorios de credito</h2>
-          </div>
-          <button className="credit-reminder-close" onClick={onClose} aria-label="Cerrar recordatorios">
-            <Icons.Close />
-          </button>
-        </div>
+  const busy = variant === "quote" && Boolean(completingId);
 
-        <div className="credit-reminder-body">
+  return (
+    <ReminderDialog variant={variant} busy={busy} onClose={onClose} titleId="credit-reminder-due-title" closeLabel="Cerrar recordatorios"
+      kicker="Atencion requerida" title="Recordatorios de credito">
           <div className="credit-reminder-hero credit-reminder-hero--due">
             <span className="credit-reminder-icon"><Icons.Bell /></span>
             <div>
@@ -270,13 +260,13 @@ export function CreditCustomReminderDueModal({
                 )}
 
                 <div className="credit-reminder-due-actions">
-                  <button className="credit-reminder-btn credit-reminder-btn--secondary credit-reminder-btn--sm" onClick={() => onReview?.(reminder)}>
+                  <button className="credit-reminder-btn credit-reminder-btn--secondary credit-reminder-btn--sm" disabled={busy} onClick={() => onReview?.(reminder)}>
                     Ver credito
                   </button>
                   <button
                     className="credit-reminder-btn credit-reminder-btn--primary credit-reminder-btn--sm"
-                    onClick={() => onAcknowledge?.(reminder.id)}
-                    disabled={completingId === reminder.id}
+                    onClick={() => onAcknowledge?.(variant === "quote" ? reminder : reminder.id)}
+                    disabled={busy || completingId === reminder.id}
                   >
                     {completingId === reminder.id ? "Guardando..." : "Marcar atendido"}
                   </button>
@@ -286,12 +276,10 @@ export function CreditCustomReminderDueModal({
           </div>
 
           <div className="credit-reminder-actions">
-            <button className="credit-reminder-btn credit-reminder-btn--secondary" onClick={onClose}>
+            <button className="credit-reminder-btn credit-reminder-btn--secondary" onClick={onClose} disabled={busy}>
               Entendido
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+    </ReminderDialog>
   );
 }

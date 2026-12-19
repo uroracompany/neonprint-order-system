@@ -284,6 +284,43 @@
   gap: 7px;
 }
 
+.pq-credit-block-reason {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--pq-text-sub);
+  overflow-wrap: anywhere;
+  max-width: 260px;
+}
+.pq-credit-block-reason svg { width: 12px; height: 12px; vertical-align: middle; }
+.pq-credit-context { color: var(--pq-text); font-family: Poppins, sans-serif; }
+.pq-credit-context h3 { margin: 0 0 16px; }
+.pq-credit-context dl { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 9px 14px; margin: 0 0 16px; }
+.pq-credit-context dt { font-size: 12px; color: var(--pq-text-sub); }
+.pq-credit-context dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.pq-credit-context p { font-size: 12px; color: var(--pq-text-sub); }
+.pq-credit-reminder-card > svg { flex-shrink: 0; color: var(--pq-text-sub); }
+.pq-credit-layout .pa-credit-invoice-wrap { overflow-x: auto; }
+.pq-credit-layout .pa-credit-detail-actions { flex-wrap: wrap; }
+.pq-credit-layout .pa-credit-detail-banner-top { flex-wrap: wrap; }
+.pq-credit-layout .pa-credit-detail-banner-info { flex: 1 1 180px; min-width: 0; }
+.pq-credit-layout .pa-credit-detail-banner-info h3 { overflow-wrap: anywhere; }
+.pq-credit-layout .pa-credit-detail-client-stats { width: auto; max-width: 100%; flex: 0 1 auto; }
+.pq-credit-layout .pa-credit-detail-banner-bottom { flex-wrap: wrap; }
+.pq-credit-panel .acm-pagination-footer { border-top: 1px solid var(--pq-border); }
+.pq-credit-panel .pq-credit-table tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 640px) {
+  .pq-credit-layout .pa-credit-detail-banner { padding: 18px; }
+  .pq-credit-layout .pa-credit-detail-client-stats { flex: 1 1 100%; }
+  .pq-credit-layout .pa-credit-detail-banner-bottom > button { flex: 1 1 auto; justify-content: center; }
+  .pq-credit-layout .pa-credit-detail-actions { width: 100%; min-width: 0; }
+  .pq-credit-layout .pa-credit-detail-actions > button { width: 100%; max-width: 100%; height: auto; min-height: 38px; white-space: normal; justify-content: center; }
+  .pq-credit-context dl { grid-template-columns: 1fr; gap: 5px; }
+  .pq-credit-context dd { margin-bottom: 8px; }
+  .pq-credit-reminder-card { align-items: flex-start; flex-wrap: wrap; }
+}
+
 .pq-icon-action {
   width: 34px;
   height: 34px;

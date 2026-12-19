@@ -58,7 +58,7 @@ describe("visibilidad de recordatorios de credito", () => {
     expect(dashboard).toContain("creditReminderVisibilityIncludesQuote");
     expect(dashboard).toContain("resolveQuoteAssignmentId(invoice?.order)");
     expect(dashboard).toContain("p_visibility_scope: visibilityScope");
-    expect(quote).toContain('supabase.rpc("create_credit_client_reminder"');
+    expect(quote).toContain('supabase.rpc(reminder ? "update_credit_client_reminder" : "create_credit_client_reminder"');
     expect(quote).not.toContain('p_order_ids: validSelectedOrderIds');
   });
 
@@ -68,8 +68,8 @@ describe("visibilidad de recordatorios de credito", () => {
 
     expect(dashboard).toContain('supabase.rpc("touch_credit_custom_reminders"');
     expect(dashboard).toContain('supabase.rpc("acknowledge_credit_custom_reminder"');
-    expect(quote).toContain('supabase.rpc("touch_credit_custom_reminders"');
-    expect(quote).toContain('supabase.rpc("acknowledge_credit_custom_reminder"');
+    expect(quote).not.toContain('supabase.rpc("touch_credit_custom_reminders"');
+    expect(quote).toContain('supabase.rpc("acknowledge_credit_custom_reminder_checked"');
     expect(dashboard).not.toMatch(/from\("credit_custom_reminders"\)[\s\S]{0,220}\.update/);
     expect(quote).not.toMatch(/from\("credit_custom_reminders"\)[\s\S]{0,220}\.update/);
   });
