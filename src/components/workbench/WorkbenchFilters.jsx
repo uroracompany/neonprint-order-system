@@ -1,9 +1,8 @@
 // Shared filter bar of the order workbench (stage 1A of plan 20261216-seller-semiadmin-admin-modules). Same markup and
 // classes the Designer page used inline: search + result count + "Limpiar filtros" on the first row, then the order
 // categories with their counters, followed by the module's own quick filters (children).
-import { createElement } from "react";
 import { Icons } from "../../utils/icons";
-import { WorkbenchSkeletonLine } from "./WorkbenchPrimitives";
+import WorkbenchCategoryTabs from "./WorkbenchCategoryTabs";
 import "../../css-components/page-designer.css";
 
 // categories: [{ id, label, icon, count }]. Counters show a skeleton while the first load runs and "—" if it failed.
@@ -48,21 +47,16 @@ export default function WorkbenchFilters({
       </div>
 
       <div className="pd-filter-switch-row">
-        <div className="pp-workbench-tabs" role="group" aria-label={categoriesLabel}>
-          {categories.map((category) => (
-            <button
-              key={category.id}
-              type="button"
-              className={activeCategory === category.id ? "active" : ""}
-              onClick={() => onCategoryChange(category.id)}
-              aria-pressed={activeCategory === category.id}
-            >
-              {createElement(category.icon)}<span>{category.label}</span>
-              <strong>{countsPending ? <WorkbenchSkeletonLine className="pd-skeleton-counter" /> : countsFailed ? "—" : category.count}</strong>
-            </button>
-          ))}
+        <WorkbenchCategoryTabs
+          categories={categories}
+          activeCategory={activeCategory}
+          onCategoryChange={onCategoryChange}
+          label={categoriesLabel}
+          countsPending={countsPending}
+          countsFailed={countsFailed}
+        >
           {children}
-        </div>
+        </WorkbenchCategoryTabs>
       </div>
     </div>
   );

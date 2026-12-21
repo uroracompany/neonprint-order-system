@@ -26,11 +26,11 @@ describe("Designer dashboard recent orders removal", () => {
     expect((ordersSection.match(/<WorkbenchFilters\b/g) || [])).toHaveLength(1);
     const filterCard = ordersSection.slice(toolbar, workbench);
     const workbenchHeading = ordersSection.slice(workbench, ordersSection.indexOf('<div className="pp-workbench-body">', workbench));
-    expect(readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8")).toContain('<div className="pp-workbench-tabs"');
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8")).toContain("<WorkbenchCategoryTabs");
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchCategoryTabs.jsx"), "utf8")).toContain('"pp-workbench-tabs"');
     ["id: \"all\"", "id: \"active\"", "id: \"archived\"", "id: \"cancelled\"", "id: \"returned\""]
       .forEach((category) => expect(filterCard).toContain(category));
     expect(workbenchHeading).not.toContain('<div className="pp-workbench-tabs"');
-    expect(workbenchHeading).toContain('onClick={() => setViewMode("table")}');
-    expect(workbenchHeading).toContain('onClick={() => setViewMode("cards")}');
+    expect(workbenchHeading).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
   });
 });

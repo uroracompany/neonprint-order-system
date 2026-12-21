@@ -204,12 +204,16 @@ describe("flujo de produccion en caja", () => {
 
   it("elimina el circulo decorativo de las metricas de caja sin quitar sus iconos", () => {
     const quote = readProjectFile("src/pages/page-quote.jsx");
-    const metricStart = quote.indexOf("function MetricCard");
-    const metricEnd = quote.indexOf("const getSidebarBadge", metricStart);
-    const metricCard = quote.slice(metricStart, metricEnd);
+    // ADR 0008: Caja renders the shared WorkbenchMetricCard with section="pq" (adds pq-metric-icon) and its own
+    // accents, which have no glow color: the glow keeps the icon background, as before.
+    const shared = readProjectFile("src/components/workbench/WorkbenchPrimitives.jsx");
+    const metricCard = shared.slice(shared.indexOf("export function WorkbenchMetricCard"), shared.indexOf("export function WorkbenchSkeletonLine"));
 
     expect(quote).not.toContain("pq-metric-glow");
-    expect(metricCard).toContain("pq-metric-icon");
-    expect(metricCard).not.toContain("acc.glow");
+    expect(quote).toContain('<WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS}');
+    expect(metricCard).toContain('withSection("metric-icon")');
+    expect(metricCard).toContain("acc.glow || acc.bg");
+    const accents = quote.slice(quote.indexOf("const QUOTE_METRIC_ACCENTS = ["), quote.indexOf("];", quote.indexOf("const QUOTE_METRIC_ACCENTS = [")));
+    expect(accents).not.toContain("glow");
   });
 });

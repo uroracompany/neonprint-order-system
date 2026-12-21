@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// ADR 0008 / plan 20261221-caja-reusable-components, stage 1: Caja composes the shared workbench pieces instead of
+// keeping its own copies.
+const read = (path) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+const quote = read("src/pages/page-quote.jsx");
+
+describe("Caja usa los componentes compartidos de la bandeja", () => {
+  it("no declara copias locales de métricas, esqueletos, insignia, pestañas ni botón de vista", () => {
+    for (const copy of ["MetricCard", "QuoteSkeletonLine", "QuoteOrderTableSkeleton", "QuoteOrderCardsSkeleton", "ReturnedBadge", "CreditStatusTabs", "CreditViewToggle"]) {
+      expect(quote, copy).not.toMatch(new RegExp(`^(function|const) ${copy}\\b`, "m"));
+    }
+    expect(quote).not.toContain("<svg");
+  });
+
+  it("importa y usa las piezas compartidas", () => {
+    expect(quote).toContain('from "../components/workbench/WorkbenchPrimitives"');
+    expect(quote).toContain('import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs"');
+    expect(quote).toContain('import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle"');
+    expect(quote).toContain('<WorkbenchMetricCard section="pq"');
+    expect(quote).toContain('<WorkbenchOrderCardsSkeleton prefix="pq" footerDate={false} actions={3} />');
+    expect(quote.match(/<WorkbenchViewToggle /g)).toHaveLength(2);
+    expect(quote.match(/<WorkbenchCategoryTabs/g)).toHaveLength(3);
+  });
+
+  it("Diseño y Ventas comparten el mismo botón de vista", () => {
+    for (const page of ["src/pages/page-designer.jsx", "src/pages/pages-seller.jsx"]) {
+      const source = read(page);
+      expect(source, page).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
+      expect(source, page).not.toContain('<div className="pp-workbench-view-toggle"');
+    }
+  });
+});

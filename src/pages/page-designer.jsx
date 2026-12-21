@@ -72,6 +72,7 @@ import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
 import { WorkbenchDetailTabs, WorkbenchNextActionBanner, WorkbenchTabPanel } from "../components/workbench/WorkbenchDetailParts";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
+import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
 import { getOrderCompletionGaps, getOrderDescriptionText } from "../utils/orderCompletion";
 
 const EDITED_ORDERS_STORAGE_KEY = "pd_edited_orders";
@@ -1957,24 +1958,7 @@ export default function PageDesigner() {
                     <h3 data-designer-orders-heading tabIndex={-1}>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : filterArchive === "to-complete" ? "Órdenes por completar" : "Órdenes activas"}</h3>
                   </div>
                   <div className="pp-workbench-tools">
-                    <div className="pp-workbench-view-toggle" aria-label="Modo de vista">
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("table")}
-                        className={viewMode === "table" ? "active" : ""}
-                        title="Vista de tabla"
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("cards")}
-                        className={viewMode === "cards" ? "active" : ""}
-                        title="Vista de tarjetas"
-                      >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                      </button>
-                    </div>
+                    <WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />
                   </div>
                 </div>
               <div className="pp-workbench-body">

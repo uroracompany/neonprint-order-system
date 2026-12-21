@@ -171,6 +171,9 @@ rerun required verification for the actual release candidate.
   (`src/utils/constants.js`), never `new Date("YYYY-MM-DD")`.
 - New CSS selectors carry their screen or component prefix; do not add global
   rules to page stylesheets (ADR-0004).
+- UI is built from reusable components (ADR-0008): pages only compose; shared
+  pieces live in `src/components/workbench/` or `src/components/ui/` and adapt by
+  props/slots. Do not copy their markup into a page or declare components in `src/pages/`.
 
 ## Commit and remote synchronization on explicit request
 

@@ -53,6 +53,7 @@ import { getAvatarInitials } from "../utils/avatar-initials";
 import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
+import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
 import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../components/workbench/WorkbenchPrimitives";
 import { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
@@ -1546,14 +1547,7 @@ export default function PageSeller() {
                       <span className="pp-workbench-kicker">Bandeja de trabajo</span>
                       <h3>{sellerWorkbenchTitle}</h3>
                     </div>
-                    <div className="pp-workbench-view-toggle">
-                      <button type="button" onClick={() => setViewMode("table")} className={viewMode === "table" ? "active" : ""} title="Vista de tabla" aria-label="Vista de tabla" aria-pressed={viewMode === "table"}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                      </button>
-                      <button type="button" onClick={() => setViewMode("cards")} className={viewMode === "cards" ? "active" : ""} title="Vista de tarjetas" aria-label="Vista de tarjetas" aria-pressed={viewMode === "cards"}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                      </button>
-                    </div>
+                    <WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />
                   </div>
 
                   <div className="pp-workbench-body">

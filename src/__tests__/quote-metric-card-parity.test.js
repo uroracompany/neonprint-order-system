@@ -42,18 +42,23 @@ describe("Quote metric card visual parity", () => {
   });
 
   it("mixes all Caja category and quick filters in one accessible wrapping row", () => {
-    const filtersStart = quotePage.indexOf('<div className="pq-order-filter-groups');
-    const filtersEnd = quotePage.indexOf("\n            </div>\n\n            <div className={`pq-workbench-panel", filtersStart);
+    // ADR 0008: the Caja order filters are one shared WorkbenchCategoryTabs group (role="group", aria-pressed per
+    // category) with the quick filters as its children. Anchored on its label so the Créditos tabs are not picked up.
+    const filtersStart = quotePage.indexOf('<WorkbenchCategoryTabs\n                className="pq-order-filter-groups"\n                label="Filtros de órdenes"');
+    const filtersEnd = quotePage.indexOf("</WorkbenchCategoryTabs>", filtersStart);
     const filtersMarkup = quotePage.slice(filtersStart, filtersEnd);
+    const sharedTabs = readFileSync(resolve("src/components/workbench/WorkbenchCategoryTabs.jsx"), "utf8");
     const filterRow = getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups.pp-workbench-tabs");
 
-    expect(filtersMarkup).toContain('<div className="pq-order-filter-groups pp-workbench-tabs" role="group" aria-label="Filtros de órdenes">');
+    expect(filtersStart).toBeGreaterThan(-1);
     expect(filtersMarkup).not.toContain("pq-order-status-filters");
     expect(filtersMarkup).not.toContain("pq-order-quick-filters");
-    expect(filtersMarkup.match(/aria-pressed=\{filterArchive ===/g)).toHaveLength(5);
+    expect(filtersMarkup.match(/\{ id: "(all|active|archived|cancelled|returned)"/g)).toHaveLength(5);
+    expect(filtersMarkup).toContain("onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}");
     expect(filtersMarkup.match(/<DesignerOrderTypeFilter\b/g)).toHaveLength(1);
     expect(filtersMarkup.match(/<DesignerQuickFilter\b/g)).toHaveLength(6);
-    expect(filtersMarkup.match(/role="group"/g)).toHaveLength(1);
+    expect(sharedTabs.match(/role="group"/g)).toHaveLength(1);
+    expect(sharedTabs).toContain("aria-pressed={active}");
     expect(filterRow).toContain("display: flex;");
     expect(filterRow).toContain("flex-wrap: wrap;");
   });
@@ -64,7 +69,7 @@ describe("Quote metric card visual parity", () => {
       .filter(label => ["Órdenes asignadas", "Pendientes de pago", "Crédito pendiente", "Pagadas hoy"].includes(label));
 
     expect(labels).toEqual(["Órdenes asignadas", "Pendientes de pago", "Crédito pendiente", "Pagadas hoy"]);
-    expect(quotePage).toContain("{metrics.map(metric => <MetricCard key={metric.label} {...metric} />)}");
+    expect(quotePage).toContain("{metrics.map(metric => <WorkbenchMetricCard section=\"pq\" accents={QUOTE_METRIC_ACCENTS} key={metric.label} {...metric} />)}");
     expect(quotePage).not.toContain("pq-metric-grid-spacer");
   });
 

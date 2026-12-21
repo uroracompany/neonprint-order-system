@@ -66,15 +66,17 @@ describe("Designer orders dashboard integration", () => {
     expect(filters).toContain('prefix="Cliente"');
     expect(filters).toContain("scrollable");
     expect(sharedFilters).toContain('className="pd-filter-switch-row"');
-    expect(sharedFilters).toContain('<div className="pp-workbench-tabs" role="group"');
-    // The module's quick filters render after the category buttons, inside the same group.
-    expect(sharedFilters.indexOf("{children}")).toBeGreaterThan(sharedFilters.indexOf("categories.map"));
+    // ADR 0008: the category group is the shared WorkbenchCategoryTabs; the module's quick filters render after the
+    // category buttons, inside the same group.
+    const sharedTabs = readFileSync(resolve("src/components/workbench/WorkbenchCategoryTabs.jsx"), "utf8");
+    expect(sharedFilters).toContain("<WorkbenchCategoryTabs");
+    expect(sharedTabs).toContain('"pp-workbench-tabs"} role="group"');
+    expect(sharedTabs.indexOf("{children}")).toBeGreaterThan(sharedTabs.indexOf("categories.map"));
     expect(filters.indexOf("<DesignerOrderTypeFilter")).toBeGreaterThan(filters.indexOf('label: "Devueltas"'));
     expect(filters.indexOf('prefix="Estado"')).toBeGreaterThan(filters.indexOf("<DesignerOrderTypeFilter"));
     expect(filters.indexOf('prefix="Cliente"')).toBeGreaterThan(filters.indexOf('prefix="Estado"'));
     expect(workbenchHeading).not.toContain('<div className="pp-workbench-tabs"');
-    expect(workbenchHeading).toContain('onClick={() => setViewMode("table")}');
-    expect(workbenchHeading).toContain('onClick={() => setViewMode("cards")}');
+    expect(workbenchHeading).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
     ["id: \"all\"", "id: \"active\"", "id: \"archived\"", "id: \"cancelled\"", "id: \"returned\""]
       .forEach((category) => expect(filters).toContain(category));
     expect(filters).toContain("onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}");

@@ -74,6 +74,9 @@ import {
 } from "../components/ui/CreditReminderModals";
 import { toUserMessage } from "../utils/userFacingError";
 import { Modal } from "../components/orders/CreateOrderModal";
+import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrderTableSkeleton, WorkbenchReturnedBadge, WorkbenchSkeletonLine } from "../components/workbench/WorkbenchPrimitives";
+import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs";
+import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
 import { isOpenCreditReceivable, canSettleCredit, normalizeCreditRow, reconcileCreditSettlement, loadQuoteCreditWorkspace } from "../utils/quoteCreditWorkspace";
 // Normaliza texto a minúsculas y sin espacios para comparaciones seguras
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
@@ -279,14 +282,6 @@ const getCreditReceivableStatusStyle = (status) => {
 // Badge que indica que una orden fue devuelta para correcciones
 
 // Badge que indica que una orden fue devuelta para correcciones
-function ReturnedBadge({ compact = false }) {
-  return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`}>
-      Devuelta
-    </span>
-  );
-}
-
 const QuoteOrderInfoPanel = memo(function QuoteOrderInfoPanel({ order, sellerName }) {
   return (
     <div className="pq-panel pq-info-panel">
@@ -635,7 +630,7 @@ export function QuoteOrderDetailModal({
               {Object.hasOwn(PAYMENT_COLORS, paymentStatus)
                 ? <PaymentBadge status={order.payment_status} labelOverride={getPaymentStatusLabel(order.payment_status)} className="pq-badge" />
                 : <span className="pq-badge pq-payment-status-unknown">{getPaymentStatusLabel(order.payment_status)}</span>}
-              {isReturnedOrder(order) && <ReturnedBadge />}
+              {isReturnedOrder(order) && <WorkbenchReturnedBadge title={null} />}
               <span className="pq-flow-date"><Icons.Clock /> {createdAt}</span>
               <span className={`pq-order-detail-invoice-code${invoiceNumber ? "" : " pq-order-detail-invoice-code--empty"}`}>
                 <Icons.FileText /> {invoiceNumber || "Sin registrar"}
@@ -810,40 +805,18 @@ function RegisteredClientLinkModal({
 
 // Plan 20261221-caja-credit-usability: the list shows clients, so its tabs count clients.
 const CREDIT_CLIENT_TABS = [
-  { value: "open", label: "Por cobrar", icon: <Icons.Clock aria-hidden="true" /> },
-  { value: "due", label: "Recordatorio vencido", icon: <Icons.Bell aria-hidden="true" /> },
-  { value: "clear", label: "Al día", icon: <Icons.Check aria-hidden="true" /> },
-  { value: "all", label: "Todos", icon: <Icons.Clipboard aria-hidden="true" /> },
+  { id: "open", label: "Por cobrar", icon: <Icons.Clock aria-hidden="true" /> },
+  { id: "due", label: "Recordatorio vencido", icon: <Icons.Bell aria-hidden="true" /> },
+  { id: "clear", label: "Al día", icon: <Icons.Check aria-hidden="true" /> },
+  { id: "all", label: "Todos", icon: <Icons.Clipboard aria-hidden="true" /> },
 ];
 
 // Inside a client's panel the tabs count invoices.
 const CREDIT_INVOICE_TABS = [
-  { value: "open", label: "Por cobrar", icon: <Icons.Clock aria-hidden="true" /> },
-  { value: "history", label: "Historial", icon: <Icons.Receipt aria-hidden="true" /> },
-  { value: "all", label: "Todas", icon: <Icons.Clipboard aria-hidden="true" /> },
+  { id: "open", label: "Por cobrar", icon: <Icons.Clock aria-hidden="true" /> },
+  { id: "history", label: "Historial", icon: <Icons.Receipt aria-hidden="true" /> },
+  { id: "all", label: "Todas", icon: <Icons.Clipboard aria-hidden="true" /> },
 ];
-
-function CreditStatusTabs({ value, onChange, counts, tabs = CREDIT_CLIENT_TABS, label = "Estado de crédito" }) {
-  return <div className="pq-order-filter-groups pp-workbench-tabs pq-credit-status-tabs" role="group" aria-label={label}>
-    {tabs.map(({ value: status, label: tabLabel, icon }) => (
-      <button key={status} type="button" className={value === status ? "active" : ""} aria-pressed={value === status} onClick={() => onChange(status)}>
-        {icon}<span>{tabLabel}</span>{counts && <strong>{counts[status]}</strong>}
-      </button>
-    ))}
-  </div>;
-}
-
-function CreditViewToggle({ mode, onChange }) {
-  // Same order as the Caja toggle: list, then cards.
-  return <div className="pq-workbench-view-toggle" aria-label="Modo de vista de créditos">
-    <button type="button" className={mode === "table" ? "active" : ""} title="Vista de tabla" aria-label="Vista de tabla" aria-pressed={mode === "table"} onClick={() => onChange("table")}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>
-    </button>
-    <button type="button" className={mode === "cards" ? "active" : ""} title="Vista de tarjetas" aria-label="Vista de tarjetas" aria-pressed={mode === "cards"} onClick={() => onChange("cards")}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-    </button>
-  </div>;
-}
 
 // "hace 9 días", toned by age. The days are written out, so color is never the only signal.
 function CreditAgingLine({ openCount, oldestOpenIssuedAt }) {
@@ -1056,7 +1029,7 @@ function CreditClientDetailView({
           <Icons.Search /><input type="search" value={detailSearch} onChange={event => setDetailSearch(event.target.value)} placeholder="Buscar por factura u orden..." aria-label="Buscar factura u orden" />
           {detailSearch && <button type="button" onClick={() => setDetailSearch("")} aria-label="Limpiar búsqueda"><Icons.X /></button>}
         </label>
-        <CreditStatusTabs value={detailFilter} onChange={setDetailFilter} tabs={CREDIT_INVOICE_TABS} label="Facturas por estado" />
+        <WorkbenchCategoryTabs className="pq-order-filter-groups pq-credit-status-tabs" categories={CREDIT_INVOICE_TABS} activeCategory={detailFilter} onCategoryChange={setDetailFilter} label="Facturas por estado" />
       </div>
 
         <div className="ps-table-wrap pa-credit-invoice-wrap">
@@ -1201,72 +1174,14 @@ const isOrderStaleError = (error) => (
   error?.code === "ORDER_STALE" || String(error?.message || "").includes("ORDER_STALE")
 );
 
-function QuoteSkeletonLine({ className = "" }) {
-  return <span className={`pq-skeleton-shape ${className}`} aria-hidden="true" />;
-}
-
-function QuoteOrderTableSkeleton({ rows, columns }) {
-  return (
-    <>
-      <tr className="pq-sr-only"><td colSpan={columns}><span role="status" aria-live="polite">Cargando órdenes...</span></td></tr>
-      {Array.from({ length: rows }, (_, rowIndex) => (
-        <tr className="pq-skeleton-row" aria-hidden="true" key={rowIndex}>
-          {Array.from({ length: columns }, (_, columnIndex) => (
-            <td key={columnIndex}>
-              {columnIndex === 0 ? (
-                <div className="pq-skeleton-client"><QuoteSkeletonLine className="pq-skeleton-avatar" /><QuoteSkeletonLine className="pq-skeleton-line pq-skeleton-line--client" /></div>
-              ) : columnIndex === columns - 1 ? (
-                <QuoteSkeletonLine className="pq-skeleton-action" />
-              ) : (
-                <QuoteSkeletonLine className={`pq-skeleton-line pq-skeleton-line--cell-${columnIndex}`} />
-              )}
-            </td>
-          ))}
-        </tr>
-      ))}
-    </>
-  );
-}
-
-function QuoteOrderCardsSkeleton() {
-  return (
-    <div className="ps-cards-grid pq-skeleton-region" aria-busy="true" aria-label="Cargando órdenes">
-      <span className="pq-sr-only" role="status" aria-live="polite">Cargando órdenes...</span>
-      {Array.from({ length: 10 }, (_, index) => (
-        <article className="ps-order-card pq-order-card-skeleton" aria-hidden="true" key={index}>
-          <div className="ps-order-card-client"><QuoteSkeletonLine className="pq-skeleton-avatar" /><div className="ps-order-card-client-main"><QuoteSkeletonLine className="pq-skeleton-line pq-skeleton-line--client" /><div className="ps-order-card-client-badges"><QuoteSkeletonLine className="pq-skeleton-pill" /></div></div></div>
-          <div className="ps-order-card-fields">{[0, 1, 2, 3].map((field) => <div className="ps-order-card-field" key={field}><QuoteSkeletonLine className="pq-skeleton-line pq-skeleton-line--label" /><QuoteSkeletonLine className="pq-skeleton-line pq-skeleton-line--value" /></div>)}</div>
-          <div className="ps-order-card-actions pq-order-card-skeleton-actions"><QuoteSkeletonLine className="pq-skeleton-action" /><QuoteSkeletonLine className="pq-skeleton-action" /><QuoteSkeletonLine className="pq-skeleton-action" /></div>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-// F2-06: defined at module scope. Declared inside PageQuote it was a new component type on every render, so React
-// destroyed and rebuilt the four metric cards on each keystroke anywhere on the page.
-const CARD_ACCENTS = [
+// Caja palette for the shared metric cards (ADR 0008: the card is shared, the accents are the section's).
+const QUOTE_METRIC_ACCENTS = [
   { color: "#0284C7", bg: "#E0F2FE" },
   { color: "#F59E0B", bg: "#FEF3C7" },
   { color: "#10B981", bg: "#DCFCE7" },
   { color: "#8B5CF6", bg: "#EDE9FE" },
   { color: "#059669", bg: "#D1FAE5" },
 ];
-
-function MetricCard({ icon, label, value, sub, subColor, accentIdx = 0 }) {
-  const acc = CARD_ACCENTS[accentIdx];
-  return (
-    <div className="pd-metric-card pq-metric-card">
-      <div className="pd-metric-glow" style={{ background: acc.bg }} />
-      <div className="pd-metric-icon pq-metric-icon" style={{ background: acc.bg, color: acc.color }}>{icon}</div>
-      <div className="pd-metric-copy">
-        <div className="pd-metric-value pq-metric-value">{value}</div>
-        <div className="pd-metric-label pq-metric-label">{label}</div>
-        {sub && <div className="pd-metric-sub pq-metric-sub" style={{ color: subColor || acc.color }}>{sub}</div>}
-      </div>
-    </div>
-  );
-}
 
 export default function PageQuote() {
   const navigate = useNavigate();
@@ -2994,10 +2909,10 @@ export default function PageQuote() {
   const initialOrdersFailed = Boolean(ordersLoadError && !ordersInitializedRef.current);
 
   const metrics = [
-    { label: "Órdenes asignadas", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.length, icon: <Icons.Orders />, accentIdx: 0, sub: "Activas en caja", subColor: "#1E40AF" },
-    { label: "Pendientes de pago", value: initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter(order => order.payment_status !== "pagado" && !order.is_archived_quote).length, icon: <Icons.Money />, accentIdx: 1, sub: "Requieren seguimiento" },
+    { label: "Órdenes asignadas", value: initialOrdersPending ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.length, icon: <Icons.Orders />, accentIdx: 0, sub: "Activas en caja", subColor: "#1E40AF" },
+    { label: "Pendientes de pago", value: initialOrdersPending ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-metric" /> : initialOrdersFailed ? "—" : orders.filter(order => order.payment_status !== "pagado" && !order.is_archived_quote).length, icon: <Icons.Money />, accentIdx: 1, sub: "Requieren seguimiento" },
     { label: "Crédito pendiente", value: accountsReceivableLoading ? "..." : creditPendingInvoicesCount, icon: <Icons.Receipt />, accentIdx: 3, sub: "Por cobrar" },
-    { label: "Pagadas hoy", value: initialOrdersPending || paidTodayLoading ? <QuoteSkeletonLine className="pq-skeleton-metric" /> : initialOrdersFailed || paidTodayError ? "—" : paidTodayOrderIds.length, icon: <Icons.Check />, accentIdx: 4, sub: "Pagos confirmados" },
+    { label: "Pagadas hoy", value: initialOrdersPending || paidTodayLoading ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-metric" /> : initialOrdersFailed || paidTodayError ? "—" : paidTodayOrderIds.length, icon: <Icons.Check />, accentIdx: 4, sub: "Pagos confirmados" },
   ];
 
   return (
@@ -3075,9 +2990,9 @@ export default function PageQuote() {
         {activeTab === "credits" && (
           <section className="pq-section pd-dashboard-orders pq-credit-section">
             <div className="pd-metrics pq-metrics-grid pq-credit-metrics-grid" aria-label="Resumen de créditos" aria-busy={accountsReceivableLoading}>
-              <MetricCard icon={<Icons.User />} label="Clientes con pendientes" value={creditDataReady ? creditPendingClientCount : "—"} accentIdx={0} sub="Por cobrar" />
-              <MetricCard icon={<Icons.Receipt />} label="Facturas pendientes" value={creditDataReady ? creditPendingInvoicesCount : "—"} accentIdx={1} sub="Por saldar" />
-              <MetricCard icon={<Icons.Check />} label="Facturas saldadas" value={creditDataReady ? creditRows.filter(item => item.status === "resolved").length : "—"} accentIdx={2} sub="Historial" />
+              <WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS} icon={<Icons.User />} label="Clientes con pendientes" value={creditDataReady ? creditPendingClientCount : "—"} accentIdx={0} sub="Por cobrar" />
+              <WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS} icon={<Icons.Receipt />} label="Facturas pendientes" value={creditDataReady ? creditPendingInvoicesCount : "—"} accentIdx={1} sub="Por saldar" />
+              <WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS} icon={<Icons.Check />} label="Facturas saldadas" value={creditDataReady ? creditRows.filter(item => item.status === "resolved").length : "—"} accentIdx={2} sub="Historial" />
             </div>
             {accountsReceivableError && <div className="pq-credit-pending-banner" role="alert"><span>{accountsReceivableError}</span><button className="pq-btn pq-btn-secondary" onClick={refreshQuoteOrdersSilently}>Reintentar</button></div>}
             {creditReminderLoadError && <div className="pq-credit-pending-banner" role="alert"><span>{creditReminderLoadError}</span><button className="pq-btn pq-btn-secondary" onClick={refreshQuoteOrdersSilently}>Reintentar</button></div>}
@@ -3089,16 +3004,16 @@ export default function PageQuote() {
                 </label>
                 <span className="pp-filters-count" aria-live="polite">{creditClientGroups.length} cliente{creditClientGroups.length !== 1 ? "s" : ""}</span>
               </div>
-              <CreditStatusTabs value={creditStatusFilter} onChange={setCreditStatusFilter} label="Clientes por estado de crédito" counts={creditDataReady ? creditClientTabCounts : undefined} />
+              <WorkbenchCategoryTabs className="pq-order-filter-groups pq-credit-status-tabs" categories={CREDIT_CLIENT_TABS.map(tab => ({ ...tab, count: creditDataReady ? creditClientTabCounts[tab.id] : undefined }))} activeCategory={creditStatusFilter} onCategoryChange={setCreditStatusFilter} label="Clientes por estado de crédito" />
             </div>
             <div className={`pq-workbench-panel pq-credit-workbench${creditDisplayMode === "cards" ? " is-card-view" : ""}`}>
               <div className="pq-workbench-heading pq-credit-panel-head">
                 <div><span className="pq-workbench-kicker">Órdenes a crédito</span><h3>Clientes</h3></div>
-                <CreditViewToggle mode={creditDisplayMode} onChange={setCreditDisplayMode} />
+                <WorkbenchViewToggle className="pq-workbench-view-toggle" label="Modo de vista de créditos" mode={creditDisplayMode} onChange={setCreditDisplayMode} />
               </div>
               <div className="pq-workbench-body">
                 {accountsReceivableLoading && creditClientGroups.length === 0 ? (
-                  <div className="ps-cards-grid pq-credit-cards-grid" aria-busy="true"><span className="pq-sr-only" role="status">Cargando créditos...</span>{Array.from({length: 3}, (_, index) => <article key={index} className="ps-order-card pq-credit-card-skeleton" aria-hidden="true"><QuoteSkeletonLine /><QuoteSkeletonLine /><QuoteSkeletonLine /><QuoteSkeletonLine /></article>)}</div>
+                  <div className="ps-cards-grid pq-credit-cards-grid" aria-busy="true"><span className="pq-sr-only" role="status">Cargando créditos...</span>{Array.from({length: 3}, (_, index) => <article key={index} className="ps-order-card pq-credit-card-skeleton" aria-hidden="true"><WorkbenchSkeletonLine prefix="pq" /><WorkbenchSkeletonLine prefix="pq" /><WorkbenchSkeletonLine prefix="pq" /><WorkbenchSkeletonLine prefix="pq" /></article>)}</div>
                 ) : creditClientGroups.length === 0 ? (
                   <div className="ps-table-wrap pq-credit-empty" role="status">{accountsReceivableError ? "No se pudo cargar la cartera. Reintenta para consultar los créditos." : "No hay créditos que coincidan con los filtros."}</div>
                 ) : (
@@ -3143,7 +3058,7 @@ export default function PageQuote() {
           <section className="pq-section pd-dashboard-orders">
             <div className="pd-metrics pq-metrics-grid" aria-busy={initialOrdersPending}>
               {initialOrdersPending && <span className="pq-sr-only" role="status" aria-live="polite">Cargando métricas de órdenes...</span>}
-              {metrics.map(metric => <MetricCard key={metric.label} {...metric} />)}
+              {metrics.map(metric => <WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS} key={metric.label} {...metric} />)}
             </div>
 
             <div className="pp-filters pq-designer-filters">
@@ -3158,7 +3073,7 @@ export default function PageQuote() {
                   />
                   {search && <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda"><Icons.X /></button>}
                 </label>
-                <span className="pp-filters-count"><Icons.Clipboard aria-hidden="true" /> {initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
+                <span className="pp-filters-count"><Icons.Clipboard aria-hidden="true" /> {initialOrdersPending ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
                 {(search || filterType !== "all" || filterStatus !== "all" || filterPayment !== "all" || filterDate !== "all" || filterClient !== "all" || filterSeller !== "all" || filterOverdue !== "all" || filterArchive !== "all") && (
                   <button type="button" className="pd-clear-filters" onClick={() => {
                     setSearch(""); setFilterType("all"); setFilterStatus("all"); setFilterPayment("all"); setFilterDate("all");
@@ -3166,12 +3081,22 @@ export default function PageQuote() {
                   }}>Limpiar filtros</button>
                 )}
               </div>
-              <div className="pq-order-filter-groups pp-workbench-tabs" role="group" aria-label="Filtros de órdenes">
-                <button type="button" className={filterArchive === "all" ? "active" : ""} onClick={() => { setFilterArchive("all"); setPage(1); }} aria-pressed={filterArchive === "all"}><Icons.Clipboard /><span>Todas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : orders.length}</strong></button>
-                <button type="button" className={filterArchive === "active" ? "active" : ""} onClick={() => { setFilterArchive("active"); setPage(1); }} aria-pressed={filterArchive === "active"}><Icons.Package /><span>Activas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : activeOrders.length}</strong></button>
-                <button type="button" className={filterArchive === "archived" ? "active" : ""} onClick={() => { setFilterArchive("archived"); setPage(1); }} aria-pressed={filterArchive === "archived"}><Icons.Archive /><span>Archivadas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : archivedOrders.length}</strong></button>
-                <button type="button" className={filterArchive === "cancelled" ? "active" : ""} onClick={() => { setFilterArchive("cancelled"); setPage(1); }} aria-pressed={filterArchive === "cancelled"}><Icons.Trash /><span>Canceladas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : cancelledOrders.length}</strong></button>
-                <button type="button" className={filterArchive === "returned" ? "active" : ""} onClick={() => { setFilterArchive("returned"); setPage(1); }} aria-pressed={filterArchive === "returned"}><Icons.ArrowLeft /><span>Devueltas</span><strong>{initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : returnedOrders.length}</strong></button>
+              <WorkbenchCategoryTabs
+                className="pq-order-filter-groups"
+                label="Filtros de órdenes"
+                categories={[
+                  { id: "all", label: "Todas", icon: <Icons.Clipboard />, count: orders.length },
+                  { id: "active", label: "Activas", icon: <Icons.Package />, count: activeOrders.length },
+                  { id: "archived", label: "Archivadas", icon: <Icons.Archive />, count: archivedOrders.length },
+                  { id: "cancelled", label: "Canceladas", icon: <Icons.Trash />, count: cancelledOrders.length },
+                  { id: "returned", label: "Devueltas", icon: <Icons.ArrowLeft />, count: returnedOrders.length },
+                ]}
+                activeCategory={filterArchive}
+                onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}
+                countsPending={initialOrdersPending}
+                countsFailed={initialOrdersFailed}
+                skeletonPrefix="pq"
+              >
                 <DesignerOrderTypeFilter value={filterType} onChange={value => { setFilterType(value); setPage(1); }} viewportBounded />
                 <DesignerQuickFilter prefix="Estado" heading="Estado de la orden" icon={Icons.Clipboard} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...STATUS_OPTIONS.map(status => ({ value: status, label: getOrderStatusConfig(status).label }))]} value={filterStatus} onChange={value => { setFilterStatus(value); setPage(1); }} viewportBounded />
                 <DesignerQuickFilter prefix="Pago" heading="Estado del pago" icon={Icons.Money} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...Object.entries(PAYMENT_COLORS).map(([value, config]) => ({ value, label: config.label }))]} value={filterPayment} onChange={value => { setFilterPayment(value); setPage(1); }} viewportBounded />
@@ -3179,7 +3104,7 @@ export default function PageQuote() {
                 <DesignerQuickFilter prefix="Cliente" heading="Filtrar por cliente" icon={Icons.Users} options={[{ value: "all", label: "Todos los clientes", triggerLabel: "Todos" }, { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" }, ...clients.map(client => ({ value: client.id, label: client.name }))]} value={filterClient} onChange={value => { setFilterClient(value); setPage(1); }} scrollable viewportBounded />
                 <DesignerQuickFilter prefix="Vendedor" heading="Filtrar por vendedor" icon={Icons.Users} options={[{ value: "all", label: "Todos los vendedores", triggerLabel: "Todos" }, ...Object.entries(sellerDirectory).map(([sellerId, sellerName]) => ({ value: sellerId, label: sellerName || "Vendedor" }))]} value={filterSeller} onChange={value => { setFilterSeller(value); setPage(1); }} scrollable viewportBounded />
                 <DesignerQuickFilter prefix="Entrega" heading="Fecha de entrega" icon={Icons.AlertCircle} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "overdue", label: "Atrasadas" }]} value={filterOverdue} onChange={value => { setFilterOverdue(value); setPage(1); }} viewportBounded />
-              </div>
+              </WorkbenchCategoryTabs>
             </div>
 
             <div className={`pq-workbench-panel${viewMode === "cards" ? " is-card-view" : ""}`}>
@@ -3189,24 +3114,7 @@ export default function PageQuote() {
                   <h3>{filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "cancelled" ? "Órdenes canceladas" : filterArchive === "returned" ? "Órdenes devueltas" : "Órdenes activas"}</h3>
                 </div>
                 <div className="pq-workbench-tools">
-                  <div className="pq-workbench-view-toggle" aria-label="Modo de vista">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("table")}
-                      className={viewMode === "table" ? "active" : ""}
-                      title="Vista de tabla"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("cards")}
-                      className={viewMode === "cards" ? "active" : ""}
-                      title="Vista de tarjetas"
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                    </button>
-                  </div>
+                  <WorkbenchViewToggle className="pq-workbench-view-toggle" mode={viewMode} onChange={setViewMode} />
                 </div>
               </div>
 
@@ -3226,7 +3134,7 @@ export default function PageQuote() {
                     </thead>
                     <tbody>
                       {initialOrdersPending ? (
-                        <QuoteOrderTableSkeleton rows={PER_PAGE} columns={6} />
+                        <WorkbenchOrderTableSkeleton prefix="pq" rows={PER_PAGE} columns={6} />
                       ) : initialOrdersFailed ? (
                         <tr><td colSpan={6} className="ps-table-empty">No se pudieron cargar las órdenes de Caja.</td></tr>
                       ) : filteredOrders.length === 0 ? (
@@ -3262,7 +3170,7 @@ export default function PageQuote() {
                                   {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
                                   {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
                                   {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
-                                  {isReturnedOrder(order) && <ReturnedBadge compact />}
+                                  {isReturnedOrder(order) && <WorkbenchReturnedBadge compact title={null} />}
                                 </span>
                               </span>
                             </div>
@@ -3299,7 +3207,7 @@ export default function PageQuote() {
                     </tbody>
                   </table>
                 </div>
-              ) : initialOrdersPending ? <QuoteOrderCardsSkeleton /> : initialOrdersFailed ? (
+              ) : initialOrdersPending ? <WorkbenchOrderCardsSkeleton prefix="pq" footerDate={false} actions={3} /> : initialOrdersFailed ? (
                 <div className="ps-cards-empty">No se pudieron cargar las órdenes de Caja.</div>
               ) : (
                 <div className="ps-cards-grid" ref={cardGridRef}>
@@ -3341,7 +3249,7 @@ export default function PageQuote() {
                               {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
                               {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
                               {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
-                              {isReturnedOrder(order) && <ReturnedBadge compact />}
+                              {isReturnedOrder(order) && <WorkbenchReturnedBadge compact title={null} />}
                             </span>
                           </div>
                         </div>

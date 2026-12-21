@@ -23,8 +23,12 @@ function rule(selector, source = css) {
 describe("Designer order Cards", () => {
   it("defaults to Cards while retaining the table toggle", () => {
     expect(page).toMatch(/const \[viewMode, setViewMode\] = useState\("cards"\);/);
-    expect(page).toContain('onClick={() => setViewMode("table")}');
-    expect(page).toContain('onClick={() => setViewMode("cards")}');
+    // ADR 0008: the table/cards switch is the shared WorkbenchViewToggle.
+    expect(page).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
+    const toggle = readFileSync(resolve("src/components/workbench/WorkbenchViewToggle.jsx"), "utf8");
+    expect(toggle).toContain('{ mode: "table", title: "Vista de tabla"');
+    expect(toggle).toContain('{ mode: "cards", title: "Vista de tarjetas"');
+    expect(toggle).toContain("onClick={() => onChange(option)}");
     expect(page).toMatch(/<div className="ps-cards-grid"[^>]*ref=\{cardGridRef\}/);
   });
 
