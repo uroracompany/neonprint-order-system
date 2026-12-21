@@ -1,5 +1,4 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Logo from "../assets/images/logo-neonprint.jpg";
 import { useNavigate } from "react-router-dom";
 import { useOrderDeepLink } from "../hooks/useOrderDeepLink";
 import { supabase } from "../../supabaseClient";
@@ -77,6 +76,7 @@ import { Modal } from "../components/orders/CreateOrderModal";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrderTableSkeleton, WorkbenchReturnedBadge, WorkbenchSkeletonLine } from "../components/workbench/WorkbenchPrimitives";
 import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs";
 import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
+import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import { isOpenCreditReceivable, canSettleCredit, normalizeCreditRow, reconcileCreditSettlement, loadQuoteCreditWorkspace } from "../utils/quoteCreditWorkspace";
 // Normaliza texto a minúsculas y sin espacios para comparaciones seguras
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
@@ -2918,37 +2918,13 @@ export default function PageQuote() {
   return (
     <div className="pq-root">
       <main className="pq-main">
-        <header className="pq-header">
-          <div className="pq-header-left">
-            <img src={Logo} alt="Logo NeonPrint" className="pq-header-logo" />
-            <div className="pq-header-brand-copy">
-              <h1 className="pq-header-title">{activeTab === "credits" ? "Créditos" : "Caja"} — {profile?.name || "Caja"}</h1>
-              <div className="pq-page-date">
-                {new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-              </div>
-            </div>
-          </div>
-
-          <div className="pq-header-actions">
-            <button
-              className={`pq-header-nav-btn${activeTab === "orders" ? " is-active" : ""}`}
-              type="button"
-              onClick={() => setActiveTab("orders")}
-              aria-current={activeTab === "orders" ? "page" : undefined}
-            >
-              <Icons.Orders /> Mis órdenes
-            </button>
-            <button
-              className={`pq-header-client-btn pq-header-credit-btn${activeTab === "credits" ? " is-active" : ""}`}
-              type="button"
-              onClick={() => setActiveTab("credits")}
-              aria-current={activeTab === "credits" ? "page" : undefined}
-            >
-              <Icons.Receipt /> Créditos
-            </button>
-            <button className="pq-icon-btn" onClick={refreshQuoteOrdersSilently} title="Recargar" aria-label="Recargar">
-              <Icons.Refresh />
-            </button>
+        <WorkbenchTopbar
+          section="pq"
+          title={`${activeTab === "credits" ? "Créditos" : "Caja"} — ${profile?.name || "Caja"}`}
+          dateLabel={new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          onRefresh={refreshQuoteOrdersSilently}
+          onLogout={handleLogout}
+          notifications={(
             <NotificationCenter
               notifications={notif.notifications}
               unreadCount={notif.unreadCount}
@@ -2967,11 +2943,25 @@ export default function PageQuote() {
               orders={orders}
               onOpenOrder={handleViewOrder}
             />
-            <button className="pq-logout-btn" type="button" onClick={handleLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
-              <Icons.Logout />
-            </button>
-          </div>
-        </header>
+          )}
+        >
+          <button
+            className={`pq-header-nav-btn${activeTab === "orders" ? " is-active" : ""}`}
+            type="button"
+            onClick={() => setActiveTab("orders")}
+            aria-current={activeTab === "orders" ? "page" : undefined}
+          >
+            <Icons.Orders /> Mis órdenes
+          </button>
+          <button
+            className={`pq-header-client-btn pq-header-credit-btn${activeTab === "credits" ? " is-active" : ""}`}
+            type="button"
+            onClick={() => setActiveTab("credits")}
+            aria-current={activeTab === "credits" ? "page" : undefined}
+          >
+            <Icons.Receipt /> Créditos
+          </button>
+        </WorkbenchTopbar>
 
         {ordersLoadError && (
           <div className="pq-inline-error" role="alert">

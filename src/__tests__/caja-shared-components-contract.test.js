@@ -24,6 +24,15 @@ describe("Caja usa los componentes compartidos de la bandeja", () => {
     expect(quote.match(/<WorkbenchCategoryTabs/g)).toHaveLength(3);
   });
 
+  it("usa la barra superior compartida con el estilo de Caja (etapa 2)", () => {
+    expect(quote).toContain('import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar"');
+    expect(quote).toMatch(/<WorkbenchTopbar\s+section="pq"/);
+    expect(quote).not.toContain("<header");
+    const topbar = read("src/components/workbench/WorkbenchTopbar.jsx");
+    expect(topbar).toContain('header: "pq-header"');
+    expect(topbar).toContain('section = "pd"');
+  });
+
   it("Diseño y Ventas comparten el mismo botón de vista", () => {
     for (const page of ["src/pages/page-designer.jsx", "src/pages/pages-seller.jsx"]) {
       const source = read(page);
