@@ -8,7 +8,7 @@ const migrationPath = readdirSync(resolve(process.cwd(), "supabase/migrations"))
   .sort()
   .find((name) => name.includes("credit") && name.includes("receipt"));
 const migration = migrationPath
-  ? readFileSync(resolve(process.cwd(), "supabase/migrations", migrationPath), "utf8")
+  ? readFileSync(resolve(process.cwd(), "supabase/migrations", migrationPath), "utf8").replace(/\r\n/g, "\n")
   : "";
 const existingSettlement = readFileSync(resolve(process.cwd(), "supabase/migrations/20260901120000_simplify_credit_followup.sql"), "utf8");
 

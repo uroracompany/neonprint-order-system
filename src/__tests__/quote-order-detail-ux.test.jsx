@@ -165,6 +165,17 @@ describe("experiencia del detalle de Caja", () => {
     expect(within(header).getByText("Estado de pago no disponible")).toBeInTheDocument();
   });
 
+  it("muestra el badge de atraso y la fecha roja solo en el detalle", () => {
+    renderDetail({ delivery_date: "2020-01-01" });
+
+    const header = document.querySelector(".pq-order-detail-header-summary");
+    expect(header.querySelector(".np-overdue-badge")).toHaveTextContent("Atrasada");
+
+    const deliveryRow = screen.getByText("Fecha de entrega").closest(".pq-info-row");
+    expect(deliveryRow.querySelector(".pq-info-value")).toHaveClass("pq-info-value--overdue");
+    expect(quoteCss).toMatch(/\.pq-info-panel \.pq-info-value--overdue\s*\{[^}]*color:\s*#dc2626;/);
+  });
+
   it("retira del detalle Material, Descripción, Estado actual, recibo de pago y clasificación", () => {
     renderDetail({
       material: "Vinil",

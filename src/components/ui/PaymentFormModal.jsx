@@ -161,7 +161,7 @@ export default function PaymentFormModal({
   // Solo código: Caja guarda el código de facturación sin elegir estado; la orden sigue pendiente.
   const invoiceOnly = invoiceEditable && !paymentStatus && Boolean(invoiceValue) && invoiceChanged;
   const invoiceChangeAllowed = !invoiceChanged || invoiceEditable;
-  const canSubmit = canManagePayment && !loading && !versionConflict && invoiceChangeAllowed && (
+  const canSubmit = canManagePayment && !loading && !versionConflict && !remoteOrderMissing && invoiceChangeAllowed && (
     invoiceOnly
     || (statusIsValid && creditIsEligible && (correctionMode || hasRequiredInvoice) && paidReceiptIsEligible)
   );
@@ -189,9 +189,14 @@ export default function PaymentFormModal({
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
+    if (acceptedVersion.current !== (order.updated_at || null)) {
+      setVersionConflict(true);
+      return;
+    }
     setError("");
     try {
       const result = await onConfirm({
+        expectedUpdatedAt: acceptedVersion.current,
         paymentStatus,
         invoiceOnly,
         receiptFile,

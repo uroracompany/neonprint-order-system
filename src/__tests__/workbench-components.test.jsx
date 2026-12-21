@@ -40,7 +40,8 @@ describe("OrderWorkbenchCard", () => {
     expect(screen.getByText("Devuelta")).toBeInTheDocument();
     expect(screen.getByText("Tipo")).toHaveClass("ps-order-card-field-label");
     expect(document.querySelector(".ps-order-card")).toHaveAttribute("data-order-type", "911");
-    expect(document.querySelectorAll(".ps-order-card-icon")).toHaveLength(4);
+    expect(document.querySelectorAll(".ps-order-card-icon")).toHaveLength(3);
+    expect(document.querySelectorAll(".ps-order-card-status-item .ps-order-card-icon")).toHaveLength(0);
 
     const view = screen.getByRole("button", { name: "Ver orden" });
     expect(view).toHaveAttribute("data-designer-order-open", order.id);

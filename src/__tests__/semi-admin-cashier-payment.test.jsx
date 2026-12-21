@@ -15,6 +15,32 @@ const order = {
 };
 
 describe("semi_admin Caja payment (owner decision D1)", () => {
+  it("muestra el responsable y evita indicar un cobro a quien solo consulta", async () => {
+    render(<SemiAdminOperationalPanel order={order} currentUserId="otro"
+      onLoadCatalog={vi.fn().mockResolvedValue({ actions: [], candidates: { quote: [{ id: "semi-1", name: "Caja Uno" }] } })} />);
+    expect(await screen.findByText("Caja Uno")).toBeVisible();
+    expect(screen.getByText(/Lo registra el responsable/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Guardar pago" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cambiar responsable" })).toBeNull();
+  });
+
+  it("retira el cobro obsoleto cuando falla el catálogo y permite reintentar", async () => {
+    const user = userEvent.setup();
+    const onLoadCatalog = vi.fn()
+      .mockResolvedValueOnce({ actions: [{ key: "cashier_payment" }] })
+      .mockRejectedValueOnce(new Error("No se pudo consultar el catálogo."))
+      .mockResolvedValueOnce({ actions: [] });
+    const props = { currentUserId: "semi-1", onLoadCatalog };
+    const { rerender } = render(<SemiAdminOperationalPanel order={order} {...props} />);
+    expect(await screen.findByRole("button", { name: "Guardar pago" })).toBeDisabled();
+    rerender(<SemiAdminOperationalPanel order={{ ...order, updated_at: "2026-12-17T11:00:00Z" }} {...props} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("catálogo");
+    expect(screen.queryByRole("button", { name: "Guardar pago" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Yo")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Guardar pago" })).toBeNull();
+  });
+
   it("offers Pagado and Parcial only, never credit, and needs the Caja code", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

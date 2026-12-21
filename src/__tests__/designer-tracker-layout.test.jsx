@@ -129,7 +129,11 @@ describe("Designer order tracker layout", () => {
     expect(designerDetailSource).toContain("<DesignerOrderFiles");
     expect(designerDetailSource).toContain("isReturnedOrder(order) && <ReturnedBadge />");
     expect(designerDetailSource).toContain('getOrderDescriptionText(order, "Sin descripción: agrégala en Editar")');
-    expect(designerDetailSource).toContain('order.material || "No especificado"');
+    expect(designerDetailSource).toContain("designer-order-modal__content-grid--clean");
+    expect(designerDetailSource).not.toMatch(/\border\.material\b/);
+    expect(designerDetailSource).not.toMatch(/\border\.termination_type\b/);
+    expect(designerDetailSource).not.toMatch(/>\s*Material\s*</);
+    expect(designerDetailSource).not.toMatch(/>\s*Terminación\s*</);
   });
 
   it("reveals the empty participation message only after opening the history tab", () => {
@@ -208,7 +212,7 @@ describe("Designer order tracker layout", () => {
     expect(infoGrid).toContainElement(workCard);
     expect(screen.queryByText("Detalles de la orden de trabajo")).not.toBeInTheDocument();
     expect(infoGrid.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(infoGrid).getByText("Cliente")).toBeInTheDocument();
+    expect(within(infoGrid).getByRole("heading", { name: "Cliente" })).toBeInTheDocument();
     expect(within(infoGrid).getByText("Descripción")).toBeInTheDocument();
   });
 
@@ -239,6 +243,104 @@ describe("Designer order tracker layout", () => {
     expect(designerStyles).toMatch(/\.designer-order-modal__content-grid\s*\{[^}]*minmax\(0, 1\.12fr\) minmax\(320px, 0\.88fr\)[^}]*gap:\s*16px;/s);
     expect(designerStyles).toMatch(/@media\s*\(max-width:\s*900px\)\s*\{\s*\.designer-order-modal__content-grid\s*\{\s*grid-template-columns:\s*1fr;/);
     expect(designerStyles).toMatch(/\.designer-order-modal__info-row\s*\{[^}]*border-bottom:\s*1px solid/s);
+  });
+
+  it("renders the order-type badge, creation date, phone and overdue label in clean detail cards", () => {
+    Object.assign(participationState, { timeline: [], loading: false, error: null });
+    const cleanOrder = {
+      ...order,
+      status: ORDER_STATUS.IN_DESIGN,
+      created_at: "2020-01-02T15:04:00.000Z",
+      client_contact: "18492082938",
+      delivery_date: "2020-01-01",
+      material: "Vinilo",
+      termination_type: "Laminado",
+    };
+
+    render(
+      <OrderDetailModal
+        onClose={() => {}}
+        order={cleanOrder}
+        designerFiles={[]}
+        designerPreview={null}
+        onRefresh={() => Promise.resolve()}
+        onSendToQuotation={() => {}}
+        quotationSending={false}
+      />,
+    );
+
+    const infoGrid = document.querySelector(".designer-order-modal__content-grid");
+    expect(infoGrid).toHaveClass("designer-order-modal__content-grid--clean");
+    expect(within(infoGrid).getByRole("heading", { name: "Cliente" })).toBeInTheDocument();
+    expect(within(infoGrid).getByRole("heading", { name: "Trabajo" })).toBeInTheDocument();
+    expect(within(infoGrid).getAllByText("Cliente").length).toBeGreaterThanOrEqual(2);
+    expect(within(infoGrid).queryByText("Material")).not.toBeInTheDocument();
+    expect(within(infoGrid).queryByText("Terminación")).not.toBeInTheDocument();
+    expect(within(infoGrid).queryByText("Vinilo")).not.toBeInTheDocument();
+    expect(within(infoGrid).queryByText("Laminado")).not.toBeInTheDocument();
+
+    expect(within(infoGrid).getByText("Normal")).toHaveClass("acm-badge", "neutral");
+    const createdRow = within(infoGrid).getByText("Creada").closest(".designer-order-modal__info-row");
+    expect(createdRow).toHaveTextContent("2020");
+    const deliveryValue = within(infoGrid).getByText("Atrasada");
+    expect(deliveryValue).toHaveClass("designer-order-modal__info-value--overdue");
+    expect(deliveryValue.closest(".designer-order-modal__info-row")).toHaveTextContent("Entrega");
+    expect(deliveryValue.closest(".designer-order-modal__info-row")).not.toHaveTextContent("01/01/2020");
+
+    const whatsappLink = within(infoGrid).getByRole("link", { name: /18492082938/ });
+    expect(whatsappLink).toHaveAttribute("href", "https://wa.me/18492082938");
+    expect(whatsappLink).toHaveAttribute("target", "_blank");
+    expect(whatsappLink).toHaveClass("designer-order-modal__contact-link");
+    expect(infoGrid.querySelector(".pd-whatsapp-btn")).toBeNull();
+  });
+
+  it("shows a neutral badge when the delivery date is unspecified", () => {
+    Object.assign(participationState, { timeline: [], loading: false, error: null });
+    render(
+      <OrderDetailModal
+        onClose={() => {}}
+        order={{ ...order, delivery_date: null }}
+        designerFiles={[]}
+        designerPreview={null}
+        onRefresh={() => Promise.resolve()}
+        onSendToQuotation={() => {}}
+        quotationSending={false}
+      />,
+    );
+
+    const infoGrid = document.querySelector(".designer-order-modal__content-grid");
+    const deliveryRow = within(infoGrid).getByText("Entrega").closest(".designer-order-modal__info-row");
+    expect(within(deliveryRow).getByText("Sin especificar")).toHaveClass("acm-badge", "neutral");
+  });
+
+  it("scopes the clean Diseño detail cards without changing the shared modal contract", () => {
+    const cleanCard = designerStyles.match(/\.designer-order-modal__content-grid--clean\s*>\s*\.designer-order-modal__card\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanTitle = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__card-title\s+h4\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanRow = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__info-row\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanLabel = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__info-row\s*>\s*div\s*>\s*span:first-child\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanValue = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__info-row\s+strong\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanMuted = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__info-row\s+strong\.designer-order-modal__info-value--muted\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanOverdue = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__info-row\s+strong\.designer-order-modal__info-value--overdue\s*\{([^}]*)\}/)?.[1] || "";
+    const cleanLink = designerStyles.match(/\.designer-order-modal__content-grid--clean\s+\.designer-order-modal__contact-link\s*\{([^}]*)\}/)?.[1] || "";
+
+    expect(cleanCard).toMatch(/padding:\s*22px 24px;/);
+    expect(cleanCard).toMatch(/background:\s*#FFFFFF;/);
+    expect(cleanCard).toMatch(/border:\s*1px solid #E6EBF1;/);
+    expect(cleanCard).toMatch(/border-radius:\s*16px;/);
+    expect(cleanTitle).toMatch(/font-size:\s*15px;/);
+    expect(cleanTitle).toMatch(/font-weight:\s*700;/);
+    expect(cleanTitle).toMatch(/color:\s*#1D4ED8;/);
+    expect(cleanRow).toMatch(/display:\s*block;/);
+    expect(cleanRow).toMatch(/border-bottom:\s*1px solid #E6EBF1;/);
+    expect(cleanLabel).toMatch(/color:\s*#64748B;/);
+    expect(cleanValue).toMatch(/font-size:\s*15px;/);
+    expect(cleanValue).toMatch(/color:\s*#0F172A;/);
+    expect(cleanMuted).toMatch(/color:\s*#64748B;/);
+    expect(cleanOverdue).toMatch(/color:\s*#DC2626;/);
+    expect(cleanLink).toMatch(/color:\s*#0F172A;/);
+    expect(cleanLink).toMatch(/text-decoration:\s*none;/);
+    expect(designerStyles).toMatch(/\.designer-order-modal__content-grid\s*\{[^}]*minmax\(0, 1\.12fr\) minmax\(320px, 0\.88fr\)[^}]*gap:\s*16px;/s);
+    expect(designerStyles).toMatch(/\.designer-order-modal__info-row\s*\{[^}]*display:\s*grid;[^}]*border-bottom:\s*1px solid/s);
   });
 
   it("labels the matching creation event as Designer only for designer-created orders", () => {

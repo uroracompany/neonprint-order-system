@@ -13,17 +13,26 @@ const env = {
   authHeader: "Bearer seller-token",
 };
 
-const applyOrFilter = (row, expression) => expression.split(",").some((part) => {
+const evaluatePostgrestPart = (row, part) => {
   const [field, operator, ...valueParts] = part.split(".");
   const value = valueParts.join(".");
   if (operator === "eq") return row[field] === value;
   if (operator === "is" && value === "null") return row[field] === null || row[field] === undefined;
   if (operator === "is" && value === "false") return row[field] === false || row[field] === null || row[field] === undefined;
   if (operator === "ilike") {
-    const query = value.replace(/^%|%$/g, "").toLowerCase();
-    return String(row[field] || "").toLowerCase().includes(query);
+    const query = value.replace(/^%|%$/g, "").replace(/\\_/g, "_").toLowerCase();
+    return String(row[field] || "").toLowerCase() === query;
   }
+  if (operator === "neq") return row[field] !== value;
   return false;
+};
+
+const applyOrFilter = (row, expression) => (expression.match(/and\([^)]*\)|[^,]+/g) || []).some((part) => {
+  if (part.startsWith("and(") && part.endsWith(")")) {
+    const inner = part.slice(4, -1);
+    return inner.split(",").every((condition) => evaluatePostgrestPart(row, condition));
+  }
+  return evaluatePostgrestPart(row, part);
 });
 
 const applyFilters = (rows, filters) => rows.filter((row) => filters.every((filter) => {
@@ -39,7 +48,7 @@ const applyFilters = (rows, filters) => rows.filter((row) => filters.every((filt
   return true;
 }));
 
-function makeSelectBuilder(rows) {
+function makeSelectBuilder(rows, onPage) {
   const state = { filters: [], order: null, range: null, limit: null };
   const resolveRows = () => {
     let filtered = applyFilters(rows, state.filters);
@@ -98,6 +107,7 @@ function makeSelectBuilder(rows) {
     },
     range(from, to) {
       state.range = { from, to };
+      onPage?.(state.filters);
       return builder;
     },
     limit(value) {
@@ -149,6 +159,7 @@ const makeSellerOrderClient = ({
   orders = [],
   orderEvents = [],
   batchCatalogResult = {},
+  onOrderPage,
 } = {}) => {
   const profileRows = [
     ...(currentProfile ? [currentProfile] : []),
@@ -161,7 +172,10 @@ const makeSellerOrderClient = ({
   }));
 
   const from = vi.fn((table) => ({
-    select: vi.fn(() => makeSelectBuilder(table === "profiles" ? profileRows : table === "order_events" ? orderEvents : orders)),
+    select: vi.fn(() => makeSelectBuilder(
+      table === "profiles" ? profileRows : table === "order_events" ? orderEvents : orders,
+      table === "orders" ? onOrderPage : undefined,
+    )),
     update: vi.fn((updates) => makeUpdateBuilder(table === "profiles" ? profileRows : orders, updates)),
   }));
 
@@ -242,6 +256,8 @@ describe("handleSellerOrderAction", () => {
     expect(result.body.recent_orders.map((order) => order.id)).toEqual(["o1", "o2", "o3", "o4", "o5"]);
     expect(result.body.recent_orders.some((order) => order.client_name === "Cliente ajeno")).toBe(false);
     expect(result.body.summary).toEqual({
+      total: 6,
+      complete: true,
       todayOrders: 1,
       pending: 1,
       inDesign: 1,
@@ -253,6 +269,140 @@ describe("handleSellerOrderAction", () => {
       active: 4,
       unarchived: 5,
     });
+  });
+
+  it("uses responsive semi-admin windows, exact totals, and clamped ranges", async () => {
+    const onOrderPage = vi.fn();
+    const orders = Array.from({ length: 13 }, (_, index) => ({
+      id: `o${index + 1}`,
+      created_by: "semi-1",
+      seller_id: "semi-1",
+      status: "Pending",
+      created_at: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00.000Z`,
+    }));
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", role: "semi_admin", employment_status: true },
+      orders,
+      onOrderPage,
+    });
+
+    const result = await handleSellerOrderAction({
+      action: "list",
+      responsiveCardPagination: true,
+      page: 9,
+      columns: 3,
+      includeDashboard: false,
+    }, env);
+
+    expect(result.status).toBe(200);
+    expect(result.body.page).toBe(2);
+    expect(result.body.pageSize).toBe(12);
+    expect(result.body.total).toBe(13);
+    expect(result.body.totalPages).toBe(2);
+    expect(result.body.orders).toHaveLength(2);
+  });
+
+  it("rejects invalid responsive metadata and rejects it for regular Sellers", async () => {
+    currentClient = makeSellerOrderClient();
+    const invalid = await handleSellerOrderAction({
+      action: "list",
+      responsiveCardPagination: true,
+      page: 1,
+      columns: 26,
+    }, env);
+    expect(invalid.status).toBe(403);
+
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "seller-1",
+      currentProfile: { id: "seller-1", role: "seller", employment_status: true },
+    });
+    const invalidPage = await handleSellerOrderAction({
+      action: "list",
+      responsiveCardPagination: true,
+      page: 1.5,
+      columns: 3,
+    }, env);
+    expect(invalidPage.status).toBe(403);
+
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", role: "semi_admin", employment_status: true },
+    });
+    const invalidColumns = await handleSellerOrderAction({
+      action: "list",
+      responsiveCardPagination: true,
+      page: 1,
+      columns: 0,
+    }, env);
+    expect(invalidColumns.status).toBe(400);
+  });
+
+  it("applies the returned predicate before exact count and responsive range", async () => {
+    const orders = [
+      { id: "match-1", created_by: "semi-1", return_reason: "Cambio", order_design_type: "EXTERNAL_DESING", status: "pending", created_at: "2026-12-17T10:00:00Z" },
+      { id: "wrong-status", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "Pending", created_at: "2026-12-16T10:00:00Z" },
+      { id: "match-2", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "IN_DESIGN", created_at: "2026-12-15T10:00:00Z" },
+      { id: "no-reason", created_by: "semi-1", return_reason: null, order_design_type: "EXTERNAL_DESING", status: "Pending", created_at: "2026-12-14T10:00:00Z" },
+      { id: "match-3", created_by: "semi-1", return_reason: "Cambio", order_design_type: null, status: "in_design", created_at: "2026-12-13T10:00:00Z" },
+      { id: "wrong-external-status", created_by: "semi-1", return_reason: "Cambio", order_design_type: "EXTERNAL_DESING", status: "in_Design", created_at: "2026-12-12T10:00:00Z" },
+      { id: "match-4", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "in_design", created_at: "2026-12-11T10:00:00Z" },
+      { id: "match-5", created_by: "semi-1", return_reason: "Cambio", order_design_type: "EXTERNAL_DESING", status: "Pending", created_at: "2026-12-10T10:00:00Z" },
+    ];
+    const requestPage = async (page) => {
+      const onOrderPage = vi.fn();
+      currentClient = makeSellerOrderClient({
+        tokenUserId: "semi-1",
+        currentProfile: { id: "semi-1", role: "semi_admin", employment_status: true },
+        orders,
+        onOrderPage,
+      });
+      const result = await handleSellerOrderAction({
+        action: "list",
+        responsiveCardPagination: true,
+        page,
+        columns: 1,
+        returned: true,
+        includeDashboard: false,
+      }, env);
+
+      expect(onOrderPage).toHaveBeenCalledOnce();
+      const filters = onOrderPage.mock.calls[0][0];
+      expect(filters).toContainEqual({ type: "not", field: "return_reason", operator: "is", value: null });
+      expect(filters).toContainEqual({ type: "neq", field: "return_reason", value: "" });
+      const returnedStatusFilter = filters.find((filter) => filter.type === "or" && filter.expression.includes("order_design_type"));
+      expect(returnedStatusFilter?.expression).toContain("order_design_type.eq.EXTERNAL_DESING,status.ilike.pending");
+      expect(returnedStatusFilter?.expression).toContain("order_design_type.is.null,status.ilike.in\\_Design");
+      expect(returnedStatusFilter?.expression).toContain("order_design_type.neq.EXTERNAL_DESING,status.ilike.in\\_Design");
+      return result;
+    };
+
+    const firstPage = await requestPage(1);
+    const secondPage = await requestPage(2);
+    const firstIds = firstPage.body.orders.map((order) => order.id);
+    const secondIds = secondPage.body.orders.map((order) => order.id);
+
+    expect(firstPage.status).toBe(200);
+    expect(secondPage.status).toBe(200);
+    expect(firstPage.body).toMatchObject({ page: 1, pageSize: 3, total: 5, totalPages: 2 });
+    expect(secondPage.body).toMatchObject({ page: 2, pageSize: 4, total: 5, totalPages: 2 });
+    expect(firstIds).toHaveLength(3);
+    expect(secondIds).toHaveLength(2);
+    expect(firstIds.every((id) => !secondIds.includes(id))).toBe(true);
+    expect([...firstIds, ...secondIds].sort()).toEqual(["match-1", "match-2", "match-3", "match-4", "match-5"]);
+  });
+
+  it("preserves regular seller ownership and the 10-card/15-table fallback", async () => {
+    currentClient = makeSellerOrderClient({
+      orders: [
+        { id: "owned", seller_id: "seller-1", created_by: null, status: "Pending" },
+        { id: "foreign", seller_id: "seller-2", created_by: null, status: "Pending" },
+      ],
+    });
+    const result = await handleSellerOrderAction({ action: "list", page: 1, pageSize: 10, includeDashboard: false }, env);
+    expect(result.status).toBe(200);
+    expect(result.body.orders.map((order) => order.id)).toEqual(["owned"]);
+    expect(result.body.pageSize).toBe(10);
   });
 
   it("counts stored mixed-case statuses in the Sales summary", async () => {
@@ -930,6 +1080,25 @@ describe("handleSellerOrderAction", () => {
     expect(result.body).not.toHaveProperty("operational_catalogs");
   });
 
+  it.each([
+    ["Cliente Demo", "client_name.ilike.%Cliente Demo%"],
+    ["#E2AB77B0", "and(id.gte.E2AB77B0-0000-0000-0000-000000000000,id.lte.E2AB77B0-ffff-ffff-ffff-ffffffffffff)"],
+    ["12345", "order_code.eq.12345"],
+    ["9999999999", "invoice_number.ilike.%9999999999%"],
+  ])("uses typed filters for order search %s without changing seller scope", async (search, expected) => {
+    const onOrderPage = vi.fn();
+    currentClient = makeSellerOrderClient({ onOrderPage });
+    const result = await handleSellerOrderAction({ action: "list", search, includeDashboard: false }, env);
+    expect(result.status).toBe(200);
+    expect(onOrderPage).toHaveBeenCalledOnce();
+    const expressions = onOrderPage.mock.calls[0][0].filter(item => item.type === "or").map(item => item.expression);
+    expect(expressions).toContain("seller_id.eq.seller-1,created_by.eq.seller-1");
+    const filter = expressions.find((expression) => expression.includes("client_name.ilike"));
+    expect(filter).toContain(expected);
+    expect(filter).not.toContain("order_code.ilike");
+    if (search !== "12345") expect(filter).not.toContain("order_code.eq");
+  });
+
   it("applies combined server-side filters for seller order lists", async () => {
     currentClient = makeSellerOrderClient({
       orders: [
@@ -988,6 +1157,18 @@ describe("handleSellerOrderAction", () => {
     expect(firstPage.body.total).toBe(2);
     expect(firstPage.body.totalPages).toBe(2);
     expect(secondPage.body.orders.map((order) => order.id)).toEqual(["older-overdue"]);
+  });
+
+  it("includes the file role for Semi-Admin to distinguish production from design references", async () => {
+    currentClient = makeSellerOrderClient({
+      tokenUserId: "semi-1",
+      currentProfile: { id: "semi-1", role: "semi_admin", employment_status: true },
+      orders: [{ id: "o1", created_by: "designer-1", designer_id: "designer-1", status: "in_Design" }],
+    });
+    const result = await handleSellerOrderAction({ action: "detail", order_id: "o1" }, env);
+    expect(result.status).toBe(200);
+    const filesQuery = currentClient.from.mock.calls.findIndex(([table]) => table === "order_production_files");
+    expect(currentClient.from.mock.results[filesQuery].value.select).toHaveBeenCalledWith(expect.stringContaining("design_asset_role"));
   });
 
   it("rejects access to orders owned by another seller", async () => {

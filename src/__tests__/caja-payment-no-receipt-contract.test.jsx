@@ -93,7 +93,7 @@ describe("Caja payment without receipt", () => {
     expect(page).toContain("accountsReceivableError");
     expect(page).toContain("No se pudieron cargar las cuentas por cobrar");
     expect(page).toMatch(/handleSaveCashierPayment[\s\S]*?try\s*\{[\s\S]*?finally\s*\{\s*setPaymentSaving\(false\)/);
-    expect(page).toMatch(/handleConfirmCreditSettlement[\s\S]*?finally\s*\{\s*setCreditSettlementLoading\(false\)/);
+    expect(page).toMatch(/handleConfirmCreditSettlement[\s\S]*?finally\s*\{\s*creditSettlementLock\.current = false;\s*setCreditSettlementLoading\(false\)/);
   });
 
   it("prevents a nested credit control from also activating its row", () => {

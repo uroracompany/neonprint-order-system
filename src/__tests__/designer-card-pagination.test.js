@@ -5,6 +5,7 @@ import {
   countDesignerGridColumns,
   getDesignerCardPage,
   getOrderCardPage,
+  getResponsiveCardPaginationWindow,
 } from "../utils/designerCardPagination";
 
 const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
@@ -74,6 +75,27 @@ describe("Designer card pagination", () => {
       totalPages: 2,
       pageItems: orders.slice(19),
       showCreateTile: false,
+    });
+  });
+
+  it("computes exact contiguous server windows for first and later pages", () => {
+    expect(getResponsiveCardPaginationWindow(1, 3, 13)).toEqual({
+      page: 1,
+      totalPages: 2,
+      pageSize: 11,
+      offset: 0,
+    });
+    expect(getResponsiveCardPaginationWindow(2, 3, 13)).toEqual({
+      page: 2,
+      totalPages: 2,
+      pageSize: 12,
+      offset: 11,
+    });
+    expect(getResponsiveCardPaginationWindow(9, 2, 20)).toEqual({
+      page: 3,
+      totalPages: 3,
+      pageSize: 8,
+      offset: 15,
     });
   });
 

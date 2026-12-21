@@ -177,7 +177,18 @@ describe("Seller visual contract with Admin clients", () => {
     // The server still returns recent_orders for other callers; the redesigned Sales page ignores it.
     expect(sellerPage).not.toContain("setRecentOrders");
     expect(sellerPage).toContain("const [sellerSummary, setSellerSummary] = useState(EMPTY_SELLER_SUMMARY);");
-    expect(sellerPage).toContain("pageSize: isReturnedFilter ? 500 : (viewMode === \"cards\" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE)");
+    expect(sellerPage).toContain("responsiveCardPagination: true");
+    expect(sellerPage).toContain("const responsiveSemiAdminCards = isSemiAdmin && viewMode === \"cards\";");
+    expect(sellerPage).toContain("...(responsiveSemiAdminCards");
+    expect(sellerPage).toContain("columns: cardGridColumns");
+    expect(sellerPage).toContain("ref={cardGridRef}");
+    expect(sellerPage).toContain("if (!isSemiAdmin || viewMode !== \"cards\") return undefined;");
+    expect(sellerPage).toContain("if (!isSemiAdmin || viewMode !== \"cards\") return;");
+    expect(sellerPage).toContain("new ResizeObserver(updateColumnCount)");
+    expect(sellerPage).toContain("window.getComputedStyle(grid).gridTemplateColumns");
+    expect(sellerPage).toContain("{(!isSemiAdmin || page === 1) && <WorkbenchCreateTile onCreate={() => setShowCreate(true)} />}");
+    expect(sellerOrderActionsHandler).toContain("const responsiveMode = payload.responsiveCardPagination === true;");
+    expect(sellerOrderActionsHandler).toContain("const pageSize = responsiveMode ? firstRange.pageSize : clampPageSize(payload.pageSize);");
     expect(sellerPage).toContain("search: debouncedSearch");
     expect(sellerPage).toContain("orders.map(o =>");
     expect(sellerPage).toContain("orders.map((o) =>");
@@ -236,7 +247,7 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain('<thead><tr>{["Cliente", "Facturacion", "Estado", ""].map');
     const ordersTable = getSourceSlice(
       sellerPage,
-      '<thead><tr>{["Cliente", "Facturacion", "Estado", "Pago", "Tipo", "Fecha", "Acciones"].map',
+      '<thead><tr>{["Cliente", "Facturación", "Estado", "Pago", "Tipo", "Fecha", "Acciones"].map',
       ") : loading ? ("
     );
 

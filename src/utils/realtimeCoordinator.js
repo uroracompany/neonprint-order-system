@@ -59,7 +59,20 @@ function scheduleDispatch(group, changes) {
       // truth. They can coalesce while queued, but must not be suppressed by
       // the duplicate window used for Broadcast/Postgres event copies.
       if (change.operation !== 'RECONCILE') {
-        if (group.recentChanges.has(key)) return
+        if (group.recentChanges.has(key)) {
+          // The same key can also be a newer genuine write. Reconcile once
+          // after the duplicate window so the last change is never lost.
+          group.trailingTables.add(change.table)
+          if (group.trailingTimer === null) {
+            group.trailingTimer = window.setTimeout(() => {
+              group.trailingTimer = null
+              const tables = [...group.trailingTables]
+              group.trailingTables.clear()
+              scheduleGroupReconcile(group, tables)
+            }, DUPLICATE_EVENT_WINDOW_MS)
+          }
+          return
+        }
         group.recentChanges.set(key, now)
       }
       group.pendingChanges.set(key, change)
@@ -184,6 +197,8 @@ function getGroup(userId) {
       pendingChanges: new Map(),
       recentChanges: new Map(),
       timer: null,
+      trailingTables: new Set(),
+      trailingTimer: null,
       broadcastChannel: null,
       fallbackChannel: null,
       tablesKey: '',
@@ -215,6 +230,7 @@ export function registerRealtimeListener({ userId, tables, onChange }) {
     currentGroup.listeners.delete(listenerId)
     if (!currentGroup.listeners.size) {
       if (currentGroup.timer !== null) window.clearTimeout(currentGroup.timer)
+      if (currentGroup.trailingTimer !== null) window.clearTimeout(currentGroup.trailingTimer)
       currentGroup.generation += 1
       removeChannels(currentGroup)
       groups.delete(userId)
@@ -227,6 +243,7 @@ export function registerRealtimeListener({ userId, tables, onChange }) {
 export function __resetRealtimeCoordinatorForTests() {
   groups.forEach(group => {
     if (group.timer !== null) window.clearTimeout(group.timer)
+    if (group.trailingTimer !== null) window.clearTimeout(group.trailingTimer)
     group.generation += 1
     removeChannels(group)
   })

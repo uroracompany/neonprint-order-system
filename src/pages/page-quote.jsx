@@ -10,9 +10,7 @@ import { Icons } from "../utils/icons";
 import { StatusBadge, PaymentBadge } from "../components/ui/Badge";
 import { Pagination } from "../components/ui/Pagination";
 import { ClientFilterSelect, ClientSelect } from "../components/ui/ClientCombobox";
-import { FilterSelect } from "../components/ui/FilterSelect";
 import DesignerOrderTypeFilter, { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
-import "../components/ui/FilterSelect.css";
 import SettleCreditModal from "../components/ui/SettleCreditModal";
 import {
   ORDER_STATUS,
@@ -74,6 +72,8 @@ import {
   CreditReminderCreateModal,
 } from "../components/ui/CreditReminderModals";
 import { toUserMessage } from "../utils/userFacingError";
+import { Modal } from "../components/orders/CreateOrderModal";
+import { isOpenCreditReceivable, canSettleCredit, normalizeCreditRow, reconcileCreditSettlement, loadQuoteCreditWorkspace } from "../utils/quoteCreditWorkspace";
 // Normaliza texto a minúsculas y sin espacios para comparaciones seguras
 const normalizeText = (value) => String(value || "").trim().toLowerCase();
 const INVOICE_PAYMENT_FIELD = "invoice_payment";
@@ -177,13 +177,15 @@ const canArchiveQuoteOrder = (order, userId) => canArchiveOrder(order, ARCHIVE_M
 // Verifica si una orden fue devuelta (tiene estado de diseño/pendiente Y razón de devolución)
 const isReturnedOrder = (order) => isOrderStatusIn(order?.status, [ORDER_STATUS.IN_DESIGN, ORDER_STATUS.PENDING]) && Boolean(String(order?.return_reason || "").trim());
 const getInitials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
-const isOpenCreditReceivable = (item) => item?.status === "open";
 const formatCreditDate = (value) => (value ? formatDate(value) : "---");
-const getCreditIssuedAt = (item) => item?.issued_at || item?.created_at || item?.order?.created_at || null;
 const CREDIT_REMINDER_FALLBACK_CHECK_MS = 30000;
 const CREDIT_REMINDER_SERVER_TIME_RESYNC_MS = 300000;
 const CREDIT_REMINDER_MAX_TIMEOUT_MS = 2147483000;
 const CREDIT_REMINDER_TIME_ZONE = "America/Santo_Domingo";
+const formatCreditReminderDate = (value) => {
+  if (!value || !Number.isFinite(new Date(value).getTime())) return "---";
+  return new Intl.DateTimeFormat("es-DO", { dateStyle: "short", timeStyle: "short", timeZone: CREDIT_REMINDER_TIME_ZONE }).format(new Date(value));
+};
 const getMonotonicNow = () => (
   typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now()
@@ -322,7 +324,9 @@ const QuoteOrderInfoPanel = memo(function QuoteOrderInfoPanel({ order, sellerNam
           <span className="pq-info-icon"><Icons.Calendar /></span>
           <div className="pq-info-content">
             <span className="pq-info-label">Fecha de entrega</span>
-            <strong className="pq-info-value">{order.delivery_date ? formatDate(order.delivery_date) : "Por definir"}</strong>
+            <strong className={`pq-info-value${isOrderOverdue(order) ? " pq-info-value--overdue" : ""}`}>
+              {order.delivery_date ? formatDate(order.delivery_date) : "Por definir"}
+            </strong>
           </div>
         </div>
         <div className="pq-info-row pq-info-row--wide">
@@ -449,6 +453,7 @@ export function QuoteOrderDetailModal({
   onOpenPayment,
   canCorrectPayment = false,
   canResolveProductionPartialPaymentEligible = false,
+  remoteOrderMissing = false,
   onAuthorizeProduction,
   authorizingProduction,
   sellerDirectory,
@@ -559,9 +564,10 @@ export function QuoteOrderDetailModal({
     ? "Agrega al menos un archivo de producción para continuar."
     : "Completa el área de producción de cada archivo para continuar.";
   const createdAt = new Date(order.created_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" });
-  const canManagePayment = isQuoteEditable(order) || canCorrectPayment || canResolveProductionPartialPaymentEligible;
-  const canReturnToDesigner = isOrderStatus(order?.status, ORDER_STATUS.IN_QUOTE) && !isPaymentPaid(order?.payment_status) && !order?.is_archived_quote;
+  const canManagePayment = !remoteOrderMissing && (isQuoteEditable(order) || canCorrectPayment || canResolveProductionPartialPaymentEligible);
+  const canReturnToDesigner = !remoteOrderMissing && isOrderStatus(order?.status, ORDER_STATUS.IN_QUOTE) && !isPaymentPaid(order?.payment_status) && !order?.is_archived_quote;
   const isAuthorizationContextVisible = Boolean(onAuthorizeProduction)
+    && !remoteOrderMissing
     && isOrderStatus(order?.status, ORDER_STATUS.IN_QUOTE)
     && !order?.production_authorized_at
     && !order?.is_archived
@@ -641,7 +647,8 @@ export function QuoteOrderDetailModal({
         </div>
 
         <div className="pq-modal-body">
-          {nextAction && (
+          {remoteOrderMissing && <div className="pq-next-action is-warning" role="alert">Esta orden ya no está disponible en tu bandeja de Caja.</div>}
+          {!remoteOrderMissing && nextAction && (
             <section
               className={`pq-next-action is-${nextAction.tone}`}
               role={nextAction.tone === "danger" ? "alert" : "status"}
@@ -659,18 +666,18 @@ export function QuoteOrderDetailModal({
               )}
             </section>
           )}
-          <OrderReturnHandoffPanel
+          {!remoteOrderMissing && <OrderReturnHandoffPanel
             acknowledgementHandoff={returnAcknowledgement}
             history={returnHistory}
             onAcknowledge={onAcknowledgeReturn}
             acknowledging={returnAcknowledging}
-          />
-          <OrderReviewCard
+          />}
+          {!remoteOrderMissing && <OrderReviewCard
             pendingReview={pendingReview}
             onAcknowledge={onAcknowledgeReview}
             acknowledging={reviewAcknowledging}
             error={reviewError}
-          />
+          />}
 
           <div className="pq-detail-grid">
             <QuoteOrderInfoPanel order={order} sellerName={resolveSellerName(order, sellerDirectory)} />
@@ -800,6 +807,101 @@ function RegisteredClientLinkModal({
   );
 }
 
+const CREDIT_STATUS_TABS = [
+  { value: "open", label: "Pendientes", icon: <Icons.Clock aria-hidden="true" /> },
+  { value: "all", label: "Todos", icon: <Icons.Clipboard aria-hidden="true" /> },
+  { value: "resolved", label: "Saldadas", icon: <Icons.Check aria-hidden="true" /> },
+  { value: "void", label: "Anuladas", icon: <Icons.Trash aria-hidden="true" /> },
+];
+
+function CreditStatusTabs({ value, onChange, counts }) {
+  return <div className="pq-order-filter-groups pp-workbench-tabs pq-credit-status-tabs" role="group" aria-label="Estado de crédito">
+    {CREDIT_STATUS_TABS.map(({ value: status, label, icon }) => (
+      <button key={status} type="button" className={value === status ? "active" : ""} aria-pressed={value === status} onClick={() => onChange(status)}>
+        {icon}<span>{label}</span>{counts && <strong>{counts[status]}</strong>}
+      </button>
+    ))}
+  </div>;
+}
+
+function CreditViewToggle({ mode, onChange }) {
+  return <div className="pq-workbench-view-toggle" aria-label="Modo de vista de créditos">
+    <button type="button" className={mode === "cards" ? "active" : ""} title="Vista de tarjetas" aria-label="Vista de tarjetas" aria-pressed={mode === "cards"} onClick={() => onChange("cards")}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    </button>
+    <button type="button" className={mode === "table" ? "active" : ""} title="Vista de tabla" aria-label="Vista de tabla" aria-pressed={mode === "table"} onClick={() => onChange("table")}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>
+    </button>
+  </div>;
+}
+
+function CreditClientResults({ groups, mode, reminders, ready, reminderError, onOpen, onCreateReminder, onSettle }) {
+  const renderClient = (group) => {
+    const clientId = group.client.id;
+    const name = group.client.name || "Cliente sin nombre";
+    const openInvoices = group.invoices.filter(isOpenCreditReceivable);
+    const eligibleInvoices = openInvoices.filter(canSettleCredit);
+    const reminder = reminders[clientId];
+    const blockedCount = openInvoices.length - eligibleInvoices.length;
+    const settledCount = group.invoices.filter(item => item.status === "resolved").length;
+    const oldestPending = openInvoices.at(-1)?.creditIssuedAt;
+    const openClientDetail = () => {
+      onOpen(clientId);
+    };
+    const handleClientRowKeyDown = (event) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openClientDetail();
+    };
+    const statusBadge = <span className="pq-badge" style={getCreditReceivableStatusStyle(openInvoices.length ? "open" : "resolved")}>
+      {openInvoices.length ? `${openInvoices.length} pendiente${openInvoices.length === 1 ? "" : "s"}` : "Sin pendientes"}
+    </span>;
+    const reminderSummary = reminder && <div className={`pq-credit-card-followup${reminder.status === "due" ? " is-due" : ""}`}>
+      <Icons.Clock aria-hidden="true" /><div><strong>{reminder.status === "due" ? "Recordatorio vencido" : "Recordatorio programado"}</strong><span>{formatCreditReminderDate(reminder.remind_at)}</span></div>
+    </div>;
+    const blockedSummary = blockedCount > 0 && <div className="pq-credit-card-followup is-due"><Icons.AlertCircle aria-hidden="true" /><div><strong>{blockedCount} crédito{blockedCount === 1 ? " bloqueado" : "s bloqueados"}</strong><span>Revisar estado de la orden</span></div></div>;
+    const actions = <>
+      <button type="button" className="card-action-btn view-text" aria-label={`Ver facturas de ${name}`} onClick={event => { event.stopPropagation(); openClientDetail(); }}>Ver facturas <Icons.Eye aria-hidden="true" /></button>
+      <div className="pq-credit-card-action-buttons">
+        {openInvoices.length > 0 && <button type="button" className="table-action-btn edit" disabled={!ready || Boolean(reminderError)}
+          title={reminder ? "Editar recordatorio" : "Crear recordatorio"} aria-label={`${reminder ? "Editar" : "Crear"} recordatorio para ${openInvoices.length} facturas pendientes de ${name}`}
+          onClick={event => { event.stopPropagation(); onCreateReminder(group.client, openInvoices); }}><Icons.Clock /></button>}
+        {openInvoices.length > 0 && <button type="button" className="pq-btn pq-credit-settle-btn" disabled={!ready || !eligibleInvoices.length}
+          aria-label={`Marcar ${eligibleInvoices.length} facturas elegibles de ${name} como saldadas`}
+          onClick={event => { event.stopPropagation(); onSettle({ client: group.client, orderIds: eligibleInvoices.map(item => item.order_id), mode: "all" }); }}>
+          Saldar ({eligibleInvoices.length})
+        </button>}
+      </div>
+    </>;
+    if (mode === "table") return <tr key={clientId} className="pq-credit-client-row" role="button" tabIndex={0} onClick={openClientDetail} onKeyDown={handleClientRowKeyDown} aria-label={`Abrir cliente ${name}`}>
+      <td><strong>{name}</strong><small className="pq-credit-block-reason">{formatPhone(group.client.phone) || "Sin teléfono"}</small></td>
+      <td>{statusBadge}<small className="pq-credit-block-reason">{settledCount} saldadas · {group.invoices.length} total</small></td>
+      <td>{formatCreditDate(oldestPending)}</td><td>{formatCreditDate(group.newestIssuedAt)}</td>
+      <td>{reminderSummary}{blockedSummary}{!reminder && !blockedCount && "—"}</td>
+      <td><div className="pq-credit-table-actions">{actions}</div></td>
+    </tr>;
+    return <article key={clientId} className="ps-order-card pq-credit-client-card" onClick={(event) => {
+      if (event.target.closest("button, a, input, select, textarea")) return;
+      event.currentTarget.querySelector(".card-action-btn.view-text")?.focus();
+      openClientDetail();
+    }}>
+      <div className="ps-order-card-header">
+        <div className="ps-order-card-title-row"><div className="ps-order-card-header-item ps-order-card-client-item"><Icons.User className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-client-name" title={name}>{name}</strong></div>{statusBadge}</div>
+      </div>
+      <div className="ps-order-card-fields">
+        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Receipt className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Facturas totales</span></span><strong className="ps-order-card-value ps-order-card-date-value">{group.invoices.length}</strong></div></div>
+        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.CheckCircle className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Saldadas</span></span><strong className="ps-order-card-value ps-order-card-date-value">{settledCount}</strong></div></div>
+        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Clock className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Primera pendiente</span></span><strong className="ps-order-card-value ps-order-card-date-value">{formatCreditDate(oldestPending)}</strong></div></div>
+        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Calendar className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Última factura</span></span><strong className="ps-order-card-value ps-order-card-date-value">{formatCreditDate(group.newestIssuedAt)}</strong></div></div>
+      </div>
+      {(reminder || blockedCount > 0) && <div className="pq-credit-card-notices">{reminderSummary}{blockedSummary}</div>}
+      <div className="ps-order-card-actions">{actions}</div>
+    </article>;
+  };
+  return mode === "cards" ? <div className="pq-credit-card-grid">{groups.map(renderClient)}</div> : <div className="pq-credit-table-wrap"><table className="pq-credit-table"><thead><tr><th>Cliente</th><th>Facturas</th><th>Primera pendiente</th><th>Última factura</th><th>Seguimiento</th><th>Acción</th></tr></thead><tbody>{groups.map(renderClient)}</tbody></table></div>;
+}
+
 function CreditClientDetailView({
   group,
   selectedCreditOrderIds,
@@ -809,14 +911,24 @@ function CreditClientDetailView({
   onCreateReminder,
   onViewOrder,
   onBack,
+  ready,
+  error,
+  onRetry,
+  reminder,
+  actorNames,
+  onAcknowledgeReminder,
+  reminderCompletingId,
+  onClearSelection,
+  reminderError,
+  covered,
 }) {
   const clientId = group.client?.id;
   const openInvoices = group.invoices.filter((item) => isOpenCreditReceivable(item));
+  const eligibleInvoices = group.invoices.filter(canSettleCredit);
   const settledInvoicesCount = group.invoices.filter((item) => item.status === "resolved").length;
   const selectedIds = selectedCreditOrderIds[clientId] || [];
-  const allOpenSelected = openInvoices.length > 0 && openInvoices.every((item) => selectedIds.includes(item.order_id));
   const [detailSearch, setDetailSearch] = useState("");
-  const [detailFilter, setDetailFilter] = useState("all");
+  const [detailFilter, setDetailFilter] = useState("open");
   const [detailPage, setDetailPage] = useState(1);
 
   const filteredInvoices = useMemo(() => {
@@ -824,6 +936,7 @@ function CreditClientDetailView({
     return group.invoices.filter((item) => {
       if (detailFilter === "open" && !isOpenCreditReceivable(item)) return false;
       if (detailFilter === "resolved" && item.status !== "resolved") return false;
+      if (detailFilter === "void" && item.status !== "void") return false;
       if (!q) return true;
       return normalizeText(`${item.invoiceNumber || ""} ${item.order_id || ""}`).includes(q);
     });
@@ -833,115 +946,103 @@ function CreditClientDetailView({
   const detailTotalPages = Math.max(1, Math.ceil(filteredInvoices.length / CREDIT_DETAIL_PAGE_SIZE));
   const safeDetailPage = Math.min(detailPage, detailTotalPages);
   const paginatedInvoices = filteredInvoices.slice((safeDetailPage - 1) * CREDIT_DETAIL_PAGE_SIZE, safeDetailPage * CREDIT_DETAIL_PAGE_SIZE);
+  const eligiblePage = paginatedInvoices.filter(canSettleCredit);
+  const allOpenSelected = eligiblePage.length > 0 && eligiblePage.every(item => selectedIds.includes(item.order_id));
 
   useEffect(() => {
     setDetailPage(1);
   }, [clientId, detailSearch, detailFilter]);
 
+  const footer = (
+    <div className="pq-credit-drawer-actions">
+      <div className="pq-credit-selection-summary">
+        <span className="pq-badge pq-credit-info-badge">{selectedIds.length} seleccionada{selectedIds.length === 1 ? "" : "s"}</span>
+        {selectedIds.length > 0 && <button type="button" className="pq-btn pq-btn-secondary" onClick={() => onClearSelection(clientId)}>Limpiar</button>}
+      </div>
+      <div className="pq-credit-drawer-buttons">
+        <button type="button" className="pq-btn pq-btn-primary" disabled={!ready || selectedIds.length === 0}
+          onClick={() => onSettle({ client: group.client, orderIds: selectedIds, mode: "selected" })}>
+          Saldar selección ({selectedIds.length})
+        </button>
+        <button type="button" className="pq-btn pq-credit-settle-btn" disabled={!ready || !eligibleInvoices.length}
+          onClick={() => onSettle({ client: group.client, orderIds: eligibleInvoices.map(item => item.order_id), mode: "all" })}>
+          Saldar todas ({eligibleInvoices.length})
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <section className="pq-section pq-credit-layout">
-      <div className="pa-credit-detail-banner">
-        <div className="pa-credit-detail-banner-top">
-          <div className="pa-credit-detail-client-avatar">
-            {group.client?.name?.charAt(0)?.toUpperCase() || "?"}
-          </div>
-          <div className="pa-credit-detail-banner-info">
-            <h3>{group.client?.name || "Cliente sin nombre"}</h3>
-          </div>
-          <div className="pa-credit-detail-client-stats">
-            <span className="pq-greeting-count pq-greeting-count--pending">
-              <strong>{group.pendingCount}</strong> Pendientes
-            </span>
-            <span className="pq-greeting-count">
-              <strong>{group.invoices.length}</strong> Total
-            </span>
-            <span className="pq-greeting-count pq-greeting-count--paid-today">
-              <strong>{settledInvoicesCount}</strong> Saldadas
-            </span>
-          </div>
+    <Modal open wide hideStripe onClose={() => { if (!covered) onBack(); }} closeOnEscape={!covered} closeOnBackdrop={!covered}
+      overlayClassName="pq-credit-drawer-overlay" className="pq-credit-drawer" bodyClassName="pq-credit-drawer-body" footerClassName="pq-credit-drawer-footer"
+      headerContent={<div className="pq-credit-drawer-title"><span className="pq-credit-drawer-avatar"><Icons.User aria-hidden="true" /></span><div><span className="pq-workbench-kicker">Órdenes a crédito</span><h2>{group.client?.name || "Cliente sin nombre"}</h2></div></div>}
+      footer={footer} returnFocusFallback=".pq-credit-search-input">
+      <section className="pq-credit-layout">
+      <div className="pq-credit-detail-summary" aria-label="Resumen del cliente">
+        <div className="pq-credit-detail-metric"><span className="pq-credit-detail-metric-icon is-pending"><Icons.Clock aria-hidden="true" /></span><div><strong>{group.pendingCount}</strong><span>Pendientes</span></div></div>
+        <div className="pq-credit-detail-metric"><span className="pq-credit-detail-metric-icon"><Icons.Receipt aria-hidden="true" /></span><div><strong>{group.invoices.length}</strong><span>Total de facturas</span></div></div>
+        <div className="pq-credit-detail-metric"><span className="pq-credit-detail-metric-icon is-paid"><Icons.CheckCircle aria-hidden="true" /></span><div><strong>{settledInvoicesCount}</strong><span>Saldadas</span></div></div>
+      </div>
+      {error && <div className="pq-credit-pending-banner" role="alert"><span>{error}</span><button className="pq-btn pq-btn-secondary" onClick={onRetry}>Reintentar</button></div>}
+      {reminderError && <div className="pq-credit-pending-banner" role="alert"><span>{reminderError}</span><button className="pq-btn pq-btn-secondary" onClick={onRetry}>Reintentar</button></div>}
+      {!ready && !error && <span role="status">Actualizando cartera…</span>}
+      <div className={`pq-credit-reminder-card${reminder?.status === "due" ? " is-due" : ""}`}>
+        <span className="pq-credit-reminder-icon"><Icons.Bell aria-hidden="true" /></span>
+        <div className="pq-credit-reminder-copy">
+          <div className="pq-credit-reminder-heading"><strong>Recordatorio de crédito</strong><span className={`pq-badge ${reminder?.status === "due" ? "pq-credit-reminder-due-badge" : reminder ? "pq-credit-info-badge" : "pq-credit-neutral-badge"}`}>{reminder ? (reminder.status === "due" ? "Vencido" : "Programado") : "Sin programar"}</span></div>
+          {reminder ? <><span className="pq-credit-reminder-date"><Icons.Calendar aria-hidden="true" />{formatCreditReminderDate(reminder.remind_at)} · {actorNames[reminder.created_by] || reminder.created_by || "Caja"}</span><span className="pq-credit-reminder-note">{reminder.note}</span></> : <span>Programa el próximo seguimiento de este cliente.</span>}
         </div>
-        <div className="pa-credit-detail-banner-bottom">
-          <button className="pa-credit-detail-back" onClick={onBack}>
-            <Icons.ChevronLeft />
-            Volver a créditos
+        <div className="pq-credit-reminder-actions">
+          <button type="button" className={`pq-btn ${reminder ? "pq-credit-blue-btn" : "pq-credit-reminder-primary"}`} onClick={() => onCreateReminder(group.client, openInvoices)}
+            disabled={!ready || Boolean(reminderError) || !openInvoices.length || Boolean(reminderCompletingId)}
+            aria-label={`${reminder ? "Editar" : "Crear"} recordatorio para ${openInvoices.length} facturas pendientes`}>
+            {reminder ? <Icons.Edit aria-hidden="true" /> : <Icons.Plus aria-hidden="true" />}{reminder ? "Editar" : "Crear recordatorio"}
           </button>
-          <button
-            className="pa-credit-detail-primary-btn"
-            onClick={() => onCreateReminder(group.client, openInvoices)}
-            disabled={openInvoices.length === 0}
-            aria-label={`Crear recordatorio para ${openInvoices.length} facturas pendientes`}
-          >
-            <Icons.Clock />
-            Crear recordatorio
-          </button>
+          {reminder && <button type="button" className="pq-btn pq-credit-reminder-primary" disabled={!ready || Boolean(reminderError) || Boolean(reminderCompletingId)} onClick={() => onAcknowledgeReminder(reminder)}><Icons.Check aria-hidden="true" />Marcar atendido</button>}
         </div>
       </div>
-
-      <div className="ps-filters">
-        <div className="ps-search-wrap">
-          <span className="ps-search-icon"><Icons.Search /></span>
-          <input
-            className="ps-input with-icon"
-            value={detailSearch}
-            onChange={(event) => setDetailSearch(event.target.value)}
-            placeholder="Buscar por factura u orden..."
-          />
-          {detailSearch && (
-            <button className="acm-search-clear" onClick={() => setDetailSearch("")} aria-label="Limpiar búsqueda">
-              <Icons.X />
-            </button>
-          )}
-        </div>
-        <div className="ps-select-wrap">
-          <select
-            className="ps-input"
-            value={detailFilter}
-            onChange={(event) => setDetailFilter(event.target.value)}
-            style={{ minWidth: 130, paddingRight: 32, cursor: "pointer", appearance: "none" }}
-          >
-            <option value="all">Todos</option>
-            <option value="open">Pendientes</option>
-            <option value="resolved">Resueltas</option>
-          </select>
-          <span className="ps-select-arrow"><Icons.ChevronDown /></span>
-        </div>
-      </div>
-
       <div className="pq-panel pq-credit-panel">
-        <div className="pq-panel-head">
-          <div>
-            <span className="acm-badge info">Facturas</span>
-            <h2>Facturas del cliente</h2>
-          </div>
-          <span className="pa-credit-selection-count">
-            {selectedIds.length} seleccionada{selectedIds.length === 1 ? "" : "s"}
-          </span>
-        </div>
+      <div className="pq-credit-invoice-panel-heading"><h3><Icons.Receipt aria-hidden="true" />Facturas del cliente</h3><span className="pq-badge pq-credit-info-badge">{filteredInvoices.length} {filteredInvoices.length === 1 ? "factura" : "facturas"}</span></div>
+      <div className="pp-filters pq-credit-detail-filters">
+        <label className="pp-filter-control pp-filter-search">
+          <Icons.Search /><input type="search" value={detailSearch} onChange={event => setDetailSearch(event.target.value)} placeholder="Buscar por factura u orden..." aria-label="Buscar factura u orden" />
+          {detailSearch && <button type="button" onClick={() => setDetailSearch("")} aria-label="Limpiar búsqueda"><Icons.X /></button>}
+        </label>
+        <CreditStatusTabs value={detailFilter} onChange={setDetailFilter} />
+      </div>
 
         <div className="ps-table-wrap pa-credit-invoice-wrap">
-          <table className="ps-table acm-table">
+          <table className="ps-table pq-credit-invoice-table" aria-label="Facturas del cliente">
+            <colgroup>
+              <col className="pq-credit-col-check" />
+              <col className="pq-credit-col-invoice" />
+              <col className="pq-credit-col-date" />
+              <col className="pq-credit-col-state" />
+              <col className="pq-credit-col-stage" />
+              <col className="pq-credit-col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th className="pa-credit-check-cell">
                   <input
                     type="checkbox"
                     checked={allOpenSelected}
-                    disabled={openInvoices.length === 0}
-                    onChange={() => onToggleAll(clientId, group.invoices)}
-                    aria-label="Seleccionar facturas pendientes"
+                    disabled={!ready || eligiblePage.length === 0}
+                    onChange={() => onToggleAll(clientId, eligiblePage)}
+                    aria-label="Seleccionar facturas elegibles de esta página"
                   />
                 </th>
-                <th>Factura</th>
-                <th>Orden</th>
+                <th>Factura / orden</th>
                 <th>Emisión</th>
-                <th>Estado</th>
-                <th className="pa-credit-invoice-actions-col"></th>
+                <th>Crédito</th>
+                <th>Estado de orden</th>
+                <th className="pa-credit-invoice-actions-col">Acciones</th>
               </tr>
             </thead>
             <tbody>
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="ps-table-empty">
+                    <td colSpan={6} className="ps-table-empty">
                     <div className="acm-empty-state">
                       <Icons.Receipt />
                       <strong>No hay facturas</strong>
@@ -956,11 +1057,11 @@ function CreditClientDetailView({
                   return (
                     <tr
                       key={item.id || item.order_id}
-                      className="row-hover acm-client-row"
-                      onClick={() => { if (item.order) onViewOrder(item.order); }}
+                      className="row-hover pq-credit-invoice-row"
+                      onClick={() => onViewOrder(item)}
                       onKeyDown={(event) => {
                         if (event.target !== event.currentTarget) return;
-                        if (["Enter", " "].includes(event.key)) { event.preventDefault(); if (item.order) onViewOrder(item.order); }
+                        if (["Enter", " "].includes(event.key)) { event.preventDefault(); onViewOrder(item); }
                       }}
                       tabIndex={0}
                     >
@@ -968,40 +1069,39 @@ function CreditClientDetailView({
                         <input
                           type="checkbox"
                           checked={selected}
-                          disabled={!itemOpen || !item.order_id}
+                          disabled={!ready || !canSettleCredit(item)}
                           onChange={() => onToggleSelection(clientId, item.order_id)}
                           onClick={(event) => event.stopPropagation()}
                           aria-label={`Seleccionar factura ${item.invoiceNumber}`}
                         />
                       </td>
-                      <td className="td-pad td-name">{item.invoiceNumber}</td>
-                      <td className="td-pad td-id">{item.order_id?.slice(0, 8) || "---"}</td>
-                      <td className="td-pad">{formatCreditDate(item.creditIssuedAt)}</td>
+                      <td className="td-pad"><div className="pq-credit-invoice-identity"><strong>{item.invoiceNumber}</strong><span>#{item.order_id?.slice(0, 8).toUpperCase() || "---"}</span></div></td>
+                      <td className="td-pad pq-credit-invoice-date">{formatCreditDate(item.creditIssuedAt)}</td>
                       <td className="td-pad">
-                        <span className={`acm-badge ${itemOpen ? "warning" : "success"}`}>
+                        <span className="pq-badge" style={getCreditReceivableStatusStyle(item.status)}>
                           {getCreditReceivableStatusLabel(item.status)}
                         </span>
+                        {itemOpen && !canSettleCredit(item) && <small className="pq-credit-block-reason">{item.settlement_block_reason || "No disponible para liquidar"}</small>}
+                        {item.status === "resolved" && <small className="pq-credit-block-reason">{formatCreditDate(item.resolved_at)} · {item.order?.resolved_by_name || actorNames[item.resolved_by] || item.resolved_by || "Caja"}{item.resolution_note ? ` · ${item.resolution_note}` : ""}</small>}
+                        {item.status === "void" && <small className="pq-credit-block-reason">{formatCreditDate(item.voided_at)} · {item.order?.voided_by_name || actorNames[item.voided_by] || item.voided_by || "Caja"}{item.void_reason ? ` · ${item.void_reason}` : ""}</small>}
+                      </td>
+                      <td className="td-pad">
+                        <div className="pq-credit-invoice-stage">
+                          {item.order?.status ? <StatusBadge status={item.order.status} className="pq-badge" bordered showDot={false} /> : <span className="pq-credit-block-reason">Sin contexto</span>}
+                          {(item.order?.is_archived || item.order?.is_archived_quote || item.order?.is_archived_admin || item.order?.is_archived_designer || item.order?.is_archived_production || item.order?.is_archived_delivery) && <span className="pq-credit-invoice-archived">Archivada</span>}
+                        </div>
                       </td>
                       <td className="td-pad td-actions">
-                        <div className="table-actions acm-row-actions">
+                        <div className="table-actions pq-credit-invoice-actions">
                           {item.order && (
-                            <button className="table-action-btn view" onClick={(event) => { event.stopPropagation(); onViewOrder(item.order); }} title="Ver orden" aria-label={`Ver orden de la factura ${item.invoiceNumber}`}>
+                            <button className="table-action-btn view" onClick={(event) => { event.stopPropagation(); onViewOrder(item); }} title="Ver orden" aria-label={`Ver orden de la factura ${item.invoiceNumber}`}>
                               <Icons.Eye />
                             </button>
                           )}
-                          {itemOpen && (
+                          {canSettleCredit(item) && (
                             <button
-                              className="table-action-btn edit"
-                              onClick={(event) => { event.stopPropagation(); onCreateReminder(group.client, [item]); }}
-                              title="Crear recordatorio"
-                              aria-label={`Crear recordatorio para la factura ${item.invoiceNumber}`}
-                            >
-                              <Icons.Clock />
-                            </button>
-                          )}
-                          {itemOpen && (
-                            <button
-                              className="table-action-btn success"
+                              className="pq-btn pq-credit-settle-btn"
+                              disabled={!ready}
                               onClick={(event) => { event.stopPropagation(); onSettle({
                                 client: group.client,
                                 orderIds: [item.order_id],
@@ -1011,7 +1111,7 @@ function CreditClientDetailView({
                               title="Marcar factura saldada"
                               aria-label={`Marcar factura ${item.invoiceNumber} como saldada`}
                             >
-                              <Icons.Check />
+                              Saldar
                             </button>
                           )}
                         </div>
@@ -1030,33 +1130,9 @@ function CreditClientDetailView({
           </div>
         )}
 
-        <div className="pa-credit-detail-actions-bar">
-          <div className="pa-credit-detail-actions">
-            <button
-          className="pa-credit-detail-primary-btn"
-              onClick={() => onToggleAll(clientId, group.invoices)}
-              disabled={openInvoices.length === 0}
-              aria-label={allOpenSelected ? "Quitar selección de facturas pendientes" : "Seleccionar todas las facturas pendientes"}
-            >
-              {allOpenSelected ? "Limpiar selección" : "Seleccionar pendientes"}
-            </button>
-            <button
-              className="pa-credit-detail-primary-btn"
-              onClick={() => onSettle({
-                client: group.client,
-                orderIds: selectedIds,
-                invoices: group.invoices.filter((item) => selectedIds.includes(item.order_id)).map((item) => item.invoiceNumber),
-                mode: "selected",
-              })}
-              disabled={selectedIds.length === 0}
-              aria-label={`Marcar ${selectedIds.length} facturas seleccionadas como saldadas`}
-            >
-              Marcar {selectedIds.length} factura{selectedIds.length === 1 ? "" : "s"} seleccionada{selectedIds.length === 1 ? "" : "s"} como saldada{selectedIds.length === 1 ? "" : "s"}
-            </button>
-          </div>
-        </div>
       </div>
-    </section>
+      </section>
+    </Modal>
   );
 }
 
@@ -1163,7 +1239,10 @@ export default function PageQuote() {
   const [paidTodayOrderIds, setPaidTodayOrderIds] = useState([]);
   const [paidTodayLoading, setPaidTodayLoading] = useState(true);
   const [paidTodayError, setPaidTodayError] = useState(false);
+  const paidTodayInitializedRef = useRef(false);
+  const [paidTodayRevision, setPaidTodayRevision] = useState(0);
   const orderFetchSequenceRef = useRef(0);
+  const orderSnapshotRevisionRef = useRef(0);
   const orderFetchLoadingSequenceRef = useRef(null);
   const ordersInitializedRef = useRef(false);
   const quoteUserIdRef = useRef(null);
@@ -1197,22 +1276,35 @@ export default function PageQuote() {
   const [viewMode, setViewMode] = useState("cards");
   const [clients, setClients] = useState([]);
   const [clientsLoading, setClientsLoading] = useState(true);
+  const clientsInitializedRef = useRef(false);
+  const clientsFetchSequenceRef = useRef(0);
   const [clientLinkOrder, setClientLinkOrder] = useState(null);
   const [clientLinkSelection, setClientLinkSelection] = useState(null);
   const [clientLinkLoading, setClientLinkLoading] = useState(false);
   const [accountsReceivable, setAccountsReceivable] = useState([]);
   const [accountsReceivableLoading, setAccountsReceivableLoading] = useState(true);
   const [accountsReceivableError, setAccountsReceivableError] = useState("");
-  const [creditOrders, setCreditOrders] = useState([]);
+  const creditInitializedRef = useRef(false);
+  const creditFetchSequenceRef = useRef(0);
+  const creditReminderFetchSequenceRef = useRef(0);
+  const creditSettlementLock = useRef(false);
+  const creditReminderSaveLock = useRef(false);
+  const creditReminderAckLock = useRef(false);
+  const [creditSettlementError, setCreditSettlementError] = useState("");
+  const [creditContextOrderId, setCreditContextOrderId] = useState(null);
+  const [creditActorNames, setCreditActorNames] = useState({});
+  const [creditListPage, setCreditListPage] = useState(1);
   const [creditSearch, setCreditSearch] = useState("");
   const [creditStatusFilter, setCreditStatusFilter] = useState("open");
   const [creditView, setCreditView] = useState("list");
+  const [creditDisplayMode, setCreditDisplayMode] = useState("cards");
   const [creditDetailClientId, setCreditDetailClientId] = useState(null);
   const [selectedCreditOrderIds, setSelectedCreditOrderIds] = useState({});
   const [creditSettlementTarget, setCreditSettlementTarget] = useState(null);
   const [creditSettlementNotes, setCreditSettlementNotes] = useState("");
   const [creditSettlementLoading, setCreditSettlementLoading] = useState(false);
   const [creditCustomReminders, setCreditCustomReminders] = useState([]);
+  const [creditReminderLoadError, setCreditReminderLoadError] = useState("");
   const [creditReminderTarget, setCreditReminderTarget] = useState(null);
   const [creditReminderForm, setCreditReminderForm] = useState({ remind_at: "", note: "", orderIds: [] });
   const [creditReminderSaving, setCreditReminderSaving] = useState(false);
@@ -1252,8 +1344,37 @@ export default function PageQuote() {
     const nextUser = authUser || null;
     if (quoteUserIdRef.current !== nextUser?.id) {
       quoteUserIdRef.current = nextUser?.id || null;
+      creditFetchSequenceRef.current += 1;
+      creditReminderFetchSequenceRef.current += 1;
+      orderFetchSequenceRef.current += 1;
+      orderSnapshotRevisionRef.current += 1;
+      orderFetchLoadingSequenceRef.current = null;
+      clientsFetchSequenceRef.current += 1;
+      creditInitializedRef.current = false;
+      clientsInitializedRef.current = false;
+      paidTodayInitializedRef.current = false;
+      setAccountsReceivable([]);
+      setAccountsReceivableLoading(Boolean(nextUser?.id));
+      setAccountsReceivableError("");
+      setClients([]);
+      setClientsLoading(Boolean(nextUser?.id));
+      setPaidTodayOrderIds([]);
+      setPaidTodayLoading(Boolean(nextUser?.id));
+      setPaidTodayError(false);
+      setCreditCustomReminders([]);
+      setCreditReminderLoadError("");
+      setSelectedCreditOrderIds({});
+      setCreditSettlementTarget(null);
+      setCreditReminderTarget(null);
+      setCreditContextOrderId(null);
+      setCreditDetailClientId(null);
+      setCreditView("list");
+      setCreditReminderDismissedIds([]);
       ordersInitializedRef.current = false;
       setOrders([]);
+      setSelectedOrder(null);
+      setPaymentModalOrder(null);
+      setPaymentModalOrderRemoteMissing(false);
       setOrdersLoadError(false);
       setLoading(Boolean(nextUser?.id));
     }
@@ -1271,79 +1392,81 @@ export default function PageQuote() {
   }, [notif]);
 
   const fetchClients = useCallback(async () => {
-    setClientsLoading(true);
+    const sequence = ++clientsFetchSequenceRef.current;
+    if (!clientsInitializedRef.current) setClientsLoading(true);
     try {
-      const data = await loadClients(supabase);
+      const data = await loadClients(supabase, { onError: error => { throw error; } });
+      if (sequence !== clientsFetchSequenceRef.current) return;
+      clientsInitializedRef.current = true;
       setClients(Array.isArray(data) ? data : []);
     } catch (error) {
       console.warn("No se pudieron cargar clientes para caja:", error?.message || error);
-      setClients([]);
     } finally {
-      setClientsLoading(false);
+      if (sequence === clientsFetchSequenceRef.current) setClientsLoading(false);
     }
   }, []);
 
   const handleClientSearch = useCallback(async (query) => searchClients(supabase, query), []);
 
   const fetchAccountsReceivable = useCallback(async () => {
-    setAccountsReceivableLoading(true);
-    setAccountsReceivableError("");
+    const sequence = ++creditFetchSequenceRef.current;
+    // Loading describes the first snapshot only. Realtime refreshes keep the
+    // previous snapshot visible and recover a prior error only on success.
+    if (!creditInitializedRef.current) setAccountsReceivableLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("accounts_receivable")
-        .select("id,order_id,client_id,original_amount,balance,status,issued_at,due_date,created_by,created_at,updated_at,invoice_number,resolved_at,resolved_by,resolution_note,voided_at,voided_by,void_reason")
-        .order("issued_at", { ascending: false });
-
-      if (error) throw error;
-
-      const receivables = Array.isArray(data) ? data : [];
-
-      const orderIds = [...new Set(receivables.map(item => item.order_id).filter(Boolean))];
-      if (orderIds.length === 0) {
-        setAccountsReceivable(receivables);
-        setCreditOrders([]);
-        return;
-      }
-
-      const { data: creditOrderData, error: creditOrdersError } = await supabase
-        .from("orders")
-        .select(QUOTE_ORDER_SELECT)
-        .in("id", orderIds);
-
-      if (creditOrdersError) {
-        throw creditOrdersError;
-      }
-
+      const receivables = await loadQuoteCreditWorkspace(supabase);
+      if (sequence !== creditFetchSequenceRef.current) return null;
+      creditInitializedRef.current = true;
       setAccountsReceivable(receivables);
-      setCreditOrders(Array.isArray(creditOrderData) ? creditOrderData : []);
+      setAccountsReceivableError("");
+      return receivables.map(normalizeCreditRow);
     } catch (error) {
+      if (sequence !== creditFetchSequenceRef.current) return null;
       console.warn("No se pudieron cargar cuentas por cobrar para caja:", error?.message || error);
-      setAccountsReceivableError("No se pudieron cargar las cuentas por cobrar. Reintenta para actualizar los datos.");
+      setAccountsReceivableError(toUserMessage(error, "No se pudieron cargar las cuentas por cobrar. Reintenta para actualizar los datos.", { context: "quote-credit-workspace" }).message);
+      return null;
     } finally {
-      setAccountsReceivableLoading(false);
+      if (sequence === creditFetchSequenceRef.current) setAccountsReceivableLoading(false);
     }
   }, []);
 
   const fetchCreditCustomReminders = useCallback(async () => {
+    const sequence = ++creditReminderFetchSequenceRef.current;
     if (!user?.id) {
       setCreditCustomReminders([]);
       return { ok: false };
     }
 
     try {
-      const { data: reminders, error: remindersError } = await supabase
-        .from("credit_custom_reminders")
-        .select("id,created_by,client_id,remind_at,note,status,last_shown_at,acknowledged_at,created_at,updated_at,visibility_scope,notified_at,acknowledged_by")
-        .in("status", ["scheduled", "due"])
-        .order("remind_at", { ascending: true });
-      if (remindersError) throw remindersError;
+      const reminders = [];
+      const pageSize = 200;
+      let cursor = null;
+      for (;;) {
+        let query = supabase.from("credit_custom_reminders")
+          .select("id,created_by,client_id,remind_at,note,status,last_shown_at,acknowledged_at,created_at,updated_at,visibility_scope,notified_at,acknowledged_by,updated_by")
+          .in("status", ["scheduled", "due"])
+          .order("id", { ascending: true }).limit(pageSize);
+        if (cursor) query = query.gt("id", cursor);
+        const { data, error } = await query;
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("No se pudo obtener los recordatorios.");
+        reminders.push(...data);
+        if (data.length < pageSize) break;
+        const nextCursor = data.at(-1)?.id;
+        if (!nextCursor || nextCursor === cursor) throw new Error("No se pudo completar la carga de recordatorios.");
+        cursor = nextCursor;
+      }
 
+      if (sequence !== creditReminderFetchSequenceRef.current) return;
       setCreditCustomReminders(Array.isArray(reminders) ? reminders : []);
+      setCreditReminderLoadError("");
+      return { ok: true, reminders };
     } catch (error) {
       if (!String(error?.message || "").includes("credit_custom_reminders")) {
         console.warn("No se pudieron cargar recordatorios de credito en caja:", error?.message || error);
       }
-      setCreditCustomReminders([]);
+      if (sequence === creditReminderFetchSequenceRef.current) setCreditReminderLoadError("No se pudieron actualizar los recordatorios. Reintenta antes de modificarlos.");
+      return { ok: false };
     }
   }, [user?.id]);
 
@@ -1383,10 +1506,6 @@ export default function PageQuote() {
     setCreditReminderNow(getCreditReminderServerNow(nextClock));
     return nextClock;
   }, []);
-
-  useEffect(() => {
-    fetchClients();
-  }, [fetchClients]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -1487,15 +1606,28 @@ export default function PageQuote() {
     fetchOrdersRef.current = fetchOrders;
   });
 
-  const refreshQuoteOrdersSilently = useCallback(() => {
-    if (!user?.id) return Promise.resolve();
-    return fetchOrdersRef.current(user.id, true);
-  }, [user]);
+  const refreshQuoteOrdersSilently = useCallback(async (changeSet) => {
+    if (!user?.id) return;
+    const tables = changeSet?.tables;
+    const refreshAll = !tables?.size;
+    const ordersChanged = refreshAll || tables.has("orders");
+    const clientsChanged = refreshAll || tables.has("clients");
+    const productionFilesChanged = refreshAll || tables.has("order_production_files");
+    if (ordersChanged || tables.has("order_events")) setPaidTodayRevision(revision => revision + 1);
+    // Shared Caja broadcasts for receivables and reminders arrive as orders.
+    await Promise.all([
+      (ordersChanged || productionFilesChanged) && fetchOrdersRef.current(user.id, true),
+      (ordersChanged || clientsChanged || tables.has("accounts_receivable")) && fetchAccountsReceivable(),
+      (ordersChanged || tables.has("credit_custom_reminders")) && fetchCreditCustomReminders(),
+      clientsChanged && fetchClients(),
+    ]);
+  }, [user?.id, fetchAccountsReceivable, fetchCreditCustomReminders, fetchClients]);
 
   useOrdersRealtimeSync({
     userId: user?.id,
     scope: "quote",
     refreshOrders: refreshQuoteOrdersSilently,
+    tables: ["orders", "accounts_receivable", "clients", "credit_custom_reminders", "order_production_files", "order_events"],
   });
 
   const applyCreditToOrder = async (order) => {
@@ -1557,43 +1689,6 @@ export default function PageQuote() {
     dispatchDueCreditReminderNotifications();
     fetchCreditCustomReminders();
     
-    // Datos relacionados conservan sus propios canales; las órdenes usan el hook híbrido compartido.
-    const channel = supabase
-      .channel(`quote-related-data-${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "accounts_receivable" },
-        () => {
-          fetchAccountsReceivable();
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "clients" },
-        () => {
-          fetchClients();
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "credit_custom_reminders" },
-        () => {
-          fetchCreditCustomReminders();
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "credit_custom_reminder_orders" },
-        () => {
-          fetchCreditCustomReminders();
-        }
-      )
-      .subscribe();
-
-    // LIMPIEZA: desuscribirse de Supabase y remover listeners al desmontar
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [dispatchDueCreditReminderNotifications, fetchAccountsReceivable, fetchClients, fetchCreditCustomReminders, user?.id]);
 
 
@@ -1646,16 +1741,12 @@ export default function PageQuote() {
       if (requestSequence !== orderFetchSequenceRef.current) return;
 
       const fetchedOrders = (data || []).filter(order => isOrderAssignedToQuote(order, quoteUserId));
-      const selectableOrders = [...fetchedOrders, ...creditOrders];
+      orderSnapshotRevisionRef.current += 1;
       setOrdersLoadError(false);
-      setPaymentModalOrderRemoteMissing(Boolean(
-        paymentModalOrder?.id && !selectableOrders.some((order) => order.id === paymentModalOrder.id),
-      ));
       applyOrdersSnapshot({
         orders: fetchedOrders,
         setOrders,
         setSelectedOrder,
-        additionalOrders: creditOrders,
         openOrderSetters: [setPaymentModalOrder],
         preserveMissingOpenOrders: true,
         preserveOpenOrderState: false,
@@ -1686,6 +1777,8 @@ export default function PageQuote() {
   // ============= FUNCIÓN: ABRIR DETALLE DE ORDEN =============
   // Renderiza el detalle con los datos disponibles y actualiza el registro en segundo plano.
   const handleViewOrder = async (order) => {
+    const actorId = quoteUserIdRef.current;
+    const snapshotRevision = orderSnapshotRevisionRef.current;
     setSelectedOrder(order);
     if (pendingNewAssignments[order.id]) {
       void newOrderAssignments.acknowledgeOrder(order.id);
@@ -1698,9 +1791,9 @@ export default function PageQuote() {
         .eq("id", order.id)
         .single();
       if (error) throw error;
-      if (!data) return;
+      if (!data || quoteUserIdRef.current !== actorId || orderSnapshotRevisionRef.current !== snapshotRevision) return;
       const nextOrder = { ...order, ...data };
-      setSelectedOrder(current => current?.id === order.id ? nextOrder : current);
+      setSelectedOrder(current => current?.id === order.id && current.updated_at === order.updated_at ? { ...current, ...data } : current);
       void syncSellerDirectory([nextOrder]).catch((sellerSyncError) => {
         console.warn("No se pudo actualizar el vendedor del detalle de Caja:", sellerSyncError?.message || sellerSyncError);
       });
@@ -1714,21 +1807,28 @@ export default function PageQuote() {
 
   const handleOpenPayment = async (order) => {
     if (!order?.id) return;
-
-    const { data } = await supabase
-      .from("orders")
-      .select(QUOTE_ORDER_SELECT)
-      .eq("id", order.id)
-      .single();
-
-    const nextOrder = data || order;
-    await syncSellerDirectory([nextOrder]);
+    const actorId = quoteUserIdRef.current;
+    const snapshotRevision = orderSnapshotRevisionRef.current;
     setPaymentModalOrderRemoteMissing(false);
-    setPaymentModalOrder(nextOrder);
+    setPaymentModalOrder(order);
+    try {
+      const { data, error } = await supabase.from("orders").select(QUOTE_ORDER_SELECT).eq("id", order.id).single();
+      if (error) throw error;
+      if (!data || quoteUserIdRef.current !== actorId || orderSnapshotRevisionRef.current !== snapshotRevision) return;
+      setPaymentModalOrder(current => current?.id === order.id && current.updated_at === order.updated_at ? mergeOrderWithProductionFiles(current, data) : current);
+      if (data.updated_at !== order.updated_at || !isOrderAssignedToQuote(data, actorId)) {
+        void fetchOrdersRef.current(actorId, true);
+      }
+      void syncSellerDirectory([data]).catch(() => {});
+    } catch (error) {
+      console.warn("No se pudo actualizar la información de pago de Caja:", error?.message || error);
+    }
   };
 
   const handleConfirmPaymentFromModal = async (paymentData) => {
     if (!paymentModalOrder) return { ok: false };
+    if (paymentModalOrderRemoteMissing || !orders.some(order => order.id === paymentModalOrder.id)
+      || paymentData.expectedUpdatedAt !== (paymentModalOrder.updated_at || null)) return { ok: false, code: "ORDER_STALE" };
 
     if (paymentData.isProductionPartialResolution) {
       const result = await handleResolveProductionPartialPayment(paymentModalOrder, paymentData);
@@ -2197,33 +2297,11 @@ export default function PageQuote() {
   };
 
   // Filtros principales del módulo, alineados con la lógica de Designer.
-  const quoteCreditOrdersById = useMemo(() => {
-    const byId = new Map();
-    [...creditOrders, ...orders].forEach((order) => {
-      if (order?.id) byId.set(order.id, order);
-    });
-    return Object.fromEntries(byId);
-  }, [creditOrders, orders]);
-
   const clientsById = useMemo(() => Object.fromEntries(clients.map(client => [client.id, client])), [clients]);
 
   const creditRows = useMemo(() => (
-    accountsReceivable
-      .filter(item => item?.client_id)
-      .map(item => {
-        const order = quoteCreditOrdersById[item.order_id] || null;
-        const client = clientsById[item.client_id] || null;
-        return {
-          ...item,
-          order,
-          client,
-          clientName: client?.name || order?.client_name || "Cliente sin nombre",
-          clientPhone: client?.phone || order?.client_contact || "---",
-          invoiceNumber: item.invoice_number || order?.invoice_number || "---",
-          creditIssuedAt: getCreditIssuedAt({ ...item, order }),
-        };
-      })
-  ), [accountsReceivable, clientsById, quoteCreditOrdersById]);
+    accountsReceivable.filter(item => item?.client_id).map(normalizeCreditRow)
+  ), [accountsReceivable]);
 
   const buildCreditClientGroups = useCallback((rows) => {
     const grouped = rows.reduce((acc, item) => {
@@ -2276,12 +2354,44 @@ export default function PageQuote() {
       return matchesStatus && matchesSearch;
     });
 
-    return buildCreditClientGroups(filtered);
-  }, [buildCreditClientGroups, creditRows, creditSearch, creditStatusFilter]);
+    const matchingClients = new Set(filtered.map(item => item.client_id));
+    return allCreditClientGroups.filter(group => matchingClients.has(group.client.id));
+  }, [allCreditClientGroups, creditRows, creditSearch, creditStatusFilter]);
 
   const creditDetailClient = useMemo(() => (
     allCreditClientGroups.find(group => group.client?.id === creditDetailClientId) || null
   ), [allCreditClientGroups, creditDetailClientId]);
+
+  const creditContextRow = creditRows.find(item => item.order_id === creditContextOrderId);
+  const remindersByClient = useMemo(() => Object.fromEntries(creditCustomReminders.filter(item => item.visibility_scope === "cashier_shared").map(item => [item.client_id, item])), [creditCustomReminders]);
+  const creditDataReady = !accountsReceivableLoading && !accountsReceivableError;
+  const creditListTotalPages = Math.max(1, Math.ceil(creditClientGroups.length / PER_PAGE));
+  const safeCreditListPage = Math.min(creditListPage, creditListTotalPages);
+  const paginatedCreditGroups = [...creditClientGroups].sort((left, right) => Number(remindersByClient[right.client.id]?.status === "due") - Number(remindersByClient[left.client.id]?.status === "due"))
+    .slice((safeCreditListPage - 1) * PER_PAGE, safeCreditListPage * PER_PAGE);
+
+  useEffect(() => { setCreditListPage(1); }, [creditSearch, creditStatusFilter, creditDisplayMode]);
+
+  const creditActorIds = useMemo(() => [...new Set([
+    ...creditRows.flatMap(item => [item.resolved_by, item.voided_by]),
+    ...creditCustomReminders.flatMap(item => [item.created_by, item.updated_by, item.acknowledged_by]),
+  ].filter(Boolean))].sort(), [creditRows, creditCustomReminders]);
+  const creditActorIdsKey = creditActorIds.join(",");
+  useEffect(() => {
+    let active = true;
+    const ids = creditActorIdsKey.split(",").filter(Boolean);
+    async function loadActors() {
+      const names = {};
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await listProfileNames(ids.slice(i, i + 100));
+        if (!active) return;
+        if (!error) (data || []).forEach(item => { names[item.id] = item.name; });
+      }
+      if (active) setCreditActorNames(names);
+    }
+    void loadActors().catch(() => {});
+    return () => { active = false; };
+  }, [creditActorIdsKey]);
 
   const creditPendingInvoicesCount = useMemo(() => (
     creditRows.filter(item => isOpenCreditReceivable(item)).length
@@ -2332,7 +2442,7 @@ export default function PageQuote() {
         setCreditView("list");
       }
     } catch (error) {
-      showCreditFeedback("error", "No se pudo guardar el aviso", error?.message || "Intenta nuevamente.");
+      showCreditFeedback("error", "No se pudo guardar el aviso", toUserMessage(error, "Intenta nuevamente.", { context: "quote-credit-alert" }).message);
     } finally {
       setCreditPendingAlertSaving(false);
     }
@@ -2340,8 +2450,8 @@ export default function PageQuote() {
 
   const creditCustomReminderRows = useMemo(() => (
     creditCustomReminders.map((reminder) => {
-      const client = clientsById[reminder.client_id] || { id: reminder.client_id, name: "Cliente sin nombre", phone: "" };
       const invoices = creditRows.filter(item => item.client_id === reminder.client_id && isOpenCreditReceivable(item));
+      const client = clientsById[reminder.client_id] || invoices[0]?.client || { id: reminder.client_id, name: "Cliente sin nombre", phone: "" };
 
       return { ...reminder, client, invoices };
     })
@@ -2355,7 +2465,8 @@ export default function PageQuote() {
         && reminder.remind_at
         && creditReminderNow !== null
         && new Date(reminder.remind_at).getTime() <= creditReminderNow
-        && !dismissed.has(reminder.id)
+        && !dismissed.has(`${reminder.id}:${reminder.updated_at}`)
+        && reminder.invoices.length > 0
       ))
       .sort((a, b) => new Date(a.remind_at || 0) - new Date(b.remind_at || 0));
   }, [creditCustomReminderRows, creditReminderDismissedIds, creditReminderNow]);
@@ -2369,7 +2480,7 @@ export default function PageQuote() {
       .filter((reminder) => (
         ["scheduled", "due"].includes(reminder.status)
         && reminder.remind_at
-        && !dismissed.has(reminder.id)
+        && !dismissed.has(`${reminder.id}:${reminder.updated_at}`)
       ))
       .map((reminder) => new Date(reminder.remind_at).getTime())
       .filter((time) => Number.isFinite(time))
@@ -2389,7 +2500,7 @@ export default function PageQuote() {
   }, [creditCustomReminderRows, creditReminderDismissedIds, creditReminderNow, dispatchDueCreditReminderNotifications, fetchCreditCustomReminders, syncCreditReminderServerTime]);
 
   const openCreditOrderIds = useMemo(() => new Set(
-    creditRows.filter(item => isOpenCreditReceivable(item) && item.order_id).map(item => item.order_id)
+    creditRows.filter(canSettleCredit).map(item => item.order_id)
   ), [creditRows]);
 
   useEffect(() => {
@@ -2416,7 +2527,7 @@ export default function PageQuote() {
   }, [creditDetailClient, creditDetailClientId, creditView]);
 
   const toggleCreditOrderSelection = (clientId, orderId) => {
-    if (!clientId || !orderId) return;
+    if (!creditDataReady || !clientId || !openCreditOrderIds.has(orderId)) return;
     setSelectedCreditOrderIds(prev => {
       const current = new Set(prev[clientId] || []);
       if (current.has(orderId)) current.delete(orderId);
@@ -2426,17 +2537,20 @@ export default function PageQuote() {
   };
 
   const toggleAllCreditOrdersForClient = (clientId, invoices) => {
-    if (!clientId) return;
-    const openOrderIds = invoices.filter(item => isOpenCreditReceivable(item) && item.order_id).map(item => item.order_id);
+    if (!creditDataReady || !clientId) return;
+    const openOrderIds = invoices.filter(canSettleCredit).map(item => item.order_id);
     setSelectedCreditOrderIds(prev => {
       const selected = prev[clientId] || [];
       const allSelected = openOrderIds.length > 0 && openOrderIds.every(orderId => selected.includes(orderId));
-      return { ...prev, [clientId]: allSelected ? [] : openOrderIds };
+      return { ...prev, [clientId]: allSelected ? selected.filter(id => !openOrderIds.includes(id)) : [...new Set([...selected, ...openOrderIds])] };
     });
   };
 
-  const openCreditSettlementModal = ({ client, orderIds, invoices, mode }) => {
-    const uniqueOrderIds = [...new Set((orderIds || []).filter(Boolean))];
+  const openCreditSettlementModal = ({ client, orderIds, mode }) => {
+    if (!creditDataReady) return;
+    const requestedIds = new Set(orderIds || []);
+    const items = creditRows.filter(item => item.client_id === client?.id && canSettleCredit(item) && requestedIds.has(item.order_id));
+    const uniqueOrderIds = items.map(item => item.order_id);
     if (uniqueOrderIds.length === 0) {
       showCreditFeedback("error", "Sin facturas pendientes", "No hay facturas pendientes para cerrar.");
       return;
@@ -2445,45 +2559,70 @@ export default function PageQuote() {
     setCreditSettlementTarget({
       client,
       orderIds: uniqueOrderIds,
-      invoices: [...new Set((invoices || []).filter(Boolean))],
+      invoices: items.map(item => item.invoiceNumber),
+      items,
       mode,
     });
     setCreditSettlementNotes("");
+    setCreditSettlementError("");
   };
 
   const handleConfirmCreditSettlement = async () => {
     const target = creditSettlementTarget;
-    if (!target) return;
+    if (!target?.orderIds.length || creditSettlementLock.current) return;
+    const actorId = user?.id;
 
+    creditSettlementLock.current = true;
     setCreditSettlementLoading(true);
-    let error = null;
+    setCreditSettlementError("");
     try {
-      ({ error } = await supabase.rpc("settle_credit_orders", {
+      // Fetch a fresh snapshot directly rather than trusting a concurrent
+      // background refresh that may have started before the confirmation.
+      const fresh = (await loadQuoteCreditWorkspace(supabase)).map(normalizeCreditRow);
+      if (!actorId || quoteUserIdRef.current !== actorId) return;
+      const reconciliation = reconcileCreditSettlement(target, fresh);
+      if (!reconciliation.unchanged) {
+        setCreditSettlementTarget(reconciliation.target);
+        setCreditSettlementError("Las facturas seleccionadas cambiaron. Revisa la selección actualizada antes de confirmar nuevamente.");
+        await fetchAccountsReceivable();
+        return;
+      }
+      const { data, error } = await supabase.rpc("settle_credit_orders_checked", {
         p_order_ids: target.orderIds,
+        p_expected_versions: Object.fromEntries(target.items.map(item => [item.order_id, {
+          receivable_updated_at: item.updated_at,
+          order_updated_at: item.order?.updated_at,
+        }])),
         p_receipt_url: null,
         p_notes: creditSettlementNotes || null,
-      }));
-    } catch (requestError) {
-      error = requestError;
+      });
+      if (quoteUserIdRef.current !== actorId) return;
+      if (error) throw error;
+      const resolvedIds = new Set(data?.resolved_order_ids || []);
+      if (Number(data?.resolved_count) !== target.orderIds.length || !target.orderIds.every(id => resolvedIds.has(id))) {
+        throw new Error("No se pudo confirmar el resultado de la liquidación. Revisa la cartera actualizada.");
+      }
+      setSelectedCreditOrderIds(prev => ({ ...prev, [target.client.id]: [] }));
+      setCreditSettlementTarget(null);
+      setCreditSettlementNotes("");
+      await refreshQuoteOrdersSilently();
+      if (quoteUserIdRef.current !== actorId) return;
+      showCreditFeedback("success", "Crédito saldado", target.orderIds.length === 1 ? "Factura marcada como pagada correctamente." : "Facturas marcadas como pagadas correctamente.");
+    } catch (error) {
+      if (quoteUserIdRef.current !== actorId) return;
+      setCreditSettlementError(toUserMessage(error, "No se pudo confirmar la liquidación. Revisa las facturas antes de volver a intentar.", { context: "quote-credit-settlement" }).message);
+      const fresh = await fetchAccountsReceivable();
+      if (quoteUserIdRef.current !== actorId) return;
+      if (fresh) setCreditSettlementTarget(reconcileCreditSettlement(target, fresh).target);
+      await fetchOrdersRef.current(user?.id, true);
     } finally {
+      creditSettlementLock.current = false;
       setCreditSettlementLoading(false);
     }
-
-    if (error) {
-      showCreditFeedback("error", "Crédito no cerrado", error.message || "No se pudo registrar el cierre del crédito. Reintenta.");
-      return;
-    }
-
-    if (target.client?.id) {
-      setSelectedCreditOrderIds(prev => ({ ...prev, [target.client.id]: [] }));
-    }
-    setCreditSettlementTarget(null);
-    setCreditSettlementNotes("");
-    await Promise.all([fetchOrdersRef.current(user?.id, true), fetchAccountsReceivable()]);
-    showCreditFeedback("success", "Crédito saldado", target.orderIds.length === 1 ? "Factura marcada como saldada correctamente." : "Facturas marcadas como saldadas correctamente.");
   };
 
   const openCreditReminderModal = (client, invoices = []) => {
+    if (!creditDataReady || creditReminderLoadError) return;
     if (!client?.id) {
       showCreditFeedback("error", "Cliente requerido", "Selecciona un cliente válido para crear el recordatorio.");
       return;
@@ -2491,10 +2630,11 @@ export default function PageQuote() {
 
     const openInvoices = invoices.filter(item => isOpenCreditReceivable(item) && item.order_id);
     const serverNow = getCreditReminderServerNow(creditReminderServerClockRef.current) ?? creditReminderNow;
-    setCreditReminderTarget({ client, invoices: openInvoices });
+    const reminder = remindersByClient[client.id] || null;
+    setCreditReminderTarget({ client, invoices: openInvoices, reminder });
     setCreditReminderForm({
-      remind_at: getDefaultCreditReminderAt(serverNow),
-      note: "",
+      remind_at: reminder?.remind_at && new Date(reminder.remind_at).getTime() > serverNow ? formatDatetimeLocalParts(getTimeZoneDateParts(new Date(reminder.remind_at))) : getDefaultCreditReminderAt(serverNow),
+      note: reminder?.note || "",
       orderIds: [...new Set(openInvoices.map(item => item.order_id).filter(Boolean))],
     });
   };
@@ -2505,6 +2645,7 @@ export default function PageQuote() {
   };
 
   const handleSaveCreditReminder = async () => {
+    if (creditReminderSaveLock.current) return;
     if (!user?.id) {
       showCreditFeedback("error", "Sesión no válida", "No se pudo identificar el usuario actual.");
       return;
@@ -2537,62 +2678,95 @@ export default function PageQuote() {
       return;
     }
 
-    const serverClock = await syncCreditReminderServerTime();
+    creditReminderSaveLock.current = true;
+    setCreditReminderSaving(true);
+    const serverClock = await syncCreditReminderServerTime().catch(() => null);
+    if (quoteUserIdRef.current !== user.id) {
+      creditReminderSaveLock.current = false;
+      setCreditReminderSaving(false);
+      return;
+    }
     if (!serverClock) {
+      creditReminderSaveLock.current = false;
+      setCreditReminderSaving(false);
       showCreditFeedback("error", "Hora no validada", "No se pudo validar la hora del servidor. Intenta nuevamente.");
       return;
     }
 
     const serverNowMs = getCreditReminderServerNow(serverClock);
     if (serverNowMs !== null && remindAtMs <= serverNowMs) {
+      creditReminderSaveLock.current = false;
+      setCreditReminderSaving(false);
       showCreditFeedback("error", "Fecha futura requerida", "Selecciona una fecha y hora futura para el recordatorio.");
       return;
     }
 
-    setCreditReminderSaving(true);
     try {
-      const { error } = await supabase.rpc("create_credit_client_reminder", {
-        p_client_id: creditReminderTarget.client.id,
+      const reminder = creditReminderTarget.reminder;
+      const { error } = await supabase.rpc(reminder ? "update_credit_client_reminder" : "create_credit_client_reminder", {
+        ...(reminder ? { p_reminder_id: reminder.id, p_expected_updated_at: reminder.updated_at } : { p_client_id: creditReminderTarget.client.id }),
         p_remind_at: new Date(remindAtMs).toISOString(),
         p_note: reminderNote,
       });
 
+      if (quoteUserIdRef.current !== user.id) return;
       if (error) throw error;
 
       closeCreditReminderModal();
       await syncCreditReminderServerTime();
       await fetchCreditCustomReminders();
-      showCreditFeedback("success", "Recordatorio creado", "Recordatorio de crédito creado correctamente.");
+      if (quoteUserIdRef.current !== user.id) return;
+      showCreditFeedback("success", reminder ? "Recordatorio actualizado" : "Recordatorio creado", "Recordatorio compartido guardado correctamente.");
     } catch (error) {
-      showCreditFeedback("error", "Recordatorio no creado", error?.message || "No se pudo crear el recordatorio.");
+      if (quoteUserIdRef.current !== user.id) return;
+      const result = await fetchCreditCustomReminders();
+      if (quoteUserIdRef.current !== user.id) return;
+      const original = creditReminderTarget.reminder;
+      const current = result?.reminders?.find(item => item.client_id === creditReminderTarget.client.id && item.visibility_scope === "cashier_shared");
+      if (result?.ok && (original?.id !== current?.id || original?.updated_at !== current?.updated_at)) {
+        closeCreditReminderModal();
+        showCreditFeedback("error", "Revisa el recordatorio", "El recordatorio cambió. Ábrelo nuevamente para revisar su estado antes de editarlo.");
+      } else {
+        showCreditFeedback("error", "Recordatorio no guardado", toUserMessage(error, "No se pudo guardar el recordatorio. Puedes intentar nuevamente.", { context: "quote-credit-reminder" }).message);
+      }
     } finally {
+      creditReminderSaveLock.current = false;
       setCreditReminderSaving(false);
     }
   };
 
   const dismissDueCreditReminders = async (reminders = dueCreditCustomReminders) => {
-    const ids = reminders.map(item => item.id).filter(Boolean);
+    const ids = reminders.filter(item => item.id).map(item => `${item.id}:${item.updated_at}`);
     if (ids.length === 0) return;
 
     setCreditReminderDismissedIds(prev => [...new Set([...prev, ...ids])]);
-    await supabase.rpc("touch_credit_custom_reminders", { p_reminder_ids: ids });
   };
 
-  const handleAcknowledgeCreditReminder = async (reminderId) => {
-    if (!reminderId) return;
+  const handleAcknowledgeCreditReminder = async (reminder) => {
+    if (!reminder?.id || !reminder.updated_at || creditReminderAckLock.current) return;
+    const actorId = user?.id;
+    if (!actorId || quoteUserIdRef.current !== actorId) return;
+    creditReminderAckLock.current = true;
+    const reminderId = reminder.id;
     setCreditReminderCompletingId(reminderId);
     try {
-      const { error } = await supabase.rpc("acknowledge_credit_custom_reminder", {
-        p_reminder_id: reminderId,
-      });
+      const { data, error } = reminder.visibility_scope === "cashier_shared"
+        ? await supabase.rpc("acknowledge_credit_custom_reminder_checked", { p_reminder_id: reminderId, p_expected_updated_at: reminder.updated_at })
+        : await supabase.rpc("acknowledge_credit_custom_reminder", { p_reminder_id: reminderId });
 
+      if (quoteUserIdRef.current !== actorId) return;
       if (error) throw error;
-      setCreditReminderDismissedIds(prev => [...new Set([...prev, reminderId])]);
+      if (data !== true) throw new Error("No se pudo confirmar la atención del recordatorio.");
+      setCreditReminderDismissedIds(prev => [...new Set([...prev, `${reminderId}:${reminder.updated_at}`])]);
       await fetchCreditCustomReminders();
+      if (quoteUserIdRef.current !== actorId) return;
       showCreditFeedback("success", "Recordatorio atendido", "Recordatorio marcado como atendido.");
     } catch (error) {
-      showCreditFeedback("error", "Recordatorio no actualizado", error?.message || "No se pudo marcar el recordatorio.");
+      if (quoteUserIdRef.current !== actorId) return;
+      showCreditFeedback("error", "Recordatorio no actualizado", toUserMessage(error, "No se pudo marcar el recordatorio.", { context: "quote-credit-reminder" }).message);
+      await fetchCreditCustomReminders();
     } finally {
+      creditReminderAckLock.current = false;
       setCreditReminderCompletingId(null);
     }
   };
@@ -2727,8 +2901,7 @@ export default function PageQuote() {
     const now = new Date();
     const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
     const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString();
-    setPaidTodayLoading(true);
-    setPaidTodayError(false);
+    if (!paidTodayInitializedRef.current) setPaidTodayLoading(true);
     supabase
       .from("order_events")
       .select("order_id")
@@ -2741,21 +2914,21 @@ export default function PageQuote() {
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
-          setPaidTodayOrderIds([]);
           setPaidTodayError(true);
           return;
         }
+        paidTodayInitializedRef.current = true;
+        setPaidTodayError(false);
         setPaidTodayOrderIds([...new Set((data || []).map(event => event.order_id).filter(Boolean))]);
       })
       .catch(() => {
         if (!active) return;
-        setPaidTodayOrderIds([]);
         setPaidTodayError(true);
       })
       .finally(() => { if (active) setPaidTodayLoading(false); });
 
     return () => { active = false; };
-  }, [currentPaidOrderIdsKey, user?.id]);
+  }, [currentPaidOrderIdsKey, paidTodayRevision, user?.id]);
 
   const activeOrders = useMemo(() => orders.filter(o => !o.is_archived_quote), [orders]);
   const archivedOrders = useMemo(() => orders.filter(o => o.is_archived_quote), [orders]);
@@ -2802,7 +2975,7 @@ export default function PageQuote() {
             >
               <Icons.Receipt /> Créditos
             </button>
-            <button className="pq-icon-btn" onClick={() => fetchOrdersRef.current(user?.id)} title="Recargar" aria-label="Recargar">
+            <button className="pq-icon-btn" onClick={refreshQuoteOrdersSilently} title="Recargar" aria-label="Recargar">
               <Icons.Refresh />
             </button>
             <NotificationCenter
@@ -2843,212 +3016,40 @@ export default function PageQuote() {
           </div>
         )}
 
-        {activeTab === "credits" && creditView === "list" && (
+        {activeTab === "credits" && (
           <section className="pq-section pq-credit-section">
-            <div className="pq-greeting pq-credit-greeting">
-              <div className="pq-greeting-copy">
-                <h2>Gestión de <span>crédito</span></h2>
-                <p>Seguimiento de clientes, facturas y pendientes de cobro.</p>
+            <div className="pd-metrics pq-metrics-grid pq-credit-metrics-grid" aria-label="Resumen de créditos" aria-busy={accountsReceivableLoading}>
+              <MetricCard icon={<Icons.User />} label="Clientes con pendientes" value={creditDataReady ? creditPendingClientCount : "—"} accentIdx={0} />
+              <MetricCard icon={<Icons.Receipt />} label="Facturas pendientes" value={creditDataReady ? creditPendingInvoicesCount : "—"} accentIdx={1} />
+              <MetricCard icon={<Icons.Check />} label="Facturas saldadas" value={creditDataReady ? creditRows.filter(item => item.status === "resolved").length : "—"} accentIdx={2} />
+            </div>
+            {accountsReceivableError && <div className="pq-credit-pending-banner" role="alert"><span>{accountsReceivableError}</span><button className="pq-btn pq-btn-secondary" onClick={refreshQuoteOrdersSilently}>Reintentar</button></div>}
+            {creditReminderLoadError && <div className="pq-credit-pending-banner" role="alert"><span>{creditReminderLoadError}</span><button className="pq-btn pq-btn-secondary" onClick={refreshQuoteOrdersSilently}>Reintentar</button></div>}
+            <div className="pp-filters pq-designer-filters pq-credit-filters">
+              <div className="pd-search-row">
+                <label className="pp-filter-control pp-filter-search">
+                  <Icons.Search /><input className="pq-credit-search-input" type="search" placeholder="Buscar por cliente, teléfono, factura u orden..." aria-label="Buscar créditos" value={creditSearch} onChange={event => setCreditSearch(event.target.value)} />
+                  {creditSearch && <button type="button" onClick={() => setCreditSearch("")} aria-label="Limpiar búsqueda"><Icons.X /></button>}
+                </label>
+                <span className="pp-filters-count">{creditClientGroups.length} cliente{creditClientGroups.length !== 1 ? "s" : ""}</span>
               </div>
+              <CreditStatusTabs value={creditStatusFilter} onChange={setCreditStatusFilter} counts={creditDataReady ? { all: creditRows.length, open: creditPendingInvoicesCount, resolved: creditRows.filter(row => row.status === "resolved").length, void: creditRows.filter(row => row.status === "void").length } : undefined} />
             </div>
-
-            <div className="pq-credit-metrics" aria-label="Resumen de créditos">
-              <article className="pq-credit-summary-card pq-metric-card">
-                <span className="pq-credit-summary-icon pq-metric-icon client"><Icons.User /></span>
-                <div className="pq-metric-value">{creditPendingClientCount}</div>
-                <div className="pq-metric-label">Clientes con saldo pendiente</div>
-              </article>
-              <article className="pq-credit-summary-card pq-metric-card">
-                <span className="pq-credit-summary-icon pq-metric-icon pending"><Icons.Receipt /></span>
-                <div className="pq-metric-value">{creditPendingInvoicesCount}</div>
-                <div className="pq-metric-label">Facturas pendientes</div>
-              </article>
-              <article className="pq-credit-summary-card pq-metric-card">
-                <span className="pq-credit-summary-icon pq-metric-icon followup"><Icons.AlertCircle /></span>
-                <div className="pq-metric-value">{creditRows.filter(item => item.status === "resolved").length}</div>
-                <div className="pq-metric-label">Facturas saldadas</div>
-              </article>
-            </div>
-
-            {accountsReceivableError && <div className="pq-credit-pending-banner" role="alert">{accountsReceivableError}</div>}
-
-            <div className="pp-filters pq-credit-filters">
-              <label className="pp-filter-control pp-filter-search">
-                <Icons.Search />
-                <input
-                  type="search"
-                  placeholder="Buscar por cliente, teléfono, factura u orden..."
-                  value={creditSearch}
-                  onChange={event => setCreditSearch(event.target.value)}
-                />
-                {creditSearch && (
-                  <button type="button" onClick={() => setCreditSearch("")} aria-label="Limpiar búsqueda">
-                    <Icons.X />
-                  </button>
-                )}
-              </label>
-
-              <FilterSelect
-                icon={<Icons.Receipt />}
-                value={creditStatusFilter}
-                onChange={setCreditStatusFilter}
-                options={[
-                  { value: "all", label: "Todos los créditos" },
-                  { value: "open", label: "Pendientes" },
-                  { value: "resolved", label: "Resueltas" },
-                ]}
-              />
-
-              <span className="pp-filters-count">{creditClientGroups.length} cliente{creditClientGroups.length !== 1 ? "s" : ""}</span>
-            </div>
-
-            {creditPendingInvoicesCount > 0 && (
-              <div className="pq-credit-pending-banner" role="status">
-                <span className="pq-credit-pending-banner-icon"><Icons.AlertCircle /></span>
-                <div>
-                  <strong>{creditPendingInvoicesCount} factura{creditPendingInvoicesCount === 1 ? "" : "s"} a crédito pendiente{creditPendingInvoicesCount === 1 ? "" : "s"}</strong>
-                  <span>{creditPendingClientCount} cliente{creditPendingClientCount === 1 ? "" : "s"} requiere{creditPendingClientCount === 1 ? "" : "n"} seguimiento de Caja.</span>
-                </div>
-                <button className="pq-btn pq-btn-secondary" onClick={() => setCreditStatusFilter("open")}>
-                  Revisar créditos pendientes
-                </button>
-              </div>
-            )}
-
-            <div className="pq-panel pq-workbench-panel pq-credit-panel">
+            <div className={`pq-workbench-panel pq-credit-workbench${creditDisplayMode === "cards" ? " is-card-view" : ""}`}>
               <div className="pq-workbench-heading pq-credit-panel-head">
-                <div>
-                  <span className="pq-workbench-kicker">Seguimiento</span>
-                  <h3>Créditos agrupados por cliente</h3>
-                </div>
-                <span className="pq-orders-count">{creditClientGroups.length} cliente{creditClientGroups.length === 1 ? "" : "s"}</span>
+                <div><span className="pq-workbench-kicker">Órdenes a crédito</span><h3>Clientes</h3></div>
+                <CreditViewToggle mode={creditDisplayMode} onChange={setCreditDisplayMode} />
               </div>
-
-              <div className="pq-credit-table-wrap">
-                <table className="pq-credit-table">
-                  <thead>
-                    <tr>
-                      <th>Cliente</th>
-                      <th>Contacto</th>
-                      <th>Facturas</th>
-                      <th>Fechas</th>
-                      <th>Estado</th>
-                      <th>Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {accountsReceivableLoading || clientsLoading ? (
-                      <tr>
-                        <td colSpan={6} className="pq-credit-empty">Cargando créditos...</td>
-                      </tr>
-                    ) : creditClientGroups.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="pq-credit-empty">No hay créditos que coincidan con los filtros.</td>
-                      </tr>
-                    ) : (
-                      creditClientGroups.map(group => {
-                        const clientId = group.client?.id;
-                        const openInvoices = group.invoices.filter(item => isOpenCreditReceivable(item));
-                        const openClientDetail = () => {
-                          if (!clientId) return;
-                          setCreditDetailClientId(clientId);
-                          setCreditView("detail");
-                        };
-                        const handleClientRowKeyDown = (event) => {
-                          if (event.target !== event.currentTarget) return;
-                          if (event.key !== "Enter" && event.key !== " ") return;
-                          event.preventDefault();
-                          openClientDetail();
-                        };
-                        return (
-                          <tr
-                            key={clientId}
-                            className="pq-credit-client-row"
-                            onClick={openClientDetail}
-                            onKeyDown={handleClientRowKeyDown}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`Ver facturas de ${group.client?.name || "cliente sin nombre"}`}
-                          >
-                            <td>
-                              <div className="acm-client-cell">
-                                <span className="acm-avatar acm-avatar-small">{getInitials(group.client?.name)}</span>
-                                <span>
-                                  <strong>{group.client?.name || "Cliente sin nombre"}</strong>
-                                </span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className="pq-credit-phone">{formatPhone(group.client?.phone) || "Sin teléfono"}</span>
-                            </td>
-                            <td>
-                              <span className="pq-badge" style={getCreditReceivableStatusStyle(openInvoices.length > 0 ? "open" : "resolved")}>
-                                {group.pendingCount} factura{group.pendingCount === 1 ? "" : "s"} pendiente{group.pendingCount === 1 ? "" : "s"}
-                              </span>
-                            </td>
-                            <td>
-                              <div className="pq-credit-date-stack">
-                                <span>Antigua: <strong>{formatCreditDate(group.oldestIssuedAt)}</strong></span>
-                                <span>Reciente: <strong>{formatCreditDate(group.newestIssuedAt)}</strong></span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className="pq-badge" style={group.pendingCount > 0 ? getCreditReceivableStatusStyle("open") : getCreditReceivableStatusStyle("resolved")}>
-                                {group.pendingCount > 0 ? "Con saldo pendiente" : "Sin pendientes"}
-                              </span>
-                            </td>
-                            <td>
-                              <div className="table-actions">
-                                <button
-                                  className="table-action-btn view"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    openClientDetail();
-                                  }}
-                                  title="Ver facturas del cliente"
-                                  aria-label={`Ver facturas de ${group.client?.name || "cliente sin nombre"}`}
-                                >
-                                  <Icons.Eye />
-                                </button>
-                                {openInvoices.length > 0 && (
-                                  <button
-                                    className="table-action-btn edit"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      openCreditReminderModal(group.client, openInvoices);
-                                    }}
-                                    title="Crear recordatorio"
-                                    aria-label={`Crear recordatorio para ${openInvoices.length} facturas pendientes de ${group.client?.name || "cliente sin nombre"}`}
-                                  >
-                                    <Icons.Clock />
-                                  </button>
-                                )}
-                                {openInvoices.length > 0 && (
-                                  <button
-                                    className="table-action-btn success"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      openCreditSettlementModal({
-                                        client: group.client,
-                                        orderIds: openInvoices.map((item) => item.order_id),
-                                        invoices: openInvoices.map((item) => item.invoiceNumber),
-                                        mode: "all",
-                                      });
-                                    }}
-                                    title="Marcar todas como saldadas"
-                                    aria-label={`Marcar ${openInvoices.length} facturas pendientes de ${group.client?.name || "cliente sin nombre"} como saldadas`}
-                                  >
-                                    <Icons.Check />
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
+              <div className="pq-workbench-body">
+                {accountsReceivableLoading && creditClientGroups.length === 0 ? (
+                  <div className="pq-credit-card-grid" aria-busy="true"><span className="pq-sr-only" role="status">Cargando créditos...</span>{Array.from({length: 3}, (_, index) => <article key={index} className="ps-order-card pq-credit-card-skeleton" aria-hidden="true"><QuoteSkeletonLine /><QuoteSkeletonLine /><QuoteSkeletonLine /><QuoteSkeletonLine /></article>)}</div>
+                ) : creditClientGroups.length === 0 ? (
+                  <div className="ps-table-wrap pq-credit-empty" role="status">{accountsReceivableError ? "No se pudo cargar la cartera. Reintenta para consultar los créditos." : "No hay créditos que coincidan con los filtros."}</div>
+                ) : (
+                  <CreditClientResults groups={paginatedCreditGroups} mode={creditDisplayMode} reminders={remindersByClient} ready={creditDataReady} reminderError={creditReminderLoadError}
+                    onOpen={clientId => { setCreditDetailClientId(clientId); setCreditView("detail"); }} onCreateReminder={openCreditReminderModal} onSettle={openCreditSettlementModal} />
+                )}
+                {creditListTotalPages > 1 && <div className="acm-pagination-footer"><Pagination currentPage={safeCreditListPage} totalPages={creditListTotalPages} onPageChange={setCreditListPage} /></div>}
               </div>
             </div>
           </section>
@@ -3057,13 +3058,27 @@ export default function PageQuote() {
         {activeTab === "credits" && creditView === "detail" && creditDetailClient && (
           <CreditClientDetailView
             group={creditDetailClient}
+            covered={Boolean(selectedOrder || paymentModalOrder || creditSettlementTarget || creditReminderTarget || creditContextRow)}
             selectedCreditOrderIds={selectedCreditOrderIds}
             onToggleSelection={toggleCreditOrderSelection}
             onToggleAll={toggleAllCreditOrdersForClient}
             onSettle={openCreditSettlementModal}
             onCreateReminder={openCreditReminderModal}
-            onViewOrder={handleViewOrder}
+            onViewOrder={(item) => {
+              const fullOrder = orders.find(order => order.id === item.order_id && order.quote_id === user?.id);
+              if (item.order?.quote_id === user?.id && fullOrder) void handleViewOrder(fullOrder);
+              else setCreditContextOrderId(item.order_id);
+            }}
             onBack={() => { setCreditView("list"); setCreditDetailClientId(null); }}
+            ready={creditDataReady}
+            error={accountsReceivableError}
+            onRetry={refreshQuoteOrdersSilently}
+            reminder={remindersByClient[creditDetailClientId]}
+            actorNames={creditActorNames}
+            onAcknowledgeReminder={handleAcknowledgeCreditReminder}
+            reminderCompletingId={creditReminderCompletingId}
+            reminderError={creditReminderLoadError}
+            onClearSelection={(clientId) => setSelectedCreditOrderIds(prev => ({ ...prev, [clientId]: [] }))}
           />
         )}
 
@@ -3202,7 +3217,7 @@ export default function PageQuote() {
                               <span className="pq-order-type-badge pq-order-type-badge--normal">Normal</span>
                             )}
                           </td>
-                          <td className="td-pad"><StatusBadge status={order.status} className="pq-badge" order={order} /></td>
+                          <td className="td-pad"><StatusBadge status={order.status} className="pq-badge" /></td>
                           <td className="td-pad"><PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="pq-badge" /></td>
                           <td className="td-pad td-date">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "long", year: "numeric" })}</td>
                           <td className="td-pad td-actions" data-row-action>
@@ -3260,7 +3275,7 @@ export default function PageQuote() {
                         <div className="ps-order-card-header">
                           <div className="ps-order-card-title-row">
                             <div className="ps-order-card-header-item ps-order-card-client-item"><Icons.User className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-client-name" title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong></div>
-                            <div className="ps-order-card-header-item ps-order-card-status-item"><StatusBadge status={order.status} className="acm-badge" bordered order={order} /></div>
+                            <div className="ps-order-card-header-item ps-order-card-status-item"><StatusBadge status={order.status} className="acm-badge" bordered /></div>
                           </div>
                           <div className="ps-order-card-id-row">
                             <div className="ps-order-card-id-main"><Icons.Hash className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-id">Orden #{order.id?.slice(0, 8).toUpperCase()}</strong></div>
@@ -3307,6 +3322,7 @@ export default function PageQuote() {
         open={!!selectedOrder}
         onClose={() => setSelectedOrder(null)}
         order={selectedOrder}
+        remoteOrderMissing={Boolean(selectedOrder && ordersInitializedRef.current && !orders.some(order => order.id === selectedOrder.id))}
         onOpenPayment={handleOpenPayment}
         canCorrectPayment={Boolean(selectedOrder && canCorrectPaidPayment(selectedOrder, user?.id, profile))}
         canResolveProductionPartialPaymentEligible={Boolean(selectedOrder && canResolveProductionPartialPayment(selectedOrder, user?.id, profile))}
@@ -3332,7 +3348,7 @@ export default function PageQuote() {
         onClose={() => { setPaymentModalOrderRemoteMissing(false); setPaymentModalOrder(null); }}
         onConfirm={handleConfirmPaymentFromModal}
         onAssignInvoiceCode={(invoiceNumber, order) => handleAssignInvoiceCode(order, invoiceNumber)}
-        remoteOrderMissing={paymentModalOrderRemoteMissing}
+        remoteOrderMissing={paymentModalOrderRemoteMissing || Boolean(paymentModalOrder && ordersInitializedRef.current && !orders.some(order => order.id === paymentModalOrder.id))}
         canAssignInvoiceCode={Boolean(paymentModalOrder && isQuoteEditable(paymentModalOrder) && paymentModalOrder.invoice_assignment_mode === "cashier")}
         canManagePayment={Boolean(paymentModalOrder && (isQuoteEditable(paymentModalOrder) || canCorrectPaidPayment(paymentModalOrder, user?.id, profile) || canResolveProductionPartialPayment(paymentModalOrder, user?.id, profile)))}
         correctionMode={Boolean(paymentModalOrder && canCorrectPaidPayment(paymentModalOrder, user?.id, profile))}
@@ -3377,8 +3393,10 @@ export default function PageQuote() {
       <SettleCreditModal
         open={!!creditSettlementTarget}
         onClose={() => {
+          if (creditSettlementLock.current) return;
           setCreditSettlementTarget(null);
           setCreditSettlementNotes("");
+          setCreditSettlementError("");
         }}
         onConfirm={handleConfirmCreditSettlement}
         clientName={creditSettlementTarget?.client?.name}
@@ -3387,7 +3405,40 @@ export default function PageQuote() {
         loading={creditSettlementLoading}
         notes={creditSettlementNotes}
         onNotesChange={setCreditSettlementNotes}
+        error={creditSettlementError}
       />
+
+      <Modal open={Boolean(creditContextRow)} title="Detalle financiero" hideStripe closeOnEscape closeOnBackdrop onClose={() => setCreditContextOrderId(null)}>
+        {creditContextRow && <div className="pq-credit-context">
+          <div className="pq-credit-context-client">
+            <span className="pq-credit-context-client-icon"><Icons.User aria-hidden="true" /></span>
+            <div><span>Nombre del cliente:</span><strong>{creditContextRow.clientName || "Cliente sin nombre"}</strong></div>
+          </div>
+          <section className="pq-credit-context-section" aria-label="Datos de factura">
+            <h3>Datos de factura</h3>
+            <dl className="pq-credit-context-grid">
+              <div><dt><Icons.Receipt aria-hidden="true" />Factura</dt><dd><span className="pq-badge pq-credit-info-badge">{creditContextRow.invoiceNumber || "---"}</span></dd></div>
+              <div><dt><Icons.Hash aria-hidden="true" />ID de orden</dt><dd><span className="pq-badge pq-credit-neutral-badge">#{creditContextRow.order_id?.slice(0, 8).toUpperCase() || "---"}</span></dd></div>
+              <div><dt><Icons.Calendar aria-hidden="true" />Emisión</dt><dd><span className="pq-badge pq-credit-neutral-badge">{formatCreditDate(creditContextRow.creditIssuedAt)}</span></dd></div>
+            </dl>
+          </section>
+          <section className="pq-credit-context-section" aria-label="Estados">
+            <h3>Estados</h3>
+            <dl className="pq-credit-context-grid">
+              <div><dt><Icons.CheckCircle aria-hidden="true" />Estado de crédito</dt><dd><span className="pq-badge" style={getCreditReceivableStatusStyle(creditContextRow.status)}>{getCreditReceivableStatusLabel(creditContextRow.status)}</span></dd></div>
+              <div><dt><Icons.Money aria-hidden="true" />Estado de pago</dt><dd>{Object.hasOwn(PAYMENT_COLORS, normalizePaymentStatus(creditContextRow.order?.payment_status))
+                ? <PaymentBadge status={normalizePaymentStatus(creditContextRow.order?.payment_status)} labelOverride={getPaymentStatusLabel(creditContextRow.order?.payment_status)} className="pq-badge" bordered showDot={false} />
+                : <span className="pq-badge pq-credit-neutral-badge">{getPaymentStatusLabel(creditContextRow.order?.payment_status)}</span>}</dd></div>
+              <div><dt><Icons.Package aria-hidden="true" />Estado de orden</dt><dd>{creditContextRow.order?.status ? <StatusBadge status={creditContextRow.order.status} className="pq-badge" bordered showDot={false} /> : <span className="pq-badge pq-credit-neutral-badge">Sin contexto</span>}</dd></div>
+            </dl>
+          </section>
+          {["resolved", "void"].includes(creditContextRow.status) && <dl className="pq-credit-context-audit">
+            {creditContextRow.status === "resolved" && <div><dt><Icons.Clock aria-hidden="true" />Liquidación</dt><dd>{formatCreditDate(creditContextRow.resolved_at)} · {creditContextRow.order?.resolved_by_name || creditActorNames[creditContextRow.resolved_by] || creditContextRow.resolved_by || "Caja"}<br />{creditContextRow.resolution_note}</dd></div>}
+            {creditContextRow.status === "void" && <div><dt><Icons.Clock aria-hidden="true" />Anulación</dt><dd>{formatCreditDate(creditContextRow.voided_at)} · {creditContextRow.order?.voided_by_name || creditActorNames[creditContextRow.voided_by] || creditContextRow.voided_by || "Caja"}<br />{creditContextRow.void_reason}</dd></div>}
+          </dl>}
+          {creditContextRow.settlement_block_reason && creditContextRow.status === "open" && <p role="status">{creditContextRow.settlement_block_reason}</p>}
+        </div>}
+      </Modal>
 
       <CreditReminderCreateModal
         open={!!creditReminderTarget}
@@ -3395,7 +3446,7 @@ export default function PageQuote() {
         target={creditReminderTarget}
         form={creditReminderForm}
         onFormChange={setCreditReminderForm}
-        onClose={closeCreditReminderModal}
+        onClose={() => { if (!creditReminderSaveLock.current) closeCreditReminderModal(); }}
         onSubmit={handleSaveCreditReminder}
         saving={creditReminderSaving}
         minReminderAt={getMinimumCreditReminderAt(creditReminderNow)}
@@ -3404,7 +3455,7 @@ export default function PageQuote() {
       />
 
       <CreditPendingAlertModal
-        open={creditPendingAlertDue && !creditPendingAlertLoading}
+        open={creditPendingAlertDue && !creditPendingAlertLoading && !creditSettlementTarget && !creditReminderTarget && !creditContextRow && !selectedOrder && !paymentModalOrder && creditView !== "detail"}
         invoiceCount={creditPendingInvoicesCount}
         clientCount={creditPendingClientCount}
         clients={creditPendingClientGroups}
@@ -3414,14 +3465,14 @@ export default function PageQuote() {
       />
 
       <CreditCustomReminderDueModal
-        open={!creditPendingAlertDue && dueCreditCustomReminders.length > 0}
+        open={!creditPendingAlertDue && dueCreditCustomReminders.length > 0 && !creditSettlementTarget && !creditReminderTarget && !creditContextRow && !selectedOrder && !paymentModalOrder && creditView !== "detail"}
         variant="quote"
         reminders={dueCreditCustomReminders}
         completingId={creditReminderCompletingId}
         onClose={() => dismissDueCreditReminders()}
         onAcknowledge={handleAcknowledgeCreditReminder}
         onReview={handleReviewCreditReminder}
-        formatCreditDate={formatCreditDate}
+        formatCreditDate={formatCreditReminderDate}
       />
 
     </div>

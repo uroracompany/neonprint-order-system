@@ -7,6 +7,8 @@ const migration = readFileSync(
   "utf8",
 );
 
+// Test for funtions and triggers that enforce integrity between clients and their orders, especially after client edits or deletions.
+
 describe("admin client integrity migration", () => {
   it("syncs linked order customer snapshots after client edits", () => {
     expect(migration).toContain("create or replace function public.sync_orders_from_updated_client");

@@ -34,7 +34,6 @@ export default function OrderWorkbenchCard({
             </strong>
           </div>
           <div className="ps-order-card-header-item ps-order-card-status-item">
-            <Icons.Clock className="ps-order-card-icon" aria-hidden="true" />
             <StatusBadge status={order?.status} className="acm-badge" bordered labelOverride={statusLabel} />
           </div>
         </div>

@@ -40,15 +40,17 @@ describe("Designer order Cards", () => {
     // The first field says "Vendedor" only when a seller exists; otherwise "Creada por" (F1-11).
     expect(fields).toEqual(["getOrderOriginLabel(order)", "Tipo", "Archivos", "Entrega"]);
     expect(page).toContain("getOrderOriginLabel } from \"../utils/constants\"");
-    // The voucher is shown apart from the production files count.
-    expect(card).toContain('{getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}');
+    // The voucher is shown apart from the production files count: blue when present, neutral gray when absent.
+    const voucherBadge = /\{getPreviewImage\(order\)\s*\?\s*<span className="acm-badge info" title="Voucher adjunto">\+ Voucher<\/span>\s*:\s*<span className="acm-badge neutral">Sin voucher<\/span>\}/;
+    expect(card).toMatch(voucherBadge);
+    expect([...page.matchAll(new RegExp(voucherBadge.source, "g"))]).toHaveLength(2);
   });
 
   it("shows seven field icons and excludes avatar, phone and creation date", () => {
-    for (const icon of ["User", "Clock", "Hash"]) {
+    for (const icon of ["User", "Hash"]) {
       expect(cardComponent).toContain('<Icons.' + icon + ' className="ps-order-card-icon" aria-hidden="true" />');
     }
-    expect(cardComponent.match(/className="ps-order-card-icon"/g)).toHaveLength(3);
+    expect(cardComponent.match(/className="ps-order-card-icon"/g)).toHaveLength(2);
     const fieldIcons = [...designerCard.matchAll(/<WorkbenchCardField icon=\{Icons\.(\w+)\}/g)].map((m) => m[1]);
     expect(fieldIcons).toEqual(["Users", "Package", "Paperclip", "Calendar"]);
     expect(cardSource).toContain('createElement(icon, { className: "ps-order-card-icon", "aria-hidden": "true" })');
@@ -112,7 +114,7 @@ describe("Designer order Cards", () => {
     expect(orderCardRule).not.toMatch(/min-width:\s*(?!0(?:px)?\b)[1-9]\d*px/);
   });
 
-  it("keeps Ver orden and three utility actions on one row before the narrow fallback", () => {
+  it("keeps the eye-only view action and utility actions on one row", () => {
     const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
     expect(orderCardRule).toMatch(/container-type:\s*inline-size/);
     expect(orderCardRule).toMatch(/container-name:\s*designer-order-card/);
@@ -138,16 +140,16 @@ describe("Designer order Cards", () => {
     expect(css).toMatch(/\.pd-root\s+\.ps-order-card-actions\s+\.card-action-btn,\s*\.pd-root\s+\.ps-order-card-actions\s+\.order-tracking-link__compact-button\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s);
 
     const primaryRule = rule(".ps-order-card-actions .card-action-btn.view-text");
-    expect(primaryRule).toMatch(/min-width:\s*86px/);
+    expect(primaryRule).toMatch(/width:\s*36px/);
+    expect(primaryRule).toMatch(/min-width:\s*36px/);
+    expect(primaryRule).toMatch(/padding:\s*0/);
+    expect(css).toMatch(/\.pd-dashboard-orders\s+\.ps-order-card-actions\s+\.ps-order-card-view-label\s*\{[^}]*display:\s*none/s);
     const normalCardContentWidth = 280 - (2 * 12) - 2;
-    const primaryAndThreeIconsMinimum = 86 + 4 + (3 * 36) + (2 * 4);
+    const primaryAndThreeIconsMinimum = 36 + 4 + (3 * 36) + (2 * 4);
     expect(primaryAndThreeIconsMinimum).toBeLessThanOrEqual(normalCardContentWidth);
 
-    // The action row never wraps: icons shrink, and on narrow cards "Ver orden" collapses to its eye icon.
+    // The action row never wraps or needs a label-to-icon breakpoint.
     expect(css).not.toMatch(/\.ps-order-card-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/);
-    const narrowActions = css.match(/@container\s+designer-order-card\s*\(max-width:\s*300px\)\s*\{([\s\S]*?\n\})/)?.[1] || "";
-    expect(narrowActions).toMatch(/\.ps-order-card-view-label\s*\{[^}]*display:\s*none/s);
-    expect(narrowActions).toMatch(/\.card-action-btn\.view-text\s*\{[^}]*width:\s*36px/s);
     expect(css).toMatch(/@container\s+designer-order-card\s*\(max-width:\s*250px\)/);
 
     const mobileFooterRule = css.match(/@media\s*\(max-width:\s*480px\)[\s\S]*?\.pd-dashboard-orders\s+\.ps-order-card-actions\s*\{([^}]*)\}/)?.[1] || "";

@@ -196,7 +196,9 @@ describe("flujo de produccion en caja", () => {
     expect(cardActions).toContain("canArchiveQuoteOrder(order, user?.id)");
     expect(cardActions).toContain("setArchivingOrder(order)");
     expect(cardActions).toContain("Archivar");
-    expect(quote).toContain('<StatusBadge status={order.status} className="acm-badge" bordered order={order} />');
+    expect(quote).toContain('<StatusBadge status={order.status} className="pq-badge" order={order} />');
+    expect(quote).toContain('<td className="td-pad"><StatusBadge status={order.status} className="pq-badge" /></td>');
+    expect(quote).toContain('<div className="ps-order-card-header-item ps-order-card-status-item"><StatusBadge status={order.status} className="acm-badge" bordered /></div>');
     expect(quote).toContain('<PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} />');
   });
 

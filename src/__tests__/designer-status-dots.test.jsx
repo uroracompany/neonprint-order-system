@@ -24,7 +24,8 @@ describe("Designer order status dots", () => {
     expect(activeDesignerPage).toMatch(/<span role="group" aria-label="Estado actual de la orden">\s*<StatusBadge\b[^>]*className="acm-badge"/);
     expect(activeDesignerPage).toMatch(/<td className="td-pad"><StatusBadge\b[^>]*className="acm-badge"/);
     const card = readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8");
-    expect(card).toMatch(/<div className="ps-order-card-header-item ps-order-card-status-item">\s*<Icons\.Clock[^>]*\/>\s*<StatusBadge\b[^>]*className="acm-badge"/);
+    expect(card).toMatch(/<div className="ps-order-card-header-item ps-order-card-status-item">\s*<StatusBadge\b[^>]*className="acm-badge"/);
+    expect(card).not.toContain('<Icons.Clock className="ps-order-card-icon"');
     expect(card).not.toContain("showDot={false}");
 
     // Informational/type badges are plain spans, so StatusBadge is the only source of a dot child.
