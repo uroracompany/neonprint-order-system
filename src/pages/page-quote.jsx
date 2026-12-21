@@ -74,7 +74,7 @@ import {
 import { toUserMessage } from "../utils/userFacingError";
 import { Modal } from "../components/orders/CreateOrderModal";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrderTableSkeleton, WorkbenchReturnedBadge, WorkbenchSkeletonLine } from "../components/workbench/WorkbenchPrimitives";
-import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs";
+import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
 import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import { isOpenCreditReceivable, canSettleCredit, normalizeCreditRow, reconcileCreditSettlement, loadQuoteCreditWorkspace } from "../utils/quoteCreditWorkspace";
@@ -1024,13 +1024,9 @@ function CreditClientDetailView({
       </div>
       <div className="pq-panel pq-credit-panel">
       <div className="pq-credit-invoice-panel-heading"><h3><Icons.Receipt aria-hidden="true" />Facturas del cliente</h3><span className="pq-badge pq-credit-info-badge">{filteredInvoices.length} {filteredInvoices.length === 1 ? "factura" : "facturas"}</span></div>
-      <div className="pp-filters pq-credit-detail-filters">
-        <label className="pp-filter-control pp-filter-search">
-          <Icons.Search /><input type="search" value={detailSearch} onChange={event => setDetailSearch(event.target.value)} placeholder="Buscar por factura u orden..." aria-label="Buscar factura u orden" />
-          {detailSearch && <button type="button" onClick={() => setDetailSearch("")} aria-label="Limpiar búsqueda"><Icons.X /></button>}
-        </label>
-        <WorkbenchCategoryTabs className="pq-order-filter-groups pq-credit-status-tabs" categories={CREDIT_INVOICE_TABS} activeCategory={detailFilter} onCategoryChange={setDetailFilter} label="Facturas por estado" />
-      </div>
+      <WorkbenchFilters section="pq" compact className="pq-credit-detail-filters" search={detailSearch} onSearchChange={setDetailSearch}
+        searchPlaceholder="Buscar por factura u orden..." searchLabel="Buscar factura u orden"
+        categoriesClassName="pq-order-filter-groups pq-credit-status-tabs" categories={CREDIT_INVOICE_TABS} activeCategory={detailFilter} onCategoryChange={setDetailFilter} categoriesLabel="Facturas por estado" />
 
         <div className="ps-table-wrap pa-credit-invoice-wrap">
           <table className="ps-table pq-credit-invoice-table" aria-label="Facturas del cliente">
@@ -2986,16 +2982,12 @@ export default function PageQuote() {
             </div>
             {accountsReceivableError && <div className="pq-credit-pending-banner" role="alert"><span>{accountsReceivableError}</span><button className="pq-btn pq-btn-secondary" onClick={refreshQuoteOrdersSilently}>Reintentar</button></div>}
             {creditReminderLoadError && <div className="pq-credit-pending-banner" role="alert"><span>{creditReminderLoadError}</span><button className="pq-btn pq-btn-secondary" onClick={refreshQuoteOrdersSilently}>Reintentar</button></div>}
-            <div className="pp-filters pq-designer-filters pq-credit-filters">
-              <div className="pd-search-row">
-                <label className="pp-filter-control pp-filter-search">
-                  <Icons.Search /><input className="pq-credit-search-input" type="search" placeholder="Buscar por cliente, factura u orden..." aria-label="Buscar créditos" value={creditSearch} onChange={event => setCreditSearch(event.target.value)} />
-                  {creditSearch && <button type="button" onClick={() => setCreditSearch("")} aria-label="Limpiar búsqueda"><Icons.X /></button>}
-                </label>
-                <span className="pp-filters-count" aria-live="polite">{creditClientGroups.length} cliente{creditClientGroups.length !== 1 ? "s" : ""}</span>
-              </div>
-              <WorkbenchCategoryTabs className="pq-order-filter-groups pq-credit-status-tabs" categories={CREDIT_CLIENT_TABS.map(tab => ({ ...tab, count: creditDataReady ? creditClientTabCounts[tab.id] : undefined }))} activeCategory={creditStatusFilter} onCategoryChange={setCreditStatusFilter} label="Clientes por estado de crédito" />
-            </div>
+            <WorkbenchFilters section="pq" className="pq-designer-filters pq-credit-filters" search={creditSearch} onSearchChange={setCreditSearch}
+              searchPlaceholder="Buscar por cliente, factura u orden..." searchLabel="Buscar créditos" searchInputClassName="pq-credit-search-input"
+              countIcon={false} countLive countContent={`${creditClientGroups.length} cliente${creditClientGroups.length !== 1 ? "s" : ""}`}
+              categoriesClassName="pq-order-filter-groups pq-credit-status-tabs" categoriesLabel="Clientes por estado de crédito"
+              categories={CREDIT_CLIENT_TABS.map(tab => ({ ...tab, count: creditDataReady ? creditClientTabCounts[tab.id] : undefined }))}
+              activeCategory={creditStatusFilter} onCategoryChange={setCreditStatusFilter} />
             <div className={`pq-workbench-panel pq-credit-workbench${creditDisplayMode === "cards" ? " is-card-view" : ""}`}>
               <div className="pq-workbench-heading pq-credit-panel-head">
                 <div><span className="pq-workbench-kicker">Órdenes a crédito</span><h3>Clientes</h3></div>
@@ -3051,51 +3043,40 @@ export default function PageQuote() {
               {metrics.map(metric => <WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS} key={metric.label} {...metric} />)}
             </div>
 
-            <div className="pp-filters pq-designer-filters">
-              <div className="pd-search-row">
-                <label className="pp-filter-control pp-filter-search">
-                  <Icons.Search />
-                  <input
-                    type="search"
-                    placeholder="Buscar por cliente, factura, vendedor o descripción..."
-                    value={search}
-                    onChange={event => { setSearch(event.target.value); setPage(1); }}
-                  />
-                  {search && <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Limpiar búsqueda"><Icons.X /></button>}
-                </label>
-                <span className="pp-filters-count"><Icons.Clipboard aria-hidden="true" /> {initialOrdersPending ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}</span>
-                {(search || filterType !== "all" || filterStatus !== "all" || filterPayment !== "all" || filterDate !== "all" || filterClient !== "all" || filterSeller !== "all" || filterOverdue !== "all" || filterArchive !== "all") && (
-                  <button type="button" className="pd-clear-filters" onClick={() => {
-                    setSearch(""); setFilterType("all"); setFilterStatus("all"); setFilterPayment("all"); setFilterDate("all");
-                    setFilterClient("all"); setFilterSeller("all"); setFilterOverdue("all"); setFilterArchive("all"); setPage(1);
-                  }}>Limpiar filtros</button>
-                )}
-              </div>
-              <WorkbenchCategoryTabs
-                className="pq-order-filter-groups"
-                label="Filtros de órdenes"
-                categories={[
-                  { id: "all", label: "Todas", icon: <Icons.Clipboard />, count: orders.length },
-                  { id: "active", label: "Activas", icon: <Icons.Package />, count: activeOrders.length },
-                  { id: "archived", label: "Archivadas", icon: <Icons.Archive />, count: archivedOrders.length },
-                  { id: "cancelled", label: "Canceladas", icon: <Icons.Trash />, count: cancelledOrders.length },
-                  { id: "returned", label: "Devueltas", icon: <Icons.ArrowLeft />, count: returnedOrders.length },
-                ]}
-                activeCategory={filterArchive}
-                onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}
-                countsPending={initialOrdersPending}
-                countsFailed={initialOrdersFailed}
-                skeletonPrefix="pq"
-              >
-                <DesignerOrderTypeFilter value={filterType} onChange={value => { setFilterType(value); setPage(1); }} viewportBounded />
-                <DesignerQuickFilter prefix="Estado" heading="Estado de la orden" icon={Icons.Clipboard} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...STATUS_OPTIONS.map(status => ({ value: status, label: getOrderStatusConfig(status).label }))]} value={filterStatus} onChange={value => { setFilterStatus(value); setPage(1); }} viewportBounded />
-                <DesignerQuickFilter prefix="Pago" heading="Estado del pago" icon={Icons.Money} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...Object.entries(PAYMENT_COLORS).map(([value, config]) => ({ value, label: config.label }))]} value={filterPayment} onChange={value => { setFilterPayment(value); setPage(1); }} viewportBounded />
-                <DesignerQuickFilter prefix="Fecha" heading="Filtrar por fecha" icon={Icons.Calendar} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "today", label: "Hoy" }, { value: "yesterday", label: "Ayer" }, { value: "3days", label: "Últimos 3 días" }, { value: "7days", label: "Últimos 7 días" }, { value: "month", label: "Este mes" }]} value={filterDate} onChange={value => { setFilterDate(value); setPage(1); }} viewportBounded />
-                <DesignerQuickFilter prefix="Cliente" heading="Filtrar por cliente" icon={Icons.Users} options={[{ value: "all", label: "Todos los clientes", triggerLabel: "Todos" }, { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" }, ...clients.map(client => ({ value: client.id, label: client.name }))]} value={filterClient} onChange={value => { setFilterClient(value); setPage(1); }} scrollable viewportBounded />
-                <DesignerQuickFilter prefix="Vendedor" heading="Filtrar por vendedor" icon={Icons.Users} options={[{ value: "all", label: "Todos los vendedores", triggerLabel: "Todos" }, ...Object.entries(sellerDirectory).map(([sellerId, sellerName]) => ({ value: sellerId, label: sellerName || "Vendedor" }))]} value={filterSeller} onChange={value => { setFilterSeller(value); setPage(1); }} scrollable viewportBounded />
-                <DesignerQuickFilter prefix="Entrega" heading="Fecha de entrega" icon={Icons.AlertCircle} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "overdue", label: "Atrasadas" }]} value={filterOverdue} onChange={value => { setFilterOverdue(value); setPage(1); }} viewportBounded />
-              </WorkbenchCategoryTabs>
-            </div>
+            <WorkbenchFilters
+              section="pq"
+              className="pq-designer-filters"
+              search={search}
+              onSearchChange={value => { setSearch(value); setPage(1); }}
+              searchPlaceholder="Buscar por cliente, factura, vendedor o descripción..."
+              countContent={initialOrdersPending ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-counter" /> : initialOrdersFailed ? "—" : `${filteredOrders.length} resultado${filteredOrders.length !== 1 ? "s" : ""}`}
+              showClear={Boolean(search || filterType !== "all" || filterStatus !== "all" || filterPayment !== "all" || filterDate !== "all" || filterClient !== "all" || filterSeller !== "all" || filterOverdue !== "all" || filterArchive !== "all")}
+              onClear={() => {
+                setSearch(""); setFilterType("all"); setFilterStatus("all"); setFilterPayment("all"); setFilterDate("all");
+                setFilterClient("all"); setFilterSeller("all"); setFilterOverdue("all"); setFilterArchive("all"); setPage(1);
+              }}
+              categoriesClassName="pq-order-filter-groups"
+              categoriesLabel="Filtros de órdenes"
+              categories={[
+                { id: "all", label: "Todas", icon: <Icons.Clipboard />, count: orders.length },
+                { id: "active", label: "Activas", icon: <Icons.Package />, count: activeOrders.length },
+                { id: "archived", label: "Archivadas", icon: <Icons.Archive />, count: archivedOrders.length },
+                { id: "cancelled", label: "Canceladas", icon: <Icons.Trash />, count: cancelledOrders.length },
+                { id: "returned", label: "Devueltas", icon: <Icons.ArrowLeft />, count: returnedOrders.length },
+              ]}
+              activeCategory={filterArchive}
+              onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}
+              countsPending={initialOrdersPending}
+              countsFailed={initialOrdersFailed}
+            >
+              <DesignerOrderTypeFilter value={filterType} onChange={value => { setFilterType(value); setPage(1); }} viewportBounded />
+              <DesignerQuickFilter prefix="Estado" heading="Estado de la orden" icon={Icons.Clipboard} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...STATUS_OPTIONS.map(status => ({ value: status, label: getOrderStatusConfig(status).label }))]} value={filterStatus} onChange={value => { setFilterStatus(value); setPage(1); }} viewportBounded />
+              <DesignerQuickFilter prefix="Pago" heading="Estado del pago" icon={Icons.Money} options={[{ value: "all", label: "Todos los estados", triggerLabel: "Todos" }, ...Object.entries(PAYMENT_COLORS).map(([value, config]) => ({ value, label: config.label }))]} value={filterPayment} onChange={value => { setFilterPayment(value); setPage(1); }} viewportBounded />
+              <DesignerQuickFilter prefix="Fecha" heading="Filtrar por fecha" icon={Icons.Calendar} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "today", label: "Hoy" }, { value: "yesterday", label: "Ayer" }, { value: "3days", label: "Últimos 3 días" }, { value: "7days", label: "Últimos 7 días" }, { value: "month", label: "Este mes" }]} value={filterDate} onChange={value => { setFilterDate(value); setPage(1); }} viewportBounded />
+              <DesignerQuickFilter prefix="Cliente" heading="Filtrar por cliente" icon={Icons.Users} options={[{ value: "all", label: "Todos los clientes", triggerLabel: "Todos" }, { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" }, ...clients.map(client => ({ value: client.id, label: client.name }))]} value={filterClient} onChange={value => { setFilterClient(value); setPage(1); }} scrollable viewportBounded />
+              <DesignerQuickFilter prefix="Vendedor" heading="Filtrar por vendedor" icon={Icons.Users} options={[{ value: "all", label: "Todos los vendedores", triggerLabel: "Todos" }, ...Object.entries(sellerDirectory).map(([sellerId, sellerName]) => ({ value: sellerId, label: sellerName || "Vendedor" }))]} value={filterSeller} onChange={value => { setFilterSeller(value); setPage(1); }} scrollable viewportBounded />
+              <DesignerQuickFilter prefix="Entrega" heading="Fecha de entrega" icon={Icons.AlertCircle} options={[{ value: "all", label: "Todas las fechas", triggerLabel: "Todas" }, { value: "overdue", label: "Atrasadas" }]} value={filterOverdue} onChange={value => { setFilterOverdue(value); setPage(1); }} viewportBounded />
+            </WorkbenchFilters>
 
             <div className={`pq-workbench-panel${viewMode === "cards" ? " is-card-view" : ""}`}>
               <div className="pq-workbench-heading">

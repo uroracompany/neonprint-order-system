@@ -53,7 +53,9 @@ describe("Caja order loading skeleton contract", () => {
     expect(metrics).toContain('initialOrdersFailed ? "—"');
     expect(metrics).toContain('accountsReceivableLoading ? "..." : creditPendingInvoicesCount');
     expect(quotePage).toContain('<WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-counter" />');
-    expect(quotePage).toContain('skeletonPrefix="pq"');
+    // ADR 0008 stage 3: the category counter skeletons take the Caja prefix from the shared filter bar's "pq" preset.
+    expect(quotePage).toMatch(/<WorkbenchFilters\s+section="pq"\s+className="pq-designer-filters"/);
+    expect(read("src/components/workbench/WorkbenchFilters.jsx")).toContain('pq: { row: "pd-search-row", switchRow: null, skeletonPrefix: "pq" }');
   });
 
   it("defines local visual placeholders and a reduced-motion fallback", () => {

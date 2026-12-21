@@ -37,15 +37,20 @@ describe("Quote metric card visual parity", () => {
   });
 
   it("shows the same clipboard cue as Designer beside the result count", () => {
-    expect(quotePage).toMatch(/<span className="pp-filters-count"><Icons\.Clipboard aria-hidden="true"\s*\/>\s*\{initialOrdersPending\s*\?/);
-    expect(quotePage).toMatch(/<span className="pp-filters-count"><Icons\.Clipboard aria-hidden="true"\s*\/>\s*\{initialOrdersPending[\s\S]*?initialOrdersFailed\s*\?/);
+    // ADR 0008 stage 3: the counter (with its decorative clipboard icon) is the shared WorkbenchFilters one; Caja only
+    // supplies what it says: a skeleton while loading, "—" after a failure, otherwise the result count.
+    const filters = readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8");
+    expect(filters).toContain('<span className="pp-filters-count"');
+    expect(filters).toContain('{countIcon && <><Icons.Clipboard aria-hidden="true" />{" "}</>}');
+    expect(quotePage).toMatch(/countContent=\{initialOrdersPending \? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-counter" \/> : initialOrdersFailed \? "—" :/);
   });
 
   it("mixes all Caja category and quick filters in one accessible wrapping row", () => {
-    // ADR 0008: the Caja order filters are one shared WorkbenchCategoryTabs group (role="group", aria-pressed per
-    // category) with the quick filters as its children. Anchored on its label so the Créditos tabs are not picked up.
-    const filtersStart = quotePage.indexOf('<WorkbenchCategoryTabs\n                className="pq-order-filter-groups"\n                label="Filtros de órdenes"');
-    const filtersEnd = quotePage.indexOf("</WorkbenchCategoryTabs>", filtersStart);
+    // ADR 0008: the Caja order filters are the shared WorkbenchFilters bar, whose categories are one
+    // WorkbenchCategoryTabs group (role="group", aria-pressed per category) with the quick filters as its children.
+    // Anchored on the orders bar so the Créditos filters are not picked up.
+    const filtersStart = quotePage.indexOf('<WorkbenchFilters\n              section="pq"\n              className="pq-designer-filters"');
+    const filtersEnd = quotePage.indexOf("</WorkbenchFilters>", filtersStart);
     const filtersMarkup = quotePage.slice(filtersStart, filtersEnd);
     const sharedTabs = readFileSync(resolve("src/components/workbench/WorkbenchCategoryTabs.jsx"), "utf8");
     const filterRow = getCssBlock(quoteCss, ".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups.pp-workbench-tabs");

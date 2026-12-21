@@ -16,12 +16,23 @@ describe("Caja usa los componentes compartidos de la bandeja", () => {
 
   it("importa y usa las piezas compartidas", () => {
     expect(quote).toContain('from "../components/workbench/WorkbenchPrimitives"');
-    expect(quote).toContain('import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs"');
     expect(quote).toContain('import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle"');
     expect(quote).toContain('<WorkbenchMetricCard section="pq"');
     expect(quote).toContain('<WorkbenchOrderCardsSkeleton prefix="pq" footerDate={false} actions={3} />');
     expect(quote.match(/<WorkbenchViewToggle /g)).toHaveLength(2);
-    expect(quote.match(/<WorkbenchCategoryTabs/g)).toHaveLength(3);
+  });
+
+  it("usa la barra de filtros compartida en Mis órdenes, Créditos y el panel del cliente (etapa 3)", () => {
+    expect(quote).toContain('import WorkbenchFilters from "../components/workbench/WorkbenchFilters"');
+    expect(quote.match(/<WorkbenchFilters\b/g)).toHaveLength(3);
+    expect(quote.match(/<WorkbenchFilters\s+section="pq"/g)).toHaveLength(3);
+    // The category tabs and the search field come only through the shared bar.
+    expect(quote).not.toContain("<WorkbenchCategoryTabs");
+    expect(quote).not.toContain('className="pp-filters');
+    expect(quote).not.toContain("pp-filter-search");
+    const filters = read("src/components/workbench/WorkbenchFilters.jsx");
+    expect(filters).toContain('pq: { row: "pd-search-row", switchRow: null, skeletonPrefix: "pq" }');
+    expect(filters).toContain('section = "pd"');
   });
 
   it("usa la barra superior compartida con el estilo de Caja (etapa 2)", () => {
