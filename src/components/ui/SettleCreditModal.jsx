@@ -17,7 +17,7 @@ export default function SettleCreditModal({
   if (!open) return null;
 
   return (
-    <Modal open={open} onClose={() => { if (!loading) onClose?.(); }} title="Saldar facturas" hideStripe closeOnEscape={!loading} closeOnBackdrop={!loading}
+    <Modal open={open} onClose={() => { if (!loading) onClose?.(); }} title="Marcar facturas como pagadas" hideStripe closeOnEscape={!loading} closeOnBackdrop={!loading}
       className="pq-credit-settlement-modal" footer={(
         <div className="pq-dialog-actions">
           <button type="button" className="pq-btn pq-btn-secondary" onClick={onClose} disabled={loading}>Cancelar</button>
@@ -52,6 +52,7 @@ export default function SettleCreditModal({
               placeholder="Ej. Confirmación de pago del cliente"
             />
           </label>
+          <p className="settle-modal-warning"><Icons.AlertCircle aria-hidden="true" />Esta acción no se puede deshacer. Confirma que el cliente ya pagó.</p>
           {error && <p className="pq-credit-settlement-error" role="alert">{error}</p>}
         </div>
     </Modal>

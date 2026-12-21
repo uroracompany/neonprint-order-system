@@ -239,7 +239,7 @@ describe("Caja order loading recovery", () => {
     expect(within(drawer).queryByText("Actualizando cartera…")).not.toBeInTheDocument();
     expect(checkbox).toBeChecked();
     expect(checkbox).toBeEnabled();
-    expect(within(drawer).getByRole("button", { name: "Saldar selección (1)" })).toBeEnabled();
+    expect(within(drawer).getByRole("button", { name: "Saldar 1 seleccionada" })).toBeEnabled();
     await act(async () => { pending.resolve({ data: null, error: new Error("temporary credit failure") }); await refresh; });
     expect(within(drawer).getByRole("alert")).toBeInTheDocument();
     expect(checkbox).toBeChecked();
@@ -262,6 +262,49 @@ describe("Caja order loading recovery", () => {
     expect(within(drawer).getByText("0 seleccionadas")).toBeInTheDocument();
     expect(within(drawer).getByRole("button", { name: "Saldar todas (0)" })).toBeDisabled();
   });
+
+  it("classifies credit clients by tab and lists the oldest debt first (plan 20261221-caja-credit-usability)", async () => {
+    const recent = { id: "client-recent", name: "Alfa reciente" };
+    const oldest = { id: "client-oldest", name: "Zeta antiguo" };
+    const clear = { id: "client-clear", name: "Beta al día" };
+    const credit = (id, client, status, issuedAt, extra = {}) => ({
+      id: `receivable-${id}`, order_id: id, client_id: client.id, invoice_number: `FAC-${id}`, status,
+      can_settle: status === "open", issued_at: issuedAt, client_context: client,
+      order_context: order(id, { client_id: client.id, payment_status: status === "open" ? "credito" : "pagado", invoice_number: `FAC-${id}` }),
+      ...extra,
+    });
+    rpcResponses.quote_credit_workspace = { data: [
+      credit("recent-1", recent, "open", new Date(Date.now() - 2 * 86400000).toISOString()),
+      credit("oldest-1", oldest, "open", new Date(Date.now() - 40 * 86400000).toISOString()),
+      credit("oldest-2", oldest, "open", new Date(Date.now() - 3 * 86400000).toISOString(), { can_settle: false, settlement_block_reason: "La orden está cancelada." }),
+      credit("clear-1", clear, "resolved", new Date(Date.now() - 10 * 86400000).toISOString()),
+    ], error: null };
+    render(<PageQuote />);
+    fireEvent.click(screen.getByRole("button", { name: "Créditos" }));
+
+    const cards = await screen.findAllByRole("article");
+    const names = cards.map(card => card.querySelector(".ps-order-card-client-name")?.textContent);
+    expect(names).toEqual(["Zeta antiguo", "Alfa reciente"]);
+    // Plan 20261221-caja-credit-visual-parity: same anatomy and grid as the Caja card; age as a badge.
+    expect(cards[0].parentElement).toHaveClass("ps-cards-grid");
+    expect(cards[0].querySelectorAll(".ps-order-card-field")).toHaveLength(4);
+    expect(within(cards[0]).getByText("Hace 40 días")).toHaveClass("acm-badge", "danger");
+    expect(within(cards[0]).getByText("2 facturas a crédito")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("1 factura no se puede saldar")).toBeInTheDocument();
+    expect(within(cards[0]).getByText(/La orden está cancelada\./)).toBeInTheDocument();
+    expect(within(cards[0]).getByRole("button", { name: "Marcar 1 facturas elegibles de Zeta antiguo como saldadas" })).toBeInTheDocument();
+    expect(within(cards[0]).queryByText(/Llamar|WhatsApp/)).not.toBeInTheDocument();
+
+    const tabs = screen.getByRole("group", { name: "Clientes por estado de crédito" });
+    expect(within(tabs).getByRole("button", { name: /Por cobrar\s*2/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(tabs).getByRole("button", { name: /Al día\s*1/ }));
+    const clearCard = (await screen.findByText("Beta al día")).closest("article");
+    expect(within(clearCard).queryByRole("button", { name: /saldadas$/ })).not.toBeInTheDocument();
+    fireEvent.click(within(clearCard).getByRole("button", { name: "Ver facturas de Beta al día" }));
+    const drawer = await screen.findByRole("dialog", { name: /Beta al día/ });
+    expect(within(drawer).getByRole("button", { name: /Historial/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(drawer).getByText("FAC-clear-1")).toBeInTheDocument();
+  }, 30000);
 
   it("settles another cashier's archived credit with both confirmed versions", async () => {
     const creditOrder = order("foreign-credit", {
