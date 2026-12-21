@@ -23,8 +23,11 @@ describe("Designer order status dots", () => {
     expect(activeDesignerPage).not.toContain('className="pd-badge"');
     expect(activeDesignerPage).toMatch(/<span role="group" aria-label="Estado actual de la orden">\s*<StatusBadge\b[^>]*className="acm-badge"/);
     expect(activeDesignerPage).toMatch(/<td className="td-pad"><StatusBadge\b[^>]*className="acm-badge"/);
-    const card = readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8");
-    expect(card).toMatch(/<div className="ps-order-card-header-item ps-order-card-status-item">\s*<StatusBadge\b[^>]*className="acm-badge"/);
+    // ADR 0008 stage 4: the base WorkbenchCard renders the status slot, which the order card fills with StatusBadge.
+    const baseCard = readFileSync(resolve("src/components/workbench/WorkbenchCard.jsx"), "utf8");
+    const card = readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8") + baseCard;
+    expect(baseCard).toMatch(/<div className="ps-order-card-header-item ps-order-card-status-item">\s*\{status\}/);
+    expect(card).toMatch(/status=\{<StatusBadge\b[^>]*className="acm-badge"/);
     expect(card).not.toContain('<Icons.Clock className="ps-order-card-icon"');
     expect(card).not.toContain("showDot={false}");
 

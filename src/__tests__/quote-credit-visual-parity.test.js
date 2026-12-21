@@ -16,10 +16,14 @@ describe("Créditos con el mismo aspecto que Caja", () => {
   it("usa la misma cuadrícula y la misma anatomía de tarjeta que Caja", () => {
     const results = quote.slice(quote.indexOf("function CreditClientResults("), quote.indexOf("function CreditClientDetailView("));
     expect(results).toContain('className="ps-cards-grid pq-credit-cards-grid"');
-    expect(results).toContain('className="ps-order-card pq-credit-client-card"');
-    expect(results).toContain('className="ps-order-card-fields"');
-    expect(results.match(/className="ps-order-card-field"/g)).toHaveLength(4);
-    expect(results).toContain('className="ps-order-card-id-row"');
+    // ADR 0008 stage 4: the credit card is the shared WorkbenchCard (same anatomy as the Caja order card) with four
+    // Caja-style fields.
+    const sharedCard = read("src/components/workbench/WorkbenchCard.jsx");
+    expect(results).toContain('<WorkbenchCard key={clientId} className="pq-credit-client-card"');
+    expect(results.match(/<WorkbenchCardField section="pq"/g)).toHaveLength(4);
+    expect(sharedCard).toContain('className={className ? `ps-order-card ${className}` : "ps-order-card"}');
+    expect(sharedCard).toContain('<div className="ps-order-card-fields">');
+    expect(sharedCard).toContain('<div className="ps-order-card-id-row">');
     expect(css).not.toContain(".pq-credit-card-grid");
     expect(css).not.toMatch(/\.pq-credit-client-card[^{]*\{[^}]*max-width/);
   });

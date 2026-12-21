@@ -104,7 +104,10 @@ describe("Caja payment without receipt", () => {
 
   it("adds an accessible Production authorization action to the Caja order card", () => {
     const page = read("src/pages/page-quote.jsx");
-    const cardActions = page.slice(page.indexOf('<div className="ps-order-card-action-buttons">'));
+    // ADR 0008 stage 4: the Caja card actions are the shared WorkbenchCardActions with the Caja buttons as children.
+    const cardStart = page.indexOf('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
+    expect(cardStart).toBeGreaterThan(-1);
+    const cardActions = page.slice(cardStart, page.indexOf("</WorkbenchCardActions>", cardStart));
     expect(cardActions).toContain("handleAuthorizeProduction(order)");
     expect(cardActions).toContain('aria-label="Autorizar para Producción"');
   });

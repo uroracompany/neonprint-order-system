@@ -23,8 +23,10 @@ describe("Caja payment management integration", () => {
     const guard = "((!order.production_authorized_at && !order.production_authorized_by) || canResolveProductionPartialPayment(order, user?.id, profile))";
     const tableRowStart = source.indexOf('className="row-hover ps-order-row"');
     const tableRow = source.slice(tableRowStart, source.indexOf("</tr>", tableRowStart));
-    const cardStart = source.indexOf('<div className="ps-order-card-action-buttons">');
-    const card = source.slice(cardStart, source.indexOf("</article>", cardStart));
+    // ADR 0008 stage 4: the Caja card actions are the shared WorkbenchCardActions with the Caja buttons as children.
+    const cardStart = source.indexOf('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
+    expect(cardStart).toBeGreaterThan(-1);
+    const card = source.slice(cardStart, source.indexOf("</WorkbenchCardActions>", cardStart));
 
     expect(occurrences).toHaveLength(2); // table row and card; detail uses its own labeled control
     expect(tableRow).toContain(guard);
@@ -69,8 +71,9 @@ describe("Caja payment management integration", () => {
     expect(row).toContain("handleViewOrder(order)");
     expect(row).toContain("event.stopPropagation(); handleOpenPayment(order)");
 
-    const cardStart = source.indexOf('<div className="ps-order-card-action-buttons">');
-    const card = source.slice(cardStart, source.indexOf("</article>", cardStart));
+    const cardStart = source.indexOf('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
+    const card = source.slice(cardStart, source.indexOf("</WorkbenchCardActions>", cardStart));
+    expect(cardStart).toBeGreaterThan(-1);
     expect(card).toContain("event.stopPropagation(); handleOpenPayment(order)");
   });
 });

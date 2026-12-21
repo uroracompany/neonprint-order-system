@@ -44,6 +44,18 @@ describe("Caja usa los componentes compartidos de la bandeja", () => {
     expect(topbar).toContain('section = "pd"');
   });
 
+  it("arma la tarjeta de órdenes y la de créditos con la tarjeta compartida (etapa 4)", () => {
+    expect(quote).toContain('import WorkbenchCard from "../components/workbench/WorkbenchCard"');
+    expect(quote).toContain('import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField } from "../components/workbench/OrderWorkbenchCard"');
+    expect(quote).toMatch(/<OrderWorkbenchCard\s+key=\{order\.id\}\s+as="article"/);
+    expect(quote).toContain('<WorkbenchCard key={clientId} className="pq-credit-client-card"');
+    // No hand-built card markup is left in the page.
+    for (const piece of ['className="ps-order-card"', 'className="ps-order-card-header"', 'className="ps-order-card-field"', 'className="ps-order-card-actions', "<article key={order.id}"]) {
+      expect(quote, piece).not.toContain(piece);
+    }
+    expect(quote.match(/<WorkbenchCardField section="pq"/g)).toHaveLength(8);
+  });
+
   it("Diseño y Ventas comparten el mismo botón de vista", () => {
     for (const page of ["src/pages/page-designer.jsx", "src/pages/pages-seller.jsx"]) {
       const source = read(page);

@@ -75,6 +75,8 @@ import { toUserMessage } from "../utils/userFacingError";
 import { Modal } from "../components/orders/CreateOrderModal";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrderTableSkeleton, WorkbenchReturnedBadge, WorkbenchSkeletonLine } from "../components/workbench/WorkbenchPrimitives";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
+import WorkbenchCard from "../components/workbench/WorkbenchCard";
+import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField } from "../components/workbench/OrderWorkbenchCard";
 import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import { isOpenCreditReceivable, canSettleCredit, normalizeCreditRow, reconcileCreditSettlement, loadQuoteCreditWorkspace } from "../utils/quoteCreditWorkspace";
@@ -881,37 +883,30 @@ function CreditClientResults({ groups, mode, reminders, ready, reminderError, on
         {openInvoices.length > 0 && <button type="button" className="table-action-btn pq-credit-reminder-btn" disabled={!ready || Boolean(reminderError)} aria-label={reminderLabel} title={reminder ? "Editar recordatorio" : "Crear recordatorio"} onClick={createReminder}><Icons.Bell aria-hidden="true" /></button>}
       </div></td>
     </tr>;
-    return <article key={clientId} className="ps-order-card pq-credit-client-card" onClick={(event) => {
+    return <WorkbenchCard key={clientId} className="pq-credit-client-card" onClick={(event) => {
       if (event.target.closest("button, a, input, select, textarea")) return;
       openClientDetail();
-    }}>
-      <div className="ps-order-card-header">
-        <div className="ps-order-card-title-row">
-          <div className="ps-order-card-header-item ps-order-card-client-item"><Icons.User className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-client-name" title={name}>{name}</strong></div>
-          <div className="ps-order-card-header-item ps-order-card-status-item">{statusBadge}</div>
-        </div>
-        <div className="ps-order-card-id-row">
-          <div className="ps-order-card-id-main"><Icons.Hash className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-id">{group.invoices.length} factura{group.invoices.length === 1 ? "" : "s"} a crédito</strong></div>
-          <span className="ps-order-card-header-badges">{ageBadge}</span>
-        </div>
-      </div>
-      <div className="ps-order-card-fields">
-        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Receipt className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Por cobrar</span></span><span className="ps-order-card-value">{openInvoices.length ? `${openInvoices.length} factura${openInvoices.length === 1 ? "" : "s"}` : "Ninguna"}</span></div></div>
-        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Clock className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Más antigua</span></span><span className="ps-order-card-value ps-order-card-date-value">{formatCreditDate(group.oldestOpenIssuedAt)}</span></div></div>
-        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Calendar className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Más reciente</span></span><span className="ps-order-card-value ps-order-card-date-value">{formatCreditDate(group.newestIssuedAt)}</span></div></div>
-        <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Bell className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Seguimiento</span></span><CreditReminderBadge reminder={reminder} /></div></div>
-      </div>
-      {blockedSummary && <div className="pq-credit-card-notices">{blockedSummary}</div>}
-      <div className="ps-order-card-actions pq-credit-card-footer">
-        {eligibleInvoices.length > 0
+    }}
+      title={name}
+      status={statusBadge}
+      idLabel={`${group.invoices.length} factura${group.invoices.length === 1 ? "" : "s"} a crédito`}
+      badges={ageBadge}
+      fields={<>
+        <WorkbenchCardField section="pq" icon={Icons.Receipt} label="Por cobrar"><span className="ps-order-card-value">{openInvoices.length ? `${openInvoices.length} factura${openInvoices.length === 1 ? "" : "s"}` : "Ninguna"}</span></WorkbenchCardField>
+        <WorkbenchCardField section="pq" icon={Icons.Clock} label="Más antigua"><span className="ps-order-card-value ps-order-card-date-value">{formatCreditDate(group.oldestOpenIssuedAt)}</span></WorkbenchCardField>
+        <WorkbenchCardField section="pq" icon={Icons.Calendar} label="Más reciente"><span className="ps-order-card-value ps-order-card-date-value">{formatCreditDate(group.newestIssuedAt)}</span></WorkbenchCardField>
+        <WorkbenchCardField section="pq" icon={Icons.Bell} label="Seguimiento"><CreditReminderBadge reminder={reminder} /></WorkbenchCardField>
+      </>}
+      notices={blockedSummary && <div className="pq-credit-card-notices">{blockedSummary}</div>}
+      actionsClassName="pq-credit-card-footer"
+      actions={<WorkbenchCardActions section="pq" buttonsClassName="pq-credit-card-icons"
+        primary={eligibleInvoices.length > 0
           ? <button type="button" className="card-action-btn view-text pq-credit-settle-card-btn" disabled={!ready} aria-label={settleLabel} title="Saldar facturas" onClick={settle}>Saldar ({eligibleInvoices.length})<Icons.Check aria-hidden="true" /></button>
-          : <button type="button" className="card-action-btn view-text" aria-label={`Ver facturas de ${name}`} title="Ver facturas" onClick={viewInvoices}>Ver facturas<Icons.Eye aria-hidden="true" /></button>}
-        <div className="ps-order-card-action-buttons pq-credit-card-icons">
-          {eligibleInvoices.length > 0 && <button type="button" className="card-action-btn view" aria-label={`Ver facturas de ${name}`} title="Ver facturas" onClick={viewInvoices}><Icons.Eye aria-hidden="true" /></button>}
-          {openInvoices.length > 0 && <button type="button" className="card-action-btn pq-credit-reminder-btn" disabled={!ready || Boolean(reminderError)} aria-label={reminderLabel} title={reminder ? "Editar recordatorio" : "Crear recordatorio"} onClick={createReminder}><Icons.Bell aria-hidden="true" /></button>}
-        </div>
-      </div>
-    </article>;
+          : <button type="button" className="card-action-btn view-text" aria-label={`Ver facturas de ${name}`} title="Ver facturas" onClick={viewInvoices}>Ver facturas<Icons.Eye aria-hidden="true" /></button>}>
+        {eligibleInvoices.length > 0 && <button type="button" className="card-action-btn view" aria-label={`Ver facturas de ${name}`} title="Ver facturas" onClick={viewInvoices}><Icons.Eye aria-hidden="true" /></button>}
+        {openInvoices.length > 0 && <button type="button" className="card-action-btn pq-credit-reminder-btn" disabled={!ready || Boolean(reminderError)} aria-label={reminderLabel} title={reminder ? "Editar recordatorio" : "Crear recordatorio"} onClick={createReminder}><Icons.Bell aria-hidden="true" /></button>}
+      </WorkbenchCardActions>}
+    />;
   };
   return mode === "cards" ? <div className="ps-cards-grid pq-credit-cards-grid">{groups.map(renderClient)}</div> : <div className="pq-credit-table-wrap"><table className="pq-credit-table"><thead><tr><th>Cliente</th><th>Por cobrar</th><th>Antigüedad</th><th>Seguimiento</th><th>Acciones</th></tr></thead><tbody>{groups.map(renderClient)}</tbody></table></div>;
 }
@@ -3207,38 +3202,33 @@ export default function PageQuote() {
                       && !order.is_archived_quote && !order.is_archived_production && !order.is_archived_delivery
                       && order.operational_status !== "blocked";
                     return (
-                      <article key={order.id} className="ps-order-card" onClick={() => handleViewOrder(order)} data-order-type={isUrgent ? "911" : "normal"}>
-                        <div className="ps-order-card-header">
-                          <div className="ps-order-card-title-row">
-                            <div className="ps-order-card-header-item ps-order-card-client-item"><Icons.User className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-client-name" title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong></div>
-                            <div className="ps-order-card-header-item ps-order-card-status-item"><StatusBadge status={order.status} className="acm-badge" bordered /></div>
-                          </div>
-                          <div className="ps-order-card-id-row">
-                            <div className="ps-order-card-id-main"><Icons.Hash className="ps-order-card-icon" aria-hidden="true" /><strong className="ps-order-card-id">Orden #{order.id?.slice(0, 8).toUpperCase()}</strong></div>
-                            <span className="ps-order-card-header-badges">
-                              <OrderReviewBadge review={pendingOrderReviews[order.id]} />
-                              {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
-                              {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
-                              {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
-                              {isReturnedOrder(order) && <WorkbenchReturnedBadge compact title={null} />}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="ps-order-card-fields">
-                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Users className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">{getOrderOriginLabel(order)}</span></span><strong className="ps-order-card-value ps-order-card-seller-value" title={resolveSellerName(order, sellerDirectory)}>{resolveSellerName(order, sellerDirectory)}</strong></div></div>
-                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Package className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Tipo</span></span>{isUrgent ? <span className="acm-badge danger">911</span> : <span className="acm-badge neutral">Normal</span>}</div></div>
-                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Receipt className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Pago</span></span><PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} /></div></div>
-                          <div className="ps-order-card-field"><div className="ps-order-card-field-content"><span className="ps-order-card-field-heading"><Icons.Calendar className="ps-order-card-icon" aria-hidden="true" /><span className="ps-order-card-field-label">Fecha</span></span><span className="ps-order-card-value ps-order-card-date-value">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" })}</span></div></div>
-                        </div>
-                        <div className="ps-order-card-actions">
-                          <button className="card-action-btn view-text" onClick={event => { event.stopPropagation(); handleViewOrder(order); }} title="Ver orden" aria-label="Ver orden">Ver orden<Icons.Eye aria-hidden="true" /></button>
-                          <div className="ps-order-card-action-buttons">
+                      <OrderWorkbenchCard
+                        key={order.id}
+                        as="article"
+                        order={order}
+                        onOpen={() => handleViewOrder(order)}
+                        orderType={isUrgent ? "911" : "normal"}
+                        badges={<>
+                          <OrderReviewBadge review={pendingOrderReviews[order.id]} />
+                          {isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) && order.production_authorized_at && <span className="acm-badge success" title="Autorizada para enviar a Producción">Lista para enviar</span>}
+                          {pendingNewAssignments[order.id] && <NewOrderBadge compact />}
+                          {orderReturns.acknowledgementByOrder[order.id] && <ReturnedToCashierBadge compact />}
+                          {isReturnedOrder(order) && <WorkbenchReturnedBadge compact title={null} />}
+                        </>}
+                        fields={<>
+                          <WorkbenchCardField section="pq" icon={Icons.Users} label={getOrderOriginLabel(order)}><strong className="ps-order-card-value ps-order-card-seller-value" title={resolveSellerName(order, sellerDirectory)}>{resolveSellerName(order, sellerDirectory)}</strong></WorkbenchCardField>
+                          <WorkbenchCardField section="pq" icon={Icons.Package} label="Tipo">{isUrgent ? <span className="acm-badge danger">911</span> : <span className="acm-badge neutral">Normal</span>}</WorkbenchCardField>
+                          <WorkbenchCardField section="pq" icon={Icons.Receipt} label="Pago"><PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} /></WorkbenchCardField>
+                          <WorkbenchCardField section="pq" icon={Icons.Calendar} label="Fecha"><span className="ps-order-card-value ps-order-card-date-value">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" })}</span></WorkbenchCardField>
+                        </>}
+                        actions={(
+                          <WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>
                             {((!order.production_authorized_at && !order.production_authorized_by) || canResolveProductionPartialPayment(order, user?.id, profile)) && <button className="card-action-btn view" onClick={event => { event.stopPropagation(); handleOpenPayment(order); }} title="Gestionar pago" aria-label="Gestionar pago"><Icons.Receipt /></button>}
                             {canAuthorizeFromCard && <button className="card-action-btn view" onClick={event => { event.stopPropagation(); handleAuthorizeProduction(order); }} title={productionFilesReady ? "Autorizar para Producción" : productionFilesBlocker} aria-label="Autorizar para Producción" disabled={!productionFilesReady || productionAuthorizationSaving}><Icons.Send aria-hidden="true" /></button>}
                             {canArchiveQuoteOrder(order, user?.id) && <button className="card-action-btn archive" onClick={event => { event.stopPropagation(); setArchivingOrder(order); }} title="Archivar orden" aria-label="Archivar orden"><Icons.Archived /></button>}
-                          </div>
-                        </div>
-                      </article>
+                          </WorkbenchCardActions>
+                        )}
+                      />
                     );
                   })}
                 </div>

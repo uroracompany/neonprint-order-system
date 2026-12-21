@@ -27,7 +27,8 @@ describe("Sales order View Details action order", () => {
   it("places the existing eye action first in recent, table, and card records", () => {
     const tableContainers = getActionContainerContents("table-actions");
     // Stage 1B: cards use the shared workbench card, whose actions always start with "Ver orden".
-    const card = readFileSync("src/components/workbench/OrderWorkbenchCard.jsx", "utf8");
+    // ADR 0008 stage 4: the actions live with the base WorkbenchCard (re-exported by OrderWorkbenchCard).
+    const card = readFileSync("src/components/workbench/WorkbenchCard.jsx", "utf8");
     const cardActions = card.slice(card.indexOf("export function WorkbenchCardActions"));
     expect(cardActions.indexOf('className="card-action-btn view-text"')).toBeLessThan(cardActions.indexOf("{children}"));
     expect(page).toContain("<WorkbenchCardActions onView={() => handleViewOrder(o)}>");

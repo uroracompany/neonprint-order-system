@@ -38,12 +38,15 @@ describe("tarjetas de órdenes de Caja", () => {
   it("keeps the view action left and secondary actions right, including when they wrap", () => {
     const actions = latestRule(".pq-root .ps-order-card-actions");
     const actionButtons = latestRule(".pq-root .ps-order-card-action-buttons");
-    const viewButton = quotePage.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
+    // ADR 0008 stage 4: the view button is the shared WorkbenchCardActions one, in its Caja ("pq") form.
+    const sharedCard = readFileSync(resolve("src/components/workbench/WorkbenchCard.jsx"), "utf8");
+    const viewButton = sharedCard.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
 
     expect(actions).toMatch(/justify-content:\s*space-between/);
     expect(actions).toMatch(/flex-wrap:\s*wrap/);
     expect(quoteCss).toMatch(/\.pq-root \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*flex:\s*0\s+0\s+auto/s);
-    expect(viewButton).toMatch(/<button className="card-action-btn view-text" onClick=\{event => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\} title="Ver orden" aria-label="Ver orden">Ver orden\s*<Icons\.Eye aria-hidden="true" \/><\/button>/);
+    expect(quotePage).toContain('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
+    expect(viewButton).toMatch(/<button className="card-action-btn view-text" \{\.\.\.viewButtonProps\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); onView\?\.\(event\); \}\} title="Ver orden" aria-label="Ver orden">\s*\{section === "pq" \? "Ver orden" :[^}]*\}\s*<Icons\.Eye aria-hidden="true" \/>\s*<\/button>/);
     expect(quoteCss).toMatch(/\.pq-root \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
     expect(actionButtons).toMatch(/margin-left:\s*auto/);
     expect(actionButtons).toMatch(/justify-content:\s*flex-end/);
