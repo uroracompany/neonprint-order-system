@@ -4,7 +4,9 @@
   box-shadow: 0 20px 52px rgba(15, 23, 42, 0.24);
 }
 
-.pfm-simple-fields {
+/* Dos clases: `.pfm-modal-content` (más abajo) fija `gap: 0` y, con igual
+   especificidad, dejaba el texto de ayuda montado sobre el campo. */
+.pfm-modal-content.pfm-simple-fields {
   gap: 18px;
   padding: 4px 0;
 }
