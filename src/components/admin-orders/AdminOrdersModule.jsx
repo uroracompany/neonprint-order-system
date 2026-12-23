@@ -4,19 +4,17 @@ import { useState } from "react";
 import AdminOrderActions from "../orders/AdminOrderActions";
 import { DesignerQuickFilter } from "../orders/DesignerOrderTypeFilter";
 import { PaymentBadge, StatusBadge } from "../ui/Badge";
-import { Pagination } from "../ui/Pagination";
 import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField } from "../workbench/OrderWorkbenchCard";
-import WorkbenchFilters from "../workbench/WorkbenchFilters";
+import WorkbenchDataTable, { WorkbenchNameCell } from "../workbench/WorkbenchDataTable";
+import WorkbenchListSection from "../workbench/WorkbenchListSection";
 import WorkbenchViewToggle from "../workbench/WorkbenchViewToggle";
-import { WorkbenchOrderCardsSkeleton, WorkbenchOrderTableSkeleton, WorkbenchOrdersLoadError } from "../workbench/WorkbenchPrimitives";
+import { WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../workbench/WorkbenchPrimitives";
 import { DEFAULT_ORDER_FILTERS } from "../../hooks/useAdminOrderFilters";
 import { ARCHIVE_MODULES, canArchiveOrder } from "../../utils/archive";
-import { getAvatarInitials } from "../../utils/avatar-initials";
 import { NO_CLIENT_FILTER_VALUE, getClientDisplayName } from "../../utils/clients";
 import { PAYMENT_COLORS, PAYMENT_STATUS, STATUS_OPTIONS, getOrderStatusConfig, toDisplayDate } from "../../utils/constants";
 import { Icons } from "../../utils/icons";
 import { describeOrderAttention, getAttentionLabel } from "../../utils/orderAttention";
-import "../../css-components/page-production.css";
 import "./AdminOrdersModule.css";
 
 const VIEWS = [
@@ -51,7 +49,6 @@ const PAYMENT_LABELS = {
   [PAYMENT_STATUS.PARTIAL]: "Parcial",
   [PAYMENT_STATUS.CREDIT]: "Crédito",
 };
-const TABLE_COLUMNS = ["Cliente", "Estado", "Pago", "Vendedor", "Entrega", "Acciones"];
 
 const getClientName = (order) => order.client_name || "Sin cliente";
 const getDeliveryLabel = (order) => (
@@ -95,59 +92,18 @@ function OrderActions({ order, variant, userId, actions }) {
   );
 }
 
-function OrdersTable({ orders, loading, emptyMessage, sellerName, onOpen, renderActions }) {
-  const openFromRow = (event, order) => {
-    if (event.target?.closest?.("button, a, [data-row-action]")) return;
-    if (event.type === "keydown") {
-      if (!["Enter", " "].includes(event.key)) return;
-      event.preventDefault();
-    }
-    onOpen(order);
-  };
-  return (
-    <div className="ps-panel">
-      <div className="ps-table-wrap" aria-busy={loading}>
-        <table className="ps-table ao-table">
-          <thead><tr>{TABLE_COLUMNS.map((column) => <th key={column}>{column}</th>)}</tr></thead>
-          <tbody>
-            {loading && <WorkbenchOrderTableSkeleton rows={8} columns={TABLE_COLUMNS.length} />}
-            {!loading && orders.length === 0 && <tr><td colSpan={TABLE_COLUMNS.length} className="ps-table-empty">{emptyMessage}</td></tr>}
-            {!loading && orders.map((order) => (
-              <tr
-                key={order.id}
-                className="row-hover ps-order-row"
-                tabIndex={0}
-                aria-label={`Ver detalles de la orden ${order.id.slice(0, 8)} de ${getClientName(order)}`}
-                onClick={(event) => openFromRow(event, order)}
-                onKeyDown={(event) => openFromRow(event, order)}
-              >
-                <td className="td-pad td-name">
-                  <div className="ps-client-cell">
-                    <span className="acm-avatar acm-avatar-small">{getAvatarInitials(order.client_name)}</span>
-                    <span className="ps-client-cell-main">
-                      <strong title={getClientName(order)}>{getClientName(order)}</strong>
-                      <small>#{order.id.slice(0, 8).toUpperCase()}{order.invoice_number ? ` · Factura ${order.invoice_number}` : ""}</small>
-                    </span>
-                  </div>
-                </td>
-                <td className="td-pad"><div className="ao-badges"><StatusBadge status={order.status} className="ps-badge" showDot={false} bordered /><OrderAlerts order={order} /></div></td>
-                <td className="td-pad"><PaymentBadge status={order.payment_status} className="ps-badge" bordered labelOverride={PAYMENT_LABELS[order.payment_status]} /></td>
-                <td className="td-pad">{sellerName(order)}</td>
-                <td className="td-pad td-date">{getDeliveryLabel(order)}</td>
-                <td className="td-pad td-actions" data-row-action>
-                  <div className="table-actions">
-                    <button type="button" className="table-action-btn view" onClick={() => onOpen(order)} title="Ver detalles" aria-label="Ver detalles"><Icons.Eye /></button>
-                    {renderActions(order, "table")}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
+const getTableColumns = (sellerName) => [
+  {
+    id: "client",
+    header: "Cliente",
+    className: "td-name",
+    render: (order) => <WorkbenchNameCell name={getClientName(order)} detail={`#${order.id.slice(0, 8).toUpperCase()}${order.invoice_number ? ` · Factura ${order.invoice_number}` : ""}`} />,
+  },
+  { id: "status", header: "Estado", render: (order) => <div className="wb-table__badges"><StatusBadge status={order.status} className="ps-badge" showDot={false} bordered /><OrderAlerts order={order} /></div> },
+  { id: "payment", header: "Pago", hideBelow: "phone", render: (order) => <PaymentBadge status={order.payment_status} className="ps-badge" bordered labelOverride={PAYMENT_LABELS[order.payment_status]} /> },
+  { id: "seller", header: "Vendedor", hideBelow: "laptop", render: sellerName },
+  { id: "delivery", header: "Entrega", className: "td-date", hideBelow: "phone", render: getDeliveryLabel },
+];
 
 function OrdersCards({ orders, emptyMessage, sellerName, onOpen, renderActions }) {
   return (
@@ -206,79 +162,87 @@ export default function AdminOrdersModule({
     const seller = profiles.find((profile) => profile.id === sellerId);
     return seller ? getUserName(seller) : "—";
   };
-  const listProps = {
-    orders,
-    emptyMessage,
-    sellerName,
-    onOpen: actions.onOpen,
-    renderActions: (order, variant) => <OrderActions order={order} variant={variant} userId={userId} actions={actions} />,
-  };
+  const renderActions = (order, variant) => <OrderActions order={order} variant={variant} userId={userId} actions={actions} />;
   const quickFilter = (name) => ({ value: filters[name], onChange: (value) => onFiltersChange({ [name]: value }), viewportBounded: true });
 
   return (
-    <div className="pd-root ps-seller-workbench ao-root">
-      <section className="pq-section pd-dashboard-orders">
-        <WorkbenchFilters
-          search={filters.search}
-          onSearchChange={(search) => onFiltersChange({ search })}
-          searchPlaceholder="Buscar por cliente, factura, descripción o ID..."
-          searchLabel="Buscar órdenes"
-          resultCount={error ? 0 : total}
-          countLive
-          showClear={filtered}
-          onClear={() => onFiltersReset({ view: filters.view })}
-          categories={VIEWS.map(({ id, label, icon }) => ({ id, label, icon, count: counts?.[id] ?? "—" }))}
-          activeCategory={filters.view}
-          onCategoryChange={(nextView) => onFiltersChange({ view: nextView })}
-          countsPending={!counts && !error}
-          countsFailed={Boolean(error)}
-        >
-          <div className="ao-quick-filters">
-            <DesignerQuickFilter prefix="Estado" heading="Estado de la orden" options={STATUS_FILTERS} {...quickFilter("status")} />
-            <DesignerQuickFilter prefix="Pago" heading="Estado del pago" icon={Icons.Money} options={PAYMENT_FILTERS} {...quickFilter("payment")} />
-            <DesignerQuickFilter
-              prefix="Cliente"
-              heading="Filtrar por cliente"
-              icon={Icons.Users}
-              scrollable
-              options={[
-                { value: "all", label: "Todos los clientes", triggerLabel: "Todos" },
-                { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado", triggerLabel: "Sin registrar" },
-                ...clients.map((client) => ({ value: client.id, label: getClientDisplayName(client) })),
-              ]}
-              {...quickFilter("client")}
-            />
-            <DesignerQuickFilter
-              prefix="Responsable"
-              heading="Persona asignada a la orden"
-              icon={Icons.User}
-              scrollable
-              options={[
-                { value: "all", label: "Todo el equipo", triggerLabel: "Todos" },
-                ...profiles.map((profile) => ({ value: profile.id, label: getUserName(profile) })),
-              ]}
-              {...quickFilter("owner")}
-            />
-            <DesignerQuickFilter prefix="Fecha" heading="Fecha de creación" icon={Icons.Calendar} options={DATE_FILTERS} {...quickFilter("date")} />
-          </div>
-        </WorkbenchFilters>
-
-        <div className={`pp-workbench-panel${viewMode === "cards" ? " pp-workbench-panel--cards" : ""}`}>
-          <div className="pp-workbench-heading">
-            <div>
-              <span className="pp-workbench-kicker">Bandeja de trabajo</span>
-              <h3>{view?.title || ATTENTION_TITLE}</h3>
-            </div>
-            <WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />
-          </div>
-          <div className="pp-workbench-body">
-            {error && <WorkbenchOrdersLoadError onRetry={onRetry} />}
-            {!error && viewMode === "table" && <OrdersTable {...listProps} loading={loading} />}
-            {!error && viewMode === "cards" && (loading ? <WorkbenchOrderCardsSkeleton count={8} /> : <OrdersCards {...listProps} />)}
-            {!error && !loading && <div className="pd-card-pagination"><Pagination currentPage={page} totalPages={totalPages} onPageChange={onPageChange} /></div>}
-          </div>
-        </div>
-      </section>
-    </div>
+    <WorkbenchListSection
+      className="ao-root"
+      kicker="Bandeja de trabajo"
+      title={view?.title || ATTENTION_TITLE}
+      action={<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />}
+      cards={viewMode === "cards"}
+      pagination={!error && !loading ? { currentPage: page, totalPages, onPageChange } : null}
+      filters={{
+        search: filters.search,
+        onSearchChange: (search) => onFiltersChange({ search }),
+        searchPlaceholder: "Buscar por cliente, factura, descripción o ID...",
+        searchLabel: "Buscar órdenes",
+        resultCount: error ? 0 : total,
+        showClear: filtered,
+        onClear: () => onFiltersReset({ view: filters.view }),
+        categories: VIEWS.map(({ id, label, icon }) => ({ id, label, icon, count: counts?.[id] ?? "—" })),
+        activeCategory: filters.view,
+        onCategoryChange: (nextView) => onFiltersChange({ view: nextView }),
+        countsPending: !counts && !error,
+        countsFailed: Boolean(error),
+      }}
+      quickFilters={(
+        <>
+          <DesignerQuickFilter prefix="Estado" heading="Estado de la orden" options={STATUS_FILTERS} {...quickFilter("status")} />
+          <DesignerQuickFilter prefix="Pago" heading="Estado del pago" icon={Icons.Money} options={PAYMENT_FILTERS} {...quickFilter("payment")} />
+          <DesignerQuickFilter
+            prefix="Cliente"
+            heading="Filtrar por cliente"
+            icon={Icons.Users}
+            scrollable
+            options={[
+              { value: "all", label: "Todos los clientes", triggerLabel: "Todos" },
+              { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado", triggerLabel: "Sin registrar" },
+              ...clients.map((client) => ({ value: client.id, label: getClientDisplayName(client) })),
+            ]}
+            {...quickFilter("client")}
+          />
+          <DesignerQuickFilter
+            prefix="Responsable"
+            heading="Persona asignada a la orden"
+            icon={Icons.User}
+            scrollable
+            options={[
+              { value: "all", label: "Todo el equipo", triggerLabel: "Todos" },
+              ...profiles.map((profile) => ({ value: profile.id, label: getUserName(profile) })),
+            ]}
+            {...quickFilter("owner")}
+          />
+          <DesignerQuickFilter prefix="Fecha" heading="Fecha de creación" icon={Icons.Calendar} options={DATE_FILTERS} {...quickFilter("date")} />
+        </>
+      )}
+    >
+      {viewMode === "table" && (
+        <WorkbenchDataTable
+          className="ao-table"
+          columns={getTableColumns(sellerName)}
+          rows={orders}
+          getRowLabel={(order) => `Ver detalles de la orden ${order.id.slice(0, 8)} de ${getClientName(order)}`}
+          onOpenRow={actions.onOpen}
+          renderActions={(order) => (
+            <>
+              <button type="button" className="table-action-btn view" onClick={() => actions.onOpen(order)} title="Ver detalles" aria-label="Ver detalles"><Icons.Eye /></button>
+              {renderActions(order, "table")}
+            </>
+          )}
+          loading={loading}
+          loadingLabel="Cargando órdenes..."
+          error={error && "No se pudieron cargar las órdenes."}
+          onRetry={onRetry}
+          emptyMessage={emptyMessage}
+        />
+      )}
+      {viewMode === "cards" && error && <WorkbenchOrdersLoadError onRetry={onRetry} />}
+      {viewMode === "cards" && !error && loading && <WorkbenchOrderCardsSkeleton count={8} />}
+      {viewMode === "cards" && !error && !loading && (
+        <OrdersCards orders={orders} emptyMessage={emptyMessage} sellerName={sellerName} onOpen={actions.onOpen} renderActions={renderActions} />
+      )}
+    </WorkbenchListSection>
   );
 }

@@ -52,10 +52,10 @@ export function WorkbenchVoucherSkeleton({ overlay = false }) {
 // A skeleton shape with the section prefix; plain helper (not a component) so React keeps the same element types.
 const skeletonLine = (prefix, className, key) => <WorkbenchSkeletonLine key={key} prefix={prefix} className={className} />;
 
-export function WorkbenchOrderTableSkeleton({ rows, columns, prefix = "pd" }) {
+export function WorkbenchOrderTableSkeleton({ rows, columns, prefix = "pd", label = "Cargando órdenes..." }) {
   return (
     <>
-      <tr className={`${prefix}-sr-only`}><td colSpan={columns}><span role="status" aria-live="polite">Cargando órdenes...</span></td></tr>
+      <tr className={`${prefix}-sr-only`}><td colSpan={columns}><span role="status" aria-live="polite">{label}</span></td></tr>
       {Array.from({ length: rows }, (_, rowIndex) => (
         <tr className={`${prefix}-skeleton-row`} aria-hidden="true" key={rowIndex}>
           {Array.from({ length: columns }, (_, columnIndex) => (
@@ -93,8 +93,8 @@ export function WorkbenchOrderCardsSkeleton({ count = 10, prefix = "pd", footerD
   );
 }
 
-export function WorkbenchOrdersLoadError({ onRetry }) {
-  return <div className="pd-orders-load-error" role="alert"><span>No se pudieron cargar las órdenes.</span><button type="button" onClick={onRetry}>Reintentar</button></div>;
+export function WorkbenchOrdersLoadError({ onRetry, message = "No se pudieron cargar las órdenes." }) {
+  return <div className="pd-orders-load-error" role="alert"><span>{message}</span><button type="button" onClick={onRetry}>Reintentar</button></div>;
 }
 
 export function WorkbenchHistorySkeleton() {

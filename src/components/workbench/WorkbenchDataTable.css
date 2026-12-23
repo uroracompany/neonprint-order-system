@@ -1,0 +1,71 @@
+.wb-table .ps-client-cell-main small {
+  color: var(--pd-text-sub);
+  font-size: 12px;
+}
+
+.wb-table__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 1100px) {
+  .ps-table-wrap .ps-table.wb-table {
+    min-width: 0;
+  }
+
+  .ps-table.wb-table .td-pad {
+    padding-inline: 6px;
+  }
+
+  .wb-table .wb-table__hide-laptop {
+    display: none;
+  }
+}
+
+/* On a phone each row is a small block: what it is, its main state, and its buttons in one line below. */
+@media (max-width: 700px) {
+  .wb-table .wb-table__hide-phone,
+  .wb-table .acm-avatar,
+  .wb-table thead {
+    display: none;
+  }
+
+  .ps-table.wb-table,
+  .wb-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .wb-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    border-bottom: 1px solid var(--pd-border);
+  }
+
+  .ps-table.wb-table tbody td {
+    flex: 0 1 auto;
+    min-width: 0;
+    border-bottom: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ps-table.wb-table tbody td:first-child {
+    flex: 1 1 50%;
+  }
+
+  .ps-table.wb-table tbody td.ps-table-empty,
+  .ps-table.wb-table tbody td.td-actions {
+    flex: 1 0 100%;
+  }
+
+  .ps-table.wb-table tbody td.td-actions {
+    padding-top: 0;
+  }
+
+  .wb-table .ps-client-cell-main strong {
+    white-space: normal;
+  }
+}
