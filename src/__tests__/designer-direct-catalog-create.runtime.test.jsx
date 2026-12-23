@@ -109,7 +109,6 @@ vi.mock("../components/ui/FilterSelect", () => ({ FilterSelect: () => null }));
 vi.mock("../components/NotificationCenter", () => ({ default: () => null }));
 vi.mock("../components/FileCard", () => ({ default: () => null }));
 vi.mock("../components/orders/ProductionAssignmentModal", () => ({ default: () => null }));
-vi.mock("../components/designer/DesignerProfileModule", () => ({ default: () => null }));
 vi.mock("../components/designer/DesignerNotificationsModule", () => ({ default: () => null }));
 vi.mock("../components/orders/ReturnToCashierModal", () => ({ default: () => null }));
 vi.mock("../components/orders/ReturnToDesignerModal", () => ({ default: () => null }));

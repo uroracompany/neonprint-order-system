@@ -101,7 +101,7 @@ describe("registered client order enforcement", () => {
 
     expect(seller).toMatch(/import\s+(?:SharedCreateOrderModal(?:\s*,\s*\{[^}]*\})?|\{[\s\S]*?default\s+as\s+SharedCreateOrderModal[\s\S]*?\})\s+from\s+["']\.\.\/components\/orders\/CreateOrderModal["'];/);
     expect(seller).toContain("<SharedCreateOrderModal");
-    expect(admin).toContain('import CreateOrderModal, { Field, Modal } from "../components/orders/CreateOrderModal";');
+    expect(admin).toContain('import CreateOrderModal from "../components/orders/CreateOrderModal";');
     expect(admin).toContain('import CreateClientModal from "../components/ui/CreateClientModal";');
     expect(admin).toContain('orderModalMode === "create"');
     expect(admin).toContain("clientToSelect={clientToSelectInOrderForm}");
