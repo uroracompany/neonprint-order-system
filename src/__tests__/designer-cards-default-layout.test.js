@@ -51,7 +51,7 @@ describe("Designer order Cards", () => {
     const fields = [...designerCard.matchAll(/<WorkbenchCardField icon=\{Icons\.\w+\} label=(?:\{([^}]+\))\}|"([^"]+)")>/g)].map((m) => m[1] || m[2]);
     // The first field says "Vendedor" only when a seller exists; otherwise "Creada por" (F1-11).
     expect(fields).toEqual(["getOrderOriginLabel(order)", "Tipo", "Archivos", "Entrega"]);
-    expect(page).toContain("getOrderOriginLabel } from \"../utils/constants\"");
+    expect(page).toMatch(/import \{[^}]*\bgetOrderOriginLabel\b[^}]*\} from "\.\.\/utils\/constants"/);
     // The voucher is shown apart from the production files count: blue when present, neutral gray when absent.
     const voucherBadge = /\{getPreviewImage\(order\)\s*\?\s*<span className="acm-badge info" title="Voucher adjunto">\+ Voucher<\/span>\s*:\s*<span className="acm-badge neutral">Sin voucher<\/span>\}/;
     expect(card).toMatch(voucherBadge);

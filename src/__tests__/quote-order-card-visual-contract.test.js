@@ -14,19 +14,18 @@ function latestRule(selector, source = quoteCss) {
 }
 
 describe("tarjetas de órdenes de Caja", () => {
-  it("matches Designer's view button sizing and typography", () => {
+  it("keeps the labelled view button in Caja while Designer shows only the eye icon", () => {
     const quoteButton = latestRule(".pq-root .ps-order-card-actions .card-action-btn.view-text");
-    const designerButton = latestRule(".ps-order-card-actions .card-action-btn.view-text", designerCss);
-    // The narrow-card @container override also targets this selector (label hidden, icon-only),
-    // so check the base declaration across every rule for the selector, not only the last one.
-    const designerDashboardButton = [...designerCss.matchAll(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{([^}]*)\}/g)]
-      .map((match) => match[1]).join("\n");
+    // Designer's view action is icon-only by owner decision (2026-12-18); Caja keeps its text label.
+    const designerButton = latestRule(".pd-root .ps-order-card-actions .card-action-btn.view-text", designerCss);
+    for (const declaration of ["width: 36px", "min-width: 36px", "padding: 0", "font-weight: 700"]) {
+      expect(designerButton).toContain(declaration);
+    }
+    expect(latestRule(".pd-root .pd-dashboard-orders .ps-order-card-actions .ps-order-card-view-label", designerCss)).toContain("display: none");
 
     for (const declaration of ["min-width: 86px", "padding: 0 12px", "font-weight: 700"]) {
       expect(quoteButton).toContain(declaration);
-      expect(designerButton).toContain(declaration);
     }
-    expect(designerDashboardButton).toContain("font-size: 12px");
     expect(quoteButton).toContain("font-size: 12px");
     expect(quoteButton).toMatch(/height:\s*36px/);
     expect(quoteButton).toMatch(/border-radius:\s*10px/);
