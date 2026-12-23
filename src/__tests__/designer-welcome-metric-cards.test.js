@@ -19,7 +19,7 @@ describe("Designer dashboard welcome and metric cards", () => {
     expect(dashboard).not.toContain('className="pd-dashboard-welcome"');
     expect(dashboard).toContain('className="pd-metrics"');
     // Stage 1A: the metric card markup lives in the shared workbench primitives.
-    expect(readFileSync("src/components/workbench/WorkbenchPrimitives.jsx", "utf8")).toContain('<div className="pd-metric-copy">');
+    expect(readFileSync("src/components/workbench/WorkbenchPrimitives.jsx", "utf8")).toContain('className="pd-metric-copy"');
     expect(page).toContain("WorkbenchMetricCard as MetricCard");
     expect(page).toContain('label: "Órdenes activas"');
     expect(page).toContain('label: "En caja"');

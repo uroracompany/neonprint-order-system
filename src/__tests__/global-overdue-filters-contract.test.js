@@ -31,12 +31,9 @@ describe("global overdue order filters contract", () => {
 
     expect(dashboard).toContain("operational: operationalFilter");
     expect(dashboard).toContain('{ value: "overdue", label: "Atrasadas" }');
-    expect(handler).toContain('operational === "overdue"');
-    expect(handler).toContain("timeZone: BUSINESS_TIME_ZONE");
-    expect(handler).not.toContain("America/Asuncion");
-    expect(handler).toContain('.not("delivery_date", "is", null)');
-    expect(handler).toContain('.not("status", "in", "(in_Delivered,cancelled)")');
-    expect(handler.indexOf('.lt("delivery_date"')).toBeLessThan(handler.indexOf('.order("created_at"'));
+    // The filter runs before ordering and pagination; its rule is covered in admin-home-summary-handler.test.js.
+    expect(handler).toContain("applyAttentionFilter(query, operational, env.now)");
+    expect(handler.indexOf("applyAttentionFilter(query")).toBeLessThan(handler.indexOf('.order("created_at"'));
     expect(handler.indexOf('.order("created_at"')).toBeLessThan(handler.indexOf('.range(from, to)'));
   });
 

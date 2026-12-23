@@ -1,4 +1,4 @@
-import { fixSpanishAccents } from "./spanishText";
+import { fixSpanishAccents } from "./spanishText.js";
 // LISTADO DE CONSTANTES Y CONFIGURACIONES PARA LA APLICACIÓN DE GESTIÓN DE ÓRDENES DE NEONPRINT
 
 // Opciones de materiales disponibles para las órdenes

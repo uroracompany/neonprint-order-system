@@ -8,8 +8,8 @@ describe("admin tab route", () => {
     expect(getAdminTabFromSearch("?tab=profile")).toBe("overview");
   });
 
-  it("mantiene los enlaces viejos: KPI vive en Inicio y Notificaciones pasó a la campana", () => {
-    expect(getAdminTabFromSearch("?tab=kpi")).toBe("kpi");
+  it("mantiene los enlaces viejos: KPI se unió a Inicio y Notificaciones pasó a la campana", () => {
+    expect(getAdminTabFromSearch("?tab=kpi")).toBe("overview");
     expect(getAdminTabFromSearch("?tab=notifications")).toBe("overview");
   });
 

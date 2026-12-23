@@ -37,7 +37,7 @@ No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
 |---|---|---|
 | `/` | Lobby (inicio de sesión) | público |
 | `/track/:token` | Seguimiento público | público |
-| `/dashboard` | `dashboard.jsx` (Administración y KPIs) | `admin` |
+| `/dashboard` | `dashboard.jsx` (Administración) | `admin` |
 | `/page-seller` | `pages-seller.jsx` | `seller`, `semi_admin` |
 | `/designer` | `page-designer.jsx` | `designer` |
 | `/quote` | `page-quote.jsx` (Caja) | `quote` |
@@ -46,7 +46,7 @@ No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
 
 - **Cada rol es una pantalla grande** (`dashboard.jsx` ≈5 700 líneas; `page-quote.jsx` ≈3 300), con componentes de apoyo en `src/components/<rol>/`.
 - **Acceso a datos:** los componentes y páginas llaman a `supabase.from/rpc` directamente (≈18 archivos de `components`/`pages`, 30 en total en `src`). No existe capa intermedia.
-- **Claves de caché:** `src/utils/queryKeys.js` solo cubre KPI; el resto de las consultas define su clave en el sitio.
+- **Claves de caché:** `src/utils/queryKeys.js` solo cubre Inicio del administrador y estadísticas; el resto de las consultas define su clave en el sitio.
 - **Tiempo real:** `src/utils/realtimeCoordinator.js` agrupa suscripciones Supabase Realtime, junta cambios (100 ms), descarta duplicados (750 ms) y reconcilia al volver a la pestaña o recuperar conexión. Lo usan `useOrdersRealtimeSync` y `useFlowTrackerRealtime`.
 - **Errores al usuario:** `src/utils/userFacingError.js` (`toUserMessage`) convierte errores técnicos en un mensaje claro con referencia.
 - **Fechas civiles:** `toDisplayDate` en `src/utils/constants.js` para valores `YYYY-MM-DD`.

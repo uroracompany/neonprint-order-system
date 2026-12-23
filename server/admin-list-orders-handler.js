@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "./auth-middleware.js";
 import { getSupabaseAdminEnv, jsonResponse } from "./admin-user-utils.js";
-import { BUSINESS_TIME_ZONE } from "../src/utils/businessTimeZone.js";
+import { applyAttentionFilter } from "./admin-order-attention.js";
 
 const ORDER_ASSIGNMENT_FIELDS = [
   "created_by",
@@ -15,7 +15,7 @@ const ORDER_ASSIGNMENT_FIELDS = [
 // Keep the admin list payload explicit. These fields cover the table, filters,
 // actions and the existing order detail/edit flows without pulling legacy
 // columns that are not consumed by the dashboard list.
-const ADMIN_ORDER_LIST_SELECT = [
+export const ADMIN_ORDER_LIST_SELECT = [
   "id",
   "client_name",
   "description",
@@ -113,52 +113,10 @@ const getDateStart = (dateFilter, nowValue) => {
   return null;
 };
 
-const getBusinessDateKey = (nowValue) => {
-  const requestedNow = nowValue === undefined || nowValue === null || nowValue === ""
-    ? new Date()
-    : new Date(nowValue);
-  const now = Number.isNaN(requestedNow.getTime()) ? new Date() : requestedNow;
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${byType.year}-${byType.month}-${byType.day}`;
-};
-
 const normalizeOrder = (order) => ({
   ...order,
   is_archived_admin: Boolean(order?.is_archived_admin),
 });
-
-const countActiveOverviewOrders = async ({ supabaseAdmin, configure = (query) => query }) => {
-  let query = supabaseAdmin
-    .from("orders")
-    .select("id", { count: "exact", head: true })
-    .or("is_archived_admin.is.false,is_archived_admin.is.null");
-  query = configure(query);
-  const { count, error } = await query;
-  if (error) throw error;
-  return count || 0;
-};
-
-const loadGlobalOrderOverview = async ({ supabaseAdmin }) => {
-  const [total, pending, quote, design, production, delivered, completed, active, priorityActive, needsReview] = await Promise.all([
-    countActiveOverviewOrders({ supabaseAdmin }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("status", "Pending") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("status", "in_Quote") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("status", "in_Design") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("status", "in_Production") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("status", "in_Delivered") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("status", "in_Completed") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.not("status", "in", "(in_Completed,in_Delivered,cancelled)") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.eq("order_type", "orden 911").not("status", "in", "(in_Completed,in_Delivered,cancelled)") }),
-    countActiveOverviewOrders({ supabaseAdmin, configure: (query) => query.or("operational_status.eq.blocked,commercial_review_required.eq.true") }),
-  ]);
-  return { total, pending, quote, design, production, delivered, completed, active, priority_active: priorityActive, needs_review: needsReview };
-};
 
 export async function handleAdminListOrders(payload = {}, env = process.env) {
   const envResult = getSupabaseAdminEnv(env);
@@ -247,11 +205,8 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
     query = query.eq("order_type", "orden 911");
   } else if (operational === "commercial_review") {
     query = query.eq("commercial_review_required", true);
-  } else if (operational === "overdue") {
-    query = query
-      .not("delivery_date", "is", null)
-      .lt("delivery_date", getBusinessDateKey(env.now))
-      .not("status", "in", "(in_Delivered,cancelled)");
+  } else {
+    query = applyAttentionFilter(query, operational, env.now);
   }
 
   const { data, error, count } = await query
@@ -267,14 +222,6 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
   }
 
   const orders = Array.isArray(data) ? data.map((order) => normalizeOrder(order)) : [];
-  let overview = null;
-  if (payload?.includeOverview === true) {
-    try {
-      overview = await loadGlobalOrderOverview({ supabaseAdmin });
-    } catch (overviewError) {
-      debugOrders("overview-error", { message: overviewError?.message }, env);
-    }
-  }
   debugOrders("response", { count: orders.length, total: count || 0, page, pageSize }, env);
 
   return jsonResponse(200, {
@@ -282,6 +229,5 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
     page,
     pageSize,
     total: count || 0,
-    ...(overview ? { overview } : {}),
   });
 }
