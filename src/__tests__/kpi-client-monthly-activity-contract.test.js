@@ -17,13 +17,9 @@ describe('serie mensual de Clientes KPI', () => {
     expect(migration).toContain("GREATEST(1, LEAST(COALESCE(p_months, 3), 3))")
   })
 
-  it('expone la serie dedicada en el mismo payload de KPI Clientes', () => {
+  it('la ficha del cliente pide solo las columnas que usa', () => {
     const workspaceOrderFields = handler.match(/const CLIENT_WORKSPACE_ORDER_FIELDS = '([^']*)'/)
 
-    expect(handler).toContain("supabase.rpc('kpi_client_monthly_activity', { p_months: 3 })")
-    expect(handler).toContain("if (error.code !== 'PGRST202') throw error")
-    expect(handler).toContain(".not('created_at', 'is', null)")
-    expect(handler).toContain('client_activity_timeline: clientActivityTimelineResult?.data || []')
     expect(handler).toContain("const CLIENT_WORKSPACE_ORDER_FIELDS = '")
     expect(handler).toContain("order_design_type, created_at, delivery_date, status_changed_at'")
     expect(workspaceOrderFields).not.toBeNull()

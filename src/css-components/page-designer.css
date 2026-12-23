@@ -743,6 +743,23 @@
   box-shadow: var(--pd-banner-shadow);
 }
 
+.pd-metric-card--action {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pd-metric-card--action:focus-visible {
+  outline: 2px solid #1e40af;
+  outline-offset: 2px;
+}
+
+.pd-metric-card--action .pd-metric-copy,
+.pd-metric-card--action .pd-metric-copy > span {
+  display: block;
+}
+
 .pd-metric-glow {
   display: none;
 }

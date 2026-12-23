@@ -14,21 +14,24 @@ const WORKBENCH_METRIC_ACCENTS = [
 
 // ADR 0008: each section adapts the card with props. `accents` is the section palette ([{ color, bg, glow? }]) and
 // `section` adds its class prefix next to the shared one (Caja: "pq" -> pq-metric-card, pq-metric-icon...).
-export function WorkbenchMetricCard({ icon, label, value, sub, subColor, accentIdx = 0, accents = WORKBENCH_METRIC_ACCENTS, section }) {
+export function WorkbenchMetricCard({ icon, label, value, sub, subColor, accentIdx = 0, accents = WORKBENCH_METRIC_ACCENTS, section, onClick }) {
   const acc = accents[accentIdx] || accents[0];
   const withSection = (name) => (section ? `pd-${name} ${section}-${name}` : `pd-${name}`);
+  // With `onClick` the card opens its list, so it is a button; spans keep the button's content valid HTML.
+  const Card = onClick ? "button" : "div";
+  const Part = onClick ? "span" : "div";
   return (
-    <div className={withSection("metric-card")}>
-      <div className="pd-metric-glow" style={{ background: acc.glow || acc.bg }} />
-      <div className={withSection("metric-icon")} style={{ background: acc.bg, color: acc.color }}>
+    <Card className={`${withSection("metric-card")}${onClick ? " pd-metric-card--action" : ""}`} {...(onClick ? { type: "button", onClick } : {})}>
+      <Part className="pd-metric-glow" style={{ background: acc.glow || acc.bg }} />
+      <Part className={withSection("metric-icon")} style={{ background: acc.bg, color: acc.color }}>
         {icon}
-      </div>
-      <div className="pd-metric-copy">
-        <div className={withSection("metric-value")}>{value}</div>
-        <div className={withSection("metric-label")}>{label}</div>
-        {sub && <div className={withSection("metric-sub")} style={{ color: subColor || acc.color }}>{sub}</div>}
-      </div>
-    </div>
+      </Part>
+      <Part className="pd-metric-copy">
+        <Part className={withSection("metric-value")}>{value}</Part>
+        <Part className={withSection("metric-label")}>{label}</Part>
+        {sub && <Part className={withSection("metric-sub")} style={{ color: subColor || acc.color }}>{sub}</Part>}
+      </Part>
+    </Card>
   );
 }
 

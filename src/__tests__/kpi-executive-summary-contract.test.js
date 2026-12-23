@@ -24,12 +24,9 @@ describe('verified executive KPI contract', () => {
 
   it('keeps pending payments older than three days and excludes only cancelled orders', () => {
     const sql = migration()
-    const handler = readProjectFile('server/kpi-data-handler.js')
 
     expect(sql).toContain("created_at < now() - interval '3 days'")
     expect(sql).toContain("lower(coalesce(status, '')) <> 'cancelled'")
-    expect(handler).toContain(".in('payment_status', ['Pending_Payment', 'pendiente'])")
-    expect(handler).toContain(".neq('status', 'cancelled').lt('created_at', threeDaysAgo.toISOString())")
   })
 
   it('keeps the detailed analytics RPC additive after the pipeline migration', () => {
@@ -39,20 +36,6 @@ describe('verified executive KPI contract', () => {
     expect(sql).toContain("'return_count'")
     expect(sql).toContain("'cancellation_rate'")
     expect(sql).toContain("'status_by_both'")
-  })
-
-  it('does not render missing executive metrics as zero and uses independent trend sources', () => {
-    const summary = readProjectFile('src/components/kpi/KPISummaryCards.jsx')
-    const trend = readProjectFile('src/components/kpi/KPIStatusTrend.jsx')
-    const pipeline = readProjectFile('src/components/kpi/KPIOrderPipeline.jsx')
-
-    expect(summary).toContain("? formatNumber(card.value) : 'N/D'")
-    expect(trend).toContain('trends?.created')
-    expect(trend).toContain('trends?.delivered')
-    expect(pipeline).toContain("in_completed: { label: 'Completadas'")
-    expect(pipeline).toContain('Órdenes en curso')
-    expect(pipeline).not.toContain("value: 'custom'")
-    expect(pipeline).not.toContain('salen')
   })
 
   it('adds completed orders to the visible pipeline without changing the snapshot active total', () => {
@@ -65,13 +48,8 @@ describe('verified executive KPI contract', () => {
 
   it('publishes every KPI source that requires realtime reconciliation', () => {
     const sql = realtimeMigration()
-    const hook = readProjectFile('src/hooks/useKPI.js')
 
     expect(sql).toContain("['order_events', 'profiles', 'clients']")
-    expect(hook).toContain("const KPI_REALTIME_TABLES = ['orders', 'order_events', 'clients']")
-    expect(hook).not.toContain("'order_production_files', 'profiles'")
-    expect(hook).toContain("useOrdersRealtimeSync")
-    expect(hook).not.toContain("window.addEventListener('focus'")
   })
 
   it('compares each preset period with an equally sized previous period', async () => {

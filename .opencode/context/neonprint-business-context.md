@@ -95,25 +95,22 @@ Los clientes registrados pertenecen a `public.clients`; no se deben inferir desd
 `orders.client_name`. Una orden puede referenciar un cliente y el material se usa
 como dato operativo/analítico.
 
-En **Clientes → KPI** existen métricas distintas que no son intercambiables:
+Los indicadores del administrador están en **Inicio** y tienen una sola
+definición, en `server/admin-order-attention.js`, que también usan los filtros
+de Órdenes. Ninguno cuenta órdenes archivadas por el administrador:
 
-- **Clientes registrados:** cantidad de registros en `public.clients`. En la
-  gráfica general actual, cada punto muestra el total global recibido como
-  `registeredClientCount`; no se debe calcular desde órdenes activas ni dejarlo
-  en cero por falta de actividad mensual.
-- **Clientes activos:** clientes distintos con al menos una orden en el período.
-- **Órdenes:** órdenes creadas dentro del período.
-
-La serie mensual general procede de la RPC `kpi_client_monthly_activity`; su
-contrato actual aporta `month`, `orders` y `active_clients`. La vista que la
-mostraba (KPI Clientes) se retiró; la RPC y el handler siguen en el servidor.
-Si se pide cambiar la semántica a
-“clientes creados durante el período”, eso es un cambio de contrato explícito y
-requiere ajustar la RPC, el frontend y sus pruebas: no mezclar ambas definiciones.
+- **En curso:** de Pendiente a Terminación.
+- **Atrasadas:** pasó la fecha de entrega (día de Santo Domingo) y no se han
+  entregado ni cancelado.
+- **Sin moverse:** en curso y más de 7 días en la misma etapa.
+- **Por cobrar:** no canceladas y sin pago, con pago parcial o a crédito.
+- **Totales del período:** creadas, entregadas, canceladas y devueltas (órdenes
+  distintas que volvieron a una etapa anterior).
 
 Los KPI son de administración: las RPC de inteligencia deben mantener su control
 de acceso de administrador. Para cualquier ajuste de KPI verificar frontend,
-handler (`server/kpi-data-handler.js`), contrato SQL y tests afectados.
+handler (`server/admin-home-summary-handler.js` para Inicio,
+`server/kpi-data-handler.js` para estadísticas), contrato SQL y tests afectados.
 
 ## Datos, Storage y seguridad
 
@@ -173,7 +170,8 @@ tokens, roles autorizados/no autorizados y la ausencia de secretos en cliente.
 | --- | --- |
 | Estados, pagos y etiquetas | `src/utils/constants.js` |
 | Acceso de rutas | `src/ProtectedRoute.jsx` y `profiles.role` |
-| KPI Clientes (solo servidor, sin vista) | `server/kpi-data-handler.js`, migraciones KPI |
+| Indicadores de Inicio | `server/admin-order-attention.js`, `server/admin-home-summary-handler.js` |
+| Estadísticas de órdenes, cliente, materiales y terminaciones | `server/kpi-data-handler.js`, migraciones KPI |
 | API administrativa | `api/`, `server/` y sus pruebas |
 | Datos/RLS/RPC | migraciones en `supabase/migrations/` |
 | Archivos/Storage/R2 | `order_files`, handlers server-side y migraciones |

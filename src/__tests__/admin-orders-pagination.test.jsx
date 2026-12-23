@@ -28,14 +28,6 @@ describe("admin orders pagination", () => {
     );
   });
 
-  it("keeps overview metrics global instead of deriving them from the current table page", () => {
-    expect(dashboardSource).toContain("const [orderOverview, setOrderOverview] = useState(null);");
-    expect(dashboardSource).toContain("const requestOverview = !orderOverviewLoadedRef.current && !orderOverviewLoadingRef.current;");
-    expect(dashboardSource).toContain("includeOverview: requestOverview,");
-    expect(dashboardSource).toContain('getOverviewCount("pending")');
-    expect(dashboardSource).not.toContain('value: orders.filter(order => isOrderStatus(order.status, ORDER_STATUS.PENDING)).length');
-  });
-
   it("keeps previous, next and numbered navigation wired to page changes", async () => {
     const onPageChange = vi.fn();
     const user = userEvent.setup();

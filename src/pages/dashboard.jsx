@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../supabaseClient";
 import { listMaterialsForAdmin, createMaterial, updateMaterial, deleteMaterial } from "../services/materialsService";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import WorkbenchSectionNav from "../components/workbench/WorkbenchSectionNav";
-import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs";
+import AdminHomeModule from "../components/admin-home/AdminHomeModule";
 import CreateOrderModal from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SharedOrderDetailModal from "../components/orders/OrderDetailModal";
@@ -15,6 +16,7 @@ import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamMo
 import AdminOrderActions from "../components/orders/AdminOrderActions";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import CreateClientModal from "../components/ui/CreateClientModal";
+import { queryKeys } from "../utils/queryKeys";
 import { executeAdminOrderCommand } from "../utils/adminOrderCommands";
 import {
   createSignedOrderAssetUrlFromStoredUrl,
@@ -85,7 +87,6 @@ import "../css-components/page-seller.css";
 import "../css-components/page-admin.css";
 import { getOrderDescriptionText } from "../utils/orderCompletion";
 
-const KPIModule = lazy(() => import("../components/kpi/KPIModule"));
 const MaterialDetailModal = lazy(() => import("../components/kpi/MaterialDetailModal"));
 const TerminationDetailModal = lazy(() => import("../components/kpi/TerminationDetailModal"));
 const MaterialAnalyticsOverviewModal = lazy(() => import("../components/kpi/MaterialAnalyticsOverviewModal"));
@@ -95,19 +96,6 @@ const DEFAULT_USER_FORM = { name: "", email: "", password: "", confirmPassword: 
 const DEFAULT_CLIENT_FORM = { name: "", phone: "", email: "", address: "", notes: "" };
 const isOpenCreditReceivable = (item) => item?.status === "open";
 const formatCreditDate = (value) => (value ? formatDate(value) : "---");
-const formatOverviewDeliveryDate = (value) => {
-  const datePart = String(value || "").split("T")[0];
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
-  if (!match) return null;
-
-  const [, year, month, day] = match;
-  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-  const isValid = parsed.getUTCFullYear() === Number(year)
-    && parsed.getUTCMonth() === Number(month) - 1
-    && parsed.getUTCDate() === Number(day);
-
-  return isValid ? `${day}/${month}/${year}` : null;
-};
 const getCreditIssuedAt = (item) => item?.issued_at || item?.created_at || item?.order?.created_at || null;
 const getCreditAlertPeriodKey = (date = new Date()) => {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -856,11 +844,6 @@ const ADMIN_SECTIONS = [
   { id: "materials", label: "Materiales", icon: <Icons.Package /> },
   { id: "users", label: "Equipo", icon: <Icons.Users /> },
 ];
-const ADMIN_HOME_VIEWS = [
-  { id: "overview", label: "Resumen", icon: Icons.Dashboard },
-  { id: "kpi", label: "KPI", icon: Icons.BarChart },
-];
-
 const isInteractiveOrderRowTarget = (target) => Boolean(
   target?.closest?.("button, a, input, select, textarea, [data-row-action]")
 );
@@ -874,6 +857,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user: authUser, profile: authProfile, signOut } = useAuth();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState(() => (
     typeof window === "undefined" ? "overview" : getAdminTabFromSearch(window.location.search)
   ));
@@ -881,7 +865,6 @@ export default function Dashboard() {
   const [profile, setProfile] = useState(null);
   const [orders, setOrders] = useState([]);
   const [ordersTotal, setOrdersTotal] = useState(0);
-  const [orderOverview, setOrderOverview] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(true);
@@ -1009,9 +992,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const [clientDeleteLoading, setClientDeleteLoading] = useState(false);
   const restoredWorkspaceUserRef = useRef(null);
   const loadOrdersRef = useRef(null);
-  const orderOverviewLoadedRef = useRef(false);
-  const orderOverviewLoadingRef = useRef(false);
-  const orderOverviewRequestIdRef = useRef(0);
 
   const selectAdminTab = useCallback((nextTab, { replace = false } = {}) => {
     const nextSearch = getAdminTabSearch(location.search, nextTab);
@@ -1138,13 +1118,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
       setLoadOrdersError(null);
     }
 
-    const requestOverview = !orderOverviewLoadedRef.current && !orderOverviewLoadingRef.current;
-    const overviewRequestId = requestOverview ? orderOverviewRequestIdRef.current + 1 : null;
-    if (requestOverview) {
-      orderOverviewRequestIdRef.current = overviewRequestId;
-      orderOverviewLoadingRef.current = true;
-    }
-
     try {
       const { response, result } = await adminApiFetch("/api/admin", {
         action: "list-orders",
@@ -1159,7 +1132,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         archive: archiveFilter,
         intervention: interventionFilter,
         operational: operationalFilter,
-        includeOverview: requestOverview,
       });
 
       if (!response.ok) {
@@ -1192,10 +1164,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         preserveMissingOpenOrders: silent,
       });
       setOrdersTotal(Number.isFinite(Number(result?.total)) ? Number(result.total) : 0);
-      if (result?.overview && typeof result.overview === "object") {
-        setOrderOverview(result.overview);
-        orderOverviewLoadedRef.current = true;
-      }
       if (!silent) setLoadingOrders(false);
       return;
     } catch (error) {
@@ -1206,10 +1174,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         setLoadingOrders(false);
       }
       return;
-    } finally {
-      if (requestOverview && orderOverviewRequestIdRef.current === overviewRequestId) {
-        orderOverviewLoadingRef.current = false;
-      }
     }
   }, [archiveFilter, clientFilter, dateFilter, interventionFilter, operationalFilter, ownerFilter, page, search, statusFilter]);
 
@@ -1383,16 +1347,11 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
       case "users":
         await loadProfiles();
         break;
-      case "kpi":
-        break;
       default:
-        await loadOrders();
-        await fetchAccountsReceivable();
-        await fetchCreditCustomReminders();
-        await fetchClients();
+        await queryClient.invalidateQueries({ queryKey: queryKeys.adminHome(authUser?.id) });
         break;
     }
-  }, [activeTab, loadOrders, fetchAccountsReceivable, fetchCreditCustomReminders, fetchClients, fetchMaterials, loadProfiles]);
+  }, [activeTab, authUser?.id, loadOrders, fetchAccountsReceivable, fetchCreditCustomReminders, fetchClients, fetchMaterials, loadProfiles, queryClient]);
 
   useEffect(() => {
     if (!authUser?.id) return undefined;
@@ -2932,27 +2891,34 @@ const filteredMaterials = useMemo(() => {
 
   useEffect(() => { setTerminationsPage(1); }, [productionTerminations.length]);
 
-  const getOverviewCount = (key) => {
-    const value = Number(orderOverview?.[key]);
-    return Number.isFinite(value) ? value : null;
-  };
-  const formatOverviewCount = (value) => value === null ? "—" : value.toLocaleString("es-PE");
-  const overviewFlowMetrics = [
-    { label: "Pendientes", detail: "Órdenes por iniciar", value: getOverviewCount("pending"), icon: <Icons.Clock />, color: "#F59E0B" },
-    { label: "Caja", detail: "Órdenes en cotización", value: getOverviewCount("quote"), icon: <Icons.Package />, color: "#1E40AF" },
-    { label: "Diseño", detail: "Órdenes en diseño", value: getOverviewCount("design"), icon: <Icons.File />, color: "#8B5CF6" },
-    { label: "Producción", detail: "Órdenes en producción", value: getOverviewCount("production"), icon: <Icons.Package />, color: "#F97316" },
-    { label: "Entrega", detail: "Órdenes en entrega", value: getOverviewCount("delivered"), icon: <Icons.Truck />, color: "#10B981" },
-  ];
-
-  const overviewRecentOrders = orders.slice(0, 3);
   const handleAdminTabChange = (nextTab) => {
     selectAdminTab(nextTab);
     setSettingsOrder(null);
     setSettingsView("list");
   };
 
-  const activeSection = activeTab === "kpi" ? "overview" : activeTab;
+  const resetOrderFilters = (next = {}) => {
+    setSearch("");
+    setStatusFilter(next.status || "all");
+    setDateFilter("all");
+    setOwnerFilter("all");
+    setClientFilter("all");
+    setArchiveFilter("active");
+    setInterventionFilter("all");
+    setOperationalFilter(next.operational || "all");
+    setPage(1);
+  };
+
+  const openHomeOrder = (order) => {
+    setSelectedOrder(order);
+    if (profiles.length === 0) loadProfiles(); // names of the people in the detail
+  };
+
+  const showFilteredOrders = (filters) => {
+    resetOrderFilters(filters);
+    handleAdminTabChange("orders");
+  };
+
   const adminTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const advancedSettingsOpen = settingsView === "detail" && Boolean(settingsOrder);
 
@@ -2987,101 +2953,12 @@ const filteredMaterials = useMemo(() => {
           )}
         />
         <main className="pa-main">
-        <WorkbenchSectionNav sections={ADMIN_SECTIONS} activeSection={activeSection} onSectionChange={handleAdminTabChange} label="Secciones de administración" />
+        <WorkbenchSectionNav sections={ADMIN_SECTIONS} activeSection={activeTab} onSectionChange={handleAdminTabChange} label="Secciones de administración" />
         {feedback && <div className={`pa-feedback pa-workbench-feedback ${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</div>}
 
-        {activeSection === "overview" && (
-          <WorkbenchCategoryTabs className="pa-home-views" label="Vistas de Inicio" categories={ADMIN_HOME_VIEWS} activeCategory={activeTab} onCategoryChange={handleAdminTabChange} />
+        {activeTab === "overview" && (
+          <AdminHomeModule userId={authUser?.id} onOpenOrder={openHomeOrder} onShowOrders={showFilteredOrders} />
         )}
-
-        {activeTab === "kpi" && (
-          <Suspense fallback={<div className="pa-feedback info">Cargando KPI...</div>}>
-            <KPIModule userId={authUser?.id} />
-          </Suspense>
-        )}
-
-        {activeTab === "overview" &&
-          <section className="pa-section pa-overview-section">
-            <div className="pa-section-heading acm-heading">
-              <div>
-                <h2>Panel General</h2>
-                <p>Resumen del estado actual de tu negocio.</p>
-              </div>
-            </div>
-
-            <div className="pa-overview-executive-grid">
-              <div className="pa-overview-metrics-grid">
-                {overviewFlowMetrics.map(item => (
-                  <article key={item.label} className="pa-overview-flow-step" style={{ "--flow-color": item.color }}>
-                    <span className="pa-overview-flow-step-icon">{item.icon}</span>
-                    <strong className="pa-overview-flow-step-value">{loadingOrders ? "..." : formatOverviewCount(item.value)}</strong>
-                    <span className="pa-overview-flow-step-label">{item.label}</span>
-                    <span className="pa-overview-flow-step-sub">{item.detail}</span>
-                  </article>
-                ))}
-                <button type="button" className="pa-overview-flow-step pa-overview-flow-step--interactive" style={{ "--flow-color": "#F97316" }} onClick={() => selectAdminTab("credits")}>
-                  <span className="pa-overview-flow-step-icon"><Icons.AlertCircle /></span>
-                  <strong className="pa-overview-flow-step-value">{creditPendingClientCount}</strong>
-                  <span className="pa-overview-flow-step-label">Créditos</span>
-                  <span className="pa-overview-flow-step-sub">Clientes con saldo por revisar</span>
-                </button>
-              </div>
-
-              <section className="pa-panel pa-overview-activity-panel">
-                <div className="ps-panel-stripe" />
-                <div className="pa-overview-card-head pa-overview-card-head-row">
-                  <div>
-                    <h2>Actividad reciente</h2>
-                    <p>Últimas órdenes registradas en el sistema.</p>
-                  </div>
-                  <button className="ps-link-btn" onClick={() => handleAdminTabChange("orders")}>
-                    Ver todas <Icons.ArrowRight />
-                  </button>
-                </div>
-                <div className="ps-table-wrap">
-                  <table className="ps-table">
-                    <thead>
-                      <tr>
-                        <th>Cliente</th>
-                        <th>Estado</th>
-                        <th>Vendedor</th>
-                        <th>Fecha de entrega</th>
-                        <th>Estado de pago</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {overviewRecentOrders.length === 0 ? (
-                        <tr><td colSpan={5} className="ps-table-empty">No hay órdenes recientes para mostrar.</td></tr>
-                      ) : overviewRecentOrders.map(order => (
-                        <tr key={order.id} className="row-hover" onClick={() => setSelectedOrder(order)}>
-                          <td className="td-pad">
-                            <div className="ps-client-cell">
-                              <span className="acm-avatar acm-avatar-small">{String(order.client_name || "Cliente").trim().charAt(0).toUpperCase()}</span>
-                              <span className="ps-client-cell-main">
-                                <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Cliente sin nombre"}</strong>
-                              </span>
-                            </div>
-                          </td>
-                          <td className="td-pad"><StatusBadge status={order.status} className="ps-badge" showDot bordered order={order} /></td>
-                          <td className="td-pad td-name">{order.seller_id ? getUserDisplayName(usersById[order.seller_id]) : "Sin asignar — Administración"}</td>
-                          <td className="td-pad">
-                            <span className={`pa-overview-delivery-badge${formatOverviewDeliveryDate(order.delivery_date) ? "" : " is-indefinite"}`}>
-                              {formatOverviewDeliveryDate(order.delivery_date) || "Indefinida"}
-                            </span>
-                          </td>
-                          <td className="td-pad"><PaymentBadge status={order.payment_status} className="ps-badge" bordered /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="pa-overview-activity-footer">
-                  Mostrando {overviewRecentOrders.length} de {orders.length} órdenes
-                </div>
-              </section>
-            </div>
-          </section>
-        }
 
         {activeTab === "orders" && !advancedSettingsOpen &&
           <section className="pa-section">
@@ -3118,12 +2995,12 @@ const filteredMaterials = useMemo(() => {
                 { id: "client", label: "Cliente", icon: <Icons.User />, allowMultiline: true, value: clientFilter, onChange: (value) => { setClientFilter(value); setPage(1); }, isActive: clientFilter !== "all", options: [{ value: "all", label: "Todos los clientes" }, { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" }, ...clients.map((client) => ({ value: client.id, label: getClientDisplayName(client) }))] },
                 { id: "archive", label: "Archivo", icon: <Icons.Archive />, value: archiveFilter, onChange: (value) => { setArchiveFilter(value); setPage(1); }, isActive: archiveFilter !== "active", options: [{ value: "active", label: "Activas" }, { value: "all", label: "Todas" }, { value: "archived", label: "Archivadas" }] },
                 { id: "intervention", label: "Intervención", icon: <Icons.AlertCircle />, className: "pp-filter-select-wrap--wide", value: interventionFilter, onChange: (value) => { setInterventionFilter(value); setPage(1); }, isActive: interventionFilter !== "all", options: [{ value: "all", label: "Todas las intervenciones" }, { value: "intervened", label: "Intervenidas por Admin" }, { value: "not_intervened", label: "Sin intervención avanzada" }] },
-                { id: "operational", label: "Situación operativa", icon: <Icons.Orders />, className: "pp-filter-select-wrap--wide", value: operationalFilter, onChange: (value) => { setOperationalFilter(value); setPage(1); }, isActive: operationalFilter !== "all", options: [{ value: "all", label: "Toda la situación operativa" }, { value: "overdue", label: "Atrasadas" }, { value: "blocked", label: "Bloqueadas" }, { value: "priority", label: "Prioridad 911" }, { value: "commercial_review", label: "Revisión comercial pendiente" }] },
+                { id: "operational", label: "Situación operativa", icon: <Icons.Orders />, className: "pp-filter-select-wrap--wide", value: operationalFilter, onChange: (value) => { setOperationalFilter(value); setPage(1); }, isActive: operationalFilter !== "all", options: [{ value: "all", label: "Toda la situación operativa" }, { value: "in_progress", label: "En curso" }, { value: "attention", label: "Requieren atención" }, { value: "overdue", label: "Atrasadas" }, { value: "stalled", label: "Sin moverse" }, { value: "receivable", label: "Por cobrar" }, { value: "blocked", label: "Bloqueadas" }, { value: "priority", label: "Prioridad 911" }, { value: "commercial_review", label: "Revisión comercial pendiente" }] },
               ]}
               resultCount={ordersTotal}
               resultLabel={`resultado${ordersTotal === 1 ? "" : "s"}`}
               activeFilters={[search, statusFilter !== "all", dateFilter !== "all", ownerFilter !== "all", clientFilter !== "all", archiveFilter !== "active", interventionFilter !== "all", operationalFilter !== "all"].filter(Boolean).length}
-              onReset={() => { setSearch(""); setStatusFilter("all"); setDateFilter("all"); setOwnerFilter("all"); setClientFilter("all"); setArchiveFilter("active"); setInterventionFilter("all"); setOperationalFilter("all"); setPage(1); }}
+              onReset={() => resetOrderFilters()}
             />
             <div className="pa-panel acm-table-panel pa-orders-panel">
               <div className="pa-panel-head pa-panel-head-results">
