@@ -53,7 +53,7 @@ export default function AdminOrderActions({
   // (pago, cancelar, etc.) para distinguir rápidamente cada acción.
   const buttonClass = (action) => isModal
     ? "pa-order-action pa-order-action-production"
-    : `table-action-btn ${action}`;
+    : `${variant === "card" ? "card-action-btn" : "table-action-btn"} ${action}`;
 
   const actions = [
     {
@@ -104,7 +104,10 @@ export default function AdminOrderActions({
             key={action.key}
             type="button"
             className={buttonClass(action.key)}
-            onClick={() => !disabled && action.onClick?.(order)}
+            onClick={(event) => {
+              event.stopPropagation(); // the card or row behind the button opens the order
+              if (!disabled) action.onClick?.(order);
+            }}
             title={action.label}
             aria-label={action.label}
             aria-busy={disabled ? true : undefined}

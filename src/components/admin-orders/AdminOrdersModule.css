@@ -1,0 +1,119 @@
+/* Órdenes of the admin (ao-). The look comes from the shared workbench; here only what this section adds. */
+.ao-root.pd-root {
+  display: block;
+  height: auto;
+}
+
+.ao-root .pd-dashboard-orders {
+  margin-top: 0;
+  padding: 0;
+}
+
+.ao-quick-filters {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ao-root .pd-dashboard-orders .ao-quick-filters .pd-quick-filter {
+  flex: 0 0 auto;
+}
+
+.ao-root .pd-dashboard-orders .ao-quick-filters .pd-quick-filter-trigger {
+  width: auto;
+  min-width: 0;
+  max-width: 260px;
+  flex: 0 0 auto;
+  padding-inline: 14px;
+}
+
+.ao-root .ps-order-card-id-row {
+  gap: 8px;
+}
+
+.ao-root .pa-order-table-actions {
+  display: contents;
+}
+
+.ao-root .pa-order-action-icon {
+  display: inline-flex;
+}
+
+.ao-root .card-action-btn.advanced {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f1e40;
+}
+
+.ao-root .card-action-btn.authorize-production {
+  border: 1px solid #6ee7b7;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.ao-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ao-table .ps-client-cell-main small {
+  color: var(--pd-text-sub);
+  font-size: 12px;
+}
+
+/* Below a laptop the table keeps what identifies and moves an order; the rest is in the detail. */
+@media (max-width: 1100px) {
+  .ao-root .ps-table.ao-table {
+    min-width: 0;
+  }
+
+  .ao-root .ao-table .td-pad {
+    padding-inline: 8px;
+  }
+
+  .ao-table :is(th, td):nth-child(4) {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .ao-table :is(th, td):is(:nth-child(3), :nth-child(5)),
+  .ao-table .acm-avatar,
+  .ao-table .table-actions button:not(.view) {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .ao-root .pd-dashboard-orders .pd-filter-toolbar-row {
+    flex-wrap: wrap;
+  }
+
+  .ao-root .pd-dashboard-orders .pp-filters .pp-filter-search {
+    flex: 1 1 100%;
+  }
+
+  .ao-root .pd-dashboard-orders .pd-filter-switch-row > .pp-workbench-tabs,
+  .ao-quick-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ao-quick-filters {
+    grid-column: 1 / -1;
+  }
+
+  .ao-root .pd-dashboard-orders .pd-filter-switch-row > .pp-workbench-tabs > button {
+    width: 100%;
+    padding-inline: 8px;
+  }
+
+  .ao-root .pd-dashboard-orders .ao-quick-filters .pd-quick-filter-trigger {
+    width: 100%;
+    max-width: none;
+    flex: 1 1 100%;
+    padding-inline: 8px;
+  }
+}

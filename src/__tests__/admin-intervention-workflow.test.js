@@ -103,7 +103,6 @@ describe("advanced admin order interventions", () => {
     const app = readProjectFile("src/App.jsx");
 
     expect(dashboard).toContain("AdminAdvancedSettings");
-    expect(dashboard).toContain("interventionFilter");
     expect(settings).toContain('rpc("admin_get_order_command_catalog"');
     expect(dashboard).toContain("executeAdminOrderCommand");
     expect(settings).toContain("Acciones disponibles");

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyAttentionFilter, describeOrderAttention } from "../../server/admin-order-attention.js";
+import { applyOrderView, applyPaymentFilter, describeOrderAttention } from "../../server/admin-order-attention.js";
 import { getHomePeriodStart, handleAdminHomeSummary, summarizeOrders } from "../../server/admin-home-summary-handler.js";
 
 let currentClient;
@@ -106,16 +106,21 @@ describe("admin Inicio summary", () => {
   });
 
   it("filters the orders list with the same rules as the cards", () => {
-    const run = (filter) => {
+    const run = (apply) => {
       const steps = [];
       const query = new Proxy({}, { get: (_, name) => (...args) => { steps.push([name, ...args]); return query; } });
-      applyAttentionFilter(query, filter, NOW);
+      apply(query);
       return steps;
     };
-    expect(run("overdue")).toEqual([["not", "delivery_date", "is", null], ["lt", "delivery_date", "2026-12-22"], ["not", "status", "in", "(in_Delivered,cancelled)"]]);
-    expect(run("stalled")).toEqual([["in", "status", ["Pending", "in_Design", "in_Quote", "in_Production", "in_Termination"]], ["lt", "status_changed_at", "2026-12-16T03:30:00.000Z"]]);
-    expect(run("receivable")).toEqual([["neq", "status", "cancelled"], ["neq", "payment_status", "pagado"]]);
-    expect(run("all")).toEqual([]);
-    expect(run("toString")).toEqual([]);
+    const notArchived = ["or", "is_archived_admin.is.false,is_archived_admin.is.null"];
+    const view = (name) => run((query) => applyOrderView(query, name, NOW));
+    expect(view("overdue")).toEqual([notArchived, ["not", "delivery_date", "is", null], ["lt", "delivery_date", "2026-12-22"], ["not", "status", "in", "(in_Delivered,cancelled)"]]);
+    expect(view("stalled")).toEqual([notArchived, ["in", "status", ["Pending", "in_Design", "in_Quote", "in_Production", "in_Termination"]], ["lt", "status_changed_at", "2026-12-16T03:30:00.000Z"]]);
+    expect(view("blocked")).toEqual([notArchived, ["eq", "operational_status", "blocked"]]);
+    expect(view("archived")).toEqual([["eq", "is_archived_admin", true]]);
+    expect(view("all")).toEqual([notArchived]);
+    expect(view("toString")).toEqual([notArchived]);
+    expect(run((query) => applyPaymentFilter(query, "receivable"))).toEqual([["neq", "status", "cancelled"], ["neq", "payment_status", "pagado"]]);
+    expect(run((query) => applyPaymentFilter(query, "credito"))).toEqual([["eq", "payment_status", "credito"]]);
   });
 });

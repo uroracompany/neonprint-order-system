@@ -148,16 +148,6 @@ export async function handleKpiData(body, env) {
     let result
 
     switch (action) {
-      case 'admin_orders_statistics': {
-        const { data, error } = await supabase.rpc('kpi_admin_orders_statistics', {
-          p_date_from: date_from, p_date_to: date_to,
-          p_compare_from: compare_from, p_compare_to: compare_to,
-        })
-        if (error) throw error
-        result = data
-        break
-      }
-
       case 'client_workspace_detail': {
         const clientId = String(client_id || '').trim()
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientId)) {

@@ -389,6 +389,7 @@ const makeAdminOrdersClient = ({
     not: vi.fn(() => orderBuilder),
     is: vi.fn(() => orderBuilder),
     neq: vi.fn(() => orderBuilder),
+    in: vi.fn(() => orderBuilder),
     order: vi.fn(() => ({ range: orderRange })),
   };
 
@@ -1091,7 +1092,7 @@ describe("handleAdminListOrders", () => {
       page: 2,
       pageSize: 10,
       status: "in_Quote",
-      archive: "active",
+      view: "in_progress",
       clientId: "client-1",
       ownerId: "owner-1",
       dateFilter: "week",
@@ -1108,10 +1109,21 @@ describe("handleAdminListOrders", () => {
     expect(currentClient.orderRange).toHaveBeenCalledWith(10, 19);
   });
 
+  it("counts every tab with the same filters as the list, and finds an order by its short id", async () => {
+    currentClient = makeAdminOrdersClient();
+
+    const result = await handleAdminListOrders({ clientId: "client-1", search: "#A1B2C3D4" }, env);
+
+    expect(Object.keys(result.body.counts)).toEqual(["in_progress", "overdue", "stalled", "blocked", "delivered", "all", "archived"]);
+    expect(currentClient.orderSelect.mock.calls.filter(([, options]) => options.head)).toHaveLength(7);
+    expect(currentClient.orderBuilder.eq.mock.calls.filter(([field]) => field === "client_id")).toHaveLength(8);
+    expect(currentClient.orderBuilder.or).toHaveBeenCalledWith(expect.stringContaining("id.gte.a1b2c3d4-0000-0000-0000-000000000000"));
+  });
+
   it("filters overdue orders using the Santo Domingo business day before ordering and pagination", async () => {
     currentClient = makeAdminOrdersClient();
 
-    const result = await handleAdminListOrders({ operational: "overdue" }, {
+    const result = await handleAdminListOrders({ view: "overdue" }, {
       ...env,
       // 23:30 on 2026-06-10 in Santo Domingo (UTC-4); already 06-11 in UTC-3.
       now: "2026-06-11T03:30:00.000Z",
