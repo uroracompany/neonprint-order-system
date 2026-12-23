@@ -501,6 +501,21 @@ describe("NotificationCenter", () => {
       expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
     });
 
+    it("opens the client's credit from a credit notice, only where the page provides it", async () => {
+      const onMarkAsRead = vi.fn().mockResolvedValue({ ok: true });
+      const onOpenCredit = vi.fn();
+      const creditNotification = { ...orderNotification, id: "credit-notification", metadata: { event_kind: "credit_granted", client_id: "client-1" } };
+      render(
+        <NotificationCenter {...baseProps} notifications={[creditNotification]} unreadCount={1} onMarkAsRead={onMarkAsRead} onOpenCredit={onOpenCredit} />,
+      );
+      openBell();
+
+      fireEvent.click(screen.getByRole("button", { name: "Ver crédito: Nueva orden" }));
+
+      expect(onOpenCredit).toHaveBeenCalledWith(creditNotification);
+      await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("credit-notification"));
+    });
+
     it("keeps notifications without an order, or without an opener, as plain text", () => {
       render(
         <NotificationCenter {...baseProps} notifications={[orderNotification]} unreadCount={1} orders={[]} />,

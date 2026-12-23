@@ -8,6 +8,11 @@ describe("admin tab route", () => {
     expect(getAdminTabFromSearch("?tab=profile")).toBe("overview");
   });
 
+  it("mantiene los enlaces viejos: KPI vive en Inicio y Notificaciones pasó a la campana", () => {
+    expect(getAdminTabFromSearch("?tab=kpi")).toBe("kpi");
+    expect(getAdminTabFromSearch("?tab=notifications")).toBe("overview");
+  });
+
   it("actualiza la sección sin eliminar otros parámetros de la URL", () => {
     expect(getAdminTabSearch("?source=notification", "credits")).toBe("?source=notification&tab=credits");
     expect(getAdminTabSearch("?source=notification&tab=users", "overview")).toBe("?source=notification");

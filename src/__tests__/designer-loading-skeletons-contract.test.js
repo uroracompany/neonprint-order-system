@@ -6,8 +6,6 @@ const read = (path) => readFileSync(resolve(path), "utf8");
 const page = read("src/pages/page-designer.jsx");
 const designerCss = read("src/css-components/page-designer.css");
 const sellerCss = read("src/css-components/page-seller.css");
-const notifications = read("src/components/designer/DesignerNotificationsModule.jsx");
-const notificationsCss = read("src/components/designer/DesignerNotificationsModule.css");
 
 describe("Designer loading skeleton contracts", () => {
   it("renders dashboard metrics and keeps loading skeletons only in the workbench", () => {
@@ -56,15 +54,6 @@ describe("Designer loading skeleton contracts", () => {
     expect(designerCss).toContain(".designer-order-modal__history.pd-history-skeleton");
   });
 
-  it("keeps first-load notifications per tab and exposes loading semantics", () => {
-    expect(notifications).toContain("const hasResolvedTab = resolvedTabs[tab]");
-    expect(notifications).toContain("const showSkeleton = isLoading && !hasResolvedTab");
-    expect(notifications).toContain("Array.from({ length: 15 }");
-    expect(notifications).toContain('aria-busy={showSkeleton}');
-    expect(notifications).toContain('role="status" aria-live="polite"');
-    expect(notifications).toContain('className="dnm-skeleton-list" aria-hidden="true"');
-  });
-
   it("keeps skeleton shimmer motion reduced and profile layout classes aligned to existing breakpoints", () => {
     expect(designerCss).toContain("@media (prefers-reduced-motion: reduce)");
     expect(designerCss).toMatch(/\.pd-skeleton-shape,\s*\.pd-profile-skeleton-avatar \{ animation: none/);
@@ -74,7 +63,6 @@ describe("Designer loading skeleton contracts", () => {
     expect(sellerCss).toMatch(/\.ps-profile-analytics-grid\s*\{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
     expect(sellerCss).toMatch(/@media \(max-width: 1040px\)[\s\S]*?\.ps-profile-analytics-grid\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     expect(sellerCss).toMatch(/@media \(max-width: 720px\)[\s\S]*?\.ps-profile-analytics-grid\s*\{\s*grid-template-columns: 1fr/);
-    expect(notificationsCss).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });
 

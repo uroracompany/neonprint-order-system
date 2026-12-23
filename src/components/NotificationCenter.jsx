@@ -3,7 +3,7 @@ import { toUserMessage } from "../utils/userFacingError";
 import { createPortal } from "react-dom";
 import { Icons } from "../utils/icons";
 import { formatDate, formatUiTerms } from "../utils/constants";
-import { filterActiveNotifications, findNotificationOrder, NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE } from "../utils/notifications";
+import { filterActiveNotifications, findNotificationOrder, isCreditNotification, NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE } from "../utils/notifications";
 import { describePushUnsupportedReason } from "../hooks/useBrowserPush";
 import "./NotificationCenter.css";
 
@@ -178,6 +178,7 @@ export default function NotificationCenter({
   onDisablePush,
   orders,
   onOpenOrder,
+  onOpenCredit,
 }) {
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -248,6 +249,17 @@ export default function NotificationCenter({
     setActionError("");
     setOpen(false);
     onOpenOrder(order);
+  };
+  // Credit notices belong to a client, not to one order: the admin opens that client's credit from the bell.
+  const handleOpenCredit = (notification) => {
+    if (!notification.is_read) {
+      Promise.resolve()
+        .then(() => onMarkAsRead?.(notification.id))
+        .catch(() => {});
+    }
+    setActionError("");
+    setOpen(false);
+    onOpenCredit(notification);
   };
   const toastRoot = typeof document !== "undefined" ? document.body : null;
   const toastStack = toasts.length > 0 && (
@@ -327,7 +339,8 @@ export default function NotificationCenter({
                 activeNotifications.map((n) => {
                   const title = formatUiTerms(getNotificationTitle(n));
                   const orderCode = n.order_id ? `#${n.order_id.slice(0, 8).toUpperCase()}` : "";
-                  const opensOrder = canOpenOrders && Boolean(n.order_id);
+                  const opensCredit = typeof onOpenCredit === "function" && isCreditNotification(n);
+                  const opensOrder = !opensCredit && canOpenOrders && Boolean(n.order_id);
                   // Spans only: this content may sit inside a <button>.
                   const content = (
                     <>
@@ -339,18 +352,19 @@ export default function NotificationCenter({
                       <span className="nc-item-time">
                         {formatDate(n.created_at)}
                         {opensOrder && <span className="nc-item-open-hint" aria-hidden="true">Ver orden</span>}
+                        {opensCredit && <span className="nc-item-open-hint" aria-hidden="true">Ver crédito</span>}
                       </span>
                     </>
                   );
                   return (
                   <div key={n.id} className={`nc-item ${n.is_read ? "read" : "unread"}`}>
                     <div className="nc-item-dot" />
-                    {opensOrder ? (
+                    {opensOrder || opensCredit ? (
                       <button
                         type="button"
                         className="nc-item-body nc-item-open"
-                        onClick={() => handleOpenNotificationOrder(n)}
-                        aria-label={`Ver orden ${orderCode}: ${title}`}
+                        onClick={() => (opensCredit ? handleOpenCredit(n) : handleOpenNotificationOrder(n))}
+                        aria-label={opensCredit ? `Ver crédito: ${title}` : `Ver orden ${orderCode}: ${title}`}
                       >
                         {content}
                       </button>

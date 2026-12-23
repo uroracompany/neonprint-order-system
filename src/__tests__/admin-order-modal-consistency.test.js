@@ -92,20 +92,6 @@ describe("admin order modal consistency", () => {
     expect(seller).toContain('import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";');
   });
 
-  it("admin sidebar can collapse like sales and persists its state", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const adminCss = readProjectFile("src/css-components/page-admin.css");
-
-    expect(dashboard).toContain('const ADMIN_SIDEBAR_STORAGE_KEY = "neonprint_admin_sidebar_open";');
-    expect(dashboard).toContain("getInitialAdminSidebarOpen");
-    expect(dashboard).toContain("window.localStorage.getItem(ADMIN_SIDEBAR_STORAGE_KEY)");
-    expect(dashboard).toContain("window.localStorage.setItem(ADMIN_SIDEBAR_STORAGE_KEY, String(sidebarOpen))");
-    expect(dashboard).toContain("toggleAdminSidebar");
-    expect(dashboard).toContain("<Icons.ChevronLeft />");
-    expect(dashboard).toContain("<Icons.ChevronRight />");
-    expect(adminCss).toContain(".pa-sidebar-toggle");
-  });
-
   it("opens admin order details from free row clicks without hijacking row actions", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
     const adminCss = readProjectFile("src/css-components/page-admin.css");

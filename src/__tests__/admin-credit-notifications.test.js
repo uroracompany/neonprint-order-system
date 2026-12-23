@@ -19,12 +19,11 @@ describe("notificaciones administrativas de crédito", () => {
     expect(migration).toContain("dispatch-daily-admin-credit-summary");
   });
 
-  it("integra la bandeja sin exponer perfil en Administración", () => {
+  it("abre el crédito desde la campana, sin bandeja ni perfil aparte en Administración", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
 
-    expect(dashboard).toContain('id: "notifications"');
-    expect(dashboard).toContain("DesignerNotificationsModule");
-    expect(dashboard).toContain("handleOpenCreditNotification");
+    expect(dashboard).not.toContain('id: "notifications"');
+    expect(dashboard).toContain("onOpenCredit={handleOpenCreditNotification}");
     expect(dashboard).not.toContain('id: "profile"');
     expect(dashboard).not.toContain("AdminProfileModule");
   });

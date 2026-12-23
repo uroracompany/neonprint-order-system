@@ -2,7 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
 import { listMaterialsForAdmin, createMaterial, updateMaterial, deleteMaterial } from "../services/materialsService";
-import Sidebar from "../components/Sidebar";
+import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
+import WorkbenchSectionNav from "../components/workbench/WorkbenchSectionNav";
+import WorkbenchCategoryTabs from "../components/workbench/WorkbenchCategoryTabs";
 import CreateOrderModal from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SharedOrderDetailModal from "../components/orders/OrderDetailModal";
@@ -76,7 +78,6 @@ import { FlowTracker, FlowTrackerExternal } from "../components/FlowTracker";
 import useNotifications from "../hooks/useNotifications";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import NotificationCenter from "../components/NotificationCenter";
-import DesignerNotificationsModule from "../components/designer/DesignerNotificationsModule";
 import FileCard from "../components/FileCard";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { toUserMessage } from "../utils/userFacingError";
@@ -846,33 +847,19 @@ function EmploymentStatusConfirmModal({ open, pendingChange, onClose, onConfirm,
   );
 }
 
-// Detalles del usuario
-const getAdminTabTitle = (tab) => {
-  switch (tab) {
-    case "overview": return "Panel General";
-    case "kpi": return "KPI";
-    case "orders": return "Gestión de Órdenes";
-    case "credits": return "Gestión de Seguimiento";
-    case "notifications": return "Notificaciones";
-    case "clients": return "Gestión de Clientes";
-    case "materials": return "Gestión de Materiales";
-    case "users": return "Gestión de Empleados";
-    default: return "Administración";
-  }
-};
-
-const ADMIN_SIDEBAR_STORAGE_KEY = "neonprint_admin_sidebar_open";
-
-const getInitialAdminSidebarOpen = () => {
-  if (typeof window === "undefined") return true;
-
-  try {
-    const savedValue = window.localStorage.getItem(ADMIN_SIDEBAR_STORAGE_KEY);
-    return savedValue === null ? true : savedValue === "true";
-  } catch {
-    return true;
-  }
-};
+// Sections of the admin workbench. "kpi" is a view inside Inicio, so old ?tab=kpi links keep working.
+const ADMIN_SECTIONS = [
+  { id: "overview", label: "Inicio", icon: <Icons.Dashboard /> },
+  { id: "orders", label: "Órdenes", icon: <Icons.Orders /> },
+  { id: "credits", label: "Créditos", icon: <Icons.Receipt /> },
+  { id: "clients", label: "Clientes", icon: <Icons.User /> },
+  { id: "materials", label: "Materiales", icon: <Icons.Package /> },
+  { id: "users", label: "Equipo", icon: <Icons.Users /> },
+];
+const ADMIN_HOME_VIEWS = [
+  { id: "overview", label: "Resumen", icon: Icons.Dashboard },
+  { id: "kpi", label: "KPI", icon: Icons.BarChart },
+];
 
 const isInteractiveOrderRowTarget = (target) => Boolean(
   target?.closest?.("button, a, input, select, textarea, [data-row-action]")
@@ -887,7 +874,6 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user: authUser, profile: authProfile, signOut } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(getInitialAdminSidebarOpen);
   const [activeTab, setActiveTab] = useState(() => (
     typeof window === "undefined" ? "overview" : getAdminTabFromSearch(window.location.search)
   ));
@@ -982,10 +968,8 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const [terminationFormAreaCode, setTerminationFormAreaCode] = useState("");
   const [terminationFormError, setTerminationFormError] = useState("");
   const [clients, setClients] = useState([]);
-  const [clientsTotal, setClientsTotal] = useState(0);
   const [clientsLoading, setClientsLoading] = useState(true);
   const [accountsReceivable, setAccountsReceivable] = useState([]);
-  const [accountsReceivableLoading, setAccountsReceivableLoading] = useState(true);
   const [creditSearch, setCreditSearch] = useState("");
   const [creditStatusFilter, setCreditStatusFilter] = useState("open");
   const [creditPage, setCreditPage] = useState(1);
@@ -1092,25 +1076,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     const timeout = setTimeout(() => setFeedback(null), 2800);
     return () => clearTimeout(timeout);
   }, [feedback]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(ADMIN_SIDEBAR_STORAGE_KEY, String(sidebarOpen));
-    } catch {
-      // LocalStorage can be unavailable in private browsing or tests.
-    }
-  }, [sidebarOpen]);
-
-  useEffect(() => {
-    const mobileSidebarQuery = window.matchMedia("(max-width: 768px)");
-    const collapseSidebarOnMobile = (event) => {
-      if (event.matches) setSidebarOpen(false);
-    };
-
-    collapseSidebarOnMobile(mobileSidebarQuery);
-    mobileSidebarQuery.addEventListener("change", collapseSidebarOnMobile);
-    return () => mobileSidebarQuery.removeEventListener("change", collapseSidebarOnMobile);
-  }, []);
 
   useEffect(() => {
     setUser(authUser || null);
@@ -1314,17 +1279,11 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const fetchClients = useCallback(async () => {
     setClientsLoading(true);
     try {
-      const [data, countResult] = await Promise.all([
-        searchClients(supabase, "", 100),
-        supabase.from("clients").select("id", { count: "exact", head: true }),
-      ]);
-      if (countResult.error) throw countResult.error;
+      const data = await searchClients(supabase, "", 100);
       setClients(Array.isArray(data) ? data : []);
-      setClientsTotal(countResult.count || 0);
     } catch (err) {
       console.warn("No se pudieron cargar clientes:", err?.message || err);
       setClients([]);
-      setClientsTotal(0);
     } finally {
       setClientsLoading(false);
     }
@@ -1338,7 +1297,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   });
 
   const fetchAccountsReceivable = useCallback(async () => {
-    setAccountsReceivableLoading(true);
     try {
       const { data, error } = await supabase
         .from("accounts_receivable")
@@ -1357,8 +1315,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     } catch (err) {
       console.warn("No se pudieron cargar cuentas por cobrar:", err?.message || err);
       setAccountsReceivable([]);
-    } finally {
-      setAccountsReceivableLoading(false);
     }
   }, []);
 
@@ -2888,10 +2844,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     setCreditDetailClientId(null);
   }, [creditDetailClient, creditDetailClientId, creditView]);
 
-  const toggleAdminSidebar = useCallback(() => {
-    setSidebarOpen(previous => !previous);
-  }, []);
-
   const handleOrderRowClick = useCallback((event, order) => {
     if (isInteractiveOrderRowTarget(event.target)) return;
     setSelectedOrder(order);
@@ -2994,72 +2946,27 @@ const filteredMaterials = useMemo(() => {
   ];
 
   const overviewRecentOrders = orders.slice(0, 3);
-  const overviewQuickActions = [
-    { label: "Órdenes", tab: "orders", icon: <Icons.Orders /> },
-    { label: "Seguimiento", tab: "credits", icon: <Icons.AlertCircle /> },
-    { label: "Clientes", tab: "clients", icon: <Icons.User /> },
-    { label: "Materiales", tab: "materials", icon: <Icons.Package /> },
-    { label: "Empleados", tab: "users", icon: <Icons.Users /> },
-  ];
-  const getSidebarBadge = (loading, value) => (loading ? "..." : value);
-
-  const menuItems = [
-    { id: "overview", label: "Resumen", icon: <Icons.Dashboard /> },
-    { id: "kpi", label: "KPI", icon: <Icons.BarChart /> },
-    { id: "orders", label: "Órdenes", icon: <Icons.Orders />, badge: getSidebarBadge(loadingOrders, getOverviewCount("total") ?? ordersTotal) },
-    { id: "credits", label: "Seguimiento", icon: <Icons.AlertCircle />, badge: getSidebarBadge(accountsReceivableLoading, creditPendingInvoicesCount) },
-    { id: "clients", label: "Clientes", icon: <Icons.User />, badge: getSidebarBadge(clientsLoading, clientsTotal) },
-    { id: "materials", label: "Materiales", icon: <Icons.Package /> },
-    { id: "users", label: "Empleados", icon: <Icons.Users />, badge: getSidebarBadge(loadingUsers, profiles.length) },
-    { id: "notifications", label: "Notificaciones", icon: <Icons.Bell />, badge: getSidebarBadge(notif.loading, adminUnreadCount) },
-  ];
-
   const handleAdminTabChange = (nextTab) => {
     selectAdminTab(nextTab);
     setSettingsOrder(null);
     setSettingsView("list");
-    if (window.matchMedia("(max-width: 768px)").matches) {
-      setSidebarOpen(false);
-    }
   };
 
+  const activeSection = activeTab === "kpi" ? "overview" : activeTab;
+  const adminTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const advancedSettingsOpen = settingsView === "detail" && Boolean(settingsOrder);
 
   return (
     // Apartado principal totalmente flexible
-    <div className="pa-root">
-      <Sidebar isOpen={sidebarOpen} activeTab={activeTab} onTabChange={handleAdminTabChange} role="Admin" userName={getUserDisplayName(profile)} menuItems={menuItems} onLogout={handleLogout} scrollNavigation />
+    <div className="pa-root pa-workbench">
       <div className="pa-main-wrap">
-<header className="pa-header">
-          <div className="pa-header-left">
-            <button
-              className="pa-icon-btn pa-sidebar-toggle"
-              onClick={toggleAdminSidebar}
-              aria-label={sidebarOpen ? "Contraer menu lateral" : "Expandir menu lateral"}
-              title={sidebarOpen ? "Contraer menu lateral" : "Expandir menu lateral"}
-            >
-              {sidebarOpen ? <Icons.ChevronLeft /> : <Icons.ChevronRight />}
-            </button>
-            <div>
-              <h1>{getAdminTabTitle(activeTab)}</h1>
-              <span className="pa-header-date">
-                {new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-              </span>
-            </div>
-          </div>
-          <div className="pa-header-right">
-            {feedback && <div className={`pa-feedback ${feedback.type}`}>{feedback.message}</div>}
-            <div className="pa-header-actions">
-              <button className="pa-action-btn pa-action-btn-primary" onClick={() => selectAdminTab("orders")} title="Gestionar órdenes">
-                <Icons.Orders /> <span>Gestionar órdenes</span>
-              </button>
-              <button className="pa-action-btn" onClick={() => selectAdminTab("credits")} title="Seguimiento">
-                <Icons.AlertCircle /> <span>Seguimiento</span>
-              </button>
-              <button className="pa-refresh-btn" onClick={handleHeaderRefresh} title="Recargar" aria-label="Recargar datos">
-                <Icons.Refresh />
-              </button>
-            </div>
+        <WorkbenchTopbar
+          title={`Administrador — ${getUserDisplayName(profile)}`}
+          dateLabel={adminTodayLabel}
+          onNewOrder={() => openCreateOrder()}
+          onRefresh={handleHeaderRefresh}
+          onLogout={handleLogout}
+          notifications={(
             <NotificationCenter
               notifications={adminVisibleNotifications}
               unreadCount={adminUnreadCount}
@@ -3075,37 +2982,22 @@ const filteredMaterials = useMemo(() => {
               pushError={notif.pushError}
               onEnablePush={notif.enablePush}
               onDisablePush={notif.disablePush}
+              onOpenCredit={handleOpenCreditNotification}
             />
-          </div>
-        </header>
+          )}
+        />
         <main className="pa-main">
+        <WorkbenchSectionNav sections={ADMIN_SECTIONS} activeSection={activeSection} onSectionChange={handleAdminTabChange} label="Secciones de administración" />
+        {feedback && <div className={`pa-feedback pa-workbench-feedback ${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</div>}
+
+        {activeSection === "overview" && (
+          <WorkbenchCategoryTabs className="pa-home-views" label="Vistas de Inicio" categories={ADMIN_HOME_VIEWS} activeCategory={activeTab} onCategoryChange={handleAdminTabChange} />
+        )}
 
         {activeTab === "kpi" && (
           <Suspense fallback={<div className="pa-feedback info">Cargando KPI...</div>}>
             <KPIModule userId={authUser?.id} />
           </Suspense>
-        )}
-
-        {activeTab === "notifications" && (
-          <DesignerNotificationsModule
-            notifications={adminVisibleNotifications}
-            archivedNotifications={notif.archivedNotifications}
-            unreadCount={adminUnreadCount}
-            loading={notif.loading}
-            archivedLoading={notif.archivedLoading}
-            onMarkAsRead={notif.markAsRead}
-            onMarkAllAsRead={notif.markAllAsRead}
-            onArchive={notif.archive}
-            onDelete={notif.deleteNotification}
-            onDeleteAll={notif.deleteNotificationsByScope}
-            notificationSoundEnabled={notif.notificationSoundEnabled}
-            notificationSoundLoading={notif.notificationSoundLoading}
-            onNotificationSoundChange={notif.setNotificationSoundEnabled}
-            moduleLabel="Administración"
-            moduleIcon={Icons.Bell}
-            moduleTone="admin"
-            onOpenCreditTracking={handleOpenCreditNotification}
-          />
         )}
 
         {activeTab === "overview" &&
@@ -3114,35 +3006,8 @@ const filteredMaterials = useMemo(() => {
               <div>
                 <h2>Panel General</h2>
                 <p>Resumen del estado actual de tu negocio.</p>
-                <div className="pa-overview-banner-badges">
-                  <div className="acm-total-badge pa-overview-banner-badge" data-tone="orders">
-                    <Icons.Orders />
-                    <strong>{loadingOrders ? "..." : formatOverviewCount(getOverviewCount("total"))}</strong> órdenes
-                  </div>
-                  <div className="acm-total-badge pa-overview-banner-badge" data-tone="completed">
-                    <Icons.Check />
-                    <strong>{loadingOrders ? "..." : formatOverviewCount(getOverviewCount("completed"))}</strong> completadas
-                  </div>
-                  <div className="acm-total-badge pa-overview-banner-badge" data-tone="clients">
-                    <Icons.User />
-                    <strong>{clientsLoading ? "..." : clients.length.toLocaleString("es-PE")}</strong> clientes
-                  </div>
-                  <div className="acm-total-badge pa-overview-banner-badge" data-tone="employees">
-                    <Icons.Users />
-                    <strong>{loadingUsers ? "..." : profiles.length}</strong> empleados
-                  </div>
-                </div>
               </div>
             </div>
-
-            <nav className="pa-overview-quick-actions" aria-label="Accesos rápidos">
-              {overviewQuickActions.map(action => (
-                <button key={action.tab} type="button" onClick={() => handleAdminTabChange(action.tab)}>
-                  {action.icon}
-                  <span>{action.label}</span>
-                </button>
-              ))}
-            </nav>
 
             <div className="pa-overview-executive-grid">
               <div className="pa-overview-metrics-grid">
@@ -3157,7 +3022,7 @@ const filteredMaterials = useMemo(() => {
                 <button type="button" className="pa-overview-flow-step pa-overview-flow-step--interactive" style={{ "--flow-color": "#F97316" }} onClick={() => selectAdminTab("credits")}>
                   <span className="pa-overview-flow-step-icon"><Icons.AlertCircle /></span>
                   <strong className="pa-overview-flow-step-value">{creditPendingClientCount}</strong>
-                  <span className="pa-overview-flow-step-label">Seguimiento de crédito</span>
+                  <span className="pa-overview-flow-step-label">Créditos</span>
                   <span className="pa-overview-flow-step-sub">Clientes con saldo por revisar</span>
                 </button>
               </div>
@@ -3235,10 +3100,6 @@ const filteredMaterials = useMemo(() => {
                 <button className="pa-btn primary" onClick={() => setShowOrderStatisticsModal(true)}>
                   <Icons.BarChart />
                   Estadísticas
-                </button>
-                <button className="pa-btn primary" onClick={openCreateOrder}>
-                  <Icons.Plus />
-                  Nueva orden
                 </button>
               </div>
             </div>
@@ -3381,18 +3242,18 @@ const filteredMaterials = useMemo(() => {
           <section className="pa-section">
             <div className="pa-section-heading acm-heading">
               <div>
-                <h2>Gestión de seguimiento</h2>
+                <h2>Gestión de Créditos</h2>
                 <p>Supervisa pendientes administrativos agrupados por cliente.</p>
                 <div className="acm-total-badge">
                   <Icons.AlertCircle />
-                  <strong>{creditPendingInvoicesCount.toLocaleString("es-PE")}</strong> seguimientos pendientes
+                  <strong>{creditPendingInvoicesCount.toLocaleString("es-PE")}</strong> créditos pendientes
                 </div>
               </div>
             </div>
             <SalesFilterToolbar
-              ariaLabel="Filtros de seguimiento"
+              ariaLabel="Filtros de créditos"
               search={{
-                label: "Buscar seguimientos",
+                label: "Buscar créditos",
                 value: creditSearch,
                 onChange: setCreditSearch,
                 placeholder: "Buscar por cliente, teléfono, factura u orden...",
@@ -3416,7 +3277,7 @@ const filteredMaterials = useMemo(() => {
               onReset={() => { setCreditSearch(""); setCreditStatusFilter("open"); }}
             />
 
-            <div className="pa-credit-metrics" aria-label="Resumen de seguimiento">
+            <div className="pa-credit-metrics" aria-label="Resumen de créditos">
               <div className="pa-credit-summary-item">
                 <span className="pa-credit-summary-icon client"><Icons.User /></span>
                 <div><strong>{creditClientGroups.length}</strong><span>Clientes filtrados</span></div>
@@ -3435,7 +3296,7 @@ const filteredMaterials = useMemo(() => {
               <div className="pa-credit-pending-banner pa-credit-dashboard-alert" role="status">
                 <span className="pa-credit-pending-banner-icon"><Icons.AlertCircle /></span>
                 <div>
-                  <strong>{creditPendingInvoicesCount} seguimiento{creditPendingInvoicesCount === 1 ? "" : "s"} pendiente{creditPendingInvoicesCount === 1 ? "" : "s"}</strong>
+                  <strong>{creditPendingInvoicesCount} crédito{creditPendingInvoicesCount === 1 ? "" : "s"} pendiente{creditPendingInvoicesCount === 1 ? "" : "s"}</strong>
                   <span>{creditPendingClientCount} cliente{creditPendingClientCount === 1 ? "" : "s"} requiere{creditPendingClientCount === 1 ? "" : "n"} seguimiento administrativo. Este aviso se mostrara una vez al mes mientras existan créditos pendientes.</span>
                 </div>
                 <button className="pa-btn secondary pa-btn-sm" onClick={() => setCreditStatusFilter("open")}>
@@ -3448,8 +3309,8 @@ const filteredMaterials = useMemo(() => {
               <div className="pa-panel-stripe" />
               <div className="pa-panel-head pa-panel-head-results">
                 <div>
-                  <span className="pa-section-kicker">Seguimiento</span>
-                  <h2>Seguimientos por cliente</h2>
+                  <span className="pa-section-kicker">Créditos</span>
+                  <h2>Créditos por cliente</h2>
                 </div>
                 <span className="pa-results-count">
                   {creditClientGroups.length} cliente{creditClientGroups.length === 1 ? "" : "s"}
@@ -3472,8 +3333,8 @@ const filteredMaterials = useMemo(() => {
                         <td colSpan={5} className="ps-table-empty">
                           <div className="acm-empty-state">
                             <Icons.Receipt />
-                            <strong>No hay seguimientos registrados</strong>
-                            <span>{hasCreditFilters ? "Intenta con otros filtros o limpia la búsqueda." : "Los pendientes de seguimiento aparecerán aquí."}</span>
+                            <strong>No hay créditos registrados</strong>
+                            <span>{hasCreditFilters ? "Intenta con otros filtros o limpia la búsqueda." : "Los créditos pendientes aparecerán aquí."}</span>
                             {hasCreditFilters && <button className="pa-btn secondary pa-btn-sm" onClick={() => { setCreditSearch(""); setCreditStatusFilter("open"); }}>Limpiar filtros</button>}
                           </div>
                         </td>
@@ -4090,7 +3951,7 @@ const filteredMaterials = useMemo(() => {
           <section className="pa-section acm-section" aria-labelledby="users-title">
             <div className="pa-section-heading acm-heading">
               <div>
-                <h2 id="users-title">Gestión de Empleados</h2>
+                <h2 id="users-title">Gestión del Equipo</h2>
                 <p>Consulta, segmenta y administra los empleados del sistema.</p>
                 {profiles.length > 0 && (
                   <div className="acm-total-badge">
@@ -4442,18 +4303,18 @@ const filteredMaterials = useMemo(() => {
 
 function CreditPendingAlertModalPolished({ open, invoiceCount, clientCount, clients, saving, onClose, onReview }) {
   return (
-    <ModalShell open={open} onClose={onClose} title="Seguimientos pendientes" size="compact" className="pa-modal--no-gradient">
+    <ModalShell open={open} onClose={onClose} title="Créditos pendientes" size="compact" className="pa-modal--no-gradient">
       <div className="pa-credit-alert-modal polished">
         <div className="pa-credit-alert-hero polished">
           <span className="pa-credit-alert-hero-icon"><Icons.Receipt /></span>
           <div className="pa-credit-alert-hero-copy">
             <span className="pa-credit-alert-kicker">Seguimiento administrativo</span>
-            <strong>{invoiceCount} seguimiento{invoiceCount === 1 ? "" : "s"} pendiente{invoiceCount === 1 ? "" : "s"}</strong>
+            <strong>{invoiceCount} crédito{invoiceCount === 1 ? "" : "s"} pendiente{invoiceCount === 1 ? "" : "s"}</strong>
             <p>{clientCount} cliente{clientCount === 1 ? "" : "s"} requiere{clientCount === 1 ? "" : "n"} seguimiento administrativo.</p>
           </div>
         </div>
 
-        <div className="pa-credit-alert-stats" aria-label="Resumen de seguimientos pendientes">
+        <div className="pa-credit-alert-stats" aria-label="Resumen de créditos pendientes">
           <div>
             <span>Pendientes</span>
             <strong>{invoiceCount}</strong>
@@ -4482,7 +4343,7 @@ function CreditPendingAlertModalPolished({ open, invoiceCount, clientCount, clie
         )}
 
         <p className="pa-credit-alert-note polished">
-          Este aviso se mostrara una vez al mes mientras existan seguimientos pendientes.
+          Este aviso se mostrará una vez al mes mientras existan créditos pendientes.
         </p>
 
         <div className="pa-modal-actions pa-credit-alert-actions">
@@ -4568,7 +4429,7 @@ function CreditClientDetailView({
           <div className="pa-credit-detail-banner-bottom">
             <button className="pa-credit-detail-back" onClick={onBack}>
               <Icons.ChevronLeft />
-              Volver a seguimiento
+              Volver a créditos
             </button>
             {!readOnly && <button
               className="pa-credit-detail-primary-btn"
