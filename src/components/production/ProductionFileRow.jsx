@@ -72,7 +72,7 @@ export default function ProductionFileRow({
     >
       {readOnly
         ? <span className="pp-file-row__placeholder" aria-hidden="true"><Icons.File /></span>
-        : <OrderFileThumbnail key={previewUrl || url} url={previewUrl || url} name={fileName} />}
+        : <OrderFileThumbnail key={previewUrl || url} url={previewUrl || url} name={fileName} sizeBytes={sizeBytes} />}
       <div className="pp-file-row__content">
         <div className="pp-file-row__head">
           <strong className="pp-file-row__title" title={fileName || undefined}>{title}</strong>

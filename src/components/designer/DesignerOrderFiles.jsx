@@ -8,14 +8,15 @@ import { usePdfThumbnail } from "../../hooks/usePdfThumbnail";
 import { Icons } from "../../utils/icons";
 import { toUserMessage } from "../../utils/userFacingError";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
-import { createFileThumbnail, createThumbnailFromUrl, getThumbnailKind } from "../../utils/fileThumbnail";
+import { createFileThumbnail, createThumbnailFromUrl, getThumbnailKind, isTooLargeForRemoteThumbnail } from "../../utils/fileThumbnail";
 import { cacheThumbnail, enqueueThumbnailJob, getCachedThumbnail, loadOrderThumbnails, saveOrderThumbnail } from "../../utils/orderFileThumbnails";
 import "./DesignerOrderFiles.css";
 
-export function OrderFileThumbnail({ url, name = "Archivo", className = "" }) {
+export function OrderFileThumbnail({ url, name = "Archivo", className = "", sizeBytes }) {
   // Formats the browser cannot draw (AI, PSD, CDR...) show their extension: requesting a URL would only download
-  // the whole original into an <img> that fails.
-  const drawable = getThumbnailKind(name) !== "unsupported";
+  // the whole original into an <img> that fails. PDFs have no light server preview, so a large one is skipped too.
+  const kind = getThumbnailKind(name);
+  const drawable = kind !== "unsupported" && !(kind === "pdf" && isTooLargeForRemoteThumbnail({ url, sizeBytes }));
   const { resolvedUrl, loading, error } = useSecureFileUrl(drawable ? url : null, { variant: "preview" });
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => { setImageFailed(false); }, [resolvedUrl]);
@@ -44,7 +45,9 @@ function DesignerFileThumb({ file, thumbnail, onGenerated }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const fileId = file.orderFile?.id;
-  const unsupported = getThumbnailKind(file.name) === "unsupported";
+  // A large file keeps the thumbnail saved when it was uploaded; without one it shows its extension.
+  const unsupported = getThumbnailKind(file.name) === "unsupported"
+    || isTooLargeForRemoteThumbnail({ url: file.url, sizeBytes: file.orderFile?.size_bytes });
 
   useEffect(() => {
     if (inView || !ref.current) return undefined;
