@@ -1,4 +1,5 @@
 import { renderPdfFirstPage } from "./pdfRender";
+import { isR2OrderAssetUrl } from "./uploadOrderAsset";
 
 export const THUMBNAIL_WIDTH = 320;
 export const LQIP_WIDTH = 24;
@@ -6,6 +7,16 @@ export const MAX_THUMBNAIL_DATA_URL_LENGTH = 80_000;
 const MAX_LQIP_DATA_URL_LENGTH = 2_500;
 const MAX_INPUT_BYTES = 80 * 1024 * 1024;
 const TIMEOUT_MS = 8_000;
+export const MAX_REMOTE_THUMBNAIL_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Building a thumbnail from a stored file downloads the whole original, which is not worth it for a large one.
+ * When the size is unknown, R2 storage means large: hybrid storage only sends big files there (ADR-0002).
+ */
+export const isTooLargeForRemoteThumbnail = ({ url, sizeBytes }) => {
+  const size = Number(sizeBytes);
+  return size > 0 ? size >= MAX_REMOTE_THUMBNAIL_BYTES : isR2OrderAssetUrl(url || "");
+};
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "avif", "bmp", "svg"]);
 // .ai files saved with "PDF compatibility" open as PDF; when they do not, rendering fails and we return null.

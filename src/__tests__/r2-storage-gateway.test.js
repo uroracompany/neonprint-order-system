@@ -158,6 +158,21 @@ describe("Cloudflare R2 hybrid storage", () => {
     expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
   });
 
+  it("never signs a content type on downloads, because the browser does not send that header on a GET", () => {
+    const sign = (options) => new URL(presignR2Url({
+      method: "GET",
+      bucket: r2Env.R2_BUCKET,
+      key: "orders/order-1/files/design.pdf",
+      contentType: "application/pdf",
+      env: r2Env,
+      ...options,
+    })).searchParams.get("X-Amz-SignedHeaders");
+
+    expect(sign({ inline: true })).toBe("host");
+    expect(sign({ inline: false, downloadName: "design.pdf" })).toBe("host");
+    expect(sign({ method: "PUT" })).toBe("content-type;host");
+  });
+
   it("signs allowlisted R2 preview types inline and keeps unknown types as attachments", () => {
     const inline = new URL(presignR2Url({
       method: "GET",
