@@ -60,11 +60,14 @@ describe("contrato de UX integrada", () => {
       quote.indexOf("// Archiva órdenes", quote.indexOf("const handleAuthorizeProduction")),
     );
 
-    expect(quote).toContain("Crear recordatorio para ${openInvoices.length} facturas pendientes");
-    expect(quote).toContain("Marcar ${selectedIds.length} facturas seleccionadas como saldadas");
-    expect(quote).toContain("Ver facturas de ${group.client?.name || \"cliente sin nombre\"}");
-    expect(quote).toContain("Crear recordatorio para ${openInvoices.length} facturas pendientes de ${group.client?.name || \"cliente sin nombre\"}");
-    expect(quote).toContain("Marcar ${openInvoices.length} facturas pendientes de ${group.client?.name || \"cliente sin nombre\"} como saldadas");
+    // The labels name the exact scope: how many invoices, in which state and of which client.
+    expect(quote).toContain('aria-label={`${reminder ? "Editar" : "Crear"} recordatorio para ${openInvoices.length} facturas pendientes`}');
+    expect(quote).toContain('const reminderLabel = `${reminder ? "Editar" : "Crear"} recordatorio para ${openInvoices.length} facturas pendientes de ${name}`');
+    expect(quote).toContain("const settleLabel = `Marcar ${eligibleInvoices.length} facturas elegibles de ${name} como saldadas`");
+    expect(quote.match(/aria-label=\{settleLabel\}/g) || []).toHaveLength(2);
+    expect(quote).toContain('Saldar {selectedIds.length} seleccionada{selectedIds.length === 1 ? "" : "s"}');
+    expect(quote).toContain("Saldar todas ({eligibleInvoices.length})");
+    expect(quote).toContain("aria-label={`Ver facturas de ${name}`}");
     expect(authorization).toContain('rpc("authorize_order_for_production"');
     expect(authorization).not.toContain('title: "Producción autorizada"');
   });
