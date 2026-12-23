@@ -55,6 +55,28 @@ pero las escrituras y los contratos nuevos deben usar exactamente:
 Antes de cambiar una transición, buscar su validación en componentes, handlers y
 migraciones. No asumir que una vista tiene permiso solo por mostrar una orden.
 
+### Ventas crea, Diseño completa (decisión del dueño, 2026-12-16)
+
+- Ventas (y `semi_admin` desde la misma página) crea la orden solo con cliente,
+  tipo de orden y, si el cliente la compartió, fecha de entrega (vacía = "Por
+  definir"). Siempre es diseño interno y la facturación la asigna Caja. No
+  escribe la descripción ni sube voucher ni imágenes de referencia; al editar
+  una orden Pendiente solo cambia cliente y fecha.
+- El diseñador asignado (`designer_id`), sea quien sea el creador, completa la
+  orden con `designer_update_full_order`: descripción, voucher, fecha, imágenes
+  de referencia, y puede corregir cliente y tipo. No cambia material ni
+  terminación generales, modalidad de diseño ni facturación.
+- Caja solo recibe órdenes con descripción y voucher
+  (`designer_send_order_to_quote_with_files` lo exige). La fecha "Por definir"
+  no bloquea el envío; solo se recuerda.
+- Si Diseño cambia cliente, tipo o fecha de una orden de Ventas, el vendedor
+  recibe la notificación "Diseño actualizó tu orden".
+- En Diseño, una orden de Ventas sin descripción o sin voucher muestra
+  "Por completar" (insignia, filtro y siguiente paso "Completar orden"). La regla
+  vive en `src/utils/orderCompletion.js`. Donde falte la descripción se muestra
+  "Sin descripción (la agrega Diseño)", nunca vacío.
+- Administración (`dashboard.jsx`) sigue creando órdenes con descripción.
+
 ## Pagos y reglas operativas
 
 Los estados canónicos son `Pending_Payment`, `parcial`, `credito` y `pagado`.
