@@ -52,12 +52,15 @@ describe("Designer orders dashboard integration", () => {
     expect(filters).not.toContain("<FilterSelect");
     expect(filters).toContain("Todas las fechas");
     expect(filters).toContain("Atrasadas");
-    expect(sharedFilters).toContain('className="pd-filter-toolbar-row"');
-    const searchRowStart = sharedFilters.indexOf('className="pd-filter-toolbar-row"');
-    const switchRowStart = sharedFilters.indexOf('className="pd-filter-switch-row"');
-    const searchRow = sharedFilters.slice(searchRowStart, switchRowStart);
-    const switchRow = sharedFilters.slice(switchRowStart);
-    expect(searchRow).toContain("pp-filter-search");
+    // ADR 0008 stage 3: the row layout comes from the section preset; Diseño uses the default "pd" one (search and
+    // counter in the toolbar row, categories in the switch row). The rendered layout is covered in
+    // workbench-components.test.jsx.
+    expect(sharedFilters).toContain('pd: { row: "pd-filter-toolbar-row", switchRow: "pd-filter-switch-row", skeletonPrefix: "pd" }');
+    expect(sharedFilters).toContain('section = "pd"');
+    const searchRow = sharedFilters.slice(sharedFilters.indexOf("<div className={layout.row}>"), sharedFilters.indexOf("{layout.switchRow ?"));
+    const switchRow = sharedFilters.slice(sharedFilters.indexOf("{layout.switchRow ?"));
+    expect(searchRow).toContain("{searchField}");
+    expect(sharedFilters).toContain('<label className="pp-filter-control pp-filter-search">');
     expect(searchRow).toContain("pp-filters-count");
     expect(switchRow).not.toContain("pp-filters-count");
     expect(filters).toContain("<DesignerOrderTypeFilter");
@@ -65,16 +68,18 @@ describe("Designer orders dashboard integration", () => {
     expect(filters).toContain('prefix="Estado"');
     expect(filters).toContain('prefix="Cliente"');
     expect(filters).toContain("scrollable");
-    expect(sharedFilters).toContain('className="pd-filter-switch-row"');
-    expect(sharedFilters).toContain('<div className="pp-workbench-tabs" role="group"');
-    // The module's quick filters render after the category buttons, inside the same group.
-    expect(sharedFilters.indexOf("{children}")).toBeGreaterThan(sharedFilters.indexOf("categories.map"));
+    expect(switchRow).toContain("<div className={layout.switchRow}>{tabs}</div>");
+    // ADR 0008: the category group is the shared WorkbenchCategoryTabs; the module's quick filters render after the
+    // category buttons, inside the same group.
+    const sharedTabs = readFileSync(resolve("src/components/workbench/WorkbenchCategoryTabs.jsx"), "utf8");
+    expect(sharedFilters).toContain("<WorkbenchCategoryTabs");
+    expect(sharedTabs).toContain('"pp-workbench-tabs"} role="group"');
+    expect(sharedTabs.indexOf("{children}")).toBeGreaterThan(sharedTabs.indexOf("categories.map"));
     expect(filters.indexOf("<DesignerOrderTypeFilter")).toBeGreaterThan(filters.indexOf('label: "Devueltas"'));
     expect(filters.indexOf('prefix="Estado"')).toBeGreaterThan(filters.indexOf("<DesignerOrderTypeFilter"));
     expect(filters.indexOf('prefix="Cliente"')).toBeGreaterThan(filters.indexOf('prefix="Estado"'));
     expect(workbenchHeading).not.toContain('<div className="pp-workbench-tabs"');
-    expect(workbenchHeading).toContain('onClick={() => setViewMode("table")}');
-    expect(workbenchHeading).toContain('onClick={() => setViewMode("cards")}');
+    expect(workbenchHeading).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
     ["id: \"all\"", "id: \"active\"", "id: \"archived\"", "id: \"cancelled\"", "id: \"returned\""]
       .forEach((category) => expect(filters).toContain(category));
     expect(filters).toContain("onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}");
@@ -95,7 +100,8 @@ describe("Designer orders dashboard integration", () => {
     expect(workbench.slice(filtersStart, panelStart)).toMatch(/<\/WorkbenchFilters>\s*$/);
     expect(workbench.slice(panelStart)).not.toContain("<WorkbenchFilters");
     expect((workbench.match(/<WorkbenchFilters\b/g) || [])).toHaveLength(1);
-    expect(readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8")).toContain('<div className="pp-filters">');
+    // ADR 0008 stage 3: the root is pp-filters plus the section's classes (none for Diseño).
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchFilters.jsx"), "utf8")).toContain('<div className={className ? `pp-filters ${className}` : "pp-filters"}>');
     expect(workbench).toContain("Todos los estados");
     expect(workbench).toContain("Todos los clientes");
     expect(workbench).toContain("resultCount={filteredOrders.length}");

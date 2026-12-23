@@ -1,4 +1,19 @@
-.sa-op-workspace { display: grid; gap: 16px; width: 100%; }
+.sa-op-other-files { display: grid; gap: 8px; margin-top: 16px; min-width: 0; }
+.sa-op-management {
+  margin: 0 var(--designer-order-modal-section-gutter, 20px) var(--designer-order-modal-section-gap, 16px);
+  overflow-wrap: anywhere;
+}
+.sa-op-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; }
+.sa-op-management .sa-op-intro { padding: 0; }
+.sa-op-management .sa-op-field input:not(:disabled) { cursor: text; }
+.sa-op-management .sa-op-notice--info { margin-top: 0; }
+.sa-op-management .sa-op-responsibility-row { padding-bottom: 0; }
+.sa-op-management .sa-op-button { white-space: normal; }
+.sa-op-management .sa-op-card, .sa-op-management .sa-op-production {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
 .sa-op-intro, .sa-op-production-heading, .sa-op-file-header, .sa-op-file-actions, .sa-op-production-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sa-op-intro { padding: 2px 2px 0; }
 .sa-op-eyebrow, .sa-op-card-kicker, .sa-op-file-index { display: block; color: var(--primary); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
@@ -116,6 +131,10 @@
 
 @media (max-width: 780px) { .sa-op-command-grid, .sa-op-file-grid--specifications { grid-template-columns: 1fr; } }
 @media (max-width: 600px) {
+  .sa-op-drawer.designer-order-detail-drawer .ps-modal-title { flex-basis: 100%; }
+  .sa-op-drawer.designer-order-detail-drawer .ps-modal-header-actions { flex-basis: auto; }
+  .sa-op-drawer .designer-order-tabs { gap: 4px; justify-content: space-between; padding-inline: 10px; }
+  .sa-op-drawer .designer-order-tabs button { padding-inline: 3px; min-height: 36px; }
   .sa-op-intro, .sa-op-production-heading, .sa-op-file-header, .sa-op-file-actions, .sa-op-production-footer { align-items: flex-start; flex-direction: column; }
   .sa-op-payment-fields, .sa-op-credit-row, .sa-op-file-grid--assignment { grid-template-columns: 1fr; }
   .sa-op-action-line { justify-content: stretch; }
@@ -126,6 +145,9 @@
   .sa-op-responsibility-row, .sa-op-responsibility-row > div { align-items: stretch; flex-direction: column; }
   .sa-op-responsibility-row select { max-width: none; }
   .sa-op-delivery-select { width: 100%; }
+}
+@media (max-width: 359px) {
+  .sa-op-drawer .designer-order-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .sa-op-design-action, .sa-op-design-action--forward, .sa-op-design-return { grid-template-columns: 1fr; align-items: stretch; }

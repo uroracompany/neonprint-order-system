@@ -53,6 +53,7 @@ import { getAvatarInitials } from "../utils/avatar-initials";
 import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
+import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
 import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../components/workbench/WorkbenchPrimitives";
 import { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
@@ -62,6 +63,7 @@ import { buildProductionCatalogs } from "../utils/production";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
+import { countDesignerGridColumns } from "../utils/designerCardPagination";
 
 export { default as OrderDetailModal } from "../components/orders/OrderDetailModal";
 
@@ -343,6 +345,9 @@ export default function PageSeller() {
   const [filterOverdue, setFilterOverdue] = useState("all");
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState("cards");
+  const [cardGridColumns, setCardGridColumns] = useState(1);
+  const cardGridRef = useRef(null);
+  const previousCardGridColumnsRef = useRef(1);
   const [showCreate, setShowCreate] = useState(false);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
   const [clientToSelectInOrderForm, setClientToSelectInOrderForm] = useState(null);
@@ -449,6 +454,7 @@ export default function PageSeller() {
 
     try {
       const isReturnedFilter = filterArchive === "returned";
+      const responsiveSemiAdminCards = isSemiAdmin && viewMode === "cards";
       const dashboardEligible = !isReturnedFilter
         && nextPage === 1
         && !debouncedSearch
@@ -459,13 +465,21 @@ export default function PageSeller() {
         && filterOverdue !== "overdue";
       const includeDashboardRequest = includeDashboard && dashboardEligible;
       const result = await runSellerOrderAction("list", {
-        page: isReturnedFilter ? 1 : nextPage,
-        pageSize: isReturnedFilter ? 500 : (viewMode === "cards" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE),
+        page: nextPage,
+        ...(responsiveSemiAdminCards
+          ? {
+              responsiveCardPagination: true,
+              columns: cardGridColumns,
+            }
+          : {
+              pageSize: isReturnedFilter ? 500 : (viewMode === "cards" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE),
+            }),
+        returned: responsiveSemiAdminCards && isReturnedFilter,
         search: debouncedSearch,
         status: filterStatus,
         paymentStatus: filterPayment,
         clientId: filterClient,
-        archive: isReturnedFilter ? "all" : filterArchive,
+        archive: responsiveSemiAdminCards && isReturnedFilter ? "all" : (isReturnedFilter ? "all" : filterArchive),
         dateFilter: filterDate,
         overdue: filterOverdue === "overdue",
         includeDashboard: includeDashboardRequest,
@@ -476,12 +490,15 @@ export default function PageSeller() {
       setOrdersLoaded(true);
 
       const rawOrders = Array.isArray(result?.orders) ? result.orders : [];
-      const nextOrders = isReturnedFilter ? rawOrders.filter(o => isReturnedOrder(o)) : rawOrders;
-      const filteredTotal = isReturnedFilter ? nextOrders.length : (Number(result?.total) || 0);
-      const filteredPageSize = viewMode === "cards" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE;
-      const resolvedTotalPages = Math.max(isReturnedFilter
-        ? Math.ceil(nextOrders.length / filteredPageSize)
-        : Number(result?.totalPages) || 1, 1);
+      const nextOrders = isReturnedFilter && !responsiveSemiAdminCards
+        ? rawOrders.filter(o => isReturnedOrder(o))
+        : rawOrders;
+      const filteredTotal = isReturnedFilter && !responsiveSemiAdminCards
+        ? nextOrders.length
+        : (Number(result?.total) || 0);
+      const resolvedTotalPages = isReturnedFilter && !responsiveSemiAdminCards
+        ? Math.max(Math.ceil(nextOrders.length / (viewMode === "cards" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE)), 1)
+        : Math.max(Number(result?.totalPages) || 1, 1);
 
       if (nextPage > resolvedTotalPages) {
         setPage(resolvedTotalPages);
@@ -536,6 +553,7 @@ export default function PageSeller() {
     filterStatus,
     filterOverdue,
     page,
+    cardGridColumns,
     runSellerOrderAction,
     viewMode,
     showToast,
@@ -587,6 +605,33 @@ export default function PageSeller() {
   useEffect(() => {
     fetchOrders({ nextPage: page, includeDashboard: true });
   }, [fetchOrders, page]);
+
+  useEffect(() => {
+    if (!isSemiAdmin || viewMode !== "cards") return undefined;
+    const grid = cardGridRef.current;
+    if (!grid) return undefined;
+
+    const updateColumnCount = () => {
+      const columns = countDesignerGridColumns(window.getComputedStyle(grid).gridTemplateColumns);
+      if (columns > 0) setCardGridColumns((current) => current === columns ? current : columns);
+    };
+
+    updateColumnCount();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateColumnCount);
+      return () => window.removeEventListener("resize", updateColumnCount);
+    }
+    const observer = new ResizeObserver(updateColumnCount);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [isSemiAdmin, viewMode]);
+
+  useEffect(() => {
+    if (!isSemiAdmin || viewMode !== "cards") return;
+    if (previousCardGridColumnsRef.current === cardGridColumns) return;
+    previousCardGridColumnsRef.current = cardGridColumns;
+    setPage((currentPage) => currentPage > totalPages ? totalPages : currentPage);
+  }, [cardGridColumns, isSemiAdmin, totalPages, viewMode]);
 
   // SincronizaciÃ³n en tiempo real + refresco al volver a la pÃ¡gina
   const sellerUserId = user?.id;
@@ -1329,10 +1374,8 @@ export default function PageSeller() {
 
   // â”€â”€ Metrics Values â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const safePage = Math.min(page, totalPages);
-  const displayCount = (value) => (ordersLoaded ? value : "—");
-  const activeOrders = useMemo(() => orders.filter(o => !o.is_archived), [orders]);
-  const archivedOrders = useMemo(() => orders.filter(o => o.is_archived), [orders]);
-  const returnedOrders = useMemo(() => orders.filter(o => isReturnedOrder(o)), [orders]);
+  // The summary covers the whole inbox. The list only contains one page.
+  const displayCount = (value) => (ordersLoaded && !ordersError && sellerSummary.complete !== false ? value : "—");
 
   const visibleSellerNotifications = useMemo(
     () => notif.notifications.filter(isSellerVisibleNotification),
@@ -1359,7 +1402,7 @@ export default function PageSeller() {
   const sellerMetrics = [
     { icon: <Icons.Package />, label: "Pendientes", value: displayCount(sellerSummary.pending), sub: "Por enviar a Diseño o Caja", accentIdx: 0 },
     { icon: <Icons.Edit />, label: "En diseño", value: displayCount(sellerSummary.inDesign), sub: "En manos de Diseño", accentIdx: 1 },
-    { icon: <Icons.Money />, label: "En caja", value: displayCount(sellerSummary.inQuote), sub: "Esperando el pago", accentIdx: 3 },
+    { icon: <Icons.Money />, label: "En caja", value: displayCount(sellerSummary.inQuote), sub: "En gestión de Caja", accentIdx: 3 },
     { icon: <Icons.ArrowLeft />, label: "Devueltas", value: displayCount(sellerSummary.returned), sub: "Requieren corrección", accentIdx: 2 },
   ];
 
@@ -1425,10 +1468,10 @@ export default function PageSeller() {
                   showClear={sellerFiltersActive}
                   onClear={resetSellerFilters}
                   categories={[
-                    { id: "all", label: "Todas", icon: Icons.Clipboard, count: orders.length },
-                    { id: "active", label: "Activas", icon: Icons.Package, count: activeOrders.length },
-                    { id: "archived", label: "Archivadas", icon: Icons.Archive, count: archivedOrders.length },
-                    { id: "returned", label: "Devueltas", icon: Icons.ArrowLeft, count: returnedOrders.length },
+                    { id: "all", label: "Todas", icon: Icons.Clipboard, count: sellerSummary.total ?? "—" },
+                    { id: "active", label: "Activas", icon: Icons.Package, count: displayCount(sellerSummary.unarchived) },
+                    { id: "archived", label: "Archivadas", icon: Icons.Archive, count: sellerSummary.total == null ? "—" : displayCount(sellerSummary.total - sellerSummary.unarchived) },
+                    { id: "returned", label: "Devueltas", icon: Icons.ArrowLeft, count: displayCount(sellerSummary.returned) },
                   ]}
                   activeCategory={filterArchive}
                   onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}
@@ -1504,14 +1547,7 @@ export default function PageSeller() {
                       <span className="pp-workbench-kicker">Bandeja de trabajo</span>
                       <h3>{sellerWorkbenchTitle}</h3>
                     </div>
-                    <div className="pp-workbench-view-toggle">
-                      <button type="button" onClick={() => setViewMode("table")} className={viewMode === "table" ? "active" : ""} title="Vista de tabla" aria-label="Vista de tabla" aria-pressed={viewMode === "table"}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                      </button>
-                      <button type="button" onClick={() => setViewMode("cards")} className={viewMode === "cards" ? "active" : ""} title="Vista de tarjetas" aria-label="Vista de tarjetas" aria-pressed={viewMode === "cards"}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                      </button>
-                    </div>
+                    <WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />
                   </div>
 
                   <div className="pp-workbench-body">
@@ -1520,7 +1556,7 @@ export default function PageSeller() {
                   <div className="ps-table-wrap" aria-busy={loading}>
                     {loading && <OrderLoadingStatus />}
                     <table className="ps-table">
-                      <thead><tr>{["Cliente", "Facturacion", "Estado", "Pago", "Tipo", "Fecha", "Acciones"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+                      <thead><tr>{["Cliente", "Facturación", "Estado", "Pago", "Tipo", "Fecha", "Acciones"].map(h => <th key={h}>{h}</th>)}</tr></thead>
                       <tbody>
                         {loading ? (
                           <OrderTableSkeletonRows columns={7} rows={SELLER_ORDER_PAGE_SIZE} />
@@ -1643,8 +1679,8 @@ export default function PageSeller() {
                     ) : ordersError ? (
                       <WorkbenchOrdersLoadError onRetry={() => fetchOrders({ nextPage: page, includeDashboard: true })} />
                     ) : (
-                      <div className="ps-cards-grid">
-                        <WorkbenchCreateTile onCreate={() => setShowCreate(true)} />
+                      <div className="ps-cards-grid" ref={cardGridRef}>
+                        {(!isSemiAdmin || page === 1) && <WorkbenchCreateTile onCreate={() => setShowCreate(true)} />}
                         {orders.length === 0 && (
                           <p className="ps-table-empty ps-order-cards-empty">
                             {sellerFiltersActive ? "No hay órdenes que coincidan con los filtros." : "Las órdenes que crees aparecerán aquí."}
@@ -1784,12 +1820,11 @@ export default function PageSeller() {
       />
       <SharedOrderDetailModal
         detailSections={SellerOrderDetail}
-        // Sales sees the Designer's side drawer; semi_admin keeps its operational modal until its own phase.
-        appearance={isSemiAdmin ? "default" : "designer"}
+        appearance="designer"
         open={!!selectedOrder}
         onClose={() => setSelectedOrder(null)}
-        closeOnBackdrop={!isSemiAdmin}
-        closeOnEscape={!isSemiAdmin}
+        closeOnBackdrop={!semiAdminOperationLoading}
+        closeOnEscape={!semiAdminOperationLoading}
         order={selectedOrder}
         user={user}
         pendingReview={selectedOrderReview}

@@ -71,7 +71,8 @@ describe("Designer workbench drawer UX", () => {
     const cardStart = page.indexOf("initialOrdersPending ? <DesignerOrderCardsSkeleton count={DESIGNER_CARD_PAGE_SIZE} />");
     const cardActions = page.slice(cardStart, page.indexOf("<Pagination currentPage", cardStart));
     expect(cardActions).toContain("<WorkbenchCardActions");
-    expect(readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8")).toContain('<div className="ps-order-card-actions">');
+    // ADR 0008 stage 4: the footer is the base WorkbenchCard's (Diseño adds no footer class).
+    expect(readFileSync(resolve("src/components/workbench/WorkbenchCard.jsx"), "utf8")).toContain('<div className={actionsClassName ? `ps-order-card-actions ${actionsClassName}` : "ps-order-card-actions"}>');
     expect(cardActions).not.toContain('<details className="ps-order-action-menu"');
     expect(cardActions).toContain("canDesignerSendInternalOrderToQuote(order, user?.id)");
     expect(cardActions).toContain("canDesignerRouteInternalOrderToProduction(order, user?.id)");

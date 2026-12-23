@@ -160,7 +160,7 @@ export function Modal({
         'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       const focusable = Array.from(focusableElements).filter(
-        (element) => !element.hasAttribute("disabled") && element.getAttribute("aria-hidden") !== "true"
+        (element) => element.tabIndex >= 0 && !element.disabled && !element.closest('[hidden], [aria-hidden="true"], [inert]')
       );
 
       if (focusable.length === 0) {

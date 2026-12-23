@@ -39,7 +39,10 @@ describe("paginación de tarjetas de Caja al estilo Diseñador", () => {
     expect(quotePage).toContain("new ResizeObserver(updateColumnCount)");
     expect(quotePage).toContain('className="pd-card-pagination pq-order-cards-pagination"');
     expect(quotePage).toContain('className="pq-section pd-dashboard-orders"');
-    expect(quotePage).toContain('className="pq-order-filter-groups pp-workbench-tabs" role="group"');
+    // ADR 0008: the Caja order filters are the shared WorkbenchFilters; its category group is WorkbenchCategoryTabs
+    // (which adds pp-workbench-tabs and role="group").
+    expect(quotePage).toMatch(/<WorkbenchFilters\s+section="pq"\s+className="pq-designer-filters"/);
+    expect(quotePage).toMatch(/categoriesClassName="pq-order-filter-groups"\s+categoriesLabel="Filtros de órdenes"/);
     expect(quoteCss).toContain(".pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups.pp-workbench-tabs");
     expect(quoteCss).toMatch(/\.pq-root \.ps-order-card\s*\{[^}]*border:\s*var\(--pd-banner-border\)/s);
     expect(quoteCss).toMatch(/\.pq-root \.ps-order-card\s*\{[^}]*box-shadow:\s*none/s);

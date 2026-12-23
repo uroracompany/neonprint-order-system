@@ -8,7 +8,10 @@ const topbar = readFileSync(resolve("src/components/workbench/WorkbenchTopbar.js
 it("renders the page title with the authenticated user's existing display-name fallback", () => {
   // Stage 1A: the shared top bar renders the title the page builds.
   expect(page).toContain("title={`${pageTitle} — ${displayName}`}");
-  expect(topbar).toContain('<div className="pd-page-title">{title}</div>');
+  // ADR 0008 stage 2: the title class comes from the section preset; Diseño ("pd", the default) keeps a div.pd-page-title.
+  expect(topbar).toContain("<TitleTag className={classes.title}>{title}</TitleTag>");
+  expect(topbar).toMatch(/pd: \{[\s\S]*?TitleTag: "div", title: "pd-page-title"/);
+  expect(topbar).toContain('section = "pd"');
   expect(page).toContain("user?.user_metadata?.display_name ||");
   expect(page).toContain("user?.displayName ||");
   expect(page).toContain('user?.email?.split("@")[0] ||');

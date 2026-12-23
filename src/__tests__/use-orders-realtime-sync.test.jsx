@@ -86,8 +86,27 @@ describe('useOrdersRealtimeSync', () => {
 
     expect(firstRefresh).toHaveBeenCalledTimes(1)
     expect(secondRefresh).toHaveBeenCalledTimes(1)
+    // A rapid second UPDATE could be a real new write, not the fallback copy.
+    // The trailing reconciliation reads the final value once the burst settles.
+    await act(async () => vi.advanceTimersByTimeAsync(850))
+    expect(firstRefresh).toHaveBeenCalledTimes(2)
+    expect(secondRefresh).toHaveBeenCalledTimes(2)
     first.unmount()
     second.unmount()
+  })
+
+  it('does not lose a second update of the same order within the duplicate window', async () => {
+    const refreshOrders = vi.fn().mockResolvedValue()
+    renderHook(() => useOrdersRealtimeSync({ userId: 'quote-rapid-updates', scope: 'quote', refreshOrders }))
+    await flushConnection()
+    const emit = () => channels[0].handlers.broadcast[0].callback({ payload: { order_id: 'order-1', operation: 'UPDATE' } })
+    act(emit)
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    expect(refreshOrders).toHaveBeenCalledTimes(1)
+    act(emit)
+    await act(async () => vi.advanceTimersByTimeAsync(850))
+    expect(refreshOrders).toHaveBeenCalledTimes(2)
+    expect(refreshOrders).toHaveBeenLastCalledWith(expect.objectContaining({ changes: [{ table: 'orders', id: null, operation: 'RECONCILE' }] }))
   })
 
   it('reconciles once after the initial subscription and again after a reconnect', async () => {

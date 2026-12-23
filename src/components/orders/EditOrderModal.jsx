@@ -934,12 +934,14 @@ export default function EditOrderModal({
 
   const fields = !assetsOnly && (
         <>
-          <div className="ps-form-section-title">
+          {!salesMinimalEdit && <div className="ps-form-section-title">
             <span className="ps-form-section-num">1</span> Datos del cliente
-          </div>
+          </div>}
           <div className="ps-form-grid">
             <div className="col-full client-field-focus">
-              <Field label="Cliente registrado" required error={fieldErrors.client_id} hint="Selecciona el cliente registrado de esta orden.">
+              <Field label={salesMinimalEdit ? "Cliente" : "Cliente registrado"} required
+                error={fieldErrors.client_id || (salesMinimalEdit && (fieldErrors.client_name || fieldErrors.client_contact))}
+                hint={lockClientIdentity ? "Solo el creador o vendedor puede cambiar el cliente." : "Selecciona el cliente registrado de esta orden."}>
                 <ClientSelect
                   clients={clients}
                   loading={clientsLoading}
@@ -952,6 +954,7 @@ export default function EditOrderModal({
                 />
               </Field>
             </div>
+            {!salesMinimalEdit && <>
             <div className="col-full">
               <Field label="Nombre del cliente" required error={fieldErrors.client_name}>
                 <input className="ps-form-input" value={form.client_name} readOnly disabled />
@@ -962,13 +965,14 @@ export default function EditOrderModal({
                 <input className="ps-form-input" placeholder={PHONE_PLACEHOLDER} value={form.client_contact} readOnly disabled maxLength="12" />
               </Field>
             </div>
+            </>}
           </div>
 
-          <div className="ps-form-section-title" style={{ marginTop: 20 }}>
+          {!salesMinimalEdit && <div className="ps-form-section-title" style={{ marginTop: 20 }}>
             <span className="ps-form-section-num">2</span> Detalles de la orden
-          </div>
+          </div>}
           <div className="ps-form-grid">
-            <div className="col-full">
+            {(!salesMinimalEdit || canEditInvoiceNumber || form.invoice_number) && <div className="col-full">
               <Field
                 label="Número de Facturación"
                 optional={isCashierInvoice}
@@ -985,7 +989,7 @@ export default function EditOrderModal({
                   aria-label="Número de Facturación"
                 />
               </Field>
-            </div>
+            </div>}
             {!salesMinimalEdit && <div className="col-full">
               <Field label="Descripción" htmlFor={`${fieldId}-description`} required error={fieldErrors.description}>
                 <textarea id={`${fieldId}-description`} className="ps-form-input textarea" value={form.description} onChange={event => set("description", event.target.value)} />

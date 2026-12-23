@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Icons } from "../utils/icons";
 import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
+import WorkbenchCard from "../components/workbench/WorkbenchCard";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../components/workbench/WorkbenchPrimitives";
@@ -40,7 +41,8 @@ describe("OrderWorkbenchCard", () => {
     expect(screen.getByText("Devuelta")).toBeInTheDocument();
     expect(screen.getByText("Tipo")).toHaveClass("ps-order-card-field-label");
     expect(document.querySelector(".ps-order-card")).toHaveAttribute("data-order-type", "911");
-    expect(document.querySelectorAll(".ps-order-card-icon")).toHaveLength(4);
+    expect(document.querySelectorAll(".ps-order-card-icon")).toHaveLength(3);
+    expect(document.querySelectorAll(".ps-order-card-status-item .ps-order-card-icon")).toHaveLength(0);
 
     const view = screen.getByRole("button", { name: "Ver orden" });
     expect(view).toHaveAttribute("data-designer-order-open", order.id);
@@ -66,6 +68,51 @@ describe("OrderWorkbenchCard", () => {
     render(<WorkbenchCreateTile onCreate={onCreate} />);
     fireEvent.click(screen.getByRole("button", { name: /Crear orden/ }));
     expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ADR 0008 stage 4: the base card every section fills (Caja orders and the Créditos client card).
+describe("WorkbenchCard", () => {
+  it("renders the Caja form: article, heading fields, notices and a section main action", () => {
+    const onClick = vi.fn();
+    const onSettle = vi.fn();
+    render(
+      <WorkbenchCard className="pq-credit-client-card" onClick={onClick} title="Zeta" status={<span>Por cobrar</span>} idLabel="2 facturas a crédito"
+        badges={<span>Hace 40 días</span>}
+        fields={<WorkbenchCardField section="pq" icon={Icons.Receipt} label="Por cobrar"><span>2 facturas</span></WorkbenchCardField>}
+        notices={<div className="pq-credit-card-notices">1 factura no se puede saldar</div>}
+        actionsClassName="pq-credit-card-footer"
+        actions={<WorkbenchCardActions section="pq" buttonsClassName="pq-credit-card-icons" primary={<button type="button" onClick={onSettle}>Saldar (1)</button>}><button type="button">Recordatorio</button></WorkbenchCardActions>}
+      />,
+    );
+    const card = screen.getByRole("article");
+    expect(card).toHaveClass("ps-order-card", "pq-credit-client-card");
+    expect(card).not.toHaveAttribute("data-order-type");
+    expect(card.querySelector(".ps-order-card-client-name")).toHaveTextContent("Zeta");
+    expect(card.querySelector(".ps-order-card-id")).toHaveTextContent("2 facturas a crédito");
+    expect(card.querySelector(".ps-order-card-field-heading .ps-order-card-icon")).not.toBeNull();
+    expect(card.querySelector(".ps-order-card-fields + .pq-credit-card-notices + .ps-order-card-actions.pq-credit-card-footer")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Ver orden" })).not.toBeInTheDocument();
+    expect(card.querySelector(".ps-order-card-action-buttons.pq-credit-card-icons")).toHaveTextContent("Recordatorio");
+    fireEvent.click(screen.getByRole("button", { name: "Saldar (1)" }));
+    expect(onSettle).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the Caja view label as plain text and Diseño's wrapped, both stopping the card click", () => {
+    const onOpen = vi.fn();
+    const onView = vi.fn();
+    const { rerender } = render(<OrderWorkbenchCard as="article" order={{ id: "abcdef123456", client_name: "Ana", status: "en_caja" }} onOpen={onOpen}
+      actions={<WorkbenchCardActions section="pq" onView={onView} />} />);
+    const view = screen.getByRole("button", { name: "Ver orden" });
+    expect(screen.getByRole("article")).toHaveAttribute("data-order-type", "normal");
+    expect(view.querySelector(".ps-order-card-view-label")).toBeNull();
+    fireEvent.click(view);
+    expect(onView).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+    rerender(<OrderWorkbenchCard order={{ id: "abcdef123456", client_name: "Ana", status: "en_caja" }} onOpen={onOpen}
+      actions={<WorkbenchCardActions onView={onView} />} />);
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver orden" }).querySelector(".ps-order-card-view-label")).toHaveTextContent("Ver orden");
   });
 });
 
@@ -209,5 +256,44 @@ describe("WorkbenchFilters", () => {
     rerender(<WorkbenchFilters search="" onSearchChange={() => {}} resultCount={0} categories={categories} activeCategory="all" onCategoryChange={() => {}} countsFailed />);
     expect(screen.getAllByText("—")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Limpiar filtros" })).not.toBeInTheDocument();
+  });
+
+  // ADR 0008 stage 3: one filter bar that adapts to each section.
+  it("lays out Diseño/Ventas with a toolbar row and a separate category row", () => {
+    render(<WorkbenchFilters search="" onSearchChange={() => {}} resultCount={2} categories={categories} activeCategory="all" onCategoryChange={() => {}} />);
+    const bar = document.querySelector(".pp-filters");
+    const toolbar = bar.querySelector(":scope > .pd-filter-toolbar-row");
+    expect(toolbar.querySelector(".pp-filter-search")).not.toBeNull();
+    expect(toolbar.querySelector(".pp-filters-count svg")).toHaveAttribute("aria-hidden", "true");
+    expect(bar.querySelector(":scope > .pd-filter-switch-row > .pp-workbench-tabs")).not.toBeNull();
+    expect(bar.querySelector(".pd-filter-switch-row .pp-filters-count")).toBeNull();
+  });
+
+  it("adapts to Caja: section classes, its own counter text, and a compact bar without counter", () => {
+    const { rerender } = render(
+      <WorkbenchFilters section="pq" className="pq-designer-filters pq-credit-filters" search="" onSearchChange={() => {}}
+        searchLabel="Buscar créditos" searchInputClassName="pq-credit-search-input" countIcon={false} countLive countContent="3 clientes"
+        categoriesClassName="pq-order-filter-groups" categoriesLabel="Clientes por estado de crédito" categories={categories}
+        activeCategory="all" onCategoryChange={() => {}} countsPending />,
+    );
+    const bar = document.querySelector(".pp-filters");
+    expect(bar).toHaveClass("pq-designer-filters", "pq-credit-filters");
+    expect(bar.querySelector(":scope > .pd-search-row .pp-filters-count")).toHaveTextContent("3 clientes");
+    expect(bar.querySelector(".pp-filters-count")).toHaveAttribute("aria-live", "polite");
+    expect(bar.querySelector(".pp-filters-count svg")).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Buscar créditos" })).toHaveClass("pq-credit-search-input");
+    expect(bar.querySelector(".pd-filter-switch-row")).toBeNull();
+    expect(screen.getByRole("group", { name: "Clientes por estado de crédito" })).toHaveClass("pq-order-filter-groups", "pp-workbench-tabs");
+    expect(document.querySelectorAll(".pq-skeleton-counter")).toHaveLength(2);
+
+    rerender(
+      <WorkbenchFilters section="pq" compact className="pq-credit-detail-filters" search="FAC" onSearchChange={() => {}}
+        searchLabel="Buscar factura u orden" categories={categories} activeCategory="all" onCategoryChange={() => {}} />,
+    );
+    const compact = document.querySelector(".pp-filters");
+    expect(compact.querySelector(":scope > .pp-filter-search")).not.toBeNull();
+    expect(compact.querySelector(".pp-filters-count")).toBeNull();
+    expect(compact.querySelector(".pd-search-row")).toBeNull();
+    expect(screen.getByRole("button", { name: "Limpiar búsqueda" })).toBeInTheDocument();
   });
 });

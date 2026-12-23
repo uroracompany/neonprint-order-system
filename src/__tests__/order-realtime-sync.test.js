@@ -71,7 +71,7 @@ describe("order realtime synchronization", () => {
     expect(quote).toContain("openOrderSetters: [setPaymentModalOrder]");
     expect(quote).toContain("preserveMissingOpenOrders: true");
     expect(quote).toContain("preserveOpenOrderState: false");
-    expect(quote).toContain("remoteOrderMissing={paymentModalOrderRemoteMissing}");
+    expect(quote).toContain("remoteOrderMissing={paymentModalOrderRemoteMissing || Boolean(paymentModalOrder");
     expect(quote).not.toContain("const freshOrder = [...orders, ...creditOrders].find");
     expect(readProjectFile("src/pages/page-tracking.jsx")).not.toContain("useOrdersRealtimeSync");
   });

@@ -118,6 +118,8 @@ describe("EditOrderModal seller hydration", () => {
       { appearance: "designer", salesMinimalEdit: true },
     );
     expect(screen.queryByLabelText(/Descripción/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Nombre del cliente")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Fecha de entrega/)).toBeVisible();
     expect(screen.queryByRole("complementary", { name: "Archivos de la orden" })).not.toBeInTheDocument();
     expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));

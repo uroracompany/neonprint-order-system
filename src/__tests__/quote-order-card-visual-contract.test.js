@@ -14,19 +14,18 @@ function latestRule(selector, source = quoteCss) {
 }
 
 describe("tarjetas de órdenes de Caja", () => {
-  it("matches Designer's view button sizing and typography", () => {
+  it("keeps the labelled view button in Caja while Designer shows only the eye icon", () => {
     const quoteButton = latestRule(".pq-root .ps-order-card-actions .card-action-btn.view-text");
-    const designerButton = latestRule(".ps-order-card-actions .card-action-btn.view-text", designerCss);
-    // The narrow-card @container override also targets this selector (label hidden, icon-only),
-    // so check the base declaration across every rule for the selector, not only the last one.
-    const designerDashboardButton = [...designerCss.matchAll(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{([^}]*)\}/g)]
-      .map((match) => match[1]).join("\n");
+    // Designer's view action is icon-only by owner decision (2026-12-18); Caja keeps its text label.
+    const designerButton = latestRule(".pd-root .ps-order-card-actions .card-action-btn.view-text", designerCss);
+    for (const declaration of ["width: 36px", "min-width: 36px", "padding: 0", "font-weight: 700"]) {
+      expect(designerButton).toContain(declaration);
+    }
+    expect(latestRule(".pd-root .pd-dashboard-orders .ps-order-card-actions .ps-order-card-view-label", designerCss)).toContain("display: none");
 
     for (const declaration of ["min-width: 86px", "padding: 0 12px", "font-weight: 700"]) {
       expect(quoteButton).toContain(declaration);
-      expect(designerButton).toContain(declaration);
     }
-    expect(designerDashboardButton).toContain("font-size: 12px");
     expect(quoteButton).toContain("font-size: 12px");
     expect(quoteButton).toMatch(/height:\s*36px/);
     expect(quoteButton).toMatch(/border-radius:\s*10px/);
@@ -38,12 +37,15 @@ describe("tarjetas de órdenes de Caja", () => {
   it("keeps the view action left and secondary actions right, including when they wrap", () => {
     const actions = latestRule(".pq-root .ps-order-card-actions");
     const actionButtons = latestRule(".pq-root .ps-order-card-action-buttons");
-    const viewButton = quotePage.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
+    // ADR 0008 stage 4: the view button is the shared WorkbenchCardActions one, in its Caja ("pq") form.
+    const sharedCard = readFileSync(resolve("src/components/workbench/WorkbenchCard.jsx"), "utf8");
+    const viewButton = sharedCard.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
 
     expect(actions).toMatch(/justify-content:\s*space-between/);
     expect(actions).toMatch(/flex-wrap:\s*wrap/);
     expect(quoteCss).toMatch(/\.pq-root \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*flex:\s*0\s+0\s+auto/s);
-    expect(viewButton).toMatch(/<button className="card-action-btn view-text" onClick=\{event => \{ event\.stopPropagation\(\); handleViewOrder\(order\); \}\} title="Ver orden" aria-label="Ver orden">Ver orden\s*<Icons\.Eye aria-hidden="true" \/><\/button>/);
+    expect(quotePage).toContain('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
+    expect(viewButton).toMatch(/<button className="card-action-btn view-text" \{\.\.\.viewButtonProps\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); onView\?\.\(event\); \}\} title="Ver orden" aria-label="Ver orden">\s*\{section === "pq" \? "Ver orden" :[^}]*\}\s*<Icons\.Eye aria-hidden="true" \/>\s*<\/button>/);
     expect(quoteCss).toMatch(/\.pq-root \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
     expect(actionButtons).toMatch(/margin-left:\s*auto/);
     expect(actionButtons).toMatch(/justify-content:\s*flex-end/);

@@ -10,7 +10,8 @@ conexión o volver a una pestaña oculta.
 ## Decisión
 `src/utils/realtimeCoordinator.js` es el único punto que abre canales de Supabase
 Realtime. Agrupa suscriptores por grupo, junta ráfagas de cambios (ventana de 100 ms),
-descarta duplicados recientes (750 ms) y **reconcilia** (vuelve a consultar) cuando
+agrupa duplicados recientes (750 ms), con una reconciliación final para no perder
+un segundo cambio genuino durante esa ventana, y **reconcilia** (vuelve a consultar) cuando
 la pestaña pasa a visible, la ventana recupera el foco, hay `online`, o un canal
 falla (`CHANNEL_ERROR`, `TIMED_OUT`). Los hooks (`useOrdersRealtimeSync`,
 `useFlowTrackerRealtime`) son clientes del coordinador.

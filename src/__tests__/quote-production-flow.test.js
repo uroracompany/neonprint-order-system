@@ -187,27 +187,41 @@ describe("flujo de produccion en caja", () => {
 
   it("mantiene visibles las acciones correctas en las tarjetas de caja", () => {
     const quote = readProjectFile("src/pages/page-quote.jsx");
-    const cardStart = quote.indexOf('<div className="ps-order-card-actions">');
-    const cardEnd = quote.indexOf("</article>", cardStart);
+    // ADR 0008 stage 4: the Caja card actions are the shared WorkbenchCardActions ("Ver orden" first, then the Caja
+    // buttons passed as children).
+    const cardStart = quote.indexOf('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
+    const cardEnd = quote.indexOf("</WorkbenchCardActions>", cardStart);
     const cardActions = quote.slice(cardStart, cardEnd);
+    const sharedActions = readProjectFile("src/components/workbench/WorkbenchCard.jsx");
 
-    expect(cardActions).toContain("Ver orden");
+    expect(cardStart).toBeGreaterThan(-1);
+    expect(sharedActions).toContain('{section === "pq" ? "Ver orden" : <span className="ps-order-card-view-label">Ver orden</span>}');
     expect(cardActions).toContain("handleViewOrder(order)");
     expect(cardActions).toContain("canArchiveQuoteOrder(order, user?.id)");
     expect(cardActions).toContain("setArchivingOrder(order)");
     expect(cardActions).toContain("Archivar");
-    expect(quote).toContain('<StatusBadge status={order.status} className="acm-badge" bordered order={order} />');
+    expect(quote).toContain('<StatusBadge status={order.status} className="pq-badge" order={order} />');
+    expect(quote).toContain('<td className="td-pad"><StatusBadge status={order.status} className="pq-badge" /></td>');
+    // ADR 0008 stage 4: the Caja card is the shared OrderWorkbenchCard, which renders the bordered acm-badge status
+    // (without the overdue pill) in the base card's status slot.
+    expect(quote).toMatch(/<OrderWorkbenchCard\s+key=\{order\.id\}\s+as="article"\s+order=\{order\}/);
+    expect(readProjectFile("src/components/workbench/OrderWorkbenchCard.jsx")).toContain('status={<StatusBadge status={order?.status} className="acm-badge" bordered labelOverride={statusLabel} />}');
+    expect(readProjectFile("src/components/workbench/WorkbenchCard.jsx")).toContain('<div className="ps-order-card-header-item ps-order-card-status-item">');
     expect(quote).toContain('<PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} />');
   });
 
   it("elimina el circulo decorativo de las metricas de caja sin quitar sus iconos", () => {
     const quote = readProjectFile("src/pages/page-quote.jsx");
-    const metricStart = quote.indexOf("function MetricCard");
-    const metricEnd = quote.indexOf("const getSidebarBadge", metricStart);
-    const metricCard = quote.slice(metricStart, metricEnd);
+    // ADR 0008: Caja renders the shared WorkbenchMetricCard with section="pq" (adds pq-metric-icon) and its own
+    // accents, which have no glow color: the glow keeps the icon background, as before.
+    const shared = readProjectFile("src/components/workbench/WorkbenchPrimitives.jsx");
+    const metricCard = shared.slice(shared.indexOf("export function WorkbenchMetricCard"), shared.indexOf("export function WorkbenchSkeletonLine"));
 
     expect(quote).not.toContain("pq-metric-glow");
-    expect(metricCard).toContain("pq-metric-icon");
-    expect(metricCard).not.toContain("acc.glow");
+    expect(quote).toContain('<WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS}');
+    expect(metricCard).toContain('withSection("metric-icon")');
+    expect(metricCard).toContain("acc.glow || acc.bg");
+    const accents = quote.slice(quote.indexOf("const QUOTE_METRIC_ACCENTS = ["), quote.indexOf("];", quote.indexOf("const QUOTE_METRIC_ACCENTS = [")));
+    expect(accents).not.toContain("glow");
   });
 });

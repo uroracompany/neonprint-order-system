@@ -113,7 +113,6 @@
 }
 
 .pq-credit-summary-card,
-.pq-credit-client-card,
 .pq-credit-pending-banner {
   background: var(--pq-surface);
   border: var(--pq-banner-border);
@@ -283,6 +282,157 @@
   justify-content: flex-end;
   gap: 7px;
 }
+
+.pq-credit-block-reason {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--pq-text-sub);
+  overflow-wrap: anywhere;
+  max-width: 260px;
+}
+.pq-credit-block-reason svg { width: 12px; height: 12px; vertical-align: middle; }
+.pq-credit-context { display: flex; flex-direction: column; gap: 16px; color: var(--pq-text); font-family: Poppins, sans-serif; }
+.pq-credit-context-client { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: #eff6ff; overflow-wrap: anywhere; }
+.pq-credit-context-client-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border: 1px solid #bfdbfe; border-radius: 10px; background: var(--pq-surface); color: #1d4ed8; }
+.pq-credit-context-client-icon svg { width: 19px; height: 19px; }
+.pq-credit-context-client > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pq-credit-context-client > div > span { font-size: 12px; font-weight: 500; color: #1d4ed8; }
+.pq-credit-context-client strong { font-size: 15px; font-weight: 600; }
+.pq-credit-context-section { border: 1px solid var(--pq-border); border-radius: 12px; padding: 14px; }
+.pq-credit-context-section h3 { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--pq-border); color: #1d4ed8; font-size: 13px; font-weight: 600; }
+.pq-credit-context-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.pq-credit-context-grid > div, .pq-credit-context-audit > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pq-credit-context dt { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--pq-text-sub); }
+.pq-credit-context dt svg { width: 15px; height: 15px; flex-shrink: 0; color: #1d4ed8; }
+.pq-credit-context dd { margin: 0; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.pq-credit-context dd .pq-badge { max-width: 100%; white-space: normal; text-align: left; }
+.pq-credit-context-audit { margin: 0; padding: 12px 14px; background: var(--pq-surface-alt); border-radius: 10px; border: 1px solid var(--pq-border); }
+.pq-badge.pq-credit-info-badge { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
+.pq-badge.pq-credit-neutral-badge { background: var(--pq-surface-alt); border: 1px solid var(--pq-border); color: var(--pq-text-sub); }
+.pq-credit-context p { margin: 0; font-size: 12px; color: var(--pq-text-sub); overflow-wrap: anywhere; }
+.pq-credit-layout .pa-credit-invoice-wrap { overflow-x: auto; }
+.pq-credit-panel .acm-pagination-footer { border-top: 1px solid var(--pq-border); }
+.pq-credit-panel .pq-credit-table tbody tr:last-child td { border-bottom: 0; }
+.pq-root .pd-metrics.pq-credit-metrics-grid.pq-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.pq-credit-section.pq-section { gap: 22px; }
+.pq-root .pq-credit-section .pq-credit-filters { margin: 0; }
+/* Plan 20261221-caja-credit-visual-parity: the credit card inherits the Caja card (.ps-cards-grid / .ps-order-card) as is. */
+.pq-root .pq-credit-client-card.ps-order-card { cursor: pointer; }
+.pq-credit-card-notices { display: grid; gap: 7px; margin: 0 12px 12px; }
+.pq-credit-card-followup { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border: 1px solid var(--pq-border); border-radius: 8px; background: var(--pq-surface-alt); color: var(--pq-text-sub); font-size: 11px; }
+.pq-credit-card-followup > svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.pq-credit-card-followup strong, .pq-credit-card-followup span { display: block; overflow-wrap: anywhere; }
+.pq-credit-card-followup.is-due { background: #fff8e6; border-color: #f3d18b; color: #92400e; }
+.pq-credit-card-action-buttons, .pq-credit-table-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.pq-credit-table-actions { flex-wrap: nowrap; }
+.pq-btn.pq-credit-settle-btn { color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; white-space: nowrap; }
+.pq-btn.pq-credit-settle-btn:hover:not(:disabled) { background: #dbeafe; border-color: #93c5fd; }
+.pq-btn.pq-credit-blue-btn { color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; }
+.pq-root .pq-credit-filters .pq-credit-status-tabs { height: auto; min-height: 0; width: 100%; }
+.pq-credit-workbench .pq-workbench-heading { align-items: center; }
+.pq-credit-workbench .pq-workbench-heading h3 { white-space: normal; }
+.pq-credit-card-skeleton { min-height: 250px; padding: 20px; display: grid; align-content: center; gap: 20px; }
+.pq-credit-card-skeleton .pq-skeleton-shape { width: 100%; height: 18px; border-radius: 6px; }
+.ps-modal-overlay.pq-credit-drawer-overlay { justify-content: flex-end; align-items: stretch; padding: 0; background: rgba(8, 18, 39, .46); }
+.ps-modal.wide.pq-credit-drawer { width: min(100%, 1020px); max-width: 1020px; height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column; border-radius: 0; overflow: hidden; background: var(--pq-surface-alt); animation: pq-order-drawer-in 220ms ease-out both; }
+.pq-credit-drawer .ps-modal-header { background: var(--pq-surface); flex: 0 0 auto; align-items: center; padding: 18px 22px; }
+.pq-credit-drawer-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pq-credit-drawer-title > div { min-width: 0; }
+.pq-credit-drawer-avatar { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 10px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; }
+.pq-credit-drawer-avatar svg { width: 22px; height: 22px; }
+.pq-credit-drawer-title h2 { margin: 0; font-size: 19px; font-weight: 700; color: var(--pq-text); overflow-wrap: anywhere; }
+.pq-credit-drawer .pq-credit-drawer-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px 22px; }
+.pq-credit-drawer .pq-credit-layout { gap: 24px; }
+.pq-credit-drawer .pq-credit-drawer-footer { flex: 0 0 auto; padding: 14px 22px; background: var(--pq-surface); border-top: 1px solid var(--pq-border); }
+.pq-credit-detail-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pq-credit-detail-metric { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 14px; background: var(--pq-surface); border: 1px solid var(--pq-border); border-radius: 12px; }
+.pq-credit-detail-metric-icon { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; color: #1d4ed8; background: #eff6ff; border-radius: 10px; }
+.pq-credit-detail-metric-icon svg { width: 19px; height: 19px; }
+.pq-credit-detail-metric-icon.is-pending { color: #b45309; background: #fef3c7; }
+.pq-credit-detail-metric-icon.is-paid { color: #166534; background: #dcfce7; }
+.pq-credit-detail-metric > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pq-credit-detail-metric strong { font-size: 21px; line-height: 1.1; color: var(--pq-text); font-weight: 700; }
+.pq-credit-detail-metric > div > span { font-size: 11px; color: var(--pq-text-sub); font-weight: 500; overflow-wrap: anywhere; }
+.pq-credit-selection-summary, .pq-credit-reminder-actions, .pq-credit-drawer-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pq-credit-drawer-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+.pq-credit-reminder-card { display: flex; align-items: center; gap: 14px; padding: 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; }
+.pq-credit-reminder-card.is-due { background: #fffbeb; border-color: #fde68a; }
+.pq-credit-reminder-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 10px; background: var(--pq-surface); color: #1d4ed8; border: 1px solid #bfdbfe; }
+.pq-credit-reminder-icon svg { width: 21px; height: 21px; }
+.pq-credit-reminder-card.is-due .pq-credit-reminder-icon { color: #b45309; border-color: #fde68a; }
+.pq-credit-reminder-copy { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; font-size: 12px; color: var(--pq-text-sub); }
+.pq-credit-reminder-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pq-credit-reminder-heading strong { font-size: 14px; color: var(--pq-text); }
+.pq-badge.pq-credit-reminder-due-badge { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.pq-credit-reminder-date { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pq-credit-reminder-date svg { width: 14px; height: 14px; color: #1d4ed8; }
+.pq-credit-reminder-note { color: var(--pq-text); white-space: pre-wrap; }
+.pq-credit-reminder-card .pq-credit-reminder-actions { flex: 0 1 auto; justify-content: flex-end; }
+.pq-btn.pq-credit-reminder-primary { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; }
+.pq-btn.pq-credit-reminder-primary:hover:not(:disabled) { background: #1e40af; border-color: #1e40af; transform: none; }
+.pq-credit-invoice-panel-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 15px 16px 0; }
+.pq-credit-invoice-panel-heading h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #1d4ed8; font-weight: 600; }
+.pq-credit-drawer .pq-credit-detail-filters.pp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; margin: 0; width: 100%; border: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--pq-border); }
+.pq-credit-drawer .pq-credit-detail-filters .pp-filter-search { flex: 1 1 260px; min-width: 0; width: auto; max-width: none; }
+.pq-credit-drawer .pq-credit-detail-filters .pq-credit-status-tabs { flex: 0 1 auto; min-width: 0; }
+.pq-credit-drawer .pq-credit-panel { padding: 0; }
+.pq-credit-drawer .pq-credit-panel .pa-credit-invoice-wrap { margin: 0; border: 0; max-height: none; scrollbar-gutter: auto; }
+.pq-credit-status-tabs.pp-workbench-tabs { display: flex; gap: 8px; flex-wrap: wrap; border: 0; background: transparent; height: auto; min-height: 0; }
+.pq-credit-status-tabs.pp-workbench-tabs > button { display: inline-flex; align-items: center; gap: 7px; height: 38px; min-height: 38px; padding: 0 12px; border: 1px solid #dbe3ef; border-radius: 8px; background: #f8fafc; color: #4a5e80; font: 600 11px/1 'Poppins', sans-serif; white-space: nowrap; cursor: pointer; box-shadow: none; }
+.pq-credit-status-tabs.pp-workbench-tabs > button:hover:not(.active) { border-color: #b8c3da; background: #fff; }
+.pq-credit-status-tabs.pp-workbench-tabs > button.active { border-color: #0f1e40; background: #0f1e40; color: #fff; box-shadow: 0 2px 8px rgba(9, 17, 39, .18); }
+.pq-credit-status-tabs.pp-workbench-tabs > button svg { width: 14px; height: 14px; }
+.pq-credit-status-tabs.pp-workbench-tabs > button strong { min-width: 20px; padding: 2px 6px; border-radius: 999px; background: #e8edf8; color: #0f1e40; text-align: center; font-size: 10px; }
+.pq-credit-status-tabs.pp-workbench-tabs > button.active strong { background: rgba(255,255,255,.18); color: #fff; }
+.pq-credit-status-tabs.pp-workbench-tabs > button::after { display: none; }
+.pq-credit-status-tabs svg { width: 14px; height: 14px; }
+.pq-credit-drawer .pa-credit-invoice-wrap { border-radius: 0; }
+.pq-credit-drawer .pq-credit-invoice-table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; color: var(--pq-text); }
+.pq-credit-invoice-table .pq-credit-col-check { width: 44px; }
+.pq-credit-invoice-table .pq-credit-col-invoice { width: 22%; }
+.pq-credit-invoice-table .pq-credit-col-date { width: 16%; }
+.pq-credit-invoice-table .pq-credit-col-state { width: 16%; }
+.pq-credit-invoice-table .pq-credit-col-stage { width: 16%; }
+.pq-credit-invoice-table .pq-credit-col-actions { width: 142px; }
+.pq-credit-drawer .pq-credit-invoice-table th { padding: 13px 14px; color: var(--pq-text-sub); background: var(--pq-surface-alt); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.pq-credit-drawer .pq-credit-invoice-table .td-pad { padding: 14px; vertical-align: middle; overflow-wrap: anywhere; }
+.pq-credit-drawer .pq-credit-invoice-table th.pa-credit-check-cell, .pq-credit-drawer .pq-credit-invoice-table td.pa-credit-check-cell { width: 44px; padding-inline: 0; text-align: center; }
+.pq-credit-invoice-table .pa-credit-check-cell input { display: inline-block; width: 15px; height: 15px; margin: 0; vertical-align: middle; accent-color: var(--pq-primary); cursor: pointer; }
+.pq-credit-invoice-table .pa-credit-check-cell input:disabled { cursor: not-allowed; }
+.pq-credit-invoice-table th.pa-credit-invoice-actions-col { width: 142px; text-align: right; }
+.pq-credit-invoice-table tbody tr:last-child td { border-bottom: 0; }
+.pq-credit-invoice-row:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.pq-credit-invoice-row:has(input:checked) td { background: #eff4ff; }
+.pq-credit-invoice-identity, .pq-credit-invoice-stage { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.pq-credit-invoice-identity strong { font-size: 13px; font-weight: 600; }
+.pq-credit-invoice-identity span, .pq-credit-invoice-stage > span:not(.pq-badge) { font-size: 11px; color: var(--pq-text-sub); }
+.pq-credit-invoice-date { font-size: 12px; color: var(--pq-text-sub); }
+.pq-credit-invoice-stage .pq-badge { white-space: normal; }
+.pq-credit-drawer .pq-credit-invoice-table .td-actions { padding-inline: 12px !important; }
+.pq-credit-invoice-table .pq-credit-invoice-actions { opacity: 1; justify-content: flex-end; gap: 8px; }
+.pq-credit-invoice-actions > button { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .pq-root .pd-metrics.pq-credit-metrics-grid.pq-metrics-grid { grid-template-columns: 1fr; }
+  .pq-credit-drawer .pq-credit-detail-filters .pp-filter-search, .pq-credit-drawer .pq-credit-detail-filters .pq-credit-status-tabs { flex: 1 1 100%; }
+  .pq-root .pq-credit-metrics-grid .pd-metric-icon.pq-metric-icon { display: flex; }
+  .ps-modal.pq-credit-drawer { border-radius: 0; }
+  .pq-credit-drawer .ps-modal-header, .pq-credit-drawer .pq-credit-drawer-body, .pq-credit-drawer .pq-credit-drawer-footer { padding: 14px; }
+  .pq-credit-drawer .pq-credit-layout { gap: 18px; }
+  .pq-credit-drawer-buttons { width: 100%; }
+  .pq-credit-drawer-buttons > button { flex: 1 1 130px; white-space: normal; }
+  .pq-credit-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .pq-credit-detail-summary { gap: 8px; }
+  .pq-credit-detail-metric { flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px; }
+  .pq-credit-detail-metric-icon { width: 32px; height: 32px; }
+  .pq-credit-detail-metric strong { font-size: 19px; }
+  .pq-credit-reminder-card { align-items: flex-start; flex-wrap: wrap; padding: 12px; }
+  .pq-credit-reminder-copy { flex-basis: 0; }
+  .pq-credit-reminder-card .pq-credit-reminder-actions { flex: 1 1 100%; }
+  .pq-credit-reminder-card .pq-credit-reminder-actions > button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .ps-modal.pq-credit-drawer { animation: none; } }
 
 .pq-icon-action {
   width: 34px;
@@ -2562,6 +2712,10 @@
   color: var(--pq-text, #0f172a);
   font-weight: 600;
   line-height: 1.35;
+}
+
+.pq-info-panel .pq-info-value--overdue {
+  color: #dc2626;
 }
 
 /* Day 6: the job description can span several lines. */
@@ -5104,3 +5258,45 @@
   .pq-root .pd-dashboard-orders .pq-designer-filters .pq-order-filter-groups > .pd-quick-filter { flex: 1 1 145px; max-width: none; }
   .pq-root .pq-workbench-panel.is-card-view .pq-workbench-heading { padding: 14px; }
 }
+
+/* Plan 20261221-caja-credit-usability + 20261221-caja-credit-visual-parity: blue palette; green only for "paid", amber/red only for age. */
+.pq-credit-card-followup.is-blocked { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+.pq-root .pq-credit-client-card .pq-credit-card-notices { margin: 0 16px 12px; }
+.pq-root .ps-order-card-actions .card-action-btn.view-text.pq-credit-settle-card-btn { border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
+.pq-root .ps-order-card-actions .card-action-btn.view-text.pq-credit-settle-card-btn:hover:not(:disabled) { border-color: #1e40af; background: #1e40af; }
+.pq-root .ps-order-card-actions .card-action-btn.view-text.pq-credit-settle-card-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pq-root .ps-order-card-actions .card-action-btn.pq-credit-reminder-btn,
+.pq-root .pq-credit-table-actions .table-action-btn.pq-credit-reminder-btn { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+.pq-root .ps-order-card-actions .card-action-btn.pq-credit-reminder-btn:hover:not(:disabled),
+.pq-root .pq-credit-table-actions .table-action-btn.pq-credit-reminder-btn:hover:not(:disabled) { border-color: #fcd34d; background: #fef3c7; color: #b45309; }
+.pq-btn.pq-credit-primary-action { color: #fff; background: #1d4ed8; border: 1px solid #1d4ed8; font-weight: 700; }
+.pq-btn.pq-credit-primary-action:hover:not(:disabled) { background: #1e40af; border-color: #1e40af; }
+.pq-btn.pq-credit-primary-action:disabled { color: #6b7280; background: var(--pq-surface-alt); border-color: var(--pq-border); }
+.pq-credit-drawer-buttons .pq-btn { display: inline-flex; align-items: center; gap: 6px; }
+.pq-credit-drawer-buttons .pq-btn svg { width: 15px; height: 15px; }
+.pq-credit-table .pq-badge, .pq-credit-table .acm-badge, .pq-credit-table-actions .pq-btn { white-space: nowrap; }
+.pq-credit-table-actions .pq-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+.pq-credit-table-actions .pq-btn svg { width: 15px; height: 15px; }
+.pq-credit-table .pq-credit-block-reason { display: block; margin-top: 4px; color: #9a3412; font-size: 11px; white-space: nowrap; }
+.pq-credit-aging-text { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--pq-text); }
+.pq-credit-aging-text svg { width: 15px; height: 15px; }
+.pq-credit-aging-text.is-warn { color: #b45309; }
+.pq-credit-aging-text.is-danger { color: #b91c1c; }
+.pq-credit-aging-text.is-clear { color: #166534; }
+/* Client panel: four summary cards (restored), with the age as its own card. */
+.pq-credit-drawer .pq-credit-detail-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pq-credit-detail-age .pq-credit-detail-metric-icon { color: #1d4ed8; background: #eff6ff; }
+.pq-credit-detail-age strong { font-size: 17px; }
+.pq-credit-detail-age.is-warn { border-color: #fcd34d; background: #fffbeb; }
+.pq-credit-detail-age.is-warn .pq-credit-detail-metric-icon { color: #b45309; background: #fef3c7; }
+.pq-credit-detail-age.is-danger { border-color: #fca5a5; background: #fef2f2; }
+.pq-credit-detail-age.is-danger .pq-credit-detail-metric-icon { color: #b91c1c; background: #fee2e2; }
+.pq-credit-detail-age.is-clear .pq-credit-detail-metric-icon { color: #166534; background: #dcfce7; }
+.pq-credit-invoice-identity .pq-credit-invoice-order-id { color: #1d4ed8; font-weight: 600; letter-spacing: .02em; }
+.pq-credit-invoice-date-stack { display: flex; flex-direction: column; gap: 3px; }
+.pq-credit-invoice-date-stack > span { color: var(--pq-text); font-weight: 600; }
+.pq-credit-invoice-date-stack > small { color: var(--pq-text-sub); font-size: 11px; }
+.pq-credit-invoice-state .pq-badge, .pq-credit-invoice-stage .pq-badge { white-space: nowrap; }
+@media (max-width: 760px) { .pq-credit-drawer .pq-credit-detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pq-credit-settlement-modal .pq-dialog-actions .pq-btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.pq-credit-settlement-modal .pq-dialog-actions .pq-btn-primary:hover:not(:disabled) { background: #1e40af; border-color: #1e40af; }

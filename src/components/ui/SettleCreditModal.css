@@ -10,6 +10,19 @@
   padding: 20px;
 }
 
+.pq-credit-settlement-modal .pq-credit-settlement-content {
+  display: grid;
+  gap: 14px;
+  color: var(--pq-text, #0f1e40);
+  font: 13px/1.55 Poppins, sans-serif;
+}
+.pq-credit-settlement-content p { margin: 0; }
+.pq-credit-settlement-content .settle-modal-count { padding: 12px; background: var(--pq-surface-alt, #f5f7fb); color: var(--pq-text, #0f1e40); border-color: var(--pq-border, #dde3ef); }
+.pq-credit-settlement-content .settle-modal-invoices { max-height: 180px; overflow-y: auto; }
+.pq-credit-settlement-content .settle-modal-invoice-badge { color: var(--pq-text, #0f1e40); background: var(--pq-surface-alt, #f5f7fb); overflow-wrap: anywhere; }
+.pq-credit-settlement-content .pq-credit-settlement-error { color: #b91c1c; }
+.pq-credit-settlement-modal .ps-modal-footer { padding: 14px 22px; border-top: 1px solid var(--pq-border, #dde3ef); }
+
 .settle-modal {
   background: #ffffff;
   border: 1.5px solid #e5e7eb;
@@ -236,3 +249,6 @@
   width: 15px;
   height: 15px;
 }
+
+.settle-modal-warning { display: flex; align-items: center; gap: 8px; margin: 12px 0 0 !important; padding: 8px 12px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; color: #92400e !important; font-size: 13px !important; font-weight: 600; }
+.settle-modal-warning svg { width: 16px; height: 16px; flex: 0 0 auto; }

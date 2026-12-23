@@ -220,6 +220,7 @@ export default function OrderDetailModal({
   const isReturningToCashier = Boolean(returnHandoff && !returnHandoff.responded_at);
   const primaryActionHandler = isReturningToCashier ? () => onReturnToCashier?.(returnHandoff) : (isExternalDesign ? onSendToQuotation : onSendToDesigner);
   const primaryLabel = isReturningToCashier ? "Regresar a Caja" : (primaryActionLabel || (isExternalDesign ? "Enviar a Caja" : "Enviar a Diseño"));
+  const runPrimaryAction = () => primaryActionHandler?.(order);
   const shouldShowPrimaryAction = showPrimaryAction
     && (isReturningToCashier || !isOrderStatusIn(order.status, ACTIVE_WORKFLOW_STATUSES_FOR_SELLER));
   const displayResponsibleName = responsibleName || user?.displayName || "---";
@@ -657,9 +658,11 @@ export default function OrderDetailModal({
     const deliveryLabel = deliveryDate && !Number.isNaN(deliveryDate.getTime())
       ? deliveryDate.toLocaleDateString("es-DO")
       : "Por definir";
-    // The Voucher is shown in Información (as in Diseño). Owner decision 2026-12-16: reference images belong to Diseño,
-    // so Sales only sees and counts the production files.
-    const fileCount = getProductionFiles(order).length;
+    // Sales only sees production files. Keep the references available in the operational view.
+    const productionFiles = getProductionFiles(order);
+    const displayedUrls = new Set([...productionFiles.map(file => file.url), ...referenceImageUrls]);
+    const otherFiles = adminActions ? [...new Set(orderFileUrls)].filter(url => !displayedUrls.has(url)) : [];
+    const fileCount = productionFiles.length + otherFiles.length + (adminActions ? referenceImageUrls.length : 0);
     const returned = isReturnedOrder(order);
 
     const designerInformation = (
@@ -731,6 +734,16 @@ export default function OrderDetailModal({
           <h4 id={`order-${order.id}-files-title`}>Archivos adjuntos</h4>
         </div>
         <SalesOrderFiles order={order} />
+        {otherFiles.length > 0 && (
+          <div className="sa-op-other-files">
+            <h4>Otros adjuntos</h4>
+            {otherFiles.map(url => {
+              const file = order.order_production_files?.find(item => (item?.url || item?.file_url) === url);
+              return <FileCard key={url} url={url} name={file?.filename || getFileNameFromUrl(url)} referenceName={file?.public_label} />;
+            })}
+          </div>
+        )}
+        {adminActions && referenceImagesBlock}
       </section>
     );
 
@@ -762,7 +775,7 @@ export default function OrderDetailModal({
               <button
                 type="button"
                 className="designer-order-modal__button designer-order-modal__button--quotation"
-                onClick={() => primaryActionHandler(order)}
+                onClick={runPrimaryAction}
               >
                 <Icons.Send aria-hidden="true" />
                 {primaryLabel}
@@ -776,25 +789,22 @@ export default function OrderDetailModal({
         hideStripe
         closeOnBackdrop={closeOnBackdrop}
         closeOnEscape={closeOnEscape}
-        className={`designer-order-detail-drawer${drawerClosing ? " is-closing" : ""}`}
+        className={`designer-order-detail-drawer${adminActions ? " sa-op-drawer" : ""}${drawerClosing ? " is-closing" : ""}`}
         overlayClassName={`designer-order-detail-drawer-overlay${drawerClosing ? " is-closing" : ""}`}
       >
         <section className="designer-order-detail-view" aria-label="Detalles de la orden">
           <div className="designer-order-modal">
             <div className="designer-order-modal__body">
               {adminIntervention}
-              {adminActions && (
-                <section className="order-detail-actions-panel" aria-label="Acciones de la orden">
-                  {adminActions}
-                </section>
-              )}
               <DetailSections
                 key={order.id}
                 order={order}
+                management={adminActions}
                 designerName={designerName}
                 returned={isReturningToCashier || returned}
                 canAssign={canRunPrimary}
                 canSendToProduction={Boolean(productionAction)}
+                onRunPrimary={runPrimaryAction}
                 fileCount={fileCount}
                 flow={(
                   <section className="designer-order-modal__flow-section" aria-label="Progreso de la orden">
@@ -856,6 +866,7 @@ export default function OrderDetailModal({
           returned={isReturningToCashier || isReturnedOrder(order)}
           canAssign={shouldShowPrimaryAction && Boolean(primaryActionHandler)}
           canSendToProduction={Boolean(productionAction)}
+          onRunPrimary={runPrimaryAction}
           files={files}
           history={<OrderParticipationTimeline orderId={order.id} />}
         >

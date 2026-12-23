@@ -18,11 +18,13 @@ describe("Caja order loading skeleton contract", () => {
   });
 
   it("preserves the agreed structural skeleton sizes and accessible announcements", () => {
-    expect(quotePage).toContain("function QuoteOrderTableSkeleton({ rows, columns })");
-    expect(quotePage).toContain("<QuoteOrderTableSkeleton rows={PER_PAGE} columns={6} />");
-    expect(quotePage).toContain("Array.from({ length: 10 }");
-    expect(quotePage).toContain('role="status" aria-live="polite">Cargando órdenes...');
-    expect(quotePage).toContain("<QuoteOrderCardsSkeleton />");
+    // ADR 0008: the skeletons are the shared workbench ones, with the Caja prefix and card layout.
+    const shared = read("src/components/workbench/WorkbenchPrimitives.jsx");
+    expect(shared).toContain('export function WorkbenchOrderTableSkeleton({ rows, columns, prefix = "pd" })');
+    expect(quotePage).toContain('<WorkbenchOrderTableSkeleton prefix="pq" rows={PER_PAGE} columns={6} />');
+    expect(shared).toContain('export function WorkbenchOrderCardsSkeleton({ count = 10, prefix = "pd", footerDate = true, actions = 2 })');
+    expect(shared).toContain('role="status" aria-live="polite">Cargando órdenes...');
+    expect(quotePage).toContain('<WorkbenchOrderCardsSkeleton prefix="pq" footerDate={false} actions={3} />');
     expect(quotePage).toContain('aria-hidden="true"');
     expect(quotePage).toContain("!initialOrdersPending && !initialOrdersFailed && (viewMode === \"cards\"");
   });
@@ -47,10 +49,13 @@ describe("Caja order loading skeleton contract", () => {
     const metricsEnd = quotePage.indexOf("];", metricsStart);
     const metrics = quotePage.slice(metricsStart, metricsEnd);
 
-    expect(metrics).toContain('initialOrdersPending ? <QuoteSkeletonLine className="pq-skeleton-metric" />');
+    expect(metrics).toContain('initialOrdersPending ? <WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-metric" />');
     expect(metrics).toContain('initialOrdersFailed ? "—"');
     expect(metrics).toContain('accountsReceivableLoading ? "..." : creditPendingInvoicesCount');
-    expect(quotePage).toContain('<QuoteSkeletonLine className="pq-skeleton-counter" />');
+    expect(quotePage).toContain('<WorkbenchSkeletonLine prefix="pq" className="pq-skeleton-counter" />');
+    // ADR 0008 stage 3: the category counter skeletons take the Caja prefix from the shared filter bar's "pq" preset.
+    expect(quotePage).toMatch(/<WorkbenchFilters\s+section="pq"\s+className="pq-designer-filters"/);
+    expect(read("src/components/workbench/WorkbenchFilters.jsx")).toContain('pq: { row: "pd-search-row", switchRow: null, skeletonPrefix: "pq" }');
   });
 
   it("defines local visual placeholders and a reduced-motion fallback", () => {

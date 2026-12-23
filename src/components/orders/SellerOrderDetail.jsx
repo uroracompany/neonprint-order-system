@@ -17,7 +17,7 @@ function getSellerNextAction(order, { designerName, returned, canAssign, canSend
   }
   if (status === ORDER_STATUS.PENDING && canAssign) {
     if (order.order_design_type === "INTERNAL_DESING") {
-      return { id: "design", tone: "info", title: "Envía la orden a Diseño", detail: "Selecciona al diseñador responsable para iniciar el trabajo." };
+      return { id: "design", tone: "info", title: "Envía la orden a Diseño", detail: "Selecciona al diseñador responsable para iniciar el trabajo.", cta: { label: "Enviar a Diseño" } };
     }
     if (order.order_design_type === "EXTERNAL_DESING") {
       if (!getOrderFiles(order).length || !getPreviewImage(order)) {
@@ -35,7 +35,7 @@ function getSellerNextAction(order, { designerName, returned, canAssign, canSend
   return null;
 }
 
-export default function SellerOrderDetail({ order, children, files, history, flow = null, fileCount, ...context }) {
+export default function SellerOrderDetail({ order, children, files, history, flow = null, fileCount, management, onRunPrimary, ...context }) {
   const [activeTab, setActiveTab] = useState("info");
   const idPrefix = useId();
   const panel = { activeTab, idPrefix };
@@ -47,21 +47,28 @@ export default function SellerOrderDetail({ order, children, files, history, flo
   if (flow) {
     return (
       <>
-        <WorkbenchDetailTabs {...panel} tabs={tabs} onChange={setActiveTab} />
+        <WorkbenchDetailTabs {...panel} tabs={management ? [...tabs, ["management", "Gestión"]] : tabs} onChange={setActiveTab} />
         <WorkbenchTabPanel {...panel} tab="info" keepMounted>
           {flow}
-          <WorkbenchNextActionBanner action={getSellerNextAction(order, context)} />
+          <WorkbenchNextActionBanner action={getSellerNextAction(order, context)} onRun={onRunPrimary} />
           {children}
         </WorkbenchTabPanel>
         <WorkbenchTabPanel {...panel} tab="files">{files}</WorkbenchTabPanel>
         <WorkbenchTabPanel {...panel} tab="history" keepMounted>{history}</WorkbenchTabPanel>
+        {management && (
+          <WorkbenchTabPanel {...panel} tab="management" keepMounted>
+            <section className="sa-op-management" aria-label="Acciones de la orden">
+              {management}
+            </section>
+          </WorkbenchTabPanel>
+        )}
       </>
     );
   }
 
   return (
     <>
-      <WorkbenchNextActionBanner action={getSellerNextAction(order, context)} />
+      <WorkbenchNextActionBanner action={getSellerNextAction(order, context)} onRun={onRunPrimary} />
       <div>
         <WorkbenchDetailTabs {...panel} tabs={TABS} onChange={setActiveTab} />
         <WorkbenchTabPanel {...panel} tab="info" keepMounted>{children}</WorkbenchTabPanel>

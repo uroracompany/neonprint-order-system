@@ -1677,6 +1677,110 @@
   letter-spacing: 0.05em;
 }
 
+/* Scoped clean look for the Diseño detail modal cards; shared modal keeps base rules. */
+.designer-order-modal__content-grid--clean > .designer-order-modal__card {
+  padding: 22px 24px;
+  background: #FFFFFF;
+  border: 1px solid #E6EBF1;
+  border-radius: 16px;
+  box-shadow: 0 1px 4px rgba(15, 30, 64, 0.04);
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__card-title {
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #E6EBF1;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__card-title h4 {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1D4ED8;
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__rows {
+  min-width: 0;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row {
+  display: block;
+  padding: 0 0 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #E6EBF1;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row > div > span:first-child {
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: normal;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row strong {
+  max-width: 100%;
+  color: #0F172A;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row strong.designer-order-modal__info-value--muted {
+  color: #64748B;
+  font-weight: 500;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__info-row strong.designer-order-modal__info-value--overdue {
+  color: #DC2626;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__contact-link {
+  display: inline-block;
+  max-width: 100%;
+  color: #0F172A;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__contact-link:hover,
+.designer-order-modal__content-grid--clean .designer-order-modal__contact-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.designer-order-modal__content-grid--clean .designer-order-modal__contact-link:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .designer-order-modal__content-grid--clean > .designer-order-modal__card {
+    padding: 18px 18px;
+  }
+}
+
 .designer-order-modal__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3825,8 +3929,7 @@ label.pd-upload-btn {
   padding-left: 0;
 }
 
-/* Action row always stays on ONE horizontal line: icons shrink and, on narrow cards,
-   "Ver orden" collapses to its eye icon instead of wrapping. */
+/* Action row stays on one line; the view action is always the eye icon. */
 .pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn:not(.view-text),
 .pd-root .pd-dashboard-orders .ps-order-card-actions .order-tracking-link__compact-button {
   flex: 0 1 36px;
@@ -3837,16 +3940,8 @@ label.pd-upload-btn {
   flex-shrink: 0;
 }
 
-@container designer-order-card (max-width: 300px) {
-  .pd-root .pd-dashboard-orders .ps-order-card-actions .card-action-btn.view-text {
-    min-width: 36px;
-    width: 36px;
-    padding: 0;
-  }
-
-  .pd-root .pd-dashboard-orders .ps-order-card-actions .ps-order-card-view-label {
-    display: none;
-  }
+.pd-root .pd-dashboard-orders .ps-order-card-actions .ps-order-card-view-label {
+  display: none;
 }
 
 @container designer-order-card (max-width: 250px) {
@@ -4116,6 +4211,14 @@ label.pd-upload-btn {
   background: #047857;
 }
 
+.pd-root .ps-order-card-actions .card-action-btn.edit:not(:hover) {
+  border-color: #fcd34d;
+}
+
+.pd-root .ps-order-card-actions .card-action-btn.cancel:not(:hover) {
+  border-color: #fca5a5;
+}
+
 .pd-root .ps-order-card-action-buttons .ps-order-action-menu__tracking {
   gap: 0;
   padding: 0;
@@ -4256,10 +4359,12 @@ label.pd-upload-btn {
 }
 
 .pd-root .ps-order-card-actions .card-action-btn.view-text {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 86px;
-  padding: 0 12px;
+  flex: 0 0 36px;
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
   border-color: var(--pd-primary, #0f1e40);
   background: var(--pd-primary, #0f1e40);
   color: #fff;
@@ -4829,7 +4934,7 @@ label.pd-upload-btn {
   flex: initial;
   min-height: 0;
   overflow: visible;
-  padding: 18px 0 4px;
+  padding: 18px 0 0;
 }
 
 .ps-modal.designer-order-detail-drawer .designer-order-modal__footer {

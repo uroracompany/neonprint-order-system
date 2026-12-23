@@ -2,6 +2,7 @@ import { jsonResponse, requireAuthenticated } from "./auth-middleware.js";
 import { createClient } from "@supabase/supabase-js";
 import { areOrderTimestampsEquivalent } from "../src/utils/orderTimestamp.js";
 import { BUSINESS_TIME_ZONE } from "../src/utils/businessTimeZone.js";
+import { getResponsiveCardPaginationWindow } from "../src/utils/designerCardPagination.js";
 
 const ORDER_STATUS = {
   PENDING: "pending",
@@ -53,7 +54,7 @@ const SEMI_ADMIN_ASSET_FIELDS = new Set(["order_file_url", "preview_image", "ref
 const normalizeText = (value) => String(value || "").trim();
 const normalizeKey = (value) => normalizeText(value).toLowerCase();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SEARCH_FILTER_FIELDS = ["client_name", "description", "material", "invoice_number", "order_code", "client_contact"];
+const SEARCH_FILTER_FIELDS = ["client_name", "description", "material", "invoice_number", "client_contact"];
 const DEFAULT_PAGE_SIZE = 15;
 const MAX_PAGE_SIZE = 100;
 
@@ -111,8 +112,9 @@ const clampPageSize = (value) => {
 
 const sanitizeSearch = (value) =>
   normalizeText(value)
-    .replace(/[,%*]/g, " ")
-    .replace(/\s+/g, " ");
+    .replace(/[,%*()"\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const getDateRange = (dateFilter, nowValue) => {
   const now = nowValue ? new Date(nowValue) : new Date();
@@ -170,7 +172,7 @@ const isReturnedOrder = (order) => {
   return isStatus(order, validStatus);
 };
 
-const buildSummary = (orders = [], nowValue) => {
+const buildSummary = (orders = [], nowValue, total = orders.length) => {
   const now = nowValue ? new Date(nowValue) : new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -194,6 +196,8 @@ const buildSummary = (orders = [], nowValue) => {
     }
     return summary;
   }, {
+    total,
+    complete: total === orders.length,
     todayOrders: 0,
     pending: 0,
     inDesign: 0,
@@ -250,7 +254,15 @@ const applySellerListFilters = (query, payload = {}, sellerId, { global = false 
 
   if (search) {
     const filters = SEARCH_FILTER_FIELDS.map((field) => `${field}.ilike.%${search}%`);
-    if (UUID_PATTERN.test(search)) filters.push(`id.eq.${search}`);
+    const code = search.replace(/^#/, "");
+    if (/^\d{1,10}$/.test(code) && Number(code) <= 2147483647) {
+      filters.push(`order_code.eq.${Number(code)}`);
+    }
+    if (UUID_PATTERN.test(code)) filters.push(`id.eq.${code}`);
+    // Cards display the first eight hex digits. Keep the UUID comparison typed and paginated.
+    if (/^[0-9a-f]{8}$/i.test(code)) {
+      filters.push(`and(id.gte.${code}-0000-0000-0000-000000000000,id.lte.${code}-ffff-ffff-ffff-ffffffffffff)`);
+    }
     nextQuery = nextQuery.or(filters.join(","));
   }
 
@@ -674,7 +686,7 @@ async function handleDetail(payload, auth, env) {
   const [filesResult, operatorsResult, deliveryResult, stageUsersResult, operationalEventsResult] = await Promise.all([
     auth.supabaseAdmin
       .from("order_production_files")
-      .select("id,url,filename,public_label,production_area_code,material_names,termination_name,status,assigned_to,updated_at")
+      .select("id,url,filename,public_label,design_asset_role,production_area_code,material_names,termination_name,status,assigned_to,updated_at")
       .eq("order_id", loaded.order.id)
       .order("created_at", { ascending: true }),
     auth.supabaseAdmin
@@ -1360,26 +1372,55 @@ async function handleSemiAdminCatalogCommand(payload, auth, env, action) {
 }
 
 async function handleList(payload, auth, env) {
-  const page = Math.max(Number.parseInt(payload.page, 10) || 1, 1);
-  const pageSize = clampPageSize(payload.pageSize);
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
   const sellerId = auth.profile.id;
-
-  let listQuery = auth.supabaseAdmin
-    .from("orders")
-    .select(SELLER_LIST_COLUMNS, { count: "exact" });
   const globalOrderView = isSemiAdminProfile(auth.profile);
-  listQuery = applySellerListFilters(listQuery, { ...payload, now: env.now }, sellerId, { global: globalOrderView });
+  const responsiveMode = payload.responsiveCardPagination === true;
 
-  const [listResult, summaryResult, recentResult] = await Promise.all([
-    listQuery
-      .order("created_at", { ascending: false })
-      .range(from, to),
+  let responsiveWindow = null;
+  if (responsiveMode) {
+    if (!isSemiAdminProfile(auth.profile)) {
+      return jsonResponse(403, { error: "La paginación responsive está reservada para Semi-Administración.", code: "RESPONSIVE_SEMI_ADMIN_ONLY" });
+    }
+    const pageValid = Number.isInteger(payload.page) && payload.page > 0;
+    const columnsValid = Number.isInteger(payload.columns) && payload.columns >= 1 && payload.columns <= 25;
+    if (!pageValid || !columnsValid) {
+      return jsonResponse(400, { error: "Los metadatos de paginación responsive son inválidos.", code: "INVALID_RESPONSIVE_PAGINATION" });
+    }
+  }
+
+  const buildListQuery = ({ returnedOnly = payload.returned === true } = {}) => {
+    let query = auth.supabaseAdmin
+      .from("orders")
+      .select(SELLER_LIST_COLUMNS, { count: "exact" });
+    query = applySellerListFilters(query, { ...payload, now: env.now }, sellerId, { global: globalOrderView });
+    if (returnedOnly && responsiveMode && globalOrderView) {
+      query = query
+        .not("return_reason", "is", null)
+        .neq("return_reason", "")
+        .or([
+          "and(order_design_type.eq.EXTERNAL_DESING,status.ilike.pending)",
+          "and(order_design_type.is.null,status.ilike.in\\_Design)",
+          "and(order_design_type.neq.EXTERNAL_DESING,status.ilike.in\\_Design)",
+        ].join(","));
+    }
+    return query.order("created_at", { ascending: false });
+  };
+
+  const page = responsiveMode ? payload.page : Math.max(Number.parseInt(payload.page, 10) || 1, 1);
+  const firstRange = responsiveMode
+    ? getResponsiveCardPaginationWindow(page, payload.columns, Number.MAX_SAFE_INTEGER)
+    : null;
+  const pageSize = responsiveMode ? firstRange.pageSize : clampPageSize(payload.pageSize);
+  const from = responsiveMode ? firstRange.offset : (page - 1) * pageSize;
+  const to = responsiveMode ? from + firstRange.pageSize - 1 : from + pageSize - 1;
+  let listQuery = buildListQuery();
+
+  let [listResult, summaryResult, recentResult] = await Promise.all([
+    listQuery.range(from, to),
     (globalOrderView ? (query) => query : applySellerOwnershipFilter)(
       auth.supabaseAdmin
         .from("orders")
-        .select(SELLER_SUMMARY_COLUMNS),
+        .select(SELLER_SUMMARY_COLUMNS, { count: "exact" }),
       sellerId
     ),
     payload.includeDashboard === false
@@ -1393,6 +1434,21 @@ async function handleList(payload, auth, env) {
         .order("created_at", { ascending: false })
         .range(0, 4),
   ]);
+
+  let responsiveListResult = listResult;
+  if (responsiveMode && !listResult.error) {
+    const total = listResult.count || 0;
+    responsiveWindow = getResponsiveCardPaginationWindow(page, payload.columns, total);
+    if (responsiveWindow.page !== page) {
+      responsiveListResult = await buildListQuery().range(
+        responsiveWindow.offset,
+        responsiveWindow.offset + responsiveWindow.pageSize - 1,
+      );
+    }
+  }
+  if (responsiveMode) {
+    listResult = responsiveListResult;
+  }
 
   if (listResult.error) {
     debugSellerOrderAction("list-error", { error: listResult.error?.message }, env);
@@ -1513,11 +1569,11 @@ async function handleList(payload, auth, env) {
   }
   return jsonResponse(200, {
     orders: Array.isArray(listResult.data) ? listResult.data : [],
-    page,
-    pageSize,
+    page: responsiveWindow?.page ?? page,
+    pageSize: responsiveWindow?.pageSize ?? pageSize,
     total,
-    totalPages: Math.max(Math.ceil(total / pageSize), 1),
-    summary: buildSummary(Array.isArray(summaryResult.data) ? summaryResult.data : [], env.now),
+    totalPages: responsiveWindow?.totalPages ?? Math.max(Math.ceil(total / pageSize), 1),
+    summary: buildSummary(Array.isArray(summaryResult.data) ? summaryResult.data : [], env.now, summaryResult.count ?? undefined),
     recent_orders: Array.isArray(recentResult.data) ? recentResult.data : [],
     ...(operationalCatalogs ? { operational_catalogs: operationalCatalogs } : {}),
   });

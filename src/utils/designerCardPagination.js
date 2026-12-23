@@ -34,3 +34,27 @@ export function getDesignerCardPage(items, requestedPage, columns, rows = DESIGN
 export function getOrderCardPage(items, requestedPage, columns, rows = DESIGNER_CARD_ROWS) {
   return getResponsiveCardPage(items, requestedPage, columns, rows, false);
 }
+
+export function getResponsiveCardPaginationWindow(requestedPage, columns, total) {
+  const safeColumns = Number.isInteger(Number(columns)) ? Math.max(1, Math.min(25, Number(columns))) : 1;
+  const capacity = safeColumns * DESIGNER_CARD_ROWS;
+  const firstPageSize = capacity - 1;
+  const safeTotal = Math.max(0, Number.isFinite(Number(total)) ? Number(total) : 0);
+
+  const totalPages = safeTotal <= 0
+    ? 1
+    : safeTotal <= firstPageSize
+      ? 1
+      : 1 + Math.ceil((safeTotal - firstPageSize) / capacity);
+  const requested = Number.isInteger(Number(requestedPage)) ? Math.max(1, Number(requestedPage)) : 1;
+  const page = Math.min(requested, totalPages);
+  const pageSize = page === 1 ? firstPageSize : capacity;
+  const offset = page === 1 ? 0 : firstPageSize + (page - 2) * capacity;
+
+  return {
+    page,
+    totalPages,
+    pageSize,
+    offset,
+  };
+}

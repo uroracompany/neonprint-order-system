@@ -12,25 +12,29 @@ const WORKBENCH_METRIC_ACCENTS = [
   { color: "#F97316", bg: "#FFF7ED", glow: "#FFF7ED" },
 ];
 
-export function WorkbenchMetricCard({ icon, label, value, sub, accentIdx = 0 }) {
-  const acc = WORKBENCH_METRIC_ACCENTS[accentIdx] || WORKBENCH_METRIC_ACCENTS[0];
+// ADR 0008: each section adapts the card with props. `accents` is the section palette ([{ color, bg, glow? }]) and
+// `section` adds its class prefix next to the shared one (Caja: "pq" -> pq-metric-card, pq-metric-icon...).
+export function WorkbenchMetricCard({ icon, label, value, sub, subColor, accentIdx = 0, accents = WORKBENCH_METRIC_ACCENTS, section }) {
+  const acc = accents[accentIdx] || accents[0];
+  const withSection = (name) => (section ? `pd-${name} ${section}-${name}` : `pd-${name}`);
   return (
-    <div className="pd-metric-card">
-      <div className="pd-metric-glow" style={{ background: acc.glow }} />
-      <div className="pd-metric-icon" style={{ background: acc.bg, color: acc.color }}>
+    <div className={withSection("metric-card")}>
+      <div className="pd-metric-glow" style={{ background: acc.glow || acc.bg }} />
+      <div className={withSection("metric-icon")} style={{ background: acc.bg, color: acc.color }}>
         {icon}
       </div>
       <div className="pd-metric-copy">
-        <div className="pd-metric-value">{value}</div>
-        <div className="pd-metric-label">{label}</div>
-        {sub && <div className="pd-metric-sub" style={{ color: acc.color }}>{sub}</div>}
+        <div className={withSection("metric-value")}>{value}</div>
+        <div className={withSection("metric-label")}>{label}</div>
+        {sub && <div className={withSection("metric-sub")} style={{ color: subColor || acc.color }}>{sub}</div>}
       </div>
     </div>
   );
 }
 
-export function WorkbenchSkeletonLine({ className = "" }) {
-  return <span className={`pd-skeleton-shape ${className}`} aria-hidden="true" />;
+// `prefix` is the section's skeleton class prefix (Diseño/Ventas "pd", Caja "pq"); the shapes are the same.
+export function WorkbenchSkeletonLine({ className = "", prefix = "pd" }) {
+  return <span className={`${prefix}-skeleton-shape ${className}`} aria-hidden="true" />;
 }
 
 export function WorkbenchVoucherSkeleton({ overlay = false }) {
@@ -42,18 +46,22 @@ export function WorkbenchVoucherSkeleton({ overlay = false }) {
   );
 }
 
-export function WorkbenchOrderTableSkeleton({ rows, columns }) {
+// A skeleton shape with the section prefix; plain helper (not a component) so React keeps the same element types.
+const skeletonLine = (prefix, className, key) => <WorkbenchSkeletonLine key={key} prefix={prefix} className={className} />;
+
+export function WorkbenchOrderTableSkeleton({ rows, columns, prefix = "pd" }) {
   return (
     <>
-      <tr className="pd-sr-only"><td colSpan={columns}><span role="status" aria-live="polite">Cargando órdenes...</span></td></tr>
+      <tr className={`${prefix}-sr-only`}><td colSpan={columns}><span role="status" aria-live="polite">Cargando órdenes...</span></td></tr>
       {Array.from({ length: rows }, (_, rowIndex) => (
-        <tr className="pd-skeleton-row" aria-hidden="true" key={rowIndex}>
+        <tr className={`${prefix}-skeleton-row`} aria-hidden="true" key={rowIndex}>
           {Array.from({ length: columns }, (_, columnIndex) => (
             <td key={columnIndex}>
-              {columnIndex === 0 ? <div className="pd-skeleton-client"><WorkbenchSkeletonLine className="pd-skeleton-avatar" /><WorkbenchSkeletonLine className="pd-skeleton-line pd-skeleton-line--client" /></div> :
-                columnIndex === columns - 1
-                  ? <WorkbenchSkeletonLine className="pd-skeleton-action" />
-                  : <WorkbenchSkeletonLine className={`pd-skeleton-line pd-skeleton-line--cell-${columnIndex}`} />}
+              {columnIndex === 0
+                ? <div className={`${prefix}-skeleton-client`}>{skeletonLine(prefix, `${prefix}-skeleton-avatar`)}{skeletonLine(prefix, `${prefix}-skeleton-line ${prefix}-skeleton-line--client`)}</div>
+                : columnIndex === columns - 1
+                  ? skeletonLine(prefix, `${prefix}-skeleton-action`)
+                  : skeletonLine(prefix, `${prefix}-skeleton-line ${prefix}-skeleton-line--cell-${columnIndex}`)}
             </td>
           ))}
         </tr>
@@ -62,15 +70,20 @@ export function WorkbenchOrderTableSkeleton({ rows, columns }) {
   );
 }
 
-export function WorkbenchOrderCardsSkeleton({ count = 10 }) {
+// Diseño/Ventas cards end with a footer (date + 2 actions); Caja cards end with their action row (`footerDate={false}`,
+// `actions={3}`).
+export function WorkbenchOrderCardsSkeleton({ count = 10, prefix = "pd", footerDate = true, actions = 2 }) {
+  const actionLines = Array.from({ length: actions }, (_, index) => skeletonLine(prefix, `${prefix}-skeleton-action`, index));
   return (
-    <div className="ps-cards-grid pd-skeleton-region" aria-busy="true" aria-label="Cargando órdenes">
-      <span className="pd-sr-only" role="status" aria-live="polite">Cargando órdenes...</span>
+    <div className={`ps-cards-grid ${prefix}-skeleton-region`} aria-busy="true" aria-label="Cargando órdenes">
+      <span className={`${prefix}-sr-only`} role="status" aria-live="polite">Cargando órdenes...</span>
       {Array.from({ length: count }, (_, index) => (
-        <article className="ps-order-card pd-order-card-skeleton" aria-hidden="true" key={index}>
-          <div className="ps-order-card-client"><WorkbenchSkeletonLine className="pd-skeleton-avatar" /><div className="ps-order-card-client-main"><WorkbenchSkeletonLine className="pd-skeleton-line pd-skeleton-line--client" /><div className="ps-order-card-client-badges"><WorkbenchSkeletonLine className="pd-skeleton-pill" /></div></div></div>
-          <div className="ps-order-card-fields">{[0, 1, 2, 3].map((field) => <div className="ps-order-card-field" key={field}><WorkbenchSkeletonLine className="pd-skeleton-line pd-skeleton-line--label" /><WorkbenchSkeletonLine className="pd-skeleton-line pd-skeleton-line--value" /></div>)}</div>
-          <div className="ps-order-card-footer"><WorkbenchSkeletonLine className="pd-skeleton-line pd-skeleton-line--date" /><div className="ps-order-card-actions"><WorkbenchSkeletonLine className="pd-skeleton-action" /><WorkbenchSkeletonLine className="pd-skeleton-action" /></div></div>
+        <article className={`ps-order-card ${prefix}-order-card-skeleton`} aria-hidden="true" key={index}>
+          <div className="ps-order-card-client">{skeletonLine(prefix, `${prefix}-skeleton-avatar`)}<div className="ps-order-card-client-main">{skeletonLine(prefix, `${prefix}-skeleton-line ${prefix}-skeleton-line--client`)}<div className="ps-order-card-client-badges">{skeletonLine(prefix, `${prefix}-skeleton-pill`)}</div></div></div>
+          <div className="ps-order-card-fields">{[0, 1, 2, 3].map((field) => <div className="ps-order-card-field" key={field}>{skeletonLine(prefix, `${prefix}-skeleton-line ${prefix}-skeleton-line--label`)}{skeletonLine(prefix, `${prefix}-skeleton-line ${prefix}-skeleton-line--value`)}</div>)}</div>
+          {footerDate
+            ? <div className="ps-order-card-footer">{skeletonLine(prefix, `${prefix}-skeleton-line ${prefix}-skeleton-line--date`)}<div className="ps-order-card-actions">{actionLines}</div></div>
+            : <div className={`ps-order-card-actions ${prefix}-order-card-skeleton-actions`}>{actionLines}</div>}
         </article>
       ))}
     </div>
@@ -91,9 +104,9 @@ export function WorkbenchHistorySkeleton() {
   );
 }
 
-export function WorkbenchReturnedBadge({ compact = false }) {
+export function WorkbenchReturnedBadge({ compact = false, title = "Orden devuelta por caja" }) {
   return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title="Orden devuelta por caja">
+    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title={title || undefined}>
       Devuelta
     </span>
   );

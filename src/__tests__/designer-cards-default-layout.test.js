@@ -7,8 +7,13 @@ const css = readFileSync(resolve("src/css-components/page-designer.css"), "utf8"
 const sellerCss = readFileSync(resolve("src/css-components/page-seller.css"), "utf8");
 const quoteCss = readFileSync(resolve("src/css-components/page-quote.css"), "utf8");
 // Stage 1A: the card markup lives in the shared workbench card; the Designer composes it with its fields and actions.
-const cardSource = readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8");
-const cardComponent = cardSource.slice(cardSource.indexOf("export default function OrderWorkbenchCard"), cardSource.indexOf("export function WorkbenchCardField"));
+// ADR 0008 stage 4: OrderWorkbenchCard fills the base WorkbenchCard (markup, fields and actions live there).
+const baseCardSource = readFileSync(resolve("src/components/workbench/WorkbenchCard.jsx"), "utf8");
+const orderCardSource = readFileSync(resolve("src/components/workbench/OrderWorkbenchCard.jsx"), "utf8");
+const cardSource = baseCardSource + "\n" + orderCardSource;
+const baseCardComponent = baseCardSource.slice(baseCardSource.indexOf("export default function WorkbenchCard"), baseCardSource.indexOf("export function WorkbenchCardField"));
+const orderCardComponent = orderCardSource.slice(orderCardSource.indexOf("export default function OrderWorkbenchCard"), orderCardSource.indexOf("export function WorkbenchCreateTile"));
+const cardComponent = baseCardComponent + orderCardComponent;
 const designerCard = page.slice(page.indexOf("<OrderWorkbenchCard"), page.indexOf("</WorkbenchCardActions>"));
 const card = cardComponent + designerCard;
 
@@ -23,32 +28,41 @@ function rule(selector, source = css) {
 describe("Designer order Cards", () => {
   it("defaults to Cards while retaining the table toggle", () => {
     expect(page).toMatch(/const \[viewMode, setViewMode\] = useState\("cards"\);/);
-    expect(page).toContain('onClick={() => setViewMode("table")}');
-    expect(page).toContain('onClick={() => setViewMode("cards")}');
+    // ADR 0008: the table/cards switch is the shared WorkbenchViewToggle.
+    expect(page).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
+    const toggle = readFileSync(resolve("src/components/workbench/WorkbenchViewToggle.jsx"), "utf8");
+    expect(toggle).toContain('{ mode: "table", title: "Vista de tabla"');
+    expect(toggle).toContain('{ mode: "cards", title: "Vista de tarjetas"');
+    expect(toggle).toContain("onClick={() => onChange(option)}");
     expect(page).toMatch(/<div className="ps-cards-grid"[^>]*ref=\{cardGridRef\}/);
   });
 
   it("keeps the order header, information fields and actions organized", () => {
     expect(cardComponent).toContain('className="ps-order-card-header"');
     expect(cardComponent).toContain('className="ps-order-card-fields"');
-    expect(cardComponent).toContain('className="ps-order-card-actions"');
+    expect(cardComponent).toContain(': "ps-order-card-actions"}');
     expect(page).toContain("<OrderWorkbenchCard");
     expect(cardComponent).toContain('const clientName = order?.client_name || "Sin cliente";');
-    expect(cardComponent).toMatch(/ps-order-card-title-row[\s\S]*?\{clientName\}[\s\S]*?StatusBadge/);
-    expect(cardComponent).toMatch(/ps-order-card-id-row[\s\S]*?ps-order-card-id[\s\S]*?order\?\.id\?\.slice\(0, 8\)/);
+    expect(baseCardComponent).toMatch(/ps-order-card-title-row[\s\S]*?ps-order-card-client-name" title=\{title\}>\s*\{title\}[\s\S]*?ps-order-card-status-item">\s*\{status\}/);
+    expect(baseCardComponent).toMatch(/ps-order-card-id-row[\s\S]*?<strong className="ps-order-card-id">\{idLabel\}<\/strong>/);
+    expect(orderCardComponent).toContain("title={clientName}");
+    expect(orderCardComponent).toContain("status={<StatusBadge status={order?.status}");
+    expect(orderCardComponent).toContain("idLabel={`Orden #${order?.id?.slice(0, 8).toUpperCase()}`}");
     const fields = [...designerCard.matchAll(/<WorkbenchCardField icon=\{Icons\.\w+\} label=(?:\{([^}]+\))\}|"([^"]+)")>/g)].map((m) => m[1] || m[2]);
     // The first field says "Vendedor" only when a seller exists; otherwise "Creada por" (F1-11).
     expect(fields).toEqual(["getOrderOriginLabel(order)", "Tipo", "Archivos", "Entrega"]);
-    expect(page).toContain("getOrderOriginLabel } from \"../utils/constants\"");
-    // The voucher is shown apart from the production files count.
-    expect(card).toContain('{getPreviewImage(order) && <span className="acm-badge neutral" title="Voucher adjunto">+ Voucher</span>}');
+    expect(page).toMatch(/import \{[^}]*\bgetOrderOriginLabel\b[^}]*\} from "\.\.\/utils\/constants"/);
+    // The voucher is shown apart from the production files count: blue when present, neutral gray when absent.
+    const voucherBadge = /\{getPreviewImage\(order\)\s*\?\s*<span className="acm-badge info" title="Voucher adjunto">\+ Voucher<\/span>\s*:\s*<span className="acm-badge neutral">Sin voucher<\/span>\}/;
+    expect(card).toMatch(voucherBadge);
+    expect([...page.matchAll(new RegExp(voucherBadge.source, "g"))]).toHaveLength(2);
   });
 
   it("shows seven field icons and excludes avatar, phone and creation date", () => {
-    for (const icon of ["User", "Clock", "Hash"]) {
+    for (const icon of ["User", "Hash"]) {
       expect(cardComponent).toContain('<Icons.' + icon + ' className="ps-order-card-icon" aria-hidden="true" />');
     }
-    expect(cardComponent.match(/className="ps-order-card-icon"/g)).toHaveLength(3);
+    expect(cardComponent.match(/className="ps-order-card-icon"/g)).toHaveLength(2);
     const fieldIcons = [...designerCard.matchAll(/<WorkbenchCardField icon=\{Icons\.(\w+)\}/g)].map((m) => m[1]);
     expect(fieldIcons).toEqual(["Users", "Package", "Paperclip", "Calendar"]);
     expect(cardSource).toContain('createElement(icon, { className: "ps-order-card-icon", "aria-hidden": "true" })');
@@ -68,7 +82,9 @@ describe("Designer order Cards", () => {
   it("preserves card actions, permission gates and copy-link action", () => {
     const actions = designerCard.slice(designerCard.indexOf("<WorkbenchCardActions"));
     const viewButton = cardSource.match(/<button className="card-action-btn view-text"[\s\S]*?<\/button>/)?.[0] || "";
-    expect(viewButton).toMatch(/className="card-action-btn view-text" \{\.\.\.viewButtonProps\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); onView\?\.\(event\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?<span className="ps-order-card-view-label">Ver orden<\/span>\s*<Icons\.Eye aria-hidden="true" \/>/);
+    expect(viewButton).toMatch(/className="card-action-btn view-text" \{\.\.\.viewButtonProps\} onClick=\{\(event\) => \{ event\.stopPropagation\(\); onView\?\.\(event\); \}\} title="Ver orden" aria-label="Ver orden">[\s\S]*?<span className="ps-order-card-view-label">Ver orden<\/span>\}\s*<Icons\.Eye aria-hidden="true" \/>/);
+    // Diseño uses the default ("pd") section, which wraps the label.
+    expect(cardSource).toContain('section = "pd"');
     expect(actions).toContain("onView={() => handleViewOrder(order)}");
     expect(actions).toContain('viewButtonProps={{ "data-designer-order-open": order.id }}');
     expect(css).toMatch(/\.pd-dashboard-orders \.ps-order-card-actions \.card-action-btn\.view-text\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*gap:\s*6px/s);
@@ -112,7 +128,7 @@ describe("Designer order Cards", () => {
     expect(orderCardRule).not.toMatch(/min-width:\s*(?!0(?:px)?\b)[1-9]\d*px/);
   });
 
-  it("keeps Ver orden and three utility actions on one row before the narrow fallback", () => {
+  it("keeps the eye-only view action and utility actions on one row", () => {
     const orderCardRule = rule(".pd-dashboard-orders .ps-order-card");
     expect(orderCardRule).toMatch(/container-type:\s*inline-size/);
     expect(orderCardRule).toMatch(/container-name:\s*designer-order-card/);
@@ -138,16 +154,16 @@ describe("Designer order Cards", () => {
     expect(css).toMatch(/\.pd-root\s+\.ps-order-card-actions\s+\.card-action-btn,\s*\.pd-root\s+\.ps-order-card-actions\s+\.order-tracking-link__compact-button\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px/s);
 
     const primaryRule = rule(".ps-order-card-actions .card-action-btn.view-text");
-    expect(primaryRule).toMatch(/min-width:\s*86px/);
+    expect(primaryRule).toMatch(/width:\s*36px/);
+    expect(primaryRule).toMatch(/min-width:\s*36px/);
+    expect(primaryRule).toMatch(/padding:\s*0/);
+    expect(css).toMatch(/\.pd-dashboard-orders\s+\.ps-order-card-actions\s+\.ps-order-card-view-label\s*\{[^}]*display:\s*none/s);
     const normalCardContentWidth = 280 - (2 * 12) - 2;
-    const primaryAndThreeIconsMinimum = 86 + 4 + (3 * 36) + (2 * 4);
+    const primaryAndThreeIconsMinimum = 36 + 4 + (3 * 36) + (2 * 4);
     expect(primaryAndThreeIconsMinimum).toBeLessThanOrEqual(normalCardContentWidth);
 
-    // The action row never wraps: icons shrink, and on narrow cards "Ver orden" collapses to its eye icon.
+    // The action row never wraps or needs a label-to-icon breakpoint.
     expect(css).not.toMatch(/\.ps-order-card-action-buttons\s*\{[^}]*flex-wrap:\s*wrap/);
-    const narrowActions = css.match(/@container\s+designer-order-card\s*\(max-width:\s*300px\)\s*\{([\s\S]*?\n\})/)?.[1] || "";
-    expect(narrowActions).toMatch(/\.ps-order-card-view-label\s*\{[^}]*display:\s*none/s);
-    expect(narrowActions).toMatch(/\.card-action-btn\.view-text\s*\{[^}]*width:\s*36px/s);
     expect(css).toMatch(/@container\s+designer-order-card\s*\(max-width:\s*250px\)/);
 
     const mobileFooterRule = css.match(/@media\s*\(max-width:\s*480px\)[\s\S]*?\.pd-dashboard-orders\s+\.ps-order-card-actions\s*\{([^}]*)\}/)?.[1] || "";
@@ -194,6 +210,7 @@ describe("Designer card overdue presentation", () => {
     const headerEnd = cardSource.indexOf('<div className="ps-order-card-fields">', headerStart);
     expect(headerStart).toBeGreaterThan(-1);
     expect(cardSource.slice(headerStart, headerEnd)).not.toMatch(/<StatusBadge[^>]*\border=\{order\}/);
+    expect(orderCardSource).not.toMatch(/<StatusBadge[^>]*\border=\{order\}/);
     expect(pageSrc).toMatch(/<StatusBadge status=\{order\.status\} className="acm-badge" bordered order=\{order\} \/>/);
   });
 
