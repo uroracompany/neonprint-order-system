@@ -171,7 +171,7 @@ tokens, roles autorizados/no autorizados y la ausencia de secretos en cliente.
 | Estados, pagos y etiquetas | `src/utils/constants.js` |
 | Acceso de rutas | `src/ProtectedRoute.jsx` y `profiles.role` |
 | Indicadores de Inicio | `server/admin-order-attention.js`, `server/admin-home-summary-handler.js` |
-| Estadísticas de órdenes, cliente, materiales y terminaciones | `server/kpi-data-handler.js`, migraciones KPI |
+| Estadísticas de cliente, materiales y terminaciones | `server/kpi-data-handler.js`, migraciones KPI |
 | API administrativa | `api/`, `server/` y sus pruebas |
 | Datos/RLS/RPC | migraciones en `supabase/migrations/` |
 | Archivos/Storage/R2 | `order_files`, handlers server-side y migraciones |

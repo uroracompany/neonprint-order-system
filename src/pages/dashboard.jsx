@@ -30,6 +30,8 @@ import {
   CreditReminderCreateModal,
 } from "../components/ui/CreditReminderModals";
 import { Pagination } from "../components/ui/Pagination";
+import AdminOrdersModule from "../components/admin-orders/AdminOrdersModule";
+import useAdminOrderFilters from "../hooks/useAdminOrderFilters";
 import { SalesFilterToolbar } from "../components/ui/SalesFilterToolbar";
 import {
   ORDER_STATUS,
@@ -55,7 +57,6 @@ import { getReferenceImages } from "../utils/orderAssets";
 import { SecureImage, SecureImageLink, SecureImageGallery } from "../components/ui/SecureImage";
 import {
   formatPhone,
-  getClientDisplayName,
   NO_CLIENT_FILTER_VALUE,
   normalizeClientPhone,
   searchClients,
@@ -90,7 +91,6 @@ import { getOrderDescriptionText } from "../utils/orderCompletion";
 const MaterialDetailModal = lazy(() => import("../components/kpi/MaterialDetailModal"));
 const TerminationDetailModal = lazy(() => import("../components/kpi/TerminationDetailModal"));
 const MaterialAnalyticsOverviewModal = lazy(() => import("../components/kpi/MaterialAnalyticsOverviewModal"));
-const OrderStatisticsModal = lazy(() => import("../components/orders/OrderStatisticsModal"));
 
 const DEFAULT_USER_FORM = { name: "", email: "", password: "", confirmPassword: "", role: "seller", employment_status: true };
 const DEFAULT_CLIENT_FORM = { name: "", phone: "", email: "", address: "", notes: "" };
@@ -844,9 +844,7 @@ const ADMIN_SECTIONS = [
   { id: "materials", label: "Materiales", icon: <Icons.Package /> },
   { id: "users", label: "Equipo", icon: <Icons.Users /> },
 ];
-const isInteractiveOrderRowTarget = (target) => Boolean(
-  target?.closest?.("button, a, input, select, textarea, [data-row-action]")
-);
+const ORDERS_PER_PAGE = 24;
 
 const getLatestCollectionTimestamp = (items = []) => items.reduce((latest, item) => {
   const timestamp = Date.parse(item?.updated_at || item?.created_at || "") || 0;
@@ -880,16 +878,10 @@ export default function Dashboard() {
   const [cancelReason, setCancelReason] = useState("");
   const [archivingOrder, setArchivingOrder] = useState(null);
   const [archiveLoading, setArchiveLoading] = useState(false);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [page, setPage] = useState(1);
-  const PER_PAGE = 50;
-  const [dateFilter, setDateFilter] = useState("all");
-  const [ownerFilter, setOwnerFilter] = useState("all");
-  const [clientFilter, setClientFilter] = useState("all");
-  const [archiveFilter, setArchiveFilter] = useState("active");
-  const [interventionFilter, setInterventionFilter] = useState("all");
-  const [operationalFilter, setOperationalFilter] = useState("all");
+  const orderFilters = useAdminOrderFilters();
+  const { request: ordersRequest, resetFilters: resetOrderFilters } = orderFilters;
+  const [orderCounts, setOrderCounts] = useState(null);
+  const ordersRequestRef = useRef(0);
   const notif = useNotifications(user?.id);
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -939,7 +931,6 @@ export default function Dashboard() {
   const [selectedMaterialAnalytics, setSelectedMaterialAnalytics] = useState(null);
   const [selectedTerminationAnalytics, setSelectedTerminationAnalytics] = useState(null);
 const [showMaterialAnalyticsOverview, setShowMaterialAnalyticsOverview] = useState(false);
-  const [showOrderStatisticsModal, setShowOrderStatisticsModal] = useState(false);
   const [materialSearch, setMaterialSearch] = useState("");
   const [materialsPage, setMaterialsPage] = useState(1);
   const [materialViewMode, setMaterialViewMode] = useState("materials");
@@ -1113,6 +1104,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   }, [syncCreditReminderServerTime, user?.id]);
 
   const loadOrders = useCallback(async (silent = false, retryCount = 0) => {
+    const requestId = ++ordersRequestRef.current;
     if (!silent) {
       setLoadingOrders(true);
       setLoadOrdersError(null);
@@ -1121,17 +1113,8 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     try {
       const { response, result } = await adminApiFetch("/api/admin", {
         action: "list-orders",
-        page,
-        pageSize: PER_PAGE,
-        search,
-        status: statusFilter,
-        dateFilter,
-        ownerId: ownerFilter === "all" ? "" : ownerFilter,
-        clientId: clientFilter === "all" || clientFilter === NO_CLIENT_FILTER_VALUE ? "" : clientFilter,
-        withoutClient: clientFilter === NO_CLIENT_FILTER_VALUE,
-        archive: archiveFilter,
-        intervention: interventionFilter,
-        operational: operationalFilter,
+        ...ordersRequest,
+        pageSize: ORDERS_PER_PAGE,
       });
 
       if (!response.ok) {
@@ -1155,6 +1138,8 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         );
       }
 
+      if (requestId !== ordersRequestRef.current) return; // a newer request already asked for another list
+
       applyOrdersSnapshot({
         orders: result?.orders,
         setOrders,
@@ -1164,10 +1149,13 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         preserveMissingOpenOrders: silent,
       });
       setOrdersTotal(Number.isFinite(Number(result?.total)) ? Number(result.total) : 0);
-      if (!silent) setLoadingOrders(false);
+      setOrderCounts(result?.counts || null);
+      setLoadingOrders(false);
+      setLoadOrdersError(null);
       return;
     } catch (error) {
       console.error("Error loading orders:", error);
+      if (requestId !== ordersRequestRef.current) return;
       if (!silent) {
         setLoadOrdersError(toUserMessage(error, "No se pudieron cargar las ordenes.", { context: "dashboard" }).message);
         setOrders([]);
@@ -1175,7 +1163,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
       }
       return;
     }
-  }, [archiveFilter, clientFilter, dateFilter, interventionFilter, operationalFilter, ownerFilter, page, search, statusFilter]);
+  }, [ordersRequest]);
 
   useEffect(() => {
     loadOrdersRef.current = loadOrders;
@@ -1386,9 +1374,9 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   // still resets to page one through the existing controls.
   useEffect(() => {
     if (!authUser?.id) return undefined;
-    const timeout = window.setTimeout(() => { void loadOrders(); }, search ? 280 : 0);
+    const timeout = window.setTimeout(() => { void loadOrders(); }, ordersRequest.search ? 280 : 0);
     return () => window.clearTimeout(timeout);
-  }, [authUser?.id, loadOrders, search]);
+  }, [authUser?.id, loadOrders, ordersRequest.search]);
 
   useEffect(() => {
     if (!authUser?.id || restoredWorkspaceUserRef.current === authUser.id) return;
@@ -2229,7 +2217,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   };
 
   const handleClientClick = (client) => {
-    setClientFilter(client.id);
+    resetOrderFilters({ view: "all", client: client.id });
     selectAdminTab("orders");
   };
 
@@ -2593,10 +2581,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   };
 
   // Filters and ordering execute in the protected endpoint, before paging.
-  const filteredOrders = orders;
-  const totalPages = Math.ceil(ordersTotal / PER_PAGE) || 1;
-  const safePage = Math.min(page, totalPages);
-  const paginatedOrders = filteredOrders;
+  const ordersTotalPages = Math.ceil(ordersTotal / ORDERS_PER_PAGE) || 1;
 
   const ordersById = useMemo(() => Object.fromEntries(orders.map(order => [order.id, order])), [orders]);
   const clientsById = useMemo(() => Object.fromEntries(clients.map(client => [client.id, client])), [clients]);
@@ -2803,18 +2788,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     setCreditDetailClientId(null);
   }, [creditDetailClient, creditDetailClientId, creditView]);
 
-  const handleOrderRowClick = useCallback((event, order) => {
-    if (isInteractiveOrderRowTarget(event.target)) return;
-    setSelectedOrder(order);
-  }, []);
-
-  const handleOrderRowKeyDown = useCallback((event, order) => {
-    if (!["Enter", " "].includes(event.key)) return;
-    if (isInteractiveOrderRowTarget(event.target)) return;
-    event.preventDefault();
-    setSelectedOrder(order);
-  }, []);
-
   const toggleCreditOrderSelection = (clientId, orderId) => {
     if (!clientId || !orderId) return;
     setSelectedCreditOrderIds(prev => {
@@ -2897,18 +2870,6 @@ const filteredMaterials = useMemo(() => {
     setSettingsView("list");
   };
 
-  const resetOrderFilters = (next = {}) => {
-    setSearch("");
-    setStatusFilter(next.status || "all");
-    setDateFilter("all");
-    setOwnerFilter("all");
-    setClientFilter("all");
-    setArchiveFilter("active");
-    setInterventionFilter("all");
-    setOperationalFilter(next.operational || "all");
-    setPage(1);
-  };
-
   const openHomeOrder = (order) => {
     setSelectedOrder(order);
     if (profiles.length === 0) loadProfiles(); // names of the people in the detail
@@ -2960,148 +2921,37 @@ const filteredMaterials = useMemo(() => {
           <AdminHomeModule userId={authUser?.id} onOpenOrder={openHomeOrder} onShowOrders={showFilteredOrders} />
         )}
 
-        {activeTab === "orders" && !advancedSettingsOpen &&
-          <section className="pa-section">
-<div className="pa-section-heading acm-heading">
-              <div>
-                <h2>Gestión de Órdenes</h2>
-                <p>Supervisa, filtra y administra las órdenes del sistema.</p>
-                {ordersTotal > 0 && (
-                  <div className="acm-total-badge">
-                    <Icons.Orders />
-                    <strong>{ordersTotal.toLocaleString("es-PE")}</strong> órdenes registradas
-                  </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <button className="pa-btn primary" onClick={() => setShowOrderStatisticsModal(true)}>
-                  <Icons.BarChart />
-                  Estadísticas
-                </button>
-              </div>
-            </div>
-            <SalesFilterToolbar
-              ariaLabel="Filtros de órdenes"
-              search={{
-                label: "Buscar órdenes",
-                value: search,
-                onChange: (value) => { setSearch(value); setPage(1); },
-                placeholder: "Buscar por cliente, facturación, descripción, material o usuario...",
-              }}
-              controls={[
-                { id: "status", label: "Estado operativo", icon: <Icons.FileText />, value: statusFilter, onChange: (value) => { setStatusFilter(value); setPage(1); }, isActive: statusFilter !== "all", options: [{ value: "all", label: "Todos los estados" }, ...STATUS_OPTIONS.map((status) => ({ value: status, label: STATUS_LABELS[status] || status }))] },
-                { id: "date", label: "Fecha", icon: <Icons.Calendar />, value: dateFilter, onChange: (value) => { setDateFilter(value); setPage(1); }, isActive: dateFilter !== "all", options: [{ value: "all", label: "Todas las fechas" }, { value: "today", label: "Hoy" }, { value: "week", label: "Últimos 7 días" }] },
-                { id: "owner", label: "Empleado", icon: <Icons.Users />, allowMultiline: true, value: ownerFilter, onChange: (value) => { setOwnerFilter(value); setPage(1); }, isActive: ownerFilter !== "all", options: [{ value: "all", label: "Todos los empleados" }, ...profiles.map((item) => ({ value: item.id, label: getUserDisplayName(item) }))] },
-                { id: "client", label: "Cliente", icon: <Icons.User />, allowMultiline: true, value: clientFilter, onChange: (value) => { setClientFilter(value); setPage(1); }, isActive: clientFilter !== "all", options: [{ value: "all", label: "Todos los clientes" }, { value: NO_CLIENT_FILTER_VALUE, label: "Sin cliente registrado" }, ...clients.map((client) => ({ value: client.id, label: getClientDisplayName(client) }))] },
-                { id: "archive", label: "Archivo", icon: <Icons.Archive />, value: archiveFilter, onChange: (value) => { setArchiveFilter(value); setPage(1); }, isActive: archiveFilter !== "active", options: [{ value: "active", label: "Activas" }, { value: "all", label: "Todas" }, { value: "archived", label: "Archivadas" }] },
-                { id: "intervention", label: "Intervención", icon: <Icons.AlertCircle />, className: "pp-filter-select-wrap--wide", value: interventionFilter, onChange: (value) => { setInterventionFilter(value); setPage(1); }, isActive: interventionFilter !== "all", options: [{ value: "all", label: "Todas las intervenciones" }, { value: "intervened", label: "Intervenidas por Admin" }, { value: "not_intervened", label: "Sin intervención avanzada" }] },
-                { id: "operational", label: "Situación operativa", icon: <Icons.Orders />, className: "pp-filter-select-wrap--wide", value: operationalFilter, onChange: (value) => { setOperationalFilter(value); setPage(1); }, isActive: operationalFilter !== "all", options: [{ value: "all", label: "Toda la situación operativa" }, { value: "in_progress", label: "En curso" }, { value: "attention", label: "Requieren atención" }, { value: "overdue", label: "Atrasadas" }, { value: "stalled", label: "Sin moverse" }, { value: "receivable", label: "Por cobrar" }, { value: "blocked", label: "Bloqueadas" }, { value: "priority", label: "Prioridad 911" }, { value: "commercial_review", label: "Revisión comercial pendiente" }] },
-              ]}
-              resultCount={ordersTotal}
-              resultLabel={`resultado${ordersTotal === 1 ? "" : "s"}`}
-              activeFilters={[search, statusFilter !== "all", dateFilter !== "all", ownerFilter !== "all", clientFilter !== "all", archiveFilter !== "active", interventionFilter !== "all", operationalFilter !== "all"].filter(Boolean).length}
-              onReset={() => resetOrderFilters()}
-            />
-            <div className="pa-panel acm-table-panel pa-orders-panel">
-              <div className="pa-panel-head pa-panel-head-results">
-                <div>
-                  <h2>Órdenes del sistema</h2>
-                </div>
-              </div>
-              <div className="ps-table-wrap">
-                <table className="ps-table acm-table pa-orders-table">
-                  <thead>
-                    <tr>
-                      <th>Orden</th>
-                      <th>Facturación</th>
-                      <th>Estado</th>
-                      <th>Pago</th>
-                      <th>Fecha</th>
-                      <th aria-label="Acciones" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loadingOrders ? <tr><td colSpan={6} className="ps-table-empty">Cargando órdenes...</td></tr> : loadOrdersError ? <tr><td colSpan={6} className="ps-table-empty">{loadOrdersError}</td></tr> : filteredOrders.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="ps-table-empty">
-                          <div className="acm-empty-state">
-                            <Icons.Search />
-                            <strong>No se encontraron órdenes</strong>
-                            <span>{(search || statusFilter !== "all" || dateFilter !== "all" || ownerFilter !== "all" || clientFilter !== "all" || archiveFilter !== "active" || interventionFilter !== "all" || operationalFilter !== "all") ? "Intenta con otros filtros o limpia la búsqueda." : "Las órdenes del sistema aparecerán aquí."}</span>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : paginatedOrders.map(order =>
-                          <tr
-                            key={order.id}
-                            className="row-hover acm-client-row"
-                            tabIndex={0}
-                            onClick={(event) => handleOrderRowClick(event, order)}
-                            onKeyDown={(event) => handleOrderRowKeyDown(event, order)}
-                            aria-label={`Ver detalles de la orden ${order.id?.slice(0, 8) || ""} de ${order.client_name || "cliente sin nombre"}`}
-                          >
-                            <td className="td-pad">
-                              <div className="acm-client-cell">
-                                <span className="acm-avatar acm-avatar-small">{(order.client_name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]?.toUpperCase()).join("") || "?"}</span>
-                                <span>
-                                  <small>#{order.id?.slice(0, 8) || "---"}</small>
-                                  <strong title={order.client_name || "Sin cliente"}>{order.client_name || "Sin cliente"}</strong>
-                                </span>
-                              </div>
-                            </td>
-                            <td className="td-pad td-desc" title={order.invoice_number || "---"}>
-                              <span className="pa-order-cell-ellipsis">{order.invoice_number || "---"}</span>
-                            </td>
-                            <td className="td-pad">
-                              <div className="acm-badge-stack">
-                                <StatusBadge status={order.status} className="ps-badge" showDot bordered order={order} />
-                                {order.operational_status === "blocked" && <span className="acm-badge danger">Bloqueada</span>}
-                                {order.commercial_review_required && <span className="acm-badge warning">Revisión</span>}
-                                {order.order_type === "orden 911" && <span className="acm-badge danger">911</span>}
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              <PaymentBadge status={order.payment_status} className="ps-badge" bordered />
-                            </td>
-                            <td className="td-pad td-date">{new Date(order.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "short" })}</td>
-                            <td className="td-pad td-actions" onClick={(event) => event.stopPropagation()}>
-                              <div className="table-actions acm-row-actions" data-row-action>
-                                <button className="table-action-btn view" onClick={() => setSelectedOrder(order)} title="Ver detalles" aria-label="Ver detalles">
-                                  <Icons.Eye />
-                                </button>
-                                <AdminOrderActions
-                                  order={order}
-                                  onEdit={openEditOrder}
-                                  onAdvanced={openAdvancedSettings}
-                                  onCancel={openCancelModal}
-                                  onAuthorizeProduction={handleAuthorizeProduction}
-                                  onProduction={handleDirectProductionAssignment}
-                                  loadingAction={advancedActionLoading}
-                                  operationalBusy={Boolean(advancedProduction)}
-                                />
-                                {canArchiveOrder(order, ARCHIVE_MODULES.ADMIN, user?.id) ? (
-                                  <button className="table-action-btn archive" onClick={() => openArchiveModal(order)} title="Archivar orden" aria-label="Archivar orden">
-                                    <Icons.Archive />
-                                  </button>
-                                ) : order.is_archived_admin ? (
-                                  <button className="table-action-btn archive" title="Orden archivada" aria-label="Orden archivada" disabled>
-                                    <Icons.Archive />
-                                  </button>
-                                ) : null}
-                              </div>
-                            </td>
-                          </tr>)}
-                  </tbody>
-                </table>
-              </div>
-              {!loadingOrders && !loadOrdersError && (
-                <div className="acm-pagination-footer">
-                  <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />
-                </div>
-              )}
-            </div>
-          </section>
-        }
+        {activeTab === "orders" && !advancedSettingsOpen && (
+          <AdminOrdersModule
+            orders={orders}
+            total={ordersTotal}
+            counts={orderCounts}
+            loading={loadingOrders}
+            error={loadOrdersError}
+            filters={orderFilters.filters}
+            page={Math.min(orderFilters.page, ordersTotalPages)}
+            totalPages={ordersTotalPages}
+            profiles={profiles}
+            clients={clients}
+            userId={user?.id}
+            actions={{
+              onOpen: setSelectedOrder,
+              onEdit: openEditOrder,
+              onAdvanced: openAdvancedSettings,
+              onCancel: openCancelModal,
+              onAuthorizeProduction: handleAuthorizeProduction,
+              onProduction: handleDirectProductionAssignment,
+              onArchive: openArchiveModal,
+              loading: advancedActionLoading,
+              busy: Boolean(advancedProduction),
+            }}
+            getUserName={getUserDisplayName}
+            onFiltersChange={orderFilters.changeFilters}
+            onFiltersReset={resetOrderFilters}
+            onPageChange={orderFilters.setPage}
+            onRetry={() => loadOrders()}
+          />
+        )}
 
         {activeTab === "orders" && advancedSettingsOpen && (
           <AdminAdvancedSettings
@@ -3699,17 +3549,6 @@ const filteredMaterials = useMemo(() => {
                 onClose={() => setSelectedTerminationAnalytics(null)}
               />
             )}
-          </Suspense>
-        )}
-
-        {showOrderStatisticsModal && (
-          <Suspense fallback={null}>
-            <OrderStatisticsModal
-              open={showOrderStatisticsModal}
-              userId={authUser?.id}
-              onClose={() => setShowOrderStatisticsModal(false)}
-              initialPeriod={dateFilter}
-            />
           </Suspense>
         )}
 

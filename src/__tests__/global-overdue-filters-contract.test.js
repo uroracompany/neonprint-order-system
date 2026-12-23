@@ -26,14 +26,15 @@ describe("global overdue order filters contract", () => {
   });
 
   it("sends Administration's overdue filter to the server-side list", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
+    const filters = readProjectFile("src/hooks/useAdminOrderFilters.js");
+    const module = readProjectFile("src/components/admin-orders/AdminOrdersModule.jsx");
     const handler = readProjectFile("server/admin-list-orders-handler.js");
 
-    expect(dashboard).toContain("operational: operationalFilter");
-    expect(dashboard).toContain('{ value: "overdue", label: "Atrasadas" }');
+    expect(filters).toContain("view: filters.view");
+    expect(module).toContain('{ id: "overdue", label: "Atrasadas"');
     // The filter runs before ordering and pagination; its rule is covered in admin-home-summary-handler.test.js.
-    expect(handler).toContain("applyAttentionFilter(query, operational, env.now)");
-    expect(handler.indexOf("applyAttentionFilter(query")).toBeLessThan(handler.indexOf('.order("created_at"'));
+    expect(handler).toContain("const listQuery = applyOrderView(");
+    expect(handler.indexOf("const listQuery = applyOrderView(")).toBeLessThan(handler.indexOf('.order("created_at"'));
     expect(handler.indexOf('.order("created_at"')).toBeLessThan(handler.indexOf('.range(from, to)'));
   });
 

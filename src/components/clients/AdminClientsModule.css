@@ -1292,27 +1292,6 @@
 
 /* ── Orders panel alignment with clients ── */
 
-.pa-orders-panel.acm-table-panel {
-  overflow: hidden;
-  border: 1px solid #dbe3ef;
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(15, 30, 64, .055);
-}
-
-.pa-orders-panel.acm-table-panel .pa-panel-stripe {
-  display: none;
-}
-
-.pa-orders-panel.acm-table-panel .pa-results-count {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: #1d4ed8;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .acm-section,
   .acm-detail-view,

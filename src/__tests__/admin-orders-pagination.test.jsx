@@ -11,21 +11,11 @@ const dashboardSource = readFileSync(
 ).replace(/\r\n/g, "\n");
 
 describe("admin orders pagination", () => {
-  it("requests 50-row server pages and renders the returned page without local slicing", () => {
-    expect(dashboardSource).toContain("const PER_PAGE = 50;");
-    expect(dashboardSource).toContain("pageSize: PER_PAGE,");
+  it("requests server pages and passes the returned page on without local slicing", () => {
+    expect(dashboardSource).toContain("pageSize: ORDERS_PER_PAGE,");
     expect(dashboardSource).toContain("setOrdersTotal(Number.isFinite(Number(result?.total))");
-    expect(dashboardSource).toContain("const totalPages = Math.ceil(ordersTotal / PER_PAGE) || 1;");
-    expect(dashboardSource).toContain("const paginatedOrders = filteredOrders;");
-    expect(dashboardSource).not.toContain(
-      "filteredOrders.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE)",
-    );
-    expect(dashboardSource).toContain(
-      "{!loadingOrders && !loadOrdersError && (\n                <div className=\"acm-pagination-footer\">\n                  <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} />",
-    );
-    expect(dashboardSource).not.toContain(
-      "!loadingOrders && !loadOrdersError && filteredOrders.length > 0 && (",
-    );
+    expect(dashboardSource).toContain("Math.ceil(ordersTotal / ORDERS_PER_PAGE) || 1;");
+    expect(dashboardSource).toContain("orders={orders}");
   });
 
   it("keeps previous, next and numbered navigation wired to page changes", async () => {

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "./auth-middleware.js";
 import { getSupabaseAdminEnv, jsonResponse } from "./admin-user-utils.js";
-import { applyAttentionFilter } from "./admin-order-attention.js";
+import { COUNTED_ORDER_VIEWS, applyOrderView, applyPaymentFilter } from "./admin-order-attention.js";
 
 const ORDER_ASSIGNMENT_FIELDS = [
   "created_by",
@@ -90,6 +90,16 @@ const sanitizeSearch = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
+// An order is shown by the first 8 characters of its id, so those are what people type.
+const buildSearchFilter = (search) => {
+  const filters = ["client_name", "description", "material", "invoice_number"].map((field) => `${field}.ilike.%${search}%`);
+  const idPrefix = search.replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{8}$/.test(idPrefix)) {
+    filters.push(`and(id.gte.${idPrefix}-0000-0000-0000-000000000000,id.lte.${idPrefix}-ffff-ffff-ffff-ffffffffffff)`);
+  }
+  return filters.join(",");
+};
+
 const debugOrders = (message, details = {}, env = process.env) => {
   if (env.ADMIN_ORDERS_DEBUG !== "1") return;
   const safeDetails = Object.fromEntries(
@@ -104,10 +114,11 @@ const getDateStart = (dateFilter, nowValue) => {
 
   if (dateFilter === "today") return startOfToday.toISOString();
 
-  if (dateFilter === "week") {
-    const startOfWeek = new Date(startOfToday);
-    startOfWeek.setDate(startOfWeek.getDate() - 7);
-    return startOfWeek.toISOString();
+  const daysBack = { week: 7, month: 30 }[dateFilter];
+  if (daysBack) {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - daysBack);
+    return start.toISOString();
   }
 
   return null;
@@ -127,7 +138,7 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
     page: payload?.page,
     pageSize: payload?.pageSize,
     status: payload?.status,
-    archive: payload?.archive,
+    view: payload?.view,
     hasSearch: Boolean(payload?.search),
     hasClientId: Boolean(payload?.clientId),
     hasOwnerId: Boolean(payload?.ownerId),
@@ -151,67 +162,41 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
   const pageSize = clampPageSize(payload?.pageSize);
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
+  const view = String(payload?.view || "all").trim();
   const status = String(payload?.status || "all").trim();
-  const archive = String(payload?.archive || "all").trim();
+  const payment = String(payload?.payment || "all").trim();
   const clientId = String(payload?.clientId || "").trim();
   const ownerId = String(payload?.ownerId || "").trim();
-  const dateFilter = String(payload?.dateFilter || "all").trim();
-  const intervention = String(payload?.intervention || "all").trim();
-  const operational = String(payload?.operational || "all").trim();
+  const dateStart = getDateStart(String(payload?.dateFilter || "all").trim(), env.now);
   const search = sanitizeSearch(payload?.search);
 
-  let query = supabaseAdmin
-    .from("orders")
-    .select(ADMIN_ORDER_LIST_SELECT, { count: "exact" });
+  // Everything but the view: the tab counters use the same filters, so each one says how many orders it will list.
+  const applyFilters = (query) => {
+    let filtered = applyPaymentFilter(query, payment);
+    if (status !== "all") filtered = filtered.eq("status", status);
+    if (payload?.withoutClient === true) filtered = filtered.is("client_id", null);
+    else if (clientId) filtered = filtered.eq("client_id", clientId);
+    if (ownerId) filtered = filtered.or(ORDER_ASSIGNMENT_FIELDS.map((field) => `${field}.eq.${ownerId}`).join(","));
+    if (dateStart) filtered = filtered.gte("created_at", dateStart);
+    if (search) filtered = filtered.or(buildSearchFilter(search));
+    return filtered;
+  };
 
-  if (status !== "all") {
-    query = query.eq("status", status);
-  }
+  const countView = async (countedView) => {
+    const { count: total, error: countError } = await applyOrderView(
+      applyFilters(supabaseAdmin.from("orders").select("id", { count: "exact", head: true })), countedView, env.now,
+    );
+    if (countError) debugOrders("count-error", { view: countedView, code: countError.code }, env);
+    return [countedView, countError ? null : total || 0];
+  };
 
-  if (archive === "archived") {
-    query = query.eq("is_archived_admin", true);
-  } else if (archive === "active") {
-    query = query.or("is_archived_admin.is.false,is_archived_admin.is.null");
-  }
-
-  if (payload?.withoutClient === true) {
-    query = query.is("client_id", null);
-  } else if (clientId) {
-    query = query.eq("client_id", clientId);
-  }
-
-  if (ownerId) {
-    query = query.or(ORDER_ASSIGNMENT_FIELDS.map((field) => `${field}.eq.${ownerId}`).join(","));
-  }
-
-  const dateStart = getDateStart(dateFilter, env.now);
-  if (dateStart) {
-    query = query.gte("created_at", dateStart);
-  }
-
-  if (search) {
-    query = query.or(`client_name.ilike.%${search}%,description.ilike.%${search}%,material.ilike.%${search}%,invoice_number.ilike.%${search}%`);
-  }
-
-  if (intervention === "intervened") {
-    query = query.not("last_admin_intervention_at", "is", null);
-  } else if (intervention === "not_intervened") {
-    query = query.is("last_admin_intervention_at", null);
-  }
-
-  if (operational === "blocked") {
-    query = query.eq("operational_status", "blocked");
-  } else if (operational === "priority") {
-    query = query.eq("order_type", "orden 911");
-  } else if (operational === "commercial_review") {
-    query = query.eq("commercial_review_required", true);
-  } else {
-    query = applyAttentionFilter(query, operational, env.now);
-  }
-
-  const { data, error, count } = await query
+  const listQuery = applyOrderView(
+    applyFilters(supabaseAdmin.from("orders").select(ADMIN_ORDER_LIST_SELECT, { count: "exact" })), view, env.now,
+  )
     .order("created_at", { ascending: false })
     .range(from, to);
+
+  const [{ data, error, count }, ...viewCounts] = await Promise.all([listQuery, ...COUNTED_ORDER_VIEWS.map(countView)]);
 
   if (error) {
     debugOrders("query-error", { message: error.message, code: error.code }, env);
@@ -229,5 +214,6 @@ export async function handleAdminListOrders(payload = {}, env = process.env) {
     page,
     pageSize,
     total: count || 0,
+    counts: Object.fromEntries(viewCounts),
   });
 }

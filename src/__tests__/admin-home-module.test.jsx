@@ -38,7 +38,7 @@ describe("AdminHomeModule", () => {
     fireEvent.click(screen.getByRole("button", { name: /Terminación\s*1$/ }));
     fireEvent.click(screen.getByRole("button", { name: "Ver todas (9)" }));
     expect(onShowOrders.mock.calls).toEqual([
-      [{ operational: "overdue" }], [{ operational: "receivable" }], [{ status: "in_Termination" }], [{ operational: "attention" }],
+      [{ view: "overdue" }], [{ view: "all", payment: "receivable" }], [{ view: "all", status: "in_Termination" }], [{ view: "attention" }],
     ]);
 
     expect(screen.getByText("Atrasada 1 día")).toBeInTheDocument();

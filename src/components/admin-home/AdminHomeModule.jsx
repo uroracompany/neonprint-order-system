@@ -5,6 +5,7 @@ import { StatusBadge } from "../ui/Badge";
 import WorkbenchPanel from "../workbench/WorkbenchPanel";
 import { WorkbenchMetricCard, WorkbenchSkeletonLine } from "../workbench/WorkbenchPrimitives";
 import { getOrderStatusConfig } from "../../utils/constants";
+import { getAttentionLabel } from "../../utils/orderAttention";
 import { toUserMessage } from "../../utils/userFacingError";
 import { Icons } from "../../utils/icons";
 import "./AdminHomeModule.css";
@@ -39,18 +40,16 @@ const METRIC_ACCENTS = [
   { color: "#0f1e40", bg: "#F1F5F9" },
 ];
 
-const plural = (count) => `${count} ${count === 1 ? "día" : "días"}`;
-
 const describeReceivable = ({ unpaid, partial, credit }) => (
   [unpaid && `${unpaid} sin pago`, partial && `${partial} parcial`, credit && `${credit} a crédito`].filter(Boolean).join(" · ")
   || "Todo está pagado"
 );
 
 const buildMetrics = (summary) => [
-  { filter: "in_progress", icon: <Icons.FileText />, label: "En curso", sub: "De Ventas a Terminación", value: summary?.in_progress },
-  { filter: "overdue", icon: <Icons.AlertCircle />, label: "Atrasadas", sub: "Pasó su fecha de entrega", value: summary?.overdue },
-  { filter: "stalled", icon: <Icons.Clock />, label: "Sin moverse", sub: "Más de 7 días en la etapa", value: summary?.stalled },
-  { filter: "receivable", icon: <Icons.Money />, label: "Por cobrar", sub: summary ? describeReceivable(summary.receivable) : "Sin pagar por completo", value: summary?.receivable.total },
+  { target: { view: "in_progress" }, icon: <Icons.FileText />, label: "En curso", sub: "De Ventas a Terminación", value: summary?.in_progress },
+  { target: { view: "overdue" }, icon: <Icons.AlertCircle />, label: "Atrasadas", sub: "Pasó su fecha de entrega", value: summary?.overdue },
+  { target: { view: "stalled" }, icon: <Icons.Clock />, label: "Sin moverse", sub: "Más de 7 días en la etapa", value: summary?.stalled },
+  { target: { view: "all", payment: "receivable" }, icon: <Icons.Money />, label: "Por cobrar", sub: summary ? describeReceivable(summary.receivable) : "Sin pagar por completo", value: summary?.receivable.total },
 ];
 
 function AttentionRow({ item, onOpenOrder }) {
@@ -65,7 +64,7 @@ function AttentionRow({ item, onOpenOrder }) {
       </div>
       <StatusBadge status={order.status} className="ps-badge" showDot={false} bordered />
       <span className={overdue ? "ah-attention__reason is-overdue" : "ah-attention__reason"}>
-        {overdue ? `Atrasada ${plural(item.days_overdue)}` : `${plural(item.days_stalled)} sin moverse`}
+        {getAttentionLabel({ daysOverdue: item.days_overdue, daysStalled: item.days_stalled })}
       </span>
       <button type="button" className="ah-button" aria-label={`Resolver la orden de ${clientName}`} onClick={() => onOpenOrder(order)}>Resolver</button>
     </li>
@@ -94,8 +93,8 @@ export default function AdminHomeModule({ userId, onOpenOrder, onShowOrders }) {
       )}
 
       <div className="pd-metrics ah-metrics">
-        {buildMetrics(summary).map(({ filter, value, ...metric }, index) => (
-          <WorkbenchMetricCard key={filter} {...metric} value={show(value)} accents={METRIC_ACCENTS} accentIdx={index} onClick={() => onShowOrders({ operational: filter })} />
+        {buildMetrics(summary).map(({ target, value, ...metric }, index) => (
+          <WorkbenchMetricCard key={metric.label} {...metric} value={show(value)} accents={METRIC_ACCENTS} accentIdx={index} onClick={() => onShowOrders(target)} />
         ))}
       </div>
 
@@ -104,7 +103,7 @@ export default function AdminHomeModule({ userId, onOpenOrder, onShowOrders }) {
           eyebrow="Hoy"
           title="Requieren tu atención"
           action={attention?.total > 0 && (
-            <button type="button" className="ah-link" onClick={() => onShowOrders({ operational: "attention" })}>Ver todas ({attention.total})</button>
+            <button type="button" className="ah-link" onClick={() => onShowOrders({ view: "attention" })}>Ver todas ({attention.total})</button>
           )}
         >
           {loading && [0, 1, 2].map((row) => <WorkbenchSkeletonLine key={row} className="ah-skeleton-row" />)}
@@ -122,7 +121,7 @@ export default function AdminHomeModule({ userId, onOpenOrder, onShowOrders }) {
               const count = summary?.stages[status];
               return (
                 <li key={status}>
-                  <button type="button" className="ah-stage" onClick={() => onShowOrders({ status })}>
+                  <button type="button" className="ah-stage" onClick={() => onShowOrders({ view: "all", status })}>
                     <span>{label}</span>
                     <span className="ah-stage__track" aria-hidden="true">
                       <span style={{ width: `${((count || 0) / highestStage) * 100}%`, background: getOrderStatusConfig(status).dot }} />
