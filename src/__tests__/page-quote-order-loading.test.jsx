@@ -87,9 +87,7 @@ vi.mock("../hooks/useOrdersRealtimeSync", () => ({
   default: ({ refreshOrders }) => { silentRefresh.current = refreshOrders; },
 }));
 
-vi.mock("../components/Sidebar", () => ({ default: () => null }));
 vi.mock("../components/NotificationCenter", () => ({ default: () => <button type="button" aria-label="Notificaciones">Campana</button> }));
-vi.mock("../components/designer/DesignerNotificationsModule", () => ({ default: () => null }));
 vi.mock("../components/orders/OrderReviewCard", () => ({ default: () => null }));
 vi.mock("../components/orders/OrderReviewBadge", () => ({ default: () => null }));
 vi.mock("../components/orders/NewOrderBadge", () => ({ default: () => null }));

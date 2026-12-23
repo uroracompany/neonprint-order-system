@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Icons } from "../utils/icons";
 import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
 import WorkbenchCard from "../components/workbench/WorkbenchCard";
+import WorkbenchSectionNav from "../components/workbench/WorkbenchSectionNav";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../components/workbench/WorkbenchPrimitives";
@@ -113,6 +114,19 @@ describe("WorkbenchCard", () => {
       actions={<WorkbenchCardActions onView={onView} />} />);
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ver orden" }).querySelector(".ps-order-card-view-label")).toHaveTextContent("Ver orden");
+  });
+});
+
+describe("WorkbenchSectionNav", () => {
+  it("marks the active section and reports the chosen one", () => {
+    const onSectionChange = vi.fn();
+    const sections = [{ id: "home", label: "Inicio" }, { id: "orders", label: "Órdenes" }];
+    render(<WorkbenchSectionNav sections={sections} activeSection="home" onSectionChange={onSectionChange} label="Secciones de administración" />);
+    expect(screen.getByRole("navigation", { name: "Secciones de administración" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Órdenes" })).not.toHaveAttribute("aria-current");
+    fireEvent.click(screen.getByRole("button", { name: "Órdenes" }));
+    expect(onSectionChange).toHaveBeenCalledWith("orders");
   });
 });
 

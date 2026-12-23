@@ -84,7 +84,7 @@ describe("modulo de gestion de creditos", () => {
     expect(dashboard).toContain("setSelectedOrder(");
   });
 
-  it("precarga los contadores del sidebar administrativo desde el montaje inicial", () => {
+  it("precarga los datos administrativos desde el montaje inicial", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
     const initialLoadBlockStart = dashboard.indexOf('if (activeTab === "overview" || activeTab === "clients" || activeTab === "orders" || activeTab === "credits")');
     const initialLoadBlockEnd = dashboard.indexOf("const handleLogout", initialLoadBlockStart);
@@ -96,14 +96,7 @@ describe("modulo de gestion de creditos", () => {
     expect(initialLoadBlock).toContain("fetchClients();");
     expect(initialLoadBlock).toContain("fetchAccountsReceivable();");
     expect(dashboard).toContain("const [clientsLoading, setClientsLoading] = useState(true);");
-    expect(dashboard).toContain("const [accountsReceivableLoading, setAccountsReceivableLoading] = useState(true);");
-    expect(dashboard).toContain('const getSidebarBadge = (loading, value) => (loading ? "..." : value);');
-    expect(dashboard).toContain('badge: getSidebarBadge(loadingOrders, getOverviewCount("total") ?? ordersTotal)');
-    expect(dashboard).toContain("badge: getSidebarBadge(accountsReceivableLoading, creditPendingInvoicesCount)");
-    expect(dashboard).toContain("badge: getSidebarBadge(clientsLoading, clientsTotal)");
     expect(dashboard).toContain('searchClients(supabase, "", 100)');
-    expect(dashboard).toContain('select("id", { count: "exact", head: true })');
-    expect(dashboard).toContain("badge: getSidebarBadge(loadingUsers, profiles.length)");
   });
 
   it("keeps credit settlement in Caja and makes the administrative follow-up read-only", () => {

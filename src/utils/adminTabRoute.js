@@ -9,7 +9,6 @@ const adminTabs = new Set([
   "clients",
   "materials",
   "users",
-  "notifications",
 ]);
 
 export const getAdminTabFromSearch = (search = "") => {

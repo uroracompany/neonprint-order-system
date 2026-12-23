@@ -108,3 +108,12 @@ export const showCreditActionFeedback = (
     metadata: { event_kind: eventKind, variant },
   });
 };
+
+const CREDIT_EVENT_KINDS = new Set([
+  "credit_granted",
+  "credit_settled",
+  "credit_custom_reminder_due",
+  "admin_credit_daily_summary",
+]);
+
+export const isCreditNotification = (notification) => CREDIT_EVENT_KINDS.has(notification?.metadata?.event_kind);

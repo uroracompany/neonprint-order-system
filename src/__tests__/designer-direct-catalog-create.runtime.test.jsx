@@ -95,7 +95,6 @@ vi.mock("../utils/clients", () => ({
   formatPhone: (value) => value,
 }));
 
-vi.mock("../components/Sidebar", () => ({ default: () => null }));
 vi.mock("../components/ui/AssignModal", () => ({ AssignModal: () => null }));
 vi.mock("../components/ui/ArchiveOrderModal", () => ({ default: () => null }));
 vi.mock("../components/ui/FileUploadZone", () => ({ default: () => null }));
@@ -109,7 +108,6 @@ vi.mock("../components/ui/FilterSelect", () => ({ FilterSelect: () => null }));
 vi.mock("../components/NotificationCenter", () => ({ default: () => null }));
 vi.mock("../components/FileCard", () => ({ default: () => null }));
 vi.mock("../components/orders/ProductionAssignmentModal", () => ({ default: () => null }));
-vi.mock("../components/designer/DesignerNotificationsModule", () => ({ default: () => null }));
 vi.mock("../components/orders/ReturnToCashierModal", () => ({ default: () => null }));
 vi.mock("../components/orders/ReturnToDesignerModal", () => ({ default: () => null }));
 vi.mock("../components/orders/OrderReturnHandoff", () => ({ OrderReturnHandoffPanel: () => null }));
