@@ -51,8 +51,8 @@ describe("admin capability restoration contract", () => {
   });
 
   it("treats an admin-created order as unassigned until an active seller is selected", () => {
-    expect(actionModal).toContain('setTargetUserId(order.seller_id || "")');
-    expect(actionModal).toContain('case "seller": return sellerUsers;');
+    expect(actionModal).toContain('seller: "seller_id"');
+    expect(actionModal).toContain("profile.role === targetRole");
     expect(actionModal).not.toContain("extendedSellerUsers");
     expect(dashboard).toContain('"Sin asignar — Administración"');
     expect(dashboard).not.toContain("usersById[order.seller_id || order.created_by]");

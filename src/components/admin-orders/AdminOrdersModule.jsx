@@ -80,12 +80,11 @@ function OrderActions({ order, variant, userId, actions }) {
         order={order}
         variant={variant}
         onEdit={actions.onEdit}
-        onAdvanced={actions.onAdvanced}
-        onCancel={actions.onCancel}
+        onManage={actions.onManage}
         onAuthorizeProduction={actions.onAuthorizeProduction}
         onProduction={actions.onProduction}
-        loadingAction={actions.loading}
-        operationalBusy={actions.busy}
+        authorizing={actions.loading}
+        busy={actions.busy}
       />
       {archivable && (
         <button type="button" className={buttonClass} title="Archivar orden" aria-label="Archivar orden" onClick={(event) => { event.stopPropagation(); actions.onArchive(order); }}>

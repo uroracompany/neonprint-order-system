@@ -10,6 +10,7 @@ const policyMigration = read("supabase/migrations/20260828160000_admin_advanced_
 const hardeningMigration = read("supabase/migrations/20260828170000_close_admin_policy_bypasses.sql");
 const editModal = read("src/components/orders/EditOrderModal.jsx");
 const orderActions = read("src/components/orders/AdminOrderActions.jsx");
+const controlPanel = read("src/components/admin-orders/AdminOrderControlPanel.jsx");
 const manageFilesModal = read("src/components/orders/AdminManageFilesModal.jsx");
 
 describe("secure administrative order command repair", () => {
@@ -68,12 +69,10 @@ describe("secure administrative order command repair", () => {
   });
 
   it("keeps terminal, blocked, and payment controls aligned with the shared availability contract", () => {
-    expect(orderActions).toContain("getAdminOrderActionVisibility");
-    expect(orderActions).toContain("commandCatalog = null");
-    // Payment remains a Caja-only operation; Administration must not expose
-    // a payment action merely because it can edit commercial order data.
-    expect(orderActions).not.toContain("visible: availability.payment");
-    expect(orderActions).toContain("visible: availability.cancel");
+    // Payment and cancellation need a reason, so they only exist in the detail panel, fed by the database catalogue.
+    expect(orderActions).not.toMatch(/register_payment|cancel_order/);
+    expect(controlPanel).toContain('rpc("admin_get_order_command_catalog"');
+    expect(controlPanel).not.toMatch(/register_payment|cancel_order/);
   });
 
   it("does not offer administrative asset changes outside the design stage that owns them", () => {

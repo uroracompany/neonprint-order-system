@@ -40,8 +40,8 @@ describe("admin order modal consistency", () => {
     expect(seller).toContain("<SharedOrderDetailModal");
     expect(dashboard).toContain('import SharedOrderDetailModal from "../components/orders/OrderDetailModal";');
     expect(dashboard).toContain("<SharedOrderDetailModal");
-    expect(dashboard).toContain('primaryActionLabel="Asignar Orden"');
-    expect(dashboard).toContain("<AdminOrderActions");
+    expect(dashboard).toContain("<AdminOrderControlPanel");
+    expect(dashboard).toContain("detailSections={AdminOrderDetail}");
     expect(dashboard).toContain("adminActions={selectedOrder ? (");
     expect(detailModal).toContain("adminActions = null");
     expect(detailModal).toContain('aria-label="Acciones de la orden"');
@@ -52,12 +52,11 @@ describe("admin order modal consistency", () => {
     const activeDetailRender = getSourceSlice(
       dashboard,
       '{activeTab === "credits" ? (',
-      "<AssignModal"
+      "<ProductionAssignmentModal"
     );
     expect(activeDetailRender).not.toContain("<AdminOrderDetailModal");
     expect(activeDetailRender).toContain("onEdit={openEditOrder}");
-    expect(activeDetailRender).toContain("onCancel={openCancelModal}");
-    expect(activeDetailRender).not.toContain("onArchive={");
+    expect(activeDetailRender).toContain("onArchive={openArchiveModal}");
     expect(activeDetailRender).not.toContain("onDelete={");
   });
 
@@ -96,7 +95,7 @@ describe("admin order modal consistency", () => {
     // Behaviour covered in admin-orders-module.test.jsx.
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
 
-    expect(dashboard).toContain("onOpen: setSelectedOrder");
+    expect(dashboard).toContain("onOpen: (order) => openOrderDetail(order)");
     expect(dashboard).toContain("(order.order_production_files || []).find((file) => (");
   });
 });

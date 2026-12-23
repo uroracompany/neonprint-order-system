@@ -96,24 +96,21 @@ describe("advanced admin order interventions", () => {
 
   it("connects the Admin panel, filters and immediate review modal", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const settings = readProjectFile("src/components/orders/AdminAdvancedSettings.jsx");
+    const settings = readProjectFile("src/components/admin-orders/AdminOrderControlPanel.jsx");
     const actionModal = readProjectFile("src/components/orders/AdminAdvancedActionModal.jsx");
     const alert = readProjectFile("src/components/orders/AdminInterventionAlert.jsx");
     const hook = readProjectFile("src/hooks/useOrderEventReviews.js");
     const app = readProjectFile("src/App.jsx");
 
-    expect(dashboard).toContain("AdminAdvancedSettings");
+    expect(dashboard).toContain("<AdminOrderControlPanel");
     expect(settings).toContain('rpc("admin_get_order_command_catalog"');
     expect(dashboard).toContain("executeAdminOrderCommand");
-    expect(settings).toContain("Acciones disponibles");
-    expect(settings).toContain('["register_payment", "grant_credit", "payment_operations"]');
     expect(settings).not.toContain("PaymentFormModal");
     expect(actionModal).toContain("getAdminTargetSelector");
     expect(actionModal).toContain("selectorConfig.label");
     expect(actionModal).toContain("Sin asignar — Administración");
     expect(dashboard).toContain("fetchAdvancedOrderForProduction");
     expect(dashboard).toContain('.select("*, order_production_files(*)")');
-    expect(dashboard).toContain("openOrderSetters: [setSettingsOrder]");
     expect(hook).toContain('["admin_edited_order", "admin_intervention", "admin_intervention_notice"]');
     expect(alert).not.toContain("Revisar luego");
     expect(app).toContain("<AdminInterventionAlert />");
@@ -220,7 +217,6 @@ describe("advanced admin order interventions", () => {
 
   it("generalizes Configuración avanzada for INTERNAL_DESING with unified RPCs", () => {
     const migration = readInternalDesignMigration();
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
 
     expect(migration).toContain("create or replace function public.get_admin_order_actions");
     expect(migration).toContain("create or replace function public.admin_manage_order");
@@ -240,11 +236,6 @@ describe("advanced admin order interventions", () => {
     expect(migration).not.toContain("p.role = 'design'");
     expect(migration).toContain("if old_order.status <> 'in_Design' then");
     expect(migration).toContain("'requires_area_assignments', true");
-    const adminOrderActions = readProjectFile("src/components/orders/AdminOrderActions.jsx");
-
-    expect(dashboard).toContain("AdminOrderActions");
-    expect(adminOrderActions).toContain('const ADMIN_DESIGN_TYPES = ["EXTERNAL_DESING", "INTERNAL_DESING"];');
-    expect(adminOrderActions).toContain("ADMIN_DESIGN_TYPES.includes(order.order_design_type)");
   });
 
   it("prevents recalculate_order_production_status from escalating pre-production orders", () => {

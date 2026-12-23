@@ -88,6 +88,7 @@ export default function OrderDetailModal({
   adminActions = null,
   productionAction = null,
   detailSections = ContinuousDetail,
+  initialTab,
   showDeliveryConfirmation = false,
   closeOnBackdrop = true,
   closeOnEscape = true,
@@ -226,6 +227,58 @@ export default function OrderDetailModal({
   const displayResponsibleName = responsibleName || user?.displayName || "---";
   const legacyDeliveryNote = !deliveryConfirmation ? String(order.delivery_note || "").trim() : "";
   const visibleDeliveryConfirmation = deliveryConfirmation || legacyDeliveryNote;
+
+  const deliveryConfirmationBlock = showDeliveryConfirmation && (deliveryConfirmationLoading || deliveryConfirmationError || visibleDeliveryConfirmation) && (
+    <div className="order-detail-section" style={{
+      background: "var(--surface)",
+      padding: 16,
+      marginBottom: 18,
+    }}>
+      <p style={{
+        fontSize: 11, fontWeight: 700, color: "#1E40AF",
+        textTransform: "uppercase", letterSpacing: "0.07em",
+        margin: "0 0 12px 0", display: "flex", alignItems: "center", gap: 6,
+      }}><Icons.CheckCircle /> Confirmación de entrega</p>
+      {deliveryConfirmationLoading ? (
+        <p role="status" style={{ fontSize: 13, color: "var(--text-sub)", margin: 0 }}>Cargando confirmación de entrega…</p>
+      ) : deliveryConfirmationError ? (
+        <div role="alert" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <p style={{ fontSize: 13, color: "var(--text-sub)", margin: 0 }}>{deliveryConfirmationError}</p>
+          <button
+            type="button"
+            className="ps-btn-secondary"
+            onClick={() => setDeliveryConfirmationRefreshKey((current) => current + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      ) : deliveryConfirmation ? (
+        <div style={{ display: "grid", gap: 10 }}>
+          <div>
+            <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>ENTREGÓ</p>
+            <p style={{ fontSize: 13, color: "var(--text)", margin: 0, fontWeight: 600 }}>{deliveryConfirmation.executor_name}</p>
+          </div>
+          <div>
+            <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>CONFIRMADA</p>
+            <p style={{ fontSize: 13, color: "var(--text)", margin: 0, fontWeight: 600 }}>
+              {new Date(deliveryConfirmation.confirmed_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" })}
+            </p>
+          </div>
+          {deliveryConfirmation.delivery_comment && (
+            <div>
+              <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>COMENTARIO DE ENTREGA</p>
+              <p style={{ fontSize: 13, color: "var(--text)", margin: 0, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{deliveryConfirmation.delivery_comment}</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div>
+          <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>COMENTARIO DE ENTREGA (REGISTRO HISTÓRICO)</p>
+          <p style={{ fontSize: 13, color: "var(--text)", margin: 0, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{legacyDeliveryNote}</p>
+        </div>
+      )}
+    </div>
+  );
 
   const information = (
       <div className="order-detail-content-grid">
@@ -399,57 +452,7 @@ export default function OrderDetailModal({
             )}
           </div>
 
-          {showDeliveryConfirmation && (deliveryConfirmationLoading || deliveryConfirmationError || visibleDeliveryConfirmation) && (
-            <div className="order-detail-section" style={{
-              background: "var(--surface)",
-              padding: 16,
-              marginBottom: 18,
-            }}>
-              <p style={{
-                fontSize: 11, fontWeight: 700, color: "#1E40AF",
-                textTransform: "uppercase", letterSpacing: "0.07em",
-                margin: "0 0 12px 0", display: "flex", alignItems: "center", gap: 6,
-              }}><Icons.CheckCircle /> Confirmación de entrega</p>
-              {deliveryConfirmationLoading ? (
-                <p role="status" style={{ fontSize: 13, color: "var(--text-sub)", margin: 0 }}>Cargando confirmación de entrega…</p>
-              ) : deliveryConfirmationError ? (
-                <div role="alert" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <p style={{ fontSize: 13, color: "var(--text-sub)", margin: 0 }}>{deliveryConfirmationError}</p>
-                  <button
-                    type="button"
-                    className="ps-btn-secondary"
-                    onClick={() => setDeliveryConfirmationRefreshKey((current) => current + 1)}
-                  >
-                    Reintentar
-                  </button>
-                </div>
-              ) : deliveryConfirmation ? (
-                <div style={{ display: "grid", gap: 10 }}>
-                  <div>
-                    <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>ENTREGÓ</p>
-                    <p style={{ fontSize: 13, color: "var(--text)", margin: 0, fontWeight: 600 }}>{deliveryConfirmation.executor_name}</p>
-                  </div>
-                  <div>
-                    <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>CONFIRMADA</p>
-                    <p style={{ fontSize: 13, color: "var(--text)", margin: 0, fontWeight: 600 }}>
-                      {new Date(deliveryConfirmation.confirmed_at).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" })}
-                    </p>
-                  </div>
-                  {deliveryConfirmation.delivery_comment && (
-                    <div>
-                      <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>COMENTARIO DE ENTREGA</p>
-                      <p style={{ fontSize: 13, color: "var(--text)", margin: 0, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{deliveryConfirmation.delivery_comment}</p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div>
-                  <p style={{ fontSize: 11, color: "var(--pink)", margin: "0 0 3px 0", fontWeight: 600 }}>COMENTARIO DE ENTREGA (REGISTRO HISTÓRICO)</p>
-                  <p style={{ fontSize: 13, color: "var(--text)", margin: 0, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{legacyDeliveryNote}</p>
-                </div>
-              )}
-            </div>
-          )}
+          {deliveryConfirmationBlock}
 
           <div className="order-detail-section" style={{
             background: "var(--surface)",
@@ -724,6 +727,7 @@ export default function OrderDetailModal({
           </div>
         )}
         <OrderReturnHandoffPanel incomingHandoff={returnHandoff} history={returnHistory} />
+        {deliveryConfirmationBlock}
       </>
     );
 
@@ -799,6 +803,7 @@ export default function OrderDetailModal({
               <DetailSections
                 key={order.id}
                 order={order}
+                initialTab={initialTab}
                 management={adminActions}
                 designerName={designerName}
                 returned={isReturningToCashier || returned}

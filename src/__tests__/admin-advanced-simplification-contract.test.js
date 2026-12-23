@@ -27,12 +27,12 @@ describe("admin advanced-settings simplification contract", () => {
     expect(migration).toContain("'key', 'manage_files', 'label', 'Gestionar archivos'");
   });
 
-  it("keeps seller ownership null for Administration and permits only the current admin as a design exception", () => {
+  it("keeps seller ownership null for Administration and offers only active designers for Design", () => {
     expect(migration).toContain("if p_action = 'assign_seller' and v_target_user_id = v_actor then");
     expect(migration).toContain("v_target_user_id := null;");
     expect(migration).toContain("if v_target_user_id <> v_actor and not exists");
-    expect(actionModal).toContain('"Administración (yo)"');
-    expect(actionModal).toContain('profile.role === "admin"');
+    // The database rejects an admin as designer, so the form no longer offers it.
+    expect(actionModal).not.toContain("Administración (yo)");
     expect(actionModal).not.toContain('actionKey === "route_sales" && !targetUserId');
     expect(presentation).toContain('seller: { label: "Vendedor responsable", users: "seller", optional: true');
     expect(presentation).toContain('designer: { label: "Diseñador responsable", users: "designer", optional: false }');

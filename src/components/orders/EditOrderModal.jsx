@@ -150,8 +150,8 @@ export default function EditOrderModal({
   const canMutateStandaloneAsset = !isSemiAdminAssetEdit || !SEMI_ADMIN_ACTIVE_FILE_LOCK_STATUSES.has(order?.status);
   const existingPreviewLocked = Boolean(isSemiAdminAssetEdit && existingPreview && !canMutateStandaloneAsset);
   const assetWorkflowMessage = order?.order_design_type === "INTERNAL_DESING"
-    ? "El estado productivo está protegido. Puedes gestionar archivos y especificaciones permitidas; para cambiar la etapa, devuelve la orden a Diseño desde Configuración avanzada."
-    : "El estado productivo está protegido. Puedes gestionar archivos y especificaciones permitidas; para cambiar la etapa, devuelve la orden a Ventas desde Configuración avanzada.";
+    ? "El estado productivo está protegido. Puedes gestionar archivos y especificaciones permitidas; para cambiar la etapa, devuelve la orden a Diseño desde Gestión, en el detalle de la orden."
+    : "El estado productivo está protegido. Puedes gestionar archivos y especificaciones permitidas; para cambiar la etapa, devuelve la orden a Ventas desde Gestión, en el detalle de la orden.";
 
   useEffect(() => {
     if (!order) return;

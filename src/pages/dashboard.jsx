@@ -9,21 +9,21 @@ import AdminHomeModule from "../components/admin-home/AdminHomeModule";
 import CreateOrderModal from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SharedOrderDetailModal from "../components/orders/OrderDetailModal";
-import AdminAdvancedSettings from "../components/orders/AdminAdvancedSettings";
+import AdminOrderControlPanel from "../components/admin-orders/AdminOrderControlPanel";
+import AdminOrderDetail from "../components/admin-orders/AdminOrderDetail";
 import AdminClientsModule from "../components/clients/AdminClientsModule";
 import AdminEmployeeModule from "../components/employees/AdminEmployeeModule";
 import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamModule";
-import AdminOrderActions from "../components/orders/AdminOrderActions";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import CreateClientModal from "../components/ui/CreateClientModal";
 import { queryKeys } from "../utils/queryKeys";
 import { executeAdminOrderCommand } from "../utils/adminOrderCommands";
+import { ORDER_COMMAND_RESULT } from "../utils/adminActionPresentation";
 import {
   createSignedOrderAssetUrlFromStoredUrl,
 } from "../utils/uploadOrderAsset";
 import { Icons } from "../utils/icons";
 import { StatusBadge, PaymentBadge, RoleBadge } from "../components/ui/Badge";
-import { AssignModal } from "../components/ui/AssignModal";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import {
   CreditCustomReminderDueModal,
@@ -41,8 +41,6 @@ import {
   STATUS_OPTIONS,
   getOrderStatusLabel,
   isPaymentPaid,
-  isPaymentPartial,
-  isOrderStatus,
   normalizeText,
   formatDate,
   parseFileUrls,
@@ -869,13 +867,6 @@ export default function Dashboard() {
   const [loadOrdersError, setLoadOrdersError] = useState(null);
   const [loadUsersError, setLoadUsersError] = useState(null);
   const [savingUser, setSavingUser] = useState(false);
-  const [assigningOrder, setAssigningOrder] = useState(null);
-  const [assigningRole, setAssigningRole] = useState(null);
-  const [assigningLoading, setAssigningLoading] = useState(false);
-  const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const [cancelOrderData, setCancelOrderData] = useState(null);
-  const [cancelLoading, setCancelLoading] = useState(false);
-  const [cancelReason, setCancelReason] = useState("");
   const [archivingOrder, setArchivingOrder] = useState(null);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const orderFilters = useAdminOrderFilters();
@@ -895,13 +886,7 @@ export default function Dashboard() {
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
   const [employeeDeleteLoading, setEmployeeDeleteLoading] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [settingsView, setSettingsView] = useState("list");
-  const [settingsOrder, setSettingsOrder] = useState(null);
-  useEffect(() => {
-    if (settingsView === "detail" && !settingsOrder) {
-      setSettingsView("list");
-    }
-  }, [settingsOrder, settingsView]);
+  const [orderDetailTab, setOrderDetailTab] = useState("info");
   const [advancedActionLoading, setAdvancedActionLoading] = useState(false);
   const [advancedProduction, setAdvancedProduction] = useState(null);
   const [editingOrder, setEditingOrder] = useState(null);
@@ -1144,7 +1129,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         orders: result?.orders,
         setOrders,
         setSelectedOrder,
-        openOrderSetters: [setSettingsOrder],
         openOrderContainers: [{ setter: setAdvancedProduction }],
         preserveMissingOpenOrders: silent,
       });
@@ -1533,73 +1517,9 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     setOrderModalOpen(true);
   };
 
-  const openCancelModal = (order) => {
-    if (isPaymentPartial(order.payment_status)) {
-      showFeedback("error", "No se puede cancelar una orden con pago parcial.");
-      return;
-    }
-
-    if (isOrderStatus(order.status, ORDER_STATUS.CANCELLED)) {
-      showFeedback("error", "No se puede cancelar una orden ya cancelada.");
-      return;
-    }
-    setCancelOrderData(order);
-    setCancelReason("");
-    setCancelModalOpen(true);
-  };
-
-  const openAdvancedSettings = (order) => {
-    setSelectedOrder(null);
-    setSettingsOrder(order);
-    setSettingsView("detail");
-    selectAdminTab("orders");
-  };
-
-  const handleConfirmCancelOrder = async () => {
-    if (!cancelOrderData) return;
-    if (cancelReason.trim().length < 10) {
-      showFeedback("error", "Explica el motivo de cancelación con al menos 10 caracteres.");
-      return;
-    }
-    if (isPaymentPartial(cancelOrderData.payment_status)) {
-      showFeedback("error", "No se puede cancelar una orden con pago parcial.");
-      setCancelModalOpen(false);
-      setCancelOrderData(null);
-      return;
-    }
-
-    setCancelLoading(true);
-
-    let commandError;
-    try {
-      await executeAdminOrderCommand(supabase, {
-        orderId: cancelOrderData.id,
-        action: "cancel_order",
-        payload: {},
-        reasonCategory: "workflow_correction",
-        reasonDetail: cancelReason.trim(),
-        expectedUpdatedAt: cancelOrderData.updated_at,
-      });
-    } catch (error) {
-      commandError = error;
-    }
-
-    setCancelLoading(false);
-
-    if (commandError) {
-      return showFeedback("error", commandError.message || "No se pudo cancelar la orden.");
-    }
-
-    setCancelModalOpen(false);
-    setCancelOrderData(null);
-    if (selectedOrder?.id === cancelOrderData.id) setSelectedOrder(null);
-    await loadOrders();
-    showFeedback("success", "La orden fue cancelada correctamente.");
-  };
-
-  const openAssignModal = (order, role) => {
-    setAssigningOrder(order);
-    setAssigningRole(role);
+  const openOrderDetail = (order, tab = "info") => {
+    setOrderDetailTab(tab);
+    setSelectedOrder(order);
   };
 
   const openArchiveModal = (order) => {
@@ -1624,38 +1544,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     setArchivingOrder(null);
     await loadOrders();
     showFeedback("success", "La orden fue archivada correctamente.");
-  };
-
-  const handleAssignOrder = async (userId) => {
-    if (!assigningOrder || !assigningRole) return;
-    setAssigningLoading(true);
-
-    const isDesigner = assigningRole === "designer";
-    let commandError;
-    try {
-      await executeAdminOrderCommand(supabase, {
-        orderId: assigningOrder.id,
-        action: isDesigner ? "route_design" : "route_quote",
-        payload: userId ? { target_user_id: userId } : {},
-        reasonCategory: "assignment_correction",
-        reasonDetail: "Asignación realizada por Administración desde el detalle de la orden.",
-        expectedUpdatedAt: assigningOrder.updated_at,
-      });
-    } catch (error) {
-      commandError = error;
-    }
-
-    setAssigningLoading(false);
-
-    if (commandError) {
-      showFeedback("error", commandError.message || "No se pudo asignar la orden.");
-      return;
-    }
-
-    setAssigningOrder(null);
-    setAssigningRole(null);
-    await loadOrders();
-    showFeedback("success", `Orden asignada a ${isDesigner ? "diseñador" : "caja"} correctamente.`);
   };
 
   const fetchAdvancedOrderForProduction = useCallback(async (order) => {
@@ -1727,15 +1615,19 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     }
 
     setSelectedOrder((current) => current?.id === data.id ? { ...current, ...data } : current);
-    setSettingsOrder((current) => current?.id === data.id ? { ...current, ...data } : current);
     await loadOrders();
     showFeedback("success", "Orden autorizada. El responsable operativo ya puede enviarla a Producción.");
   }, [advancedActionLoading, fetchAdvancedOrderForProduction, loadOrders]);
 
+  const refreshSelectedOrder = async () => {
+    const [freshOrder] = await Promise.all([fetchAdvancedOrderForProduction(selectedOrder), loadOrders(true)]);
+    setSelectedOrder((current) => current?.id === freshOrder?.id ? { ...current, ...freshOrder } : current);
+  };
+
   const handleAdvancedAction = async ({ action, targetUserId, reasonCategory, reasonDetail, expectedUpdatedAt, areaAssignments, payload = {} }) => {
-    if (!settingsOrder) return;
+    if (!selectedOrder) return;
     if (action === "route_production" || action === "reassign_production") {
-      const freshOrder = orders.find((item) => item.id === settingsOrder.id) || settingsOrder;
+      const freshOrder = orders.find((item) => item.id === selectedOrder.id) || selectedOrder;
       setAdvancedActionLoading(true);
       const hydratedOrder = await fetchAdvancedOrderForProduction(freshOrder);
       setAdvancedActionLoading(false);
@@ -1755,7 +1647,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     let commandError;
     try {
       data = await executeAdminOrderCommand(supabase, {
-        orderId: settingsOrder.id,
+        orderId: selectedOrder.id,
         action,
         reasonCategory,
         reasonDetail,
@@ -1767,33 +1659,14 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     }
     setAdvancedActionLoading(false);
     if (commandError) {
-      const message = commandError.message || "No se pudo aplicar el ajuste.";
-      showFeedback("error", message);
-      throw new Error(message);
+      throw new Error(commandError.message || "No se pudo aplicar el cambio."); // the open form shows it
     }
     const updatedOrder = data?.order;
     if (updatedOrder?.id) {
-      setSettingsOrder((current) => current?.id === updatedOrder.id ? { ...current, ...updatedOrder } : current);
+      setSelectedOrder((current) => current?.id === updatedOrder.id ? { ...current, ...updatedOrder } : current);
     }
     await loadOrders();
-    const completedAction = data?.action || action;
-    const successMsg = completedAction === "route_quote" ? "Orden enviada a Caja"
-      : completedAction === "return_to_quote" ? "Orden regresada a Caja"
-      : completedAction === "mark_delivered" ? "Orden marcada como Entregada"
-      : completedAction === "return_to_completed" ? "Orden regresada a Completado"
-      : completedAction === "route_design" ? "Orden enviada a Diseño"
-      : completedAction === "set_designer_assignee" ? "Diseñador actualizado"
-      : completedAction === "return_to_design" ? "Orden regresada a Diseño"
-      : completedAction === "assign_seller" ? "Vendedor reasignado"
-      : completedAction === "block_order" ? "Orden bloqueada"
-      : completedAction === "resume_order" ? "Orden reanudada"
-      : completedAction === "set_priority" ? "Prioridad actualizada"
-      : completedAction === "reclassify_design" ? "Tipo de diseño actualizado"
-      : completedAction === "update_requirements" ? "Requisitos versionados"
-      : completedAction === "cancel_order" ? "Orden cancelada"
-      : completedAction === "reopen_cancelled" ? "Orden reabierta"
-      : "Ajuste guardado";
-    showFeedback("success", `${successMsg} correctamente.`);
+    showFeedback("success", `${ORDER_COMMAND_RESULT[action] || "Cambio guardado"} correctamente.`);
     return data;
   };
 
@@ -1820,7 +1693,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     if (commandError) return showFeedback("error", commandError.message || "No se pudo completar la operación.");
     setAdvancedProduction(null);
     if (data?.order?.id) {
-      setSettingsOrder((current) => current?.id === data.order.id ? { ...current, ...data.order } : current);
       setSelectedOrder((current) => current?.id === data.order.id ? { ...current, ...data.order } : current);
     }
     await loadOrders();
@@ -2866,8 +2738,6 @@ const filteredMaterials = useMemo(() => {
 
   const handleAdminTabChange = (nextTab) => {
     selectAdminTab(nextTab);
-    setSettingsOrder(null);
-    setSettingsView("list");
   };
 
   const openHomeOrder = (order) => {
@@ -2881,7 +2751,7 @@ const filteredMaterials = useMemo(() => {
   };
 
   const adminTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  const advancedSettingsOpen = settingsView === "detail" && Boolean(settingsOrder);
+
 
   return (
     // Apartado principal totalmente flexible
@@ -2921,7 +2791,7 @@ const filteredMaterials = useMemo(() => {
           <AdminHomeModule userId={authUser?.id} onOpenOrder={openHomeOrder} onShowOrders={showFilteredOrders} />
         )}
 
-        {activeTab === "orders" && !advancedSettingsOpen && (
+        {activeTab === "orders" && (
           <AdminOrdersModule
             orders={orders}
             total={ordersTotal}
@@ -2935,10 +2805,9 @@ const filteredMaterials = useMemo(() => {
             clients={clients}
             userId={user?.id}
             actions={{
-              onOpen: setSelectedOrder,
+              onOpen: (order) => openOrderDetail(order),
               onEdit: openEditOrder,
-              onAdvanced: openAdvancedSettings,
-              onCancel: openCancelModal,
+              onManage: (order) => openOrderDetail(order, "management"),
               onAuthorizeProduction: handleAuthorizeProduction,
               onProduction: handleDirectProductionAssignment,
               onArchive: openArchiveModal,
@@ -2950,18 +2819,6 @@ const filteredMaterials = useMemo(() => {
             onFiltersReset={resetOrderFilters}
             onPageChange={orderFilters.setPage}
             onRetry={() => loadOrders()}
-          />
-        )}
-
-        {activeTab === "orders" && advancedSettingsOpen && (
-          <AdminAdvancedSettings
-            order={settingsOrder}
-            profiles={profiles}
-            loading={advancedActionLoading}
-            onClose={() => { setSettingsOrder(null); setSettingsView("list"); }}
-            onRunAction={handleAdvancedAction}
-            onRefreshOrder={loadOrders}
-            currentUserId={authUser?.id}
           />
         )}
 
@@ -3899,42 +3756,26 @@ const filteredMaterials = useMemo(() => {
           onClose={() => setSelectedOrder(null)}
           responsibleName={selectedOrder ? (selectedOrder.seller_id ? getUserDisplayName(usersById[selectedOrder.seller_id]) : "Sin asignar — Administración") : "---"}
           designerName={selectedOrder?.designer_id ? getUserDisplayName(usersById[selectedOrder.designer_id]) : ""}
-          primaryActionLabel="Asignar Orden"
           showPrimaryAction={false}
           showDeliveryConfirmation
-          onSendToDesigner={(order) => {
-            setSelectedOrder(null);
-            openAssignModal(order, "designer");
-          }}
-          onSendToQuotation={(order) => {
-            setSelectedOrder(null);
-            openAssignModal(order, "quote");
-          }}
+          appearance="designer"
+          detailSections={AdminOrderDetail}
+          initialTab={orderDetailTab}
           adminActions={selectedOrder ? (
-            <AdminOrderActions
+            <AdminOrderControlPanel
               order={selectedOrder}
-              variant="modal"
+              profiles={profiles}
+              currentUserId={authUser?.id}
+              busy={advancedActionLoading || Boolean(advancedProduction)}
+              onRunAction={handleAdvancedAction}
+              onRefreshOrder={refreshSelectedOrder}
               onEdit={openEditOrder}
-              onAdvanced={openAdvancedSettings}
-              onCancel={openCancelModal}
+              onArchive={openArchiveModal}
               onAuthorizeProduction={handleAuthorizeProduction}
-              onProduction={handleDirectProductionAssignment}
-              loadingAction={advancedActionLoading}
-              operationalBusy={Boolean(advancedProduction)}
             />
           ) : null}
         />
       )}
-      <AssignModal
-        open={!!assigningOrder}
-        order={assigningOrder}
-      role={assigningRole}
-      allowUnassigned={assigningRole === "quote"}
-        title={assigningOrder?.order_design_type === "EXTERNAL_DESING" ? "Enviar a Caja" : undefined}
-        onClose={() => { setAssigningOrder(null); setAssigningRole(null); }}
-        onConfirm={handleAssignOrder}
-        loading={assigningLoading}
-      />
       <ProductionAssignmentModal
         open={!!advancedProduction}
         order={advancedProduction?.order}
@@ -3943,31 +3784,6 @@ const filteredMaterials = useMemo(() => {
         onClose={() => setAdvancedProduction(null)}
         onConfirm={handleAdvancedProductionConfirm}
       />
-      <ModalShell open={cancelModalOpen} onClose={() => setCancelModalOpen(false)} title="Confirmar Cancelación" size="compact">
-        <div className="pa-confirm-modal-body">
-          <div className="pa-confirm-icon cancel">
-            <Icons.Trash />
-          </div>
-          <div className="pa-confirm-copy">
-            <h4>Cancelar orden</h4>
-            <p className="pa-confirm-order-name">{cancelOrderData?.client_name}</p>
-            <p className="pa-confirm-order-desc">{cancelOrderData?.description?.slice(0, 60)}{cancelOrderData?.description?.length > 60 ? "..." : ""}</p>
-            <label className="pa-field full">
-              <span>Motivo de cancelación</span>
-              <textarea rows={3} value={cancelReason} onChange={(event) => setCancelReason(event.target.value.slice(0, 500))} placeholder="Describe por qué se cancela esta orden." />
-            </label>
-            <p className="pa-confirm-warning">La orden podrá reabrirse únicamente desde Configuración avanzada y quedará auditada.</p>
-          </div>
-          <div className="pa-modal-actions">
-            <button className="pa-btn secondary" onClick={() => setCancelModalOpen(false)}>
-              Cerrar
-            </button>
-            <button className="pa-btn pa-confirm-btn-cancel" onClick={handleConfirmCancelOrder} disabled={cancelLoading}>
-              {cancelLoading ? "Cancelando..." : "Sí, cancelar orden"}
-            </button>
-          </div>
-        </div>
-      </ModalShell>
       <ArchiveOrderModal
         open={!!archivingOrder}
         onClose={() => setArchivingOrder(null)}
