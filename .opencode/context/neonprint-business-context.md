@@ -105,9 +105,9 @@ En **Clientes → KPI** existen métricas distintas que no son intercambiables:
 - **Órdenes:** órdenes creadas dentro del período.
 
 La serie mensual general procede de la RPC `kpi_client_monthly_activity`; su
-contrato actual aporta `month`, `orders` y `active_clients`. La composición de la
-métrica de registrados para el tooltip está en
-`src/components/kpi/KPIClientWorkspace.jsx`. Si se pide cambiar la semántica a
+contrato actual aporta `month`, `orders` y `active_clients`. La vista que la
+mostraba (KPI Clientes) se retiró; la RPC y el handler siguen en el servidor.
+Si se pide cambiar la semántica a
 “clientes creados durante el período”, eso es un cambio de contrato explícito y
 requiere ajustar la RPC, el frontend y sus pruebas: no mezclar ambas definiciones.
 
@@ -173,7 +173,7 @@ tokens, roles autorizados/no autorizados y la ausencia de secretos en cliente.
 | --- | --- |
 | Estados, pagos y etiquetas | `src/utils/constants.js` |
 | Acceso de rutas | `src/ProtectedRoute.jsx` y `profiles.role` |
-| KPI Clientes | `src/components/kpi/KPIClientWorkspace.jsx`, `server/kpi-data-handler.js`, migraciones KPI |
+| KPI Clientes (solo servidor, sin vista) | `server/kpi-data-handler.js`, migraciones KPI |
 | API administrativa | `api/`, `server/` y sus pruebas |
 | Datos/RLS/RPC | migraciones en `supabase/migrations/` |
 | Archivos/Storage/R2 | `order_files`, handlers server-side y migraciones |

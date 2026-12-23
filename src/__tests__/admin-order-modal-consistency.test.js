@@ -80,8 +80,7 @@ describe("admin order modal consistency", () => {
     expect(editOrderModal).toContain('editMode = "admin"');
   });
 
-  it("admin and sales order assignment actions use the shared component", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
+  it("order assignment actions use the shared component", () => {
     const seller = readProjectFile("src/pages/pages-seller.jsx");
     const action = readProjectFile("src/components/orders/OrderAssignmentAction.jsx");
     const actionCss = readProjectFile("src/components/orders/OrderDetailModal.css");
@@ -90,7 +89,6 @@ describe("admin order modal consistency", () => {
     expect(action).toContain('className="pa-order-action pa-order-action-production"');
     expect(actionCss).toContain(".pa-order-action-production {");
     expect(actionCss).toContain("background: var(--primary);");
-    expect(dashboard).toContain('import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";');
     expect(seller).toContain('import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";');
   });
 
@@ -121,9 +119,6 @@ describe("admin order modal consistency", () => {
     expect(dashboard).toContain("setSelectedOrder(order)");
     expect(adminCss).toContain(".pa-orders-panel .acm-client-row:focus-visible");
     expect(adminCss).toContain(".pa-orders-panel .acm-row-actions .table-action-btn:focus-visible");
-    expect(dashboard).toMatch(/function AdminOrderFormModal\(\{[^}]*editingOrder = null[^}]*\}\)/s);
-    expect(dashboard).toContain("(editingOrder?.order_production_files || []).find((file) => (");
     expect(dashboard).toContain("(order.order_production_files || []).find((file) => (");
-    expect(dashboard).toContain("referenceName={referenceName}");
   });
 });

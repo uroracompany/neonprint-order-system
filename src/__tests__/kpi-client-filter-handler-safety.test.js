@@ -22,15 +22,11 @@ describe('KPI client filter data loading', () => {
 
   it('provides first-order activation data only for clients registered in the selected period', () => {
     const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20260824100000_client_kpi_filter_functions.sql'), 'utf8')
-    const clientAnalytics = readFileSync(resolve(process.cwd(), 'src/components/kpi/KPIClientAnalytics.jsx'), 'utf8')
 
     expect(migration).toContain('CREATE OR REPLACE FUNCTION public.kpi_new_client_activation(')
     expect(migration).toContain("'with_first_order', COUNT(*) FILTER (WHERE first_order_at IS NOT NULL)")
     expect(migration).toContain("'pending_first_order', COUNT(*) FILTER (WHERE first_order_at IS NULL)")
     expect(handler).toContain("supabase.rpc('kpi_new_client_activation', { p_date_from: date_from, p_date_to: date_to })")
     expect(handler).toContain('new_client_activation: newClientActivationResult?.data || null')
-    expect(clientAnalytics).toContain('filteredNewCount = newClientActivation.with_first_order')
-    expect(clientAnalytics).toContain('filteredNewCount = newClientActivation.pending_first_order')
-    expect(clientAnalytics).toContain('aria-label={`Filtro de ${c.label}`}')
   })
 })

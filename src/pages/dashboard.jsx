@@ -1,9 +1,9 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
-import { listMaterialNames, listMaterialsForAdmin, createMaterial, updateMaterial, deleteMaterial } from "../services/materialsService";
+import { listMaterialsForAdmin, createMaterial, updateMaterial, deleteMaterial } from "../services/materialsService";
 import Sidebar from "../components/Sidebar";
-import CreateOrderModal, { Field, Modal } from "../components/orders/CreateOrderModal";
+import CreateOrderModal from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SharedOrderDetailModal from "../components/orders/OrderDetailModal";
 import AdminAdvancedSettings from "../components/orders/AdminAdvancedSettings";
@@ -12,17 +12,13 @@ import AdminEmployeeModule from "../components/employees/AdminEmployeeModule";
 import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamModule";
 import AdminOrderActions from "../components/orders/AdminOrderActions";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
-import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";
 import CreateClientModal from "../components/ui/CreateClientModal";
 import { executeAdminOrderCommand } from "../utils/adminOrderCommands";
 import {
-  buildStorageSafeFileName,
   createSignedOrderAssetUrlFromStoredUrl,
-  uploadOrderAsset,
 } from "../utils/uploadOrderAsset";
 import { Icons } from "../utils/icons";
 import { StatusBadge, PaymentBadge, RoleBadge } from "../components/ui/Badge";
-import { getMinimumDeliveryDate } from "../utils/deliveryDate";
 import { AssignModal } from "../components/ui/AssignModal";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import {
@@ -30,26 +26,20 @@ import {
   CreditReminderCreateModal,
 } from "../components/ui/CreditReminderModals";
 import { Pagination } from "../components/ui/Pagination";
-import { ClientSelect } from "../components/ui/ClientCombobox";
 import { SalesFilterToolbar } from "../components/ui/SalesFilterToolbar";
-import FileUploadZone from "../components/ui/FileUploadZone";
 import {
   ORDER_STATUS,
   STATUS_LABELS,
   getPaymentStatusLabel,
-  MATERIAL_OPTIONS,
   QUOTE_ASSIGNMENT_FIELDS,
   STATUS_OPTIONS,
   getOrderStatusLabel,
   isPaymentPaid,
   isPaymentPartial,
   isOrderStatus,
-  isOrderStatusIn,
-  normalizeOrderStatus,
   normalizeText,
   formatDate,
   parseFileUrls,
-  serializeFileUrls,
   getFileNameFromUrl,
   ARCHIVE_MODULES,
 } from "../utils/constants";
@@ -62,7 +52,6 @@ import { SecureImage, SecureImageLink, SecureImageGallery } from "../components/
 import {
   formatPhone,
   getClientDisplayName,
-  getSelectedClientOrderFields,
   NO_CLIENT_FILTER_VALUE,
   normalizeClientPhone,
   searchClients,
@@ -74,7 +63,7 @@ import { buildProductionCatalogs } from "../utils/production";
 import { getAdminTabFromSearch, getAdminTabSearch } from "../utils/adminTabRoute";
 import { getMaterialGlobalBounds } from "../utils/kpiHelpers";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
-import { getAdminPasswordPolicyError, getEmployeeFormValidationMessage, validateEmployeeForm } from "../utils/employeeFormValidation";
+import { getEmployeeFormValidationMessage, validateEmployeeForm } from "../utils/employeeFormValidation";
 import {
   buildAdminWorkspaceRecovery,
   clearAdminWorkspaceRecovery,
@@ -101,29 +90,6 @@ const TerminationDetailModal = lazy(() => import("../components/kpi/TerminationD
 const MaterialAnalyticsOverviewModal = lazy(() => import("../components/kpi/MaterialAnalyticsOverviewModal"));
 const OrderStatisticsModal = lazy(() => import("../components/orders/OrderStatisticsModal"));
 
-const DEFAULT_ORDER_FORM = {
-  id: "",
-  client_id: null,
-  client_name: "",
-  client_contact: "",
-  invoice_number: "",
-  description: "",
-  material: "",
-  order_type: "normal",
-  design_type: "INTERNAL_DESING",
-  termination_type: "",
-  delivery_date: "",
-  status: ORDER_STATUS.PENDING,
-  payment_status: "Pending_Payment",
-  seller_id: "",
-  existingFiles: [],
-  newFiles: [],
-  removedFiles: [],
-  existingPreview: null,
-  newPreview: null,
-  removePreview: false,
-  indefinido: false,
-};
 const DEFAULT_USER_FORM = { name: "", email: "", password: "", confirmPassword: "", role: "seller", employment_status: true };
 const DEFAULT_CLIENT_FORM = { name: "", phone: "", email: "", address: "", notes: "" };
 const isOpenCreditReceivable = (item) => item?.status === "open";
@@ -299,21 +265,6 @@ const getInitials = (name) => {
   if (parts.length === 1) return (parts[0][0] + parts[0][0]).toUpperCase();
   return "??";
 };
-const getRoleLabel = (role) => {
-  const map = {
-    seller: "Vendedor",
-    designer: "Diseñador",
-    quote: "Caja",
-    admin: "Administrador",
-    semi_admin: "Semi-Administrador",
-    printer: "Producción",
-    digital_producer: "Producción Digital",
-    dtf_producer: "Producción DTF",
-    ploteo_producer: "Producción Ploteo",
-    delivery: "Entrega"
-  };
-  return map[role] || role;
-};
 
 function ModalShell({ open, title, onClose, children, size = "default", className = "" }) {
   if (!open) return null;
@@ -329,37 +280,6 @@ function ModalShell({ open, title, onClose, children, size = "default", classNam
     </div>
   );
 }
-
-function OrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onSubmit, saving }) {
-  const [simpleMaterials, setSimpleMaterials] = useState([]);
-  useEffect(() => {
-    const load = async () => {
-      const { data } = await listMaterialNames();
-      setSimpleMaterials(data || []);
-    };
-    if (open) load();
-  }, [open]);
-
-  return (
-    <ModalShell open={open} onClose={onClose} title={mode === "create" ? "Crear orden" : "Editar orden"} size="large">
-      <div className="pa-form-grid">
-        <label className="pa-field"><span>Cliente</span><input value={orderForm.client_name} readOnly disabled placeholder="Selecciona un cliente registrado" /></label>
-        <label className="pa-field"><span>Teléfono</span><input value={orderForm.client_contact} readOnly disabled placeholder="Contacto del cliente registrado" /></label>
-        <label className="pa-field full"><span>Descripción</span><textarea rows={3} value={orderForm.description} onChange={(e) => setOrderForm(prev => ({ ...prev, description: e.target.value }))} /></label>
-        <label className="pa-field"><span>Material</span><select value={orderForm.material} onChange={(e) => setOrderForm(prev => ({ ...prev, material: e.target.value }))}><option value="">Seleccionar material</option>{simpleMaterials.map(m => <option key={m.name} value={m.name}>{m.name}</option>)}</select></label>
-        <label className="pa-field"><span>Tipo de orden</span><select value={orderForm.order_type} onChange={(e) => setOrderForm(prev => ({ ...prev, order_type: e.target.value }))}><option value="normal">Normal</option><option value="orden 911">Orden 911</option></select></label>
-        <label className="pa-field full"><span>Imagen de orden de trabajo</span><input value={orderForm.preview_image} onChange={(e) => setOrderForm(prev => ({ ...prev, preview_image: e.target.value }))} placeholder="https://..." /></label>
-        <label className="pa-field full"><span>Archivos de diseño</span><textarea rows={4} value={orderForm.order_file_url} onChange={(e) => setOrderForm(prev => ({ ...prev, order_file_url: e.target.value }))} placeholder="Una URL por línea o separadas por coma" /></label>
-      </div>
-      <div className="pa-modal-actions">
-        <button className="pa-btn secondary" onClick={onClose}>Cancelar</button>
-        <button className="pa-btn primary" onClick={onSubmit} disabled={saving}>{saving ? "Guardando..." : mode === "create" ? "Crear orden" : "Guardar cambios"}</button>
-      </div>
-    </ModalShell>
-  );
-}
-
-
 
 // Shared order info rendering (used by both modals)
 function OrderDetailInfo({ order, usersById, assignmentAction = null }) {
@@ -686,31 +606,6 @@ function OrderDetailInfo({ order, usersById, assignmentAction = null }) {
 }
 
 // Modal de detalles de orden para admin (con botones de accion)
-function AdminOrderDetailModal({ open, order, usersById, onClose, onAssign }) {
-  if (!open || !order) return null;
-
-  const isExternalDesign = order.order_design_type === "EXTERNAL_DESING";
-  const canAssign = !isOrderStatusIn(order.status, [ORDER_STATUS.CANCELLED, ORDER_STATUS.IN_COMPLETED, ORDER_STATUS.IN_DESIGN]);
-  const assignRole = isExternalDesign ? "quote" : "designer";
-  const assignmentAction = canAssign ? (
-    <OrderAssignmentAction
-      order={order}
-      label="Asignar Orden"
-      onClick={() => {
-        onClose();
-        onAssign(order, assignRole);
-      }}
-      bare
-    />
-  ) : null;
-
-  return (
-    <ModalShell open={open} onClose={onClose} title={`Orden #${order.id?.slice(0, 8).toUpperCase()}`} size="large">
-      <OrderDetailInfo order={order} usersById={usersById} assignmentAction={assignmentAction} />
-    </ModalShell>
-  );
-}
-
 // Modal de detalles de orden para el apartado de crédito (solo información, sin acciones)
 function CreditOrderDetailModal({ open, order, usersById, onClose }) {
   if (!open || !order) return null;
@@ -725,305 +620,6 @@ function CreditOrderDetailModal({ open, order, usersById, onClose }) {
 // Modal de asignación de orden a usuario
 // Versión enriquecida del formulario de órdenes para admin, con la misma capacidad de carga
 // de archivos y preview que hoy utiliza seller.
-function AdminOrderFormModal({ open, mode, orderForm, setOrderForm, onClose, onSubmit, saving, clients = [], editingOrder = null, onClientSearch, clientsLoading = false }) {
-  const filesInputRef = useRef(null);
-  const previewInputRef = useRef(null);
-  const [adminMaterials, setAdminMaterials] = useState([]);
-  useEffect(() => {
-    const load = async () => {
-      const { data } = await listMaterialNames();
-      setAdminMaterials(data || []);
-    };
-    if (open) load();
-  }, [open]);
-
-  const previewSource = useMemo(() => {
-    if (orderForm.newPreview) {
-      return URL.createObjectURL(orderForm.newPreview);
-    }
-
-    return orderForm.existingPreview || "";
-  }, [orderForm.existingPreview, orderForm.newPreview]);
-
-  useEffect(() => {
-    return () => {
-      if (previewSource?.startsWith("blob:")) {
-        URL.revokeObjectURL(previewSource);
-      }
-    };
-  }, [previewSource]);
-
-  const setField = (field, value) => {
-    setOrderForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const applySelectedClient = (client) => {
-    if (!client) {
-      setOrderForm((prev) => ({ ...prev, ...getSelectedClientOrderFields(null, "client_contact") }));
-      return;
-    }
-
-    const fields = getSelectedClientOrderFields(client, "client_contact");
-    if (fields.client_contact) fields.client_contact = formatPhone(fields.client_contact);
-
-    setOrderForm((prev) => ({
-      ...prev,
-      ...fields,
-    }));
-  };
-
-  const handleAddFiles = (filesOrEvent) => {
-    const files = Array.from(filesOrEvent?.target?.files || filesOrEvent || []);
-    if (!files.length) return;
-
-    setOrderForm((prev) => ({
-      ...prev,
-      newFiles: [...prev.newFiles, ...files],
-    }));
-
-    if (filesOrEvent?.target) filesOrEvent.target.value = "";
-  };
-
-  const handleRemoveExistingFile = (fileUrl) => {
-    setOrderForm((prev) => ({
-      ...prev,
-      existingFiles: prev.existingFiles.filter((currentFile) => currentFile !== fileUrl),
-      removedFiles: prev.removedFiles.includes(fileUrl) ? prev.removedFiles : [...prev.removedFiles, fileUrl],
-    }));
-  };
-
-  const handleRemoveNewFile = (index) => {
-    setOrderForm((prev) => ({
-      ...prev,
-      newFiles: prev.newFiles.filter((_, currentIndex) => currentIndex !== index),
-    }));
-  };
-
-  const handlePreviewChange = (filesOrEvent) => {
-    const nextPreview = Array.from(filesOrEvent?.target?.files || filesOrEvent || [])[0];
-    if (!nextPreview) return;
-
-    setOrderForm((prev) => ({
-      ...prev,
-      newPreview: nextPreview,
-      removePreview: false,
-    }));
-
-    if (filesOrEvent?.target) filesOrEvent.target.value = "";
-  };
-
-  const handleRemovePreview = () => {
-    setOrderForm((prev) => ({
-      ...prev,
-      newPreview: null,
-      existingPreview: null,
-      removePreview: Boolean(prev.existingPreview) || prev.removePreview,
-    }));
-  };
-
-  return (
-    <ModalShell open={open} onClose={onClose} title={mode === "create" ? "Crear orden" : "Editar orden"} size="large">
-      <div className="pa-order-form-layout">
-        <section className="pa-form-section">
-          <div className="pa-form-section-head">
-            <span className="pa-form-section-kicker">Datos base</span>
-            <h5>Información del cliente</h5>
-          </div>
-
-          <div className="pa-form-grid">
-            <div className="pa-field full">
-              <span>Cliente registrado</span>
-              <ClientSelect
-                clients={clients}
-                value={orderForm.client_id}
-                onSelect={applySelectedClient}
-                onSearch={onClientSearch}
-                loading={clientsLoading}
-                placeholder="Seleccionar cliente registrado"
-                emptyText="No hay clientes registrados. Registra el cliente antes de crear la orden."
-              />
-            </div>
-            <label className="pa-field">
-              <span>Cliente</span>
-              <input value={orderForm.client_name} readOnly disabled placeholder="Selecciona un cliente registrado" />
-            </label>
-            <label className="pa-field">
-              <span>Teléfono</span>
-              <input value={orderForm.client_contact} readOnly disabled placeholder="Contacto del cliente registrado" />
-            </label>
-            <label className="pa-field">
-              <span>Numero de facturacion</span>
-              <input value={orderForm.invoice_number} onChange={(event) => setField("invoice_number", event.target.value)} placeholder="Ej: FAC-001-2026" />
-            </label>
-            <label className="pa-field full">
-              <span>Descripción</span>
-              <textarea rows={3} value={orderForm.description} onChange={(event) => setField("description", event.target.value)} placeholder="Describe la orden con suficiente contexto para diseño y producción." />
-            </label>
-            <label className="pa-field">
-              <span>Material</span>
-              <select value={orderForm.material} onChange={(event) => setField("material", event.target.value)}>
-                <option value="">Seleccionar material</option>
-                {adminMaterials.map(m => (
-                  <option key={m.name} value={m.name}>{m.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="pa-field">
-              <span>Tipo de terminación</span>
-              <input value={orderForm.termination_type} onChange={(event) => setField("termination_type", event.target.value)} placeholder="Ej. Brillante, Mate, Con marco..." />
-            </label>
-            <label className="pa-field">
-              <span>Fecha de entrega</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <input
-                  type="date"
-                  value={orderForm.delivery_date}
-                  min={getMinimumDeliveryDate()}
-                  onChange={(event) => setField("delivery_date", event.target.value)}
-                  disabled={orderForm.indefinido}
-                  style={{ opacity: orderForm.indefinido ? 0.5 : 1 }}
-                />
-                <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", userSelect: "none" }}>
-                  <input
-                    type="checkbox"
-                    checked={orderForm.indefinido}
-                    onChange={(event) => setField("indefinido", event.target.checked)}
-                    style={{ width: "16px", height: "16px", margin: 0, cursor: "pointer" }}
-                  />
-                  <span style={{ fontSize: "13px", color: "#64748b" }}>Por definir</span>
-                </label>
-              </div>
-            </label>
-            <label className="pa-field">
-              <span>Tipo de orden</span>
-              <select value={orderForm.order_type} onChange={(event) => setField("order_type", event.target.value)}>
-                <option value="normal">Normal</option>
-                <option value="orden 911">Orden 911</option>
-              </select>
-            </label>
-            <label className="pa-field">
-              <span>Tipo de diseño</span>
-              <select value={orderForm.design_type} onChange={(event) => setField("design_type", event.target.value)}>
-                <option value="INTERNAL_DESING">Diseño Interno</option>
-                <option value="EXTERNAL_DESING">Diseño Externo</option>
-              </select>
-            </label>
-          </div>
-        </section>
-
-        <section className="pa-form-section">
-          <div className="pa-form-section-head">
-            <span className="pa-form-section-kicker">Archivos</span>
-            <h5>Diseños e imagen de orden de trabajo</h5>
-          </div>
-
-          <div className="pa-form-grid">
-            <div className="pa-field full">
-              <span>Archivos de diseño</span>
-              <div className="pa-upload-stack">
-                {[...orderForm.existingFiles, ...orderForm.newFiles].length > 0 ? (
-                  <div className="pa-upload-files">
-                    {orderForm.existingFiles.map((fileUrl) => {
-                      const productionFile = (editingOrder?.order_production_files || []).find((file) => (
-                        (file?.url || file?.file_url) === fileUrl
-                      ));
-                      const physicalName = productionFile?.filename || getFileNameFromUrl(fileUrl);
-                      const referenceName = String(productionFile?.public_label ?? "").trim();
-                      return (
-                        <FileCard
-                          key={fileUrl}
-                          name={physicalName}
-                          referenceName={referenceName}
-                          nameTitle={referenceName || undefined}
-                          url={fileUrl}
-                          onRemove={() => handleRemoveExistingFile(fileUrl)}
-                        />
-                      );
-                    })}
-
-                    {orderForm.newFiles.map((file, index) => (
-                      <FileCard
-                        key={`${file.name}-${index}`}
-                        name={file.name}
-                        referenceName=""
-                        onRemove={() => handleRemoveNewFile(index)}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="pa-empty-small">Todavía no se han agregado archivos de diseño.</div>
-                )}
-
-                <FileUploadZone
-                  mode="attachment"
-                  multiple
-                  inputRef={filesInputRef}
-                  buttonLabel="Agregar archivos"
-                  hint="PDF, AI, PNG, JPG y otros documentos de diseño."
-                  onFilesAccepted={handleAddFiles}
-                />
-              </div>
-            </div>
-
-            <div className="pa-field full">
-              <span>Imagen de orden de trabajo</span>
-              {previewSource ? (
-                <div className="pa-preview-card">
-                  {previewSource.startsWith("blob:") ? (
-                    <img src={previewSource} alt="Imagen de orden de trabajo" className="pa-preview-image" />
-                  ) : (
-                    <SecureImageLink url={previewSource} fileName={getFileNameFromUrl(previewSource)}>
-                      <SecureImage
-                        url={previewSource}
-                        alt="Imagen de orden de trabajo"
-                        className="pa-preview-image"
-                      />
-                    </SecureImageLink>
-                  )}
-                  <div className="pa-preview-card-footer">
-                    <div>
-                      <strong>{orderForm.newPreview ? orderForm.newPreview.name : "Imagen de orden de trabajo actual"}</strong>
-                      <small>{orderForm.newPreview ? "Se reemplazará al guardar" : "Archivo guardado"}</small>
-                    </div>
-                    <div className="pa-upload-chip-actions">
-                      <button type="button" className="pa-btn ghost pa-btn-sm" onClick={() => previewInputRef.current?.click()}>Cambiar imagen de orden de trabajo</button>
-                      <button type="button" className="pa-btn danger pa-btn-sm" onClick={handleRemovePreview}>Quitar</button>
-                    </div>
-                  </div>
-                  <FileUploadZone
-                    mode="image"
-                    replaceMode
-                    inputRef={previewInputRef}
-                    className="file-upload-zone--hidden-picker"
-                    buttonLabel="Cambiar imagen de orden de trabajo"
-                    onFilesAccepted={handlePreviewChange}
-                  />
-                </div>
-              ) : (
-                <FileUploadZone
-                  mode="image"
-                  replaceMode
-                  inputRef={previewInputRef}
-                  buttonLabel="Subir imagen de orden de trabajo"
-                  hint="Imagen opcional de orden de trabajo para mostrar dentro del detalle."
-                  onFilesAccepted={handlePreviewChange}
-                />
-              )}
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="pa-modal-actions">
-        <button className="pa-btn secondary" onClick={onClose}>Cancelar</button>
-        <button className="pa-btn primary" onClick={onSubmit} disabled={saving}>
-          {saving ? "Guardando..." : mode === "create" ? "Crear orden" : "Guardar cambios"}
-        </button>
-      </div>
-    </ModalShell>
-  );
-}
-
 // Formulario para crea usuarios en el apartado de admin
 export function UserFormModal({ open, mode = "create", userForm, setUserForm, onClose, onSubmit, saving, submissionError = "", onClearSubmissionError }) {
   const isEdit = mode === "edit";
@@ -1177,66 +773,6 @@ export function UserFormModal({ open, mode = "create", userForm, setUserForm, on
 }
 
 // Detalles de la orden
-function OrderDetailModal({ open, order, usersById, onClose, onEdit, onCancel }) {
-  if (!open || !order) return null;
-  const files = parseFileUrls(order.order_file_url);
-  return (
-    <ModalShell open={open} onClose={onClose} title={`Orden #${order.id?.slice(0, 8).toUpperCase()}`} size="large">
-      <div className="pa-detail-grid">
-        <div className="pa-panel">
-          <div className="pa-panel-title">Resumen</div>
-          <div className="pa-detail-list">
-            <div><span>Cliente</span><strong>{order.client_name || "No definido"}</strong></div>
-            <div><span>Contacto</span><strong>{order.client_contact || "No definido"}</strong></div>
-            <div><span>Responsable</span><strong>{order.seller_id ? getUserDisplayName(usersById[order.seller_id]) : "Sin asignar — Administración"}</strong></div>
-            <div><span>Tipo</span><strong>{order.order_type || "No definido"}</strong></div>
-            <div><span>Material</span><strong>{order.material || "No definido"}</strong></div>
-            <div><span>Fecha</span><strong>{formatDate(order.created_at)}</strong></div>
-          </div>
-          <div className="pa-detail-description">{getOrderDescriptionText(order)}</div>
-        </div>
-        <div className="pa-panel">
-          <div className="pa-panel-title">Diseños y caja</div>
-          <div className="pa-detail-list">
-          <div><span>Estado</span><strong><StatusBadge status={order.status} className="ps-badge" showDot bordered order={order} /></strong></div>
-            <div><span>Pago</span><strong><PaymentBadge status={order.payment_status} className="ps-badge" bordered /></strong></div>
-            <div><span>Facturacion</span><strong>{order.invoice_number || "No definido"}</strong></div>
-            <div><span>Precio</span><strong>{order.price ? `RD$${Number(order.price).toLocaleString("es-DO")}` : "Precio pendiente"}</strong></div>
-            <div><span>Imagen de orden de trabajo</span><strong>{order.preview_image ? <SecureImageLink url={order.preview_image} fileName={getFileNameFromUrl(order.preview_image)}>Ver imagen de orden de trabajo</SecureImageLink> : "Sin imagen de orden de trabajo"}</strong></div>
-          </div>
-          {files.length > 0 ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-              {files.map((fileUrl, index) => {
-                const productionFile = (order.order_production_files || []).find((file) => (
-                  (file?.url || file?.file_url) === fileUrl
-                ));
-                const physicalName = productionFile?.filename || getFileNameFromUrl(fileUrl);
-                const referenceName = String(productionFile?.public_label ?? "").trim();
-                return (
-                  <FileCard
-                    key={`${fileUrl}-${index}`}
-                    name={physicalName}
-                    referenceName={referenceName}
-                    nameTitle={referenceName || undefined}
-                    url={fileUrl}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <div className="pa-empty-small">No hay diseños cargados.</div>
-          )}
-        </div>
-      </div>
-      <div className="pa-modal-actions">
-        <button className="pa-btn secondary" onClick={onClose}>Cerrar</button>
-        <button className="pa-btn ghost" onClick={() => onEdit(order)}>Editar</button>
-        {!isOrderStatus(order.status, ORDER_STATUS.CANCELLED) && <button className="pa-btn danger" onClick={() => onCancel(order)}>Cancelar orden</button>}
-      </div>
-    </ModalShell>
-  );
-}
-
 function EmploymentStatusConfirmModal({ open, pendingChange, onClose, onConfirm, saving }) {
   if (!open || !pendingChange) return null;
 
@@ -1311,241 +847,6 @@ function EmploymentStatusConfirmModal({ open, pendingChange, onClose, onConfirm,
 }
 
 // Detalles del usuario
-function UserDetailModal({ open, user, onClose, onEdit, onCreateOrder, onRequestEmploymentToggle, onShowFeedback, currentUserId }) {
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [userEmail, setUserEmail] = useState("");
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-
-  // Estados de validación
-  const [errors, setErrors] = useState({ newPassword: "", confirmPassword: "" });
-
-  useEffect(() => {
-    if (!open || !user?.id) return;
-
-    const fetchUserEmail = async () => {
-      setUserEmail(user.email || "");
-      try {
-        const { result: data } = await adminApiFetch("/api/get-user-email", { userId: user.id });
-        if (data.email) {
-          setUserEmail(data.email);
-        }
-      } catch (err) {
-        console.error("Error fetching email:", err);
-      }
-    };
-    fetchUserEmail();
-  }, [open, user?.id, user?.email]);
-
-  const handleChangePassword = async () => {
-    if (!user?.id) return;
-
-    // Validar campos
-    const newErrors = { newPassword: "", confirmPassword: "" };
-    let hasErrors = false;
-
-    if (!newPassword.trim()) {
-      newErrors.newPassword = "La contraseña es obligatoria";
-      hasErrors = true;
-    } else {
-      const passwordPolicyError = getAdminPasswordPolicyError(newPassword);
-      if (passwordPolicyError) {
-        newErrors.newPassword = passwordPolicyError;
-        hasErrors = true;
-      }
-    }
-
-    if (!confirmPassword.trim()) {
-      newErrors.confirmPassword = "Confirma la contraseña";
-      hasErrors = true;
-    } else if (newPassword !== confirmPassword) {
-      newErrors.confirmPassword = "Las contraseñas no coinciden";
-      hasErrors = true;
-    }
-
-    if (hasErrors) {
-      setErrors(newErrors);
-      return;
-    }
-
-    // Limpiar errores si todo está bien
-    setErrors({ newPassword: "", confirmPassword: "" });
-
-    setChangingPassword(true);
-
-    try {
-      const { response, result } = await adminApiFetch("/api/change-user-password", { userId: user.id, newPassword });
-
-      if (!response.ok) {
-        onShowFeedback?.("error", `Error al cambiar la contraseña: ${result.error}`);
-        setChangingPassword(false);
-        return;
-      }
-
-      setShowSuccessModal(true);
-      setNewPassword("");
-      setConfirmPassword("");
-      setShowPasswordForm(false);
-      setErrors({ newPassword: "", confirmPassword: "" });
-
-      setTimeout(() => {
-        setShowSuccessModal(false);
-      }, 2000);
-
-    } catch {
-      onShowFeedback?.("error", "Error al conectar con el servidor");
-    }
-
-    setChangingPassword(false);
-  };
-
-  if (!open || !user) return null;
-
-  const employmentStatus = getEmploymentStatus(user);
-  const isActive = isEmploymentActive(user);
-
-  return (
-    <>
-      <ModalShell open={open} onClose={onClose} title={`${getUserDisplayName(user)}`} size="compact">
-        <div className="pa-user-detail-container">
-          <div className="pa-user-detail-avatar-section">
-            <div className="pa-user-avatar">
-              <span>{getUserDisplayName(user).charAt(0).toUpperCase()}</span>
-            </div>
-            <div className="pa-user-detail-badge">
-              <RoleBadge role={user.role} />
-            </div>
-          </div>
-
-          <div className="pa-user-detail-grid">
-            <section className="pa-detail-section">
-              <span className="pa-detail-section-label">Información Personal</span>
-              <div className="pa-detail-item">
-                <span className="pa-detail-item-label">Nombre</span>
-                <strong className="pa-detail-item-value">{getUserDisplayName(user)}</strong>
-              </div>
-              <div className="pa-detail-item">
-                <span className="pa-detail-item-label">Correo</span>
-                <strong className="pa-detail-item-value pa-email-value">{userEmail || "Cargando..."}</strong>
-              </div>
-              <div className="pa-detail-item">
-                <span className="pa-detail-item-label">Rol</span>
-                <strong className="pa-detail-item-value">{getRoleLabel(user.role) || "Sin rol"}</strong>
-              </div>
-            </section>
-
-            <section className="pa-detail-section">
-              <span className="pa-detail-section-label">Seguridad</span>
-              {!showPasswordForm ? (
-                <button
-                  className="pa-btn primary pa-btn-sm"
-                  onClick={() => setShowPasswordForm(true)}
-                  style={{ width: "100%" }}
-                >
-                  Cambiar contraseña
-                </button>
-              ) : (
-                <div className="pa-password-form">
-                  <label className="pa-field">
-                    <span>Nueva contraseña</span>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => { setNewPassword(e.target.value); setErrors(prev => ({ ...prev, newPassword: "" })); }}
-                      placeholder="Mínimo 12 caracteres"
-                      className={errors.newPassword ? "pa-field-error" : ""}
-                    />
-                    {errors.newPassword && <small className="pa-field-help error">{errors.newPassword}</small>}
-                  </label>
-                  <label className="pa-field">
-                    <span>Confirmar contraseña</span>
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => { setConfirmPassword(e.target.value); setErrors(prev => ({ ...prev, confirmPassword: "" })); }}
-                      placeholder="Repite la contraseña"
-                      className={errors.confirmPassword ? "pa-field-error" : ""}
-                    />
-                    {errors.confirmPassword && <small className="pa-field-help error">{errors.confirmPassword}</small>}
-                  </label>
-                  <div className="pa-password-actions">
-                    <button
-                      className="pa-btn secondary pa-btn-sm"
-                      onClick={() => {
-                        setShowPasswordForm(false);
-                        setNewPassword("");
-                        setConfirmPassword("");
-                      }}
-                      disabled={changingPassword}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      className="pa-btn primary pa-btn-sm"
-                      onClick={handleChangePassword}
-                      disabled={changingPassword}
-                    >
-                      {changingPassword ? "Actualizando..." : "Actualizar"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="pa-detail-section">
-              <span className="pa-detail-section-label">Estado</span>
-              <div className="pa-detail-item">
-                <span className="pa-detail-item-label">Estado Laboral</span>
-                <div className="pa-status-badge-container">
-                  <span className={`pa-status-pill ${isActive ? "active" : "inactive"}`}>
-                    {employmentStatus === "empleado" ? "Activo" : "Inactivo"}
-                  </span>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="pa-user-detail-actions">
-            <button className="pa-btn secondary pa-user-action-btn" onClick={() => onEdit(user)}>
-              <Icons.Edit /> Editar
-            </button>
-            <button className="pa-btn primary pa-user-action-btn" onClick={() => onCreateOrder?.(user)}>
-              <Icons.Plus /> Nueva Orden
-            </button>
-            {user?.id !== currentUserId && (
-              <details className="pa-user-more-menu">
-                <summary aria-label="Más acciones"><Icons.Menu /></summary>
-                <div>
-                  <button onClick={() => { onRequestEmploymentToggle(user); }}>
-                    {isActive ? "Desactivar empleado" : "Activar empleado"}
-                  </button>
-                </div>
-              </details>
-            )}
-          </div>
-        </div>
-      </ModalShell>
-
-      {showSuccessModal && (
-        <div className="pa-success-modal-overlay">
-          <div className="pa-success-modal">
-            <div className="pa-success-icon">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                <polyline points="22 4 12 14.01 9 11.01" />
-              </svg>
-            </div>
-            <h3>Contraseña cambiada correctamente</h3>
-            <p>La contraseña del empleado ha sido actualizada exitosamente.</p>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
 const getAdminTabTitle = (tab) => {
   switch (tab) {
     case "overview": return "Panel General";
@@ -1606,7 +907,6 @@ export default function Dashboard() {
   const [assigningLoading, setAssigningLoading] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelOrderData, setCancelOrderData] = useState(null);
-  const [_savingOrder, setSavingOrder] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [archivingOrder, setArchivingOrder] = useState(null);
@@ -1646,13 +946,11 @@ export default function Dashboard() {
   const [editingOrder, setEditingOrder] = useState(null);
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [orderModalMode, setOrderModalMode] = useState("create");
-  const [orderForm, setOrderForm] = useState(DEFAULT_ORDER_FORM);
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userModalMode, setUserModalMode] = useState("create");
   const [userForm, setUserForm] = useState(DEFAULT_USER_FORM);
   const [userModalError, setUserModalError] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
-  const [userDetailModalOpen, setUserDetailModalOpen] = useState(false);
   // Guarda la intención de cambio hasta que el admin confirme la acción en el modal.
   const [employmentStatusConfirmOpen, setEmploymentStatusConfirmOpen] = useState(false);
   const [pendingEmploymentStatusChange, setPendingEmploymentStatusChange] = useState(null);
@@ -2308,56 +1606,15 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     navigate("/");
   };
 
-  // Funcionalidad para  resetea el formulario de ordenes
-  const _resetOrderForm = (order = null) => {
-    if (!order) {
-      setOrderForm({ ...DEFAULT_ORDER_FORM, id: "" });
-      return;
-    }
-    setOrderForm({
-      id: order.id || "",
-      client_id: order.client_id || null,
-      client_name: order.client_name || "",
-      client_contact: order.client_contact || "",
-      invoice_number: order.invoice_number || "",
-      description: order.description || "",
-      material: order.material || "",
-      order_type: order.order_type || "normal",
-      design_type: order.order_design_type || "INTERNAL_DESING",
-      termination_type: order.termination_type || "",
-      delivery_date: order.delivery_date ? order.delivery_date.split("T")[0] : "",
-      indefinido: !order.delivery_date,
-      status: normalizeOrderStatus(order.status || ORDER_STATUS.PENDING),
-      payment_status: order.payment_status || "Pending_Payment",
-      seller_id: order.seller_id || order.created_by || "",
-      existingFiles: parseFileUrls(order.order_file_url),
-      newFiles: [],
-      removedFiles: [],
-      existingPreview: order.preview_image || null,
-      newPreview: null,
-      removePreview: false,
-    });
-  };
-
   const openCreateOrder = (client = null, options = {}) => {
     const selectedClient = client?.id ? client : null;
     setOrderModalMode("create");
     setEditingOrder(null);
     setClientToSelectInOrderForm(selectedClient);
     setClientFieldLocked(!!options.lockClient);
-    setOrderForm({
-      ...DEFAULT_ORDER_FORM,
-      id: "",
-      ...(selectedClient ? getSelectedClientOrderFields(selectedClient, "client_contact") : {}),
-    });
     fetchClients();
     fetchMaterials();
     setOrderModalOpen(true);
-  };
-
-  const handleCreateOrderFromUser = (user) => {
-    const pseudoClient = { id: user.id, name: getUserDisplayName(user), phone: user.email || "" };
-    openCreateOrder(pseudoClient, { lockClient: true });
   };
 
   const openCreateOrderFromClient = (client) => {
@@ -2371,82 +1628,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     fetchClients();
     fetchMaterials();
     setOrderModalOpen(true);
-  };
-
-  const _handleSaveOrder = async () => {
-    if (!orderForm.client_id) return showFeedback("error", "Debes seleccionar un cliente registrado.");
-    if (!orderForm.client_name.trim()) return showFeedback("error", "Selecciona un cliente registrado para completar el nombre.");
-    if (!orderForm.client_contact.trim()) return showFeedback("error", "Selecciona un cliente registrado con telefono.");
-    if (!orderForm.description.trim()) return showFeedback("error", "La descripcion es obligatoria.");
-
-    const payload = {
-      client_id: orderForm.client_id,
-      client_name: orderForm.client_name.trim(),
-      client_contact: orderForm.client_contact.trim() || null,
-      invoice_number: orderForm.invoice_number.trim() || null,
-      description: orderForm.description.trim(),
-      material: orderForm.material.trim() || null,
-      termination_type: orderForm.termination_type.trim() || null,
-      order_type: orderForm.order_type,
-      order_design_type: orderForm.design_type,
-      delivery_date: !orderForm.delivery_date ? null : (orderForm.indefinido ? null : orderForm.delivery_date),
-      status: ORDER_STATUS.PENDING,
-      payment_status: orderForm.payment_status,
-      seller_id: user?.id || null,
-      created_by: user?.id || null,
-    };
-
-    setSavingOrder(true);
-
-    let finalPreviewUrl = orderForm.existingPreview;
-    let finalFileUrls = [...orderForm.existingFiles];
-
-    // Subir nuevos archivos de diseño
-    for (const file of orderForm.newFiles) {
-      const fileName = buildStorageSafeFileName(file, "design-");
-      const publicUrl = await uploadOrderAsset({
-        bucket: "order-docs",
-        path: `orders/${orderForm.id || selectedOrder?.id || "new"}/files/${fileName}`,
-        file,
-      });
-      if (publicUrl) finalFileUrls.push(publicUrl);
-    }
-
-    // Subir nuevo preview
-    if (orderForm.newPreview) {
-      const fileName = buildStorageSafeFileName(orderForm.newPreview, "preview-");
-      finalPreviewUrl = await uploadOrderAsset({
-        bucket: "order-previews",
-        path: `orders/${orderForm.id || selectedOrder?.id || "new"}/preview/${fileName}`,
-        file: orderForm.newPreview,
-      });
-    }
-
-    // Si se eliminó el preview existente
-    if (orderForm.removePreview || (!orderForm.newPreview && orderForm.existingPreview && orderForm.removePreview)) {
-      finalPreviewUrl = null;
-    }
-
-    // Eliminar archivos removidos
-    const remainingFiles = finalFileUrls.filter(url => !orderForm.removedFiles.includes(url));
-
-    payload.preview_image = finalPreviewUrl;
-    payload.order_file_url = remainingFiles.length > 0 ? serializeFileUrls(remainingFiles) : null;
-
-    // This legacy handler is no longer wired by the dashboard (creation and
-    // editing use CreateOrderModal/SharedEditOrderModal). Keep it fail-closed
-    // until it can be deleted, rather than retaining a direct table writer.
-    const error = new Error("El formulario heredado no admite guardar ordenes directamente.");
-
-    setSavingOrder(false);
-
-    if (error) return showFeedback("error", isTimeoutError(error) ? FRIENDLY_TIMEOUT_MESSAGE : `No se pudo guardar la orden: ${error.message}`);
-
-    setOrderModalOpen(false);
-    setSelectedOrder(null);
-    _resetOrderForm();
-    await loadOrders();
-    showFeedback("success", orderModalMode === "create" ? "Orden creada correctamente." : "Orden actualizada correctamente.");
   };
 
   const openCancelModal = (order) => {
@@ -2756,7 +1937,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     setUserModalMode("edit");
     setUserModalError("");
     setSelectedUser(profileItem);
-    setUserDetailModalOpen(false);
     setUserForm({
       name: getUserDisplayName(profileItem),
       email: profileItem?.email || "",
@@ -2989,7 +2169,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const openEmployeeDetail = (profile) => {
     setEmployeeTeamView(false);
     setSelectedEmployeeId(profile?.id || null);
-    setUserDetailModalOpen(false);
     setEmployeeDetailView(true);
   };
 
@@ -3237,12 +2416,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     } finally {
       setSaving(false);
     }
-  };
-
-  const _handleDeleteClient = async (id) => {
-    const target = clients.find((client) => client.id === id);
-    if (target) setClientToDelete(target);
-    return false;
   };
 
   const openTerminationModal = (termination = null) => {
@@ -5226,7 +4399,6 @@ const filteredMaterials = useMemo(() => {
         loading={archiveLoading}
       />
       <UserFormModal open={userModalOpen} mode={userModalMode} userForm={userForm} setUserForm={setUserForm} onClose={closeUserModal} onSubmit={handleSaveUser} saving={savingUser} submissionError={userModalError} onClearSubmissionError={() => setUserModalError("")} />
-      <UserDetailModal open={userDetailModalOpen} user={selectedUser} onClose={() => setUserDetailModalOpen(false)} onEdit={openEditUserModal} onCreateOrder={handleCreateOrderFromUser} onRequestEmploymentToggle={openEmploymentStatusConfirm} onShowFeedback={showFeedback} currentUserId={user?.id} />
       <EmploymentStatusConfirmModal open={employmentStatusConfirmOpen} pendingChange={pendingEmploymentStatusChange} onClose={closeEmploymentStatusConfirm} onConfirm={confirmEmploymentStatusChange} saving={savingEmploymentStatus} />
       <CreditReminderCreateModal
         open={!!creditReminderTarget}
@@ -5265,49 +4437,6 @@ const filteredMaterials = useMemo(() => {
         formatCreditDate={formatCreditDate}
       />
     </div>
-  );
-}
-
-function CreditPendingAlertModal({ open, invoiceCount, clientCount, clients, saving, onClose, onReview }) {
-  return (
-    <ModalShell open={open} onClose={onClose} title="Seguimientos pendientes" size="compact">
-      <div className="pa-credit-alert-modal">
-        <div className="pa-credit-alert-hero">
-          <span className="pa-credit-alert-hero-icon"><Icons.Receipt /></span>
-          <div>
-            <strong>{invoiceCount} seguimiento{invoiceCount === 1 ? "" : "s"} pendiente{invoiceCount === 1 ? "" : "s"}</strong>
-            <p>{clientCount} cliente{clientCount === 1 ? "" : "s"} requiere{clientCount === 1 ? "" : "n"} seguimiento administrativo.</p>
-          </div>
-        </div>
-
-        {clients.length > 0 && (
-          <div className="pa-credit-alert-client-list">
-            {clients.map((group) => (
-              <div key={group.client?.id || group.client?.name} className="pa-credit-alert-client">
-                <div>
-                  <strong>{group.client?.name || "Cliente sin nombre"}</strong>
-                  <span>{group.client?.phone || "Sin telefono"}</span>
-                </div>
-                <span>{group.pendingCount} pendiente{group.pendingCount === 1 ? "" : "s"}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <p className="pa-credit-alert-note">
-          Este aviso se mostrara una vez al mes mientras existan seguimientos pendientes.
-        </p>
-
-        <div className="pa-modal-actions">
-          <button className="pa-btn secondary" onClick={onClose} disabled={saving}>
-            {saving ? "Guardando..." : "Entendido"}
-          </button>
-          <button className="pa-btn primary" onClick={onReview} disabled={saving}>
-            Revisar pendientes
-          </button>
-        </div>
-      </div>
-    </ModalShell>
   );
 }
 

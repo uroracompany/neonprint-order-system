@@ -5,17 +5,6 @@ import { describe, expect, it } from "vitest";
 const readProjectFile = (path) => readFileSync(resolve(path), "utf8");
 
 describe("KPI search design-system contract", () => {
-  it("provides a reusable KPI search box with clear and result metadata", () => {
-    const component = readProjectFile("src/components/kpi/KPISearchBox.jsx");
-
-    expect(component).toContain("export default function KPISearchBox");
-    expect(component).toContain("className={`kpi-search-box");
-    expect(component).toContain("Icons.Search");
-    expect(component).toContain("kpi-search-clear");
-    expect(component).toContain("kpi-search-meta");
-    expect(component).toContain('aria-label="Limpiar busqueda"');
-  });
-
   it("styles KPI search with focus, clear button and responsive-safe sizing", () => {
     const css = readProjectFile("src/css-components/page-kpi.css");
 
@@ -35,27 +24,5 @@ describe("KPI search design-system contract", () => {
     expect(css).toContain(".kpi-client-filter-row .kpi-search-box:focus-within .kpi-search-control {");
     expect(css).toContain("-webkit-appearance: none;");
     expect(css).toContain("box-shadow: none;");
-  });
-
-  it("uses normalized KPI search in client analytics", () => {
-    const clientAnalytics = readProjectFile("src/components/kpi/KPIClientAnalytics.jsx");
-
-    expect(clientAnalytics).toContain("import KPISearchBox from './KPISearchBox'");
-    expect(clientAnalytics).toContain("matchesKpiSearch");
-    expect(clientAnalytics).toContain("filterKpiClients");
-    expect(clientAnalytics).not.toContain("setSelectedClientIdx");
-  });
-
-  it("aligns seller, designer and quote timelines to the shared search pattern", () => {
-    const sellerTimeline = readProjectFile("src/components/kpi/SellerActivityTimeline.jsx");
-    const designerTimeline = readProjectFile("src/components/kpi/DesignerActivityTimeline.jsx");
-    const quoteTimeline = readProjectFile("src/components/kpi/QuoteActivityTimeline.jsx");
-
-    for (const source of [sellerTimeline, designerTimeline, quoteTimeline]) {
-      expect(source).toContain("KPISearchBox");
-      expect(source).toContain("matchesKpiSearch");
-      expect(source).toContain("useDeferredValue");
-      expect(source).toContain("Buscar por actividad, cliente, orden o factura");
-    }
   });
 });

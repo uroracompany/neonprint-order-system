@@ -8,7 +8,7 @@ const migration = read("supabase/migrations/20260828170000_close_admin_policy_by
 const assetPolicyMigration = read("supabase/migrations/20260828171500_secure_admin_asset_wrapper_policy.sql");
 const cleanupRetirementMigration = read("supabase/migrations/20260828172000_retire_client_asset_cleanup_enqueue.sql");
 const filesModal = read("src/components/orders/AdminManageFilesModal.jsx");
-const panel = read("src/components/orders/AdminInterventionPanel.jsx");
+const dashboard = read("src/pages/dashboard.jsx");
 const uploadAssets = read("src/utils/uploadOrderAsset.js");
 const orphanReconciler = read("server/order-asset-orphan-reconciliation-handler.js");
 
@@ -18,8 +18,8 @@ describe("admin policy security closure contract", () => {
     expect(migration).toContain("revoke all on function public.admin_intervene_order");
     expect(migration).toContain("select * into v_order from public.orders where id = v_order_id for update");
     expect(migration).toContain("perform public.assert_admin_order_action_allowed(v_order_id, p_action)");
-    expect(panel).toContain('executeAdminOrderCommand(supabase');
-    expect(panel).not.toContain('rpc("admin_intervene_order"');
+    expect(dashboard).toContain('executeAdminOrderCommand(supabase');
+    expect(dashboard).not.toContain('rpc("admin_intervene_order"');
   });
 
   it("allows only graph-valid file transitions and requires a non-retired Delivery", () => {
