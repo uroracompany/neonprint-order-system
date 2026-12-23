@@ -330,13 +330,16 @@ export const presignR2Url = ({
     "image/webp",
   ]);
   const serveInline = inline === true && inlinePreviewTypes.has(normalizedContentType);
+  // Only uploads send a Content-Type header. A browser GET does not, so signing it there makes R2 reject the link
+  // with SignatureDoesNotMatch; downloads carry the type in response-content-type instead.
+  const signedContentType = method.toUpperCase() === "GET" ? "" : normalizedContentType;
   const params = {
     "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
     "X-Amz-Content-Sha256": "UNSIGNED-PAYLOAD",
     "X-Amz-Credential": credential,
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(Math.max(1, Math.min(Number(expiresIn) || DEFAULT_SIGNED_URL_TTL, 604800))),
-    "X-Amz-SignedHeaders": normalizedContentType ? "content-type;host" : "host",
+    "X-Amz-SignedHeaders": signedContentType ? "content-type;host" : "host",
   };
 
   if (method.toUpperCase() === "GET") {
@@ -352,7 +355,7 @@ export const presignR2Url = ({
     .join("&");
 
   const canonicalHeaders = [
-    ...(normalizedContentType ? [`content-type:${normalizedContentType}`] : []),
+    ...(signedContentType ? [`content-type:${signedContentType}`] : []),
     `host:${host}`,
     "",
   ].join("\n");
