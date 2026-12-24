@@ -1,4 +1,4 @@
-// Floating header of a screen built with the order board: brand, the section's own buttons and the common tools.
+// Header of a screen built with the order board: brand, the section's own buttons and the common tools.
 // - person and dateLabel go under the title; a phone shows only the person.
 // - actions: [{ label, icon, onClick, primary }], icons from BoardIcon.
 // - notifications: the bell, already configured.
@@ -15,7 +15,6 @@ export default function BoardHeader({ title, person, dateLabel, actions = [], on
         <h1>{title}</h1>
         <p>{person}<span className="ob-header__date"> · {dateLabel}</span></p>
       </div>
-      <span className="ob-header__lines" aria-hidden="true" />
       <div className="ob-header__actions">
         {actions.map(({ label, icon, onClick, primary = false }) => (
           <button key={label} type="button" className={`ob-header__action${primary ? " is-primary" : ""}`} aria-label={label} title={label} onClick={onClick}>
