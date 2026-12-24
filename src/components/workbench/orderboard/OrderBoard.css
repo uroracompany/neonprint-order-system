@@ -368,6 +368,13 @@
     .ob-create--row .ob-create__copy > span { font-size: 12.5px; }
     .ob-create--row .ob-create__action { min-height: 36px; padding: 0 22px; font-size: 13px; }
 
+    .ob-message { gap: 6px; padding: 22px 20px 26px; }
+    .ob-message__icon { width: 58px; height: 58px; margin-bottom: 4px; }
+    .ob-message h2 { font-size: 20px; }
+    .ob-message p { max-width: none; font-size: 14px; }
+    .ob-message > div { margin-top: 8px; }
+    .ob-root .ob-message button { min-height: 42px; font-size: 14px; }
+
     .ob-pagination { padding-top: 16px; }
     .ob-table .ob-pagination { padding: 9px 12px 9px 20px; }
     .ob-pagination p { font-size: 13px; }

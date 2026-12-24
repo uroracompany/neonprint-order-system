@@ -163,6 +163,7 @@ export default function NotificationCenter({
   notifications = [],
   unreadCount = 0,
   toasts = [],
+  toastClassName = "",
   onMarkAsRead,
   onMarkAllAsRead,
   onArchive,
@@ -263,7 +264,7 @@ export default function NotificationCenter({
   };
   const toastRoot = typeof document !== "undefined" ? document.body : null;
   const toastStack = toasts.length > 0 && (
-    <div className="nc-toast-stack">
+    <div className={`nc-toast-stack ${toastClassName}`.trimEnd()}>
       {toasts.map((n) => (
         <NotificationToast key={n.id} notification={n} onDismiss={onDismissToast} />
       ))}

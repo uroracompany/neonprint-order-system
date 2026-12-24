@@ -20,13 +20,21 @@
 .ob-root .sw-button--ghost { flex: 0 0 auto; width: auto; padding: 0 22px; border: 1.5px solid #d5dae6; background: #fff; color: #14161f; font-size: 15px; }
 .ob-root .sw-button--ghost:hover:enabled { background: #f4f6fb; }
 .ob-root .sw-link { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border: 0; background: none; color: #1d4ed8; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.ob-root .sw-button--soft { background: #eef0f6; color: #14161f; }
+.ob-root .sw-button--soft:hover:enabled { background: #e0e4ee; }
+.ob-root .sw-button--danger:enabled { background: #b42318; }
+.ob-root .sw-button--danger:hover:enabled { background: #97180f; }
 .sw-buttons { display: flex; gap: 10px; }
 .sw-buttons .sw-button:not(.sw-button--ghost) { min-width: 0; }
+/* A question with its two answers: as wide as their text, on the right */
+.bw-foot:has(.sw-buttons--end) { margin-top: 20px; padding-top: 16px; border-top: 1.5px solid #e8ebf2; }
+.sw-buttons--end { justify-content: flex-end; }
 
 /* A soft notice with its border, as in the cards */
 .sw-note { display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 16px; border: 1.5px solid var(--ob-tone-border); border-radius: 18px; background: var(--ob-tone-bg); color: var(--ob-tone-text); font-size: 14px; font-weight: 600; }
 .sw-note > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ob-root .sw-note button { flex: 0 0 auto; min-height: 38px; padding: 0 15px; border: 0; border-radius: 999px; background: #091127; color: #fff; font-size: 13.5px; font-weight: 700; }
+.sw-hint { padding: 12px 14px; border-radius: 16px; background: #f4f6fb; color: #4a4f5e; font-size: 13px; }
 
 /* New order */
 .sw-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border-radius: 20px; background: #edf3ff; }
@@ -40,12 +48,14 @@
 .ob-root .sw-segments button[aria-pressed="true"] { background: #fff; color: #14161f; box-shadow: 0 2px 8px rgb(20 24 40 / 0.14); }
 .ob-root .sw-segments .is-urgent[aria-pressed="true"] { background: #c42b2b; color: #fff; }
 .sw-segments .is-urgent[aria-pressed="true"] svg { color: #fff; }
-.sw-dates { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw-dates,
+.sw-reasons { display: flex; flex-wrap: wrap; gap: 8px; }
 .ob-root .sw-pill { min-height: 44px; padding: 0 17px; border: 0; border-radius: 999px; background: #f1f2f7; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
 .ob-root .sw-pill:hover { background: #e4e7f0; }
 .ob-root .sw-pill[aria-pressed="true"] { background: #14161f; color: #fff; }
 .ob-root .sw-dates .sw-input { flex: 1 1 146px; width: auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 999px; color: #4a4f5e; font-size: 14px; }
 .ob-root .sw-dates .sw-input.is-chosen { border-color: #14161f; color: #14161f; font-weight: 700; }
+.ob-root .sw-textarea { display: block; min-height: 92px; padding: 13px 18px; font-size: 15px; font-weight: 500; line-height: 1.45; resize: vertical; }
 .sw-leave { display: flex; flex-direction: column; gap: 12px; }
 
 /* Who designs it */
@@ -58,6 +68,7 @@
   .sw-form { gap: 16px; }
   .ob-root .sw-input,
   .ob-root .sw-button { min-height: 44px; font-size: 14.5px; }
+  .ob-root .sw-textarea { min-height: 74px; padding-block: 10px; }
   .sw-search > svg { top: 13px; }
   .ob-root .sw-segments button,
   .ob-root .sw-pill,
@@ -66,8 +77,13 @@
   .bw--side .sw-picker .po { min-height: 42px; }
   .bw--side .sw-picker .po-avatar { flex-basis: 34px; width: 34px; height: 34px; }
 }
+/* In its own rule because .sw-button fills the row by default */
+@media (min-width: 641px) {
+  .ob-root .sw-buttons--end .sw-button { flex: 0 0 auto; width: auto; }
+}
 @media (max-width: 640px) {
   .sw-note:has(button) { flex-wrap: wrap; }
-  .sw-dates { gap: 6px; }
+  .sw-dates,
+  .sw-reasons { gap: 6px; }
   .ob-root .sw-pill { padding: 0 12px; font-size: 13.5px; }
 }

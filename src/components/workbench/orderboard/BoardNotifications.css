@@ -54,6 +54,29 @@
 .ob-header .nc-panel-footer { border-color: #e6e9f1; background: #fff; }
 .ob-header .nc-view-all-btn { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; }
 
+/* The notice that pops up when something arrives. It hangs from <body>, so it takes this look through toastClassName. */
+.ob-toasts { font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif; }
+/* It leaves room for the short confirmation of the page (BoardToast), which uses the same place */
+@media (min-width: 769px) {
+  .ob-toasts { top: 84px; }
+  body:has(.bt) .ob-toasts { top: 156px; }
+}
+@media (max-width: 768px) {
+  body:has(.bt) .ob-toasts { bottom: 96px; }
+  body:has(.bt--aside) .ob-toasts { bottom: 206px; }
+}
+.ob-toasts .nc-toast { border: 1.5px solid #dfe3ee; border-radius: 22px; box-shadow: 0 24px 60px -16px rgb(9 17 39 / 0.45); }
+.ob-toasts .nc-toast::before,
+.ob-toasts .nc-toast-track { display: none; }
+.ob-toasts .nc-toast.returned { --nc-accent: #c42b2b; }
+.ob-toasts .nc-toast-main { align-items: center; gap: 13px; padding: 14px 12px 14px 16px; }
+.ob-toasts .nc-toast-icon { width: 40px; height: 40px; border-radius: 50%; }
+.ob-toasts .nc-toast-title { margin-bottom: 1px; color: #14161f; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+.ob-toasts .nc-toast-text { color: #474e60; font-size: 13px; line-height: 1.4; }
+.ob-toasts .nc-toast-close { align-self: flex-start; width: 34px; height: 34px; border-radius: 50%; background: #f1f2f7; color: #14161f; }
+.ob-toasts .nc-toast-close:hover { background: #e4e7f0; color: #14161f; }
+.ob-toasts .nc-toast-close:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
+
 @media (min-width: 769px) {
   .ob-header .nc-panel { top: calc(100% + 18px); }
 }

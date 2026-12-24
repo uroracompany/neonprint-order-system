@@ -12,8 +12,6 @@ import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import { AssignModal } from "../components/ui/AssignModal";
 import {
   ORDER_STATUS,
-  isPaymentPaid,
-  isPaymentPartial,
   isPaymentProductionEligible,
 } from "../utils/constants";
 import { useAuth } from "../hooks/useAuth";
@@ -40,13 +38,13 @@ import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
+import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import ClientWindow from "../components/seller/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import OrderPanel from "../components/seller/OrderPanel";
 import SendToDesignWindow from "../components/seller/SendToDesignWindow";
 import BoardToast from "../components/workbench/BoardToast";
-import CancelOrderModal from "../components/orders/CancelOrderModal";
 import { getOrderCode, isOrderReturned } from "../utils/orderStage";
 import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
 import { copyText } from "../utils/copyText";
@@ -73,6 +71,7 @@ const CONFIRMED_ON_PAGE = new Set([
   "semi_admin_order_created",
   "semi_admin_send_to_designer",
   "semi_admin_send_to_quote",
+  "order_cancelled_confirmation",
 ]);
 
 const isConfirmedOnPage = ({ metadata }, userId) => (
@@ -553,58 +552,20 @@ export default function PageSeller() {
         : "La orden no está disponible para cancelar.", "error");
       return;
     }
-    if (isPaymentPartial(order?.payment_status)) {
-      showToast("No se puede cancelar una orden con pago parcial", "error");
-      return;
-    }
-
-    // ValidaciÃ³n: No permitir cancelar Ã³rdenes pagadas
-    if (isPaymentPaid(order?.payment_status)) {
-      showToast("No se puede cancelar una orden que ya ha sido pagada", "error");
-      return;
-    }
     setCancelingOrder(order);
   };
 
   const handleConfirmCancel = async (reason) => {
-    if (!cancelingOrder) return;
-    if (!canCancelOrder(cancelingOrder, actor)) {
-      showToast("La orden ya no está disponible para cancelar.", "error");
-      setCancelingOrder(null);
-      return;
-    }
-    
-    // ValidaciÃ³n adicional: Verificar nuevamente que no estÃ© pagada
-    if (isPaymentPartial(cancelingOrder?.payment_status)) {
-      showToast("No se puede cancelar una orden con pago parcial", "error");
-      setCancelingOrder(null);
-      return;
-    }
-
-    if (isPaymentPaid(cancelingOrder?.payment_status)) {
-      showToast("No se puede cancelar una orden que ya ha sido pagada", "error");
-      setCancelingOrder(null);
-      return;
-    }
-    
-    if (!String(reason || "").trim()) {
-      showToast("Debes indicar el motivo de cancelacion", "error");
-      return;
-    }
-    if (isSemiAdmin && String(reason).trim().length < SEMI_ADMIN_MIN_REASON_LENGTH) {
-      showToast("Indica un motivo de al menos 10 caracteres.", "error");
-      return;
-    }
-    
     setCancelLoading(true);
     try {
       const result = await runSellerOrderAction("cancel", {
         order_id: cancelingOrder.id,
-        reason: String(reason).trim(),
+        reason,
         expected_updated_at: cancelingOrder.updated_at,
       });
 
       setCancelingOrder(null);
+      showToast(`Orden ${getOrderCode(cancelingOrder)} cancelada`);
       if (result?.order) setSelectedOrder((current) => current?.id === result.order.id ? result.order : current);
       await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
@@ -1107,6 +1068,7 @@ export default function PageSeller() {
               onArchive={notif.archive}
               onDelete={notif.deleteNotification}
               onDismissToast={notif.dismissToast}
+              toastClassName="ob-toasts"
               pushState={notif.pushState}
               pushEnabled={notif.pushEnabled}
               pushLoading={notif.pushLoading}
@@ -1370,7 +1332,16 @@ export default function PageSeller() {
         onConfirm={handleConfirmSemiAdminStageTakeover}
         loading={semiAdminOperationLoading}
       />
-      <CancelOrderModal open={!!cancelingOrder} onClose={() => setCancelingOrder(null)} order={cancelingOrder} onConfirm={handleConfirmCancel} loading={cancelLoading} minReasonLength={isSemiAdmin ? SEMI_ADMIN_MIN_REASON_LENGTH : 1} />
+      {cancelingOrder && (
+        <CancelOrderWindow
+          key={cancelingOrder.id}
+          order={cancelingOrder}
+          actor={actor}
+          onClose={() => setCancelingOrder(null)}
+          onCancel={handleConfirmCancel}
+          cancelling={cancelLoading}
+        />
+      )}
       <ArchiveOrderModal open={!!archivingOrder} onClose={() => setArchivingOrder(null)} order={archivingOrder} onConfirm={handleConfirmArchiveOrder} loading={archiveLoading} />
       
       <BoardToast toast={toastMsg} aside={Boolean(selectedOrder)} />

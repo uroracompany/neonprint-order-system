@@ -29,6 +29,7 @@ vi.mock("../hooks/useOrderParticipation", () => ({
   useOrderParticipation: () => ({ timeline: mocks.timeline, loading: false, error: null }),
 }));
 
+import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import ClientWindow from "../components/seller/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
@@ -393,5 +394,52 @@ describe("open order of Sales", () => {
     expect(screen.getByRole("dialog", { name: "Hotel Marea" }).parentElement).toHaveClass("bw--side");
     const css = readFileSync("src/components/workbench/BoardWindow.css", "utf8");
     expect(css.match(/\.bw--side \.bw-window \{[^}]+\}/)[0]).toContain("border-radius: 0;");
+  });
+});
+
+describe("CancelOrderWindow", () => {
+  const open = (props = {}) => {
+    const onCancel = vi.fn();
+    const onClose = vi.fn();
+    render(<CancelOrderWindow order={order} actor={seller} onClose={onClose} onCancel={onCancel} cancelling={false} {...props} />);
+    return { onCancel, onClose, field: screen.getByRole("textbox", { name: "¿Por qué se cancela?" }) };
+  };
+
+  it("asks for a reason, fills it with a common one and lets it be edited", () => {
+    const { onCancel, field } = open();
+    expect(screen.getByRole("dialog", { name: "¿Cancelar esta orden?" })).toHaveTextContent("Hotel MareaOrden #9F3A21B0");
+    expect(button("Sí, cancelar")).toBeDisabled();
+
+    fireEvent.click(button("Orden duplicada"));
+    expect(button("Orden duplicada")).toHaveAttribute("aria-pressed", "true");
+    expect(field).toHaveValue("Orden duplicada");
+
+    fireEvent.change(field, { target: { value: "  Orden duplicada de ayer " } });
+    expect(button("Orden duplicada")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(button("Sí, cancelar"));
+    expect(onCancel).toHaveBeenCalledWith("Orden duplicada de ayer");
+  });
+
+  it("asks a semi_admin for at least 10 characters", () => {
+    const { field } = open({ actor: semiAdmin });
+    fireEvent.change(field, { target: { value: "No va" } });
+    expect(button("Sí, cancelar")).toBeDisabled();
+    expect(field).toHaveAccessibleDescription("Escribe al menos 10 caracteres.");
+    fireEvent.click(button("Datos equivocados"));
+    expect(button("Sí, cancelar")).toBeEnabled();
+  });
+
+  it("keeps the order", () => {
+    const { onClose, onCancel } = open();
+    fireEvent.click(button("Mantener orden"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("cannot be closed while it is being cancelled", () => {
+    const { onClose } = open({ cancelling: true });
+    expect(button("Cancelando…")).toBeDisabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
