@@ -11,7 +11,7 @@ import { OrderMenu, PrimaryAction, QuickActions } from "../workbench/orderboard/
 import { DeliveryDate, PaymentPill } from "../workbench/orderboard/OrderStatusParts";
 import OrderTracker from "../workbench/orderboard/OrderTracker";
 import DesignerPicker from "./DesignerPicker";
-import OrderPanelFiles from "./OrderPanelFiles";
+import OrderPanelFiles, { OrderPanelWork } from "./OrderPanelFiles";
 import OrderPanelHistory from "./OrderPanelHistory";
 import OrderPanelSection from "./OrderPanelSection";
 import "./SellerWindows.css";
@@ -82,9 +82,8 @@ export default function OrderPanel({
   const facts = [
     ["Entrega", <DeliveryDate key="delivery" delivery={delivery} />],
     ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],
-    ["Teléfono", phone && <CopyBadge key="phone" value={phone} label="el teléfono" />],
-    ["Diseñador", order.designer_id && (designerName || "Asignado")],
     ["Factura", order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
+    ["Teléfono", phone && <CopyBadge key="phone" value={phone} label="el teléfono" />],
   ].filter(([, value]) => value);
 
   return (
@@ -128,8 +127,9 @@ export default function OrderPanel({
       <dl className="sp-facts">
         {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <OrderPanelFiles order={order} loading={loading} withAllFiles={actor.isSemiAdmin} />
-      <div className="sp-sections">
+      <OrderPanelWork order={order} designerName={designerName} loading={loading} />
+      <div className="sp-list">
+        {!loading && <OrderPanelFiles order={order} withAllFiles={actor.isSemiAdmin} />}
         {management && !loading && (
           <OrderPanelSection title="Gestión" summary="Responsables, archivos, pagos y envíos">
             <div className="sa-op-management">{management}</div>
