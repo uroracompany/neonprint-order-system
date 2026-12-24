@@ -3201,7 +3201,7 @@ button.ps-multimat-option {
    matches the space between the pieces of the board at each size (OrderBoard.css). */
 .ps-seller-workbench { --ps-orders-side: clamp(32px, calc((100vw - 1270px) * 0.15), 325px); }
 .ps-orders-main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 34px var(--ps-orders-side) 40px; }
-.ps-orders-header { width: calc(min(100%, 3440px) - 2 * var(--ps-orders-side)); margin-inline: auto; }
+.ps-orders-header { --ob-header-side: calc(max(0px, (100% - 3440px) / 2) + var(--ps-orders-side)); }
 /* The gutter keeps the width, and with it the cards of each row, the same with and without a scrollbar. */
 .pd-main-wrap:has(> .ps-orders-main) { background: #eef0f6; scrollbar-gutter: stable; }
 @media (max-width: 1462px) and (pointer: fine) {
