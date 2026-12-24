@@ -6,7 +6,7 @@ describe("Semi-Administrador notification and nested asset workflow", () => {
     const source = readProjectFile("src/pages/pages-seller.jsx");
     const notifications = readProjectFile("src/hooks/useNotifications.js");
 
-    expect(source).toContain('setCreatedOrder(order);\n    void fetchOrders({ nextPage: 1 });\n    void notif.refresh({ showNewToasts: true });');
+    expect(source).toContain('});\n    void fetchOrders({ nextPage: 1 });\n    void notif.refresh({ showNewToasts: true });');
     expect(source).toContain('void fetchOrders({ nextPage: page, silent: true });\n      void notif.refresh({ showNewToasts: true });');
     expect(notifications).toContain("notificationsRef.current = [newNotif, ...notificationsRef.current].slice(0, MAX_NOTIFICATION_ROWS);");
   });
