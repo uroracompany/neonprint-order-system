@@ -133,14 +133,35 @@ describe("secure login", () => {
     expect(screen.getByLabelText("Contraseña")).toHaveValue("");
   });
 
-  it("keeps the original visible login surface without new UX controls", () => {
+  it("shows and hides the password on request and never offers to remember the session", async () => {
+    const user = userEvent.setup();
+    renderLobby();
+    const password = screen.getByLabelText("Contraseña");
+    expect(password).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: "Mostrar contraseña" }));
+    expect(password).toHaveAttribute("type", "text");
+    await user.click(screen.getByRole("button", { name: "Ocultar contraseña" }));
+    expect(password).toHaveAttribute("type", "password");
+    expect(screen.queryByLabelText(/recordar/i)).not.toBeInTheDocument();
+  });
+
+  it("explains who resets a forgotten password without calling the auth service", async () => {
+    const user = userEvent.setup();
     renderLobby();
 
-    expect(screen.getByText(/gestiona cada/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /acceder al sistema/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /olvide mi contrasena/i })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/recordar sesion/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /mostrar contrasena/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /olvidaste tu contraseña/i }));
+    expect(screen.getByText(/pídele a administración/i)).toBeInTheDocument();
+    expect(authMock.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it("asks for both fields before contacting the auth service", async () => {
+    const user = userEvent.setup();
+    renderLobby();
+
+    await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Escribe tu correo y tu contraseña.");
+    expect(authMock.signInWithPassword).not.toHaveBeenCalled();
   });
 
   it("sends the password exactly as typed and normalizes only the email", async () => {
@@ -239,40 +260,7 @@ describe("secure login", () => {
     expect(setAuthSessionPersistenceMock).toHaveBeenLastCalledWith(true);
   });
 
-  it("requires MFA verification for admin profiles", async () => {
-    mockProfile({ role: "admin", employment_status: true });
-    authMock.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "admin-user" } },
-      error: null,
-    });
-    authMock.mfa.listFactors.mockResolvedValue({
-      data: { totp: [{ id: "factor-1", status: "verified" }] },
-      error: null,
-    });
-    vi.spyOn(window, "prompt").mockReturnValue("123456");
-
-    const user = userEvent.setup();
-    renderLobby();
-
-    await user.type(screen.getByLabelText("Correo electrónico"), "admin@example.com");
-    await user.type(screen.getByLabelText("Contraseña"), " SecurePass123 ");
-    await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
-
-    await waitFor(() => {
-      expect(authMock.mfa.challengeAndVerify).toHaveBeenCalledWith({
-        factorId: "factor-1",
-        code: "123456",
-      });
-      expect(screen.getByText(/acceso concedido/i)).toBeInTheDocument();
-    });
-    const mfaCallIndex = authMock.mfa.challengeAndVerify.mock.invocationCallOrder[0];
-    const persistenceCallOrder = setAuthSessionPersistenceMock.mock.invocationCallOrder;
-    const persistenceCallIndex = persistenceCallOrder[persistenceCallOrder.length - 1];
-    expect(persistenceCallIndex).toBeGreaterThan(mfaCallIndex);
-    expect(setAuthSessionPersistenceMock).toHaveBeenLastCalledWith(true);
-  });
-
-  it("cleans up an admin candidate and restores persistence when MFA fails", async () => {
+  const reachCodeStep = async () => {
     isAuthSessionPersistenceEnabledMock.mockReturnValue(true);
     mockProfile({ role: "admin", employment_status: true });
     authMock.signInWithPassword.mockResolvedValue({
@@ -283,16 +271,52 @@ describe("secure login", () => {
       data: { totp: [{ id: "factor-1", status: "verified" }] },
       error: null,
     });
-    authMock.mfa.challengeAndVerify.mockResolvedValue({ error: new Error("invalid code") });
-    vi.spyOn(window, "prompt").mockReturnValue("123456");
 
     const user = userEvent.setup();
     renderLobby();
     await user.type(screen.getByLabelText("Correo electrónico"), "admin@example.com");
     await user.type(screen.getByLabelText("Contraseña"), "SecurePass123");
     await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
+    const code = await screen.findByLabelText("Código de verificación");
+    return { user, code };
+  };
 
-    expect(await screen.findByText(/verifica el segundo factor para continuar/i)).toBeInTheDocument();
+  it("requires MFA verification for admin profiles", async () => {
+    const { user, code } = await reachCodeStep();
+    expect(code).toHaveFocus();
+    expect(screen.queryByText(/acceso concedido/i)).not.toBeInTheDocument();
+    expect(setAuthSessionPersistenceMock.mock.calls).toEqual([[false]]);
+
+    await user.type(code, "123456");
+    await user.click(screen.getByRole("button", { name: "Verificar código" }));
+
+    expect(await screen.findByText(/acceso concedido/i)).toBeInTheDocument();
+    expect(authMock.mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: "factor-1", code: "123456" });
+    expect(setAuthSessionPersistenceMock.mock.calls).toEqual([[false], [true]]);
+    expect(setAuthSessionPersistenceMock.mock.invocationCallOrder[1])
+      .toBeGreaterThan(authMock.mfa.challengeAndVerify.mock.invocationCallOrder[0]);
+  });
+
+  it("does not send an incomplete MFA code", async () => {
+    const { user, code } = await reachCodeStep();
+    await user.type(code, "12a3");
+    await user.click(screen.getByRole("button", { name: "Verificar código" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("El código tiene 6 dígitos.");
+    expect(authMock.mfa.challengeAndVerify).not.toHaveBeenCalled();
+  });
+
+  it("keeps an admin out after a wrong MFA code and discards the session on cancel", async () => {
+    authMock.mfa.challengeAndVerify.mockResolvedValue({ error: { status: 422, message: "Invalid TOTP code entered" } });
+    const { user, code } = await reachCodeStep();
+    await user.type(code, "123456");
+    await user.click(screen.getByRole("button", { name: "Verificar código" }));
+
+    expect(await screen.findByText(/ese código no es válido/i)).toBeInTheDocument();
+    expect(setAuthSessionPersistenceMock.mock.calls).toEqual([[false]]);
+
+    await user.click(screen.getByRole("button", { name: "Usar otra cuenta" }));
+    expect(await screen.findByLabelText("Contraseña")).toHaveValue("");
     expect(signOutAuthMock).toHaveBeenCalledWith({ scope: "local" });
     expect(setAuthSessionPersistenceMock).toHaveBeenLastCalledWith(true);
   });

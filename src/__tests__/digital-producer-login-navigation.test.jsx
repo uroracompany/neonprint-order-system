@@ -101,7 +101,11 @@ describe("digital producer login navigation", () => {
     await user.type(screen.getByLabelText("Contraseña"), "valid-password");
     await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
 
-    await waitFor(() => expect(screen.getByText("Production ready")).toBeInTheDocument());
+    // The notice takes the place of the form until the work area opens.
+    expect(await screen.findByText(/acceso concedido/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /acceder al sistema/i })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByText("Production ready")).toBeInTheDocument(), { timeout: 3000 });
     expect(screen.queryByText(/acceso concedido/i)).not.toBeInTheDocument();
   });
 
