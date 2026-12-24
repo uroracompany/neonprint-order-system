@@ -256,6 +256,17 @@ describe("open order of Sales", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows the work, the Voucher and the files one under the other", () => {
+    setup({ order: {
+      ...order,
+      description: "Letrero para la entrada",
+      preview_image: "https://files.test/voucher.png",
+      order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", status: "pending" }],
+    } });
+    const titles = screen.getAllByRole("heading").map((heading) => heading.textContent.trim());
+    expect(titles.slice(-3)).toEqual(["Trabajo", "Voucher", "Archivos"]);
+  });
+
   it("downloads the files; only a Semi-Administrador sees the references and Gestión", async () => {
     const worked = {
       ...order,
