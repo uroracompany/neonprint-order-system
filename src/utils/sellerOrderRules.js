@@ -14,6 +14,22 @@ export const canSellerEditOrder = (order, isSemiAdmin = false) => (
   && (!isSemiAdmin || isOrderStatus(order.status, ORDER_STATUS.PENDING))
 );
 
+// The invoice number stays open until Producción is authorized.
+export const isInvoiceNumberOpen = (order) => (
+  !order?.production_authorized_at && !order?.production_authorized_by
+  && !order?.is_archived && !order?.is_archived_admin
+  && !isBlocked(order)
+  && !isOrderStatusIn(order?.status, [ORDER_STATUS.CANCELLED, ORDER_STATUS.IN_DELIVERED, ORDER_STATUS.IN_COMPLETED])
+);
+
+// Sales writes it only in its own orders and when Caja does not assign it.
+export const canSellerEditInvoice = (order, { actorId, isSemiAdmin = false } = {}) => (
+  isInvoiceNumberOpen(order)
+  && order?.invoice_assignment_mode !== "cashier"
+  && isOwnOrder(order, actorId)
+  && isOrderStatusIn(order?.status, isSemiAdmin ? [ORDER_STATUS.PENDING, ORDER_STATUS.IN_DESIGN] : [ORDER_STATUS.PENDING])
+);
+
 // Owner decision D3 (2026-12-17): a semi_admin cancels any unpaid order before Production, with a reason.
 export const SEMI_ADMIN_MIN_REASON_LENGTH = 10;
 

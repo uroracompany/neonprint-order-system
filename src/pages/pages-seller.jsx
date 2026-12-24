@@ -41,6 +41,7 @@ import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
 import ClientWindow from "../components/seller/ClientWindow";
+import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import OrderPanel from "../components/seller/OrderPanel";
 import SendToDesignWindow from "../components/seller/SendToDesignWindow";
@@ -133,9 +134,10 @@ export default function PageSeller() {
   const [semiAdminProductionOrder, setSemiAdminProductionOrder] = useState(null);
   const [sellerProductionOrder, setSellerProductionOrder] = useState(null);
   const [sellerProductionSaving, setSellerProductionSaving] = useState(false);
+  // What Sales edits, and what a Semi-Administrador edits as the one who designs.
+  const [orderToEdit, setOrderToEdit] = useState(null);
   const [editingOrder, setEditingOrder] = useState(null);
   const [editingAssetsOnly, setEditingAssetsOnly] = useState(false);
-  const [editingAsDesignResponsible, setEditingAsDesignResponsible] = useState(false);
   const [semiAdminStageTakeover, setSemiAdminStageTakeover] = useState(null);
   const [productionCatalog, setProductionCatalog] = useState({ materials: {}, terminations: {} });
   const [productionAreas, setProductionAreas] = useState([]);
@@ -506,8 +508,8 @@ export default function PageSeller() {
   }, [loadSellerCatalogs]);
 
   useEffect(() => {
-    if (showCreate || editingOrder) loadSellerCatalogs();
-  }, [editingOrder, loadSellerCatalogs, showCreate]);
+    if (showCreate || orderToEdit || editingOrder) loadSellerCatalogs();
+  }, [editingOrder, loadSellerCatalogs, orderToEdit, showCreate]);
 
   const handleClientSearch = useCallback(async (query) => {
     const results = await searchClients(supabase, query);
@@ -670,21 +672,6 @@ export default function PageSeller() {
       setSellerProductionSaving(false);
     }
   }, [fetchOrders, page, runSellerOrderAction, sellerProductionOrder, sellerProductionSaving, showToast]);
-
-  const handleEditOrder = useCallback(async (order) => {
-    if (!order?.id) return;
-
-    try {
-      const result = await runSellerOrderAction("detail", { order_id: order.id });
-      if (!result?.order) {
-        throw new Error("No se recibieron los datos completos de la orden.");
-      }
-      setEditingAssetsOnly(false);
-      setEditingOrder(result.order);
-    } catch (error) {
-      showToast(toUserMessage(error, "No se pudo cargar la orden para editarla", { context: "pages-seller" }).message, "error");
-    }
-  }, [runSellerOrderAction, showToast]);
 
   const handleSemiAdminOperation = useCallback(async (action, payload, orderOverride = null) => {
     const operationOrder = orderOverride || selectedOrder;
@@ -895,7 +882,7 @@ export default function PageSeller() {
     const run = {
       view: handleViewOrder,
       copy_link: handleCopyTrackingLink,
-      edit: handleEditOrder,
+      edit: setOrderToEdit,
       archive: handleArchiveOrder,
       cancel: handleCancelOrder,
       send_to_designer: setSendingToDesigner,
@@ -1034,6 +1021,13 @@ export default function PageSeller() {
 
     await fetchOrders({ nextPage: page, silent: true });
   }, [editingOrder?.id, fetchOrders, page, runSellerOrderAction]);
+
+  const handleSaveEditedOrder = async (order, changes) => {
+    const result = await runSellerOrderAction("update", { order_id: order.id, expected_updated_at: order.updated_at, changes });
+    setOrderToEdit(null);
+    showToast(`Cambios guardados en la orden ${getOrderCode(order)}`);
+    void handleOrderUpdated(result?.order || order);
+  };
 
   const handleSemiAdminAssetSaved = useCallback(() => {
     showToast("Archivo agregado correctamente.", "success");
@@ -1209,7 +1203,6 @@ export default function PageSeller() {
         onClose={() => {
           setEditingOrder(null);
           setEditingAssetsOnly(false);
-          setEditingAsDesignResponsible(false);
         }}
         order={editingOrder}
         onUpdated={handleOrderUpdated}
@@ -1220,7 +1213,6 @@ export default function PageSeller() {
         onClientSearch={handleClientSearch}
         editMode="seller"
         appearance="designer"
-        salesMinimalEdit={!(isSemiAdmin && editingAsDesignResponsible)}
         isSemiAdmin={isSemiAdmin}
         actorId={authUser?.id || ""}
         assetsOnly={editingAssetsOnly}
@@ -1261,7 +1253,6 @@ export default function PageSeller() {
               onOpenOrderEditor={() => {
                 // Design hat: the full designer edit, including the work description Caja requires.
                 setEditingAssetsOnly(false);
-                setEditingAsDesignResponsible(true);
                 setEditingOrder(selectedOrder);
               }}
               onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}
@@ -1273,6 +1264,19 @@ export default function PageSeller() {
               busy={semiAdminOperationLoading}
             />
           ) : null}
+        />
+      )}
+      {orderToEdit && (
+        <EditOrderWindow
+          order={orderToEdit}
+          actor={actor}
+          onClose={() => setOrderToEdit(null)}
+          onSave={handleSaveEditedOrder}
+          clients={clients}
+          clientsLoading={clientsLoading}
+          recentClientIds={recentClientIds}
+          onClientSearch={handleClientSearch}
+          onClientSaved={addClientToList}
         />
       )}
       <ReturnToCashierModal

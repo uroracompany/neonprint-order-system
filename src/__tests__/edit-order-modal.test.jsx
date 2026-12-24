@@ -112,26 +112,6 @@ describe("EditOrderModal seller hydration", () => {
     })));
   });
 
-  it("en Ventas solo edita cliente y fecha: no muestra ni envía descripción ni adjuntos", async () => {
-    renderModal(
-      { ...completeOrder, description: null, order_design_type: "INTERNAL_DESING", invoice_assignment_mode: "cashier" },
-      { appearance: "designer", salesMinimalEdit: true },
-    );
-    expect(screen.queryByLabelText(/Descripción/)).not.toBeInTheDocument();
-    expect(screen.queryByText("Nombre del cliente")).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Fecha de entrega/)).toBeVisible();
-    expect(screen.queryByRole("complementary", { name: "Archivos de la orden" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Imagen de orden de trabajo")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
-    await waitFor(() => expect(adminApiFetch).toHaveBeenCalled());
-    const [, body] = adminApiFetch.mock.calls[0];
-    expect(body.action).toBe("update");
-    expect(body.changes).toMatchObject({ client_id: "client-1", delivery_date: "2026-09-15" });
-    for (const key of ["description", "order_file_url", "preview_image", "reference_images"]) {
-      expect(body.changes).not.toHaveProperty(key);
-    }
-  });
-
   it("keeps legacy order-wide material and termination summaries out of the form", () => {
     renderModal();
 
