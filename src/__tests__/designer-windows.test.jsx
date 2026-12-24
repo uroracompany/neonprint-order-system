@@ -81,13 +81,26 @@ describe("new order of Diseño", () => {
     expect(button("Crear orden")).toBeDisabled();
   });
 
-  it("asks before losing what was written", () => {
-    const { onClose } = openForm();
+  it("closes at once with the X, also with something written", () => {
+    const { onClose } = openForm({ initialClient: clients[0] });
     fireEvent.change(work(), { target: { value: "Letrero" } });
-    fireEvent.keyDown(work(), { key: "Escape" });
+    fireEvent.click(button("Cerrar"));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/¿Salir sin/)).not.toBeInTheDocument();
+  });
+
+  it("closes with a click outside only while it is empty", () => {
+    const { onClose } = openForm();
+    const clickOutside = () => {
+      const backdrop = screen.getByRole("dialog").parentElement;
+      fireEvent.pointerDown(backdrop);
+      fireEvent.click(backdrop);
+    };
+    fireEvent.change(work(), { target: { value: "Letrero" } });
+    clickOutside();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByText("¿Salir sin crear la orden?")).toBeInTheDocument();
-    fireEvent.click(button("Salir"));
+    fireEvent.change(work(), { target: { value: "" } });
+    clickOutside();
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
@@ -125,6 +138,16 @@ describe("editing an order in Diseño", () => {
     await press("Guardar cambios");
     expect(sent(1).p_expected_updated_at).toBe("nueva");
     expect(onSaved).toHaveBeenCalledOnce();
+  });
+
+  it("asks before losing the changes", () => {
+    const { onClose } = openForm({ order });
+    fireEvent.change(work(), { target: { value: "Otro trabajo" } });
+    fireEvent.click(button("Cerrar"));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText("¿Salir sin guardar los cambios?")).toBeInTheDocument();
+    fireEvent.click(button("Salir"));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("closes at once when nothing changed", () => {
