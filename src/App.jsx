@@ -6,6 +6,8 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { AuthProvider } from './contexts/AuthProvider'
 import AdminInterventionAlert from './components/orders/AdminInterventionAlert'
 import ConnectionStatusBanner from './components/ConnectionStatusBanner'
+import TrackingShell from './components/tracking/TrackingShell'
+import TrackingSkeleton from './components/tracking/TrackingSkeleton'
 import { lazyWithRetry } from './utils/lazyWithRetry'
 import { queryClient } from './queryClient'
 import './App.css'
@@ -31,7 +33,7 @@ function App() {
             <Suspense fallback={<div className="app-route-loading">Cargando...</div>}>
               <Routes>
                 <Route path="/" element={<Lobby />} />
-                <Route path="/track/:token" element={<PageTracking />} />
+                <Route path="/track/:token" element={<Suspense fallback={<TrackingShell><TrackingSkeleton /></TrackingShell>}><PageTracking /></Suspense>} />
 
                 <Route path="/dashboard" element={<ProtectedRoute allowed={["admin"]}><Dashboard /></ProtectedRoute>} />
                 <Route path="/designer" element={<ProtectedRoute allowed={["designer"]}><PageDesigner /></ProtectedRoute>} />

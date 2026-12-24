@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readProjectFile } from "../test-utils/read-project-file.js";
 
 const migration = readProjectFile("supabase/migrations/20260907170000_flowtracker_realtime_sync.sql");
-const trackingPage = readProjectFile("src/pages/page-tracking.jsx");
+const trackingHook = readProjectFile("src/hooks/usePublicTracking.js");
+const trackingModel = readProjectFile("src/utils/clientTracking.js");
 
 describe("FlowTracker realtime contract", () => {
   it("broadcasts token-scoped order and file changes with a minimal public payload", () => {
@@ -24,7 +25,7 @@ describe("FlowTracker realtime contract", () => {
     expect(migration).toContain("'production_files', coalesce(files.items, '[]'::jsonb)");
     expect(migration).toContain("'production_area_label'");
     expect(migration).toContain("'status', indexed_files.status");
-    expect(trackingPage).toContain("useFlowTrackerRealtime");
-    expect(trackingPage).toContain("productionFiles={order.production_files}");
+    expect(trackingHook).toContain("useFlowTrackerRealtime({ token, onChange: onLiveChange })");
+    expect(trackingModel).toContain("getParts(order.production_files)");
   });
 });

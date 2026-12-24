@@ -51,11 +51,12 @@ describe("P0 workflow and R2 catalog contracts", () => {
       migration.indexOf("revoke all on function public.get_public_order_tracking"),
     );
     const trackingPage = read("src/pages/page-tracking.jsx");
+    const trackingModel = read("src/utils/clientTracking.js");
 
     expect(trackingSql).not.toContain("'client_name'");
     expect(trackingSql).not.toContain("'production_files'");
     expect(trackingSql).not.toContain("'production_area_code'");
-    expect(trackingPage).toContain("}, [token]);");
-    expect(trackingPage).not.toContain("order.client_name");
+    expect(trackingPage).toContain("key={token}");
+    expect(trackingModel).not.toContain("client_name");
   });
 });

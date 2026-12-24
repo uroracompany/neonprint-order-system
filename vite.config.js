@@ -19,6 +19,7 @@ import { handleProductionProfile } from './server/production-profile-handler.js'
 import { handleDeliveryProfile } from './server/delivery-profile-handler.js'
 import { handleAdminProfile } from './server/admin-profile-handler.js'
 import { handleSellerOrderAction } from './server/seller-order-actions-handler.js'
+import { handlePublicTracking } from './server/public-tracking-handler.js'
 import {
   handleAdminDeleteOrderWithFiles,
   handleCompleteFileUpload,
@@ -213,12 +214,19 @@ return {
       createApiHandler("/api/delivery-profile", handleDeliveryProfile),
       createApiHandler("/api/admin-profile", handleAdminProfile),
       createApiHandler("/api/seller-orders", handleSellerOrderAction),
+      createApiHandler("/api/tracking", handlePublicTracking),
       createApiHandler("/api/files-initiate-upload", handleInitiateFileUpload),
       createApiHandler("/api/files-complete-upload", handleCompleteFileUpload),
       createApiHandler("/api/files-download-url", handleFileDownloadUrl),
       createApiHandler("/api/files-import-url", handleImportRemoteFile),
       createApiHandler("/api/admin-delete-order", handleAdminDeleteOrderWithFiles),
     ],
+    // Working copies and tool output hold tens of thousands of files; watching
+    // them keeps the dev server from answering. Anchored to this folder so a
+    // server started inside a working copy still watches its own source.
+    server: {
+      watch: { ignored: [".claude", ".opencode", "output", "dist"].map((dir) => `${process.cwd().replaceAll("\\", "/")}/${dir}/**`) },
+    },
     optimizeDeps: {
       include: ['recharts', 'es-toolkit', 'lodash'],
     },
