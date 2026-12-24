@@ -38,8 +38,8 @@
 /* The client, person or order that is already chosen */
 .bw-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border-radius: var(--ob-radius-lg); background: var(--ob-blue-tint); }
 
-.bw-segments { display: flex; gap: 4px; padding: 4px; border-radius: var(--ob-radius-pill); background: var(--ob-control); }
-.ob-root .bw-segments button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-radius: var(--ob-radius-pill); background: none; color: var(--ob-text); font-size: var(--ob-size-md); font-weight: 700; }
+.bw-segments { display: flex; align-self: flex-start; gap: 4px; padding: 4px; border-radius: var(--ob-radius-pill); background: var(--ob-control); }
+.ob-root .bw-segments button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: none; color: var(--ob-text); font-size: var(--ob-size-md); font-weight: 700; }
 .bw-segments svg { color: var(--ob-blue); }
 .bw-segments .is-urgent svg { color: var(--ob-red); }
 .ob-root .bw-segments button[aria-pressed="true"] { background: var(--ob-white); color: var(--ob-ink); box-shadow: 0 2px 8px rgb(20 24 40 / 0.14); }
