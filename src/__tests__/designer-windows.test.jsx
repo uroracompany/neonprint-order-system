@@ -7,8 +7,6 @@ vi.mock("../utils/uploadOrderAsset", async (original) => ({ ...await original(),
 vi.mock("../utils/imageValidation", async (original) => ({
   ...await original(),
   validateImage: async (file) => (file.name.startsWith("mala") ? { isValid: false, error: "La imagen está dañada." } : { isValid: true }),
-  canDecodeAsImage: async () => ({ valid: true }),
-  compressImage: async (file) => file,
 }));
 vi.mock("../services/materialsService", () => ({ createMaterial: mocks.createMaterial, listMaterialAreas: mocks.listMaterialAreas }));
 vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ url }) => <i>{url}</i> }));
@@ -131,12 +129,12 @@ describe("editing an order in Diseño", () => {
     expect(mocks.upload).not.toHaveBeenCalled();
   });
 
-  it("adds images without taking away the ones that were there", async () => {
+  it("changes the voucher, and leaves alone the images the client sent", async () => {
     openForm({ order });
-    mocks.upload.mockResolvedValue("r2://order-docs/ref-2.png");
-    await choose(picker(/^Referencias del cliente/), image("ref.png"));
+    expect(screen.queryByText(/Referencias del cliente/)).not.toBeInTheDocument();
+    await choose(picker("Voucher"), image("otro.png"));
     await press("Guardar cambios");
-    expect(sent().p_changes.reference_images).toEqual(["r2://order-docs/ref-1.png", "r2://order-docs/ref-2.png"]);
+    expect(sent().p_changes).toEqual({ client_id: "c1", preview_image: "r2://order-previews/nuevo.png" });
   });
 
   it("shows the new version when someone changed the same thing, and saves over it if asked again", async () => {

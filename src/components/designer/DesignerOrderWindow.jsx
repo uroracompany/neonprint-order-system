@@ -6,11 +6,9 @@ import {
   createDesignerOrder,
   updateDesignerOrder,
   uploadNewOrderVoucher,
-  uploadReferenceImages,
   uploadVoucher,
 } from "../../services/designerOrdersService";
 import { describeOrderFormGaps, getDeliveryProblem, getOrderFormChanges, getOrderFormValues } from "../../utils/designerOrderForm";
-import { getReferenceImages } from "../../utils/orderAssets";
 import { getOrderCode } from "../../utils/orderStage";
 import { getOrderActionError } from "../../utils/orderStale";
 import BoardNote from "../workbench/BoardNote";
@@ -19,7 +17,6 @@ import ClientPicker from "../workbench/orderforms/ClientPicker";
 import DeliveryPicker from "../workbench/orderforms/DeliveryPicker";
 import LeaveQuestion from "../workbench/orderforms/LeaveQuestion";
 import PriorityPicker from "../workbench/orderforms/PriorityPicker";
-import ReferenceImagesField from "../workbench/orderforms/ReferenceImagesField";
 import VoucherField from "../workbench/orderforms/VoucherField";
 
 const NEW = {
@@ -58,7 +55,6 @@ export default function DesignerOrderWindow({
   const [order, setOrder] = useState(openedOrder);
   const [edits, setEdits] = useState(initialClient ? { client: initialClient } : {});
   const [voucher, setVoucher] = useState(null);
-  const [references, setReferences] = useState([]);
   const [hasDraft, setHasDraft] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,10 +63,9 @@ export default function DesignerOrderWindow({
   const words = order ? EDIT : NEW;
   const values = { ...getOrderFormValues(order), ...edits };
   const changes = getOrderFormChanges(order, values);
-  const isTouched = Boolean(Object.keys(changes).length || voucher || references.length);
+  const isTouched = Boolean(Object.keys(changes).length || voucher);
   const wouldLose = isTouched || hasDraft;
   const gaps = describeOrderFormGaps(values, { order, hasVoucher: Boolean(voucher) });
-  const savedReferences = getReferenceImages(order);
   const isChoosingClient = !order && !values.client;
 
   useEffect(() => {
@@ -94,14 +89,10 @@ export default function DesignerOrderWindow({
   };
   const update = async () => {
     const request = requestRef.current;
-    [request.voucher, request.references] = await Promise.all([
-      request.voucher || (voucher && uploadVoucher(order.id, voucher)),
-      request.references || uploadReferenceImages(order.id, references),
-    ]);
+    if (voucher) request.voucher ||= await uploadVoucher(order.id, voucher);
     const answer = await updateDesignerOrder(order, {
       ...changes,
       ...(request.voucher ? { preview_image: request.voucher } : {}),
-      ...(request.references.length ? { reference_images: [...savedReferences, ...request.references] } : {}),
     }, async (id) => {
       const fresh = await onReload(id);
       if (fresh) setOrder(fresh);
@@ -205,14 +196,6 @@ export default function DesignerOrderWindow({
               disabled={saving}
               onChange={(file) => { touch(); setVoucher(file); }}
             />
-            {order && (
-              <ReferenceImagesField
-                savedUrls={savedReferences}
-                files={references}
-                disabled={saving}
-                onChange={(files) => { touch(); setReferences(files); }}
-              />
-            )}
           </div>
         )}
       </div>

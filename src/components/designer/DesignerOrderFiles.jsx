@@ -57,7 +57,7 @@ export default function DesignerOrderFiles({ files, assignments, editable }) {
       {editable && (
         <DropField
           kind="files"
-          look={hasFiles ? "row" : "box"}
+          low={hasFiles}
           title={hasFiles ? "Arrastra más archivos aquí" : ""}
           multiple
           wholeWindow
