@@ -18,7 +18,6 @@ const baseValues = {
 const renderFields = (overrides = {}) => {
   const props = {
     mode: "edit",
-    creationMode: "designer",
     values: baseValues,
     onChange: vi.fn(),
     onSelectClient: vi.fn(),
@@ -48,8 +47,8 @@ describe("OrderFormFields compartido", () => {
   it("usa las mismas tarjetas Normal/911 y de modalidad con selección controlada", () => {
     const { props } = renderFields();
 
-    const normal = screen.getByLabelText(/Normal/);
-    const urgent = screen.getByLabelText(/911—Urgente/);
+    const normal = screen.getByLabelText(/Orden Normal/);
+    const urgent = screen.getByLabelText(/Orden 911/);
     const internal = screen.getByLabelText(/Diseño Interno/);
     const external = screen.getByLabelText(/Diseño Externo/);
     expect(normal).toBeChecked();
@@ -78,7 +77,6 @@ describe("OrderFormFields compartido", () => {
   it("mantiene independientes los bloques de fuentes/preview y de referencias", () => {
     const { rerender } = renderFields({
       mode: "create",
-      creationMode: "designer",
       values: { ...baseValues, invoice_number: "", design_type: "INTERNAL_DESING" },
       showDesignFilesPreview: false,
       showReferenceImages: true,
@@ -90,7 +88,6 @@ describe("OrderFormFields compartido", () => {
     rerender(
       <OrderFormFields
         mode="edit"
-        creationMode="designer"
         values={baseValues}
         onChange={vi.fn()}
         onSelectClient={vi.fn()}

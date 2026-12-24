@@ -19,13 +19,6 @@ describe("return reason shown once in Designer (F2-02)", () => {
     render(<OrderReturnHandoffPanel incomingHandoff={handoff} />);
     expect(screen.getByText(handoff.return_reason)).toBeInTheDocument();
   });
-
-  it("shows the separate reason card only when neither the banner nor the handoff box shows it", () => {
-    const designer = read("src/pages/page-designer.jsx");
-    expect(designer).toContain('const reasonInBanner = nextAction?.id === "returned" && Boolean(returnedReason);');
-    expect(designer).toContain("{isReturnedOrder(order) && !reasonInBanner && !returnHandoff?.return_reason && (");
-    expect(designer).toContain("hideIncomingReason={reasonInBanner}");
-  });
 });
 
 describe("Caja metric cards are not rebuilt on every keystroke (F2-06)", () => {

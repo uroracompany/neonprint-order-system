@@ -1,5 +1,6 @@
 // List of people where one is chosen, with what it shows while it loads, when nobody is available and when it failed.
 import { useId } from "react";
+import BoardNote from "./BoardNote";
 import PersonOption from "./PersonOption";
 
 export default function PersonPicker({
@@ -18,7 +19,7 @@ export default function PersonPicker({
   return (
     <div className="bw-picker">
       <span className="bw-label" id={labelId}>{label}</span>
-      {error && <div className="bw-note" data-tone="returned" role="alert"><span>{error}</span><button type="button" onClick={onRetry}>Reintentar</button></div>}
+      {error && <BoardNote action={{ label: "Reintentar", onClick: onRetry }}>{error}</BoardNote>}
       {!error && !people && <p className="bw-muted" role="status">{loadingText}</p>}
       {!error && people?.length === 0 && <p className="bw-muted" role="status">{emptyText}</p>}
       {people?.length > 0 && (

@@ -2,7 +2,6 @@
 import OrderSummaryRow from "../orders/OrderSummaryRow";
 import BoardWindow from "../workbench/BoardWindow";
 import DesignerPicker from "./DesignerPicker";
-import "./SellerWindows.css";
 
 export default function SendToDesignWindow({ order, actor, onClose, onSend, sending }) {
   return (

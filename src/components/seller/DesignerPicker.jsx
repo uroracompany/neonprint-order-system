@@ -2,7 +2,7 @@
 // keep it. The window of a card and the open order share it.
 import { useCallback, useEffect, useState } from "react";
 import { listActiveDesigners, listActiveSemiAdmins } from "../../services/profilesService";
-import { getFirstName } from "../../utils/sellerOrderView";
+import { getFirstName } from "../../utils/orderPresentation";
 import { toUserMessage } from "../../utils/userFacingError";
 import PersonPicker from "../workbench/PersonPicker";
 
@@ -48,7 +48,7 @@ export default function DesignerPicker({ order, actor, onBack, onSend, sending =
   if (selected?.isMe) sendLabel = "Asignármela";
 
   return (
-    <div className="sw-choose">
+    <div className="of-choose">
       <PersonPicker
         label="¿Quién la va a diseñar?"
         people={designers?.map(({ id, name }) => ({ id, name: name || "Diseñador", detail: id === previousId ? "La tuvo antes" : undefined }))}

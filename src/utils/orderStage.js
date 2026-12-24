@@ -56,7 +56,7 @@ const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 
 // "hoy", "ayer", "mañana", "23 dic", or "23 dic 2025" when it is not this year. `dayKey` is YYYY-MM-DD.
-export function formatShortDay(dayKey, now = new Date()) {
+function formatShortDay(dayKey, now = new Date()) {
   const today = dayKeyFormat.format(now);
   const near = { 0: "hoy", 1: "mañana", [-1]: "ayer" }[daysBetween(today, dayKey)];
   if (near) return near;

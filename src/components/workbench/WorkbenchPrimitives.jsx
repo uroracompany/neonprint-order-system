@@ -40,15 +40,6 @@ export function WorkbenchSkeletonLine({ className = "", prefix = "pd" }) {
   return <span className={`${prefix}-skeleton-shape ${className}`} aria-hidden="true" />;
 }
 
-export function WorkbenchVoucherSkeleton({ overlay = false }) {
-  return (
-    <div className={`pd-preview-skeleton${overlay ? " pd-preview-skeleton--overlay" : ""}`} aria-busy="true">
-      <WorkbenchSkeletonLine className="pd-preview-skeleton__image" />
-      <span className="pd-sr-only" role="status" aria-live="polite">Cargando voucher...</span>
-    </div>
-  );
-}
-
 // A skeleton shape with the section prefix; plain helper (not a component) so React keeps the same element types.
 const skeletonLine = (prefix, className, key) => <WorkbenchSkeletonLine key={key} prefix={prefix} className={className} />;
 
@@ -97,16 +88,6 @@ export function WorkbenchOrdersLoadError({ onRetry, message = "No se pudieron ca
   return <div className="pd-orders-load-error" role="alert"><span>{message}</span><button type="button" onClick={onRetry}>Reintentar</button></div>;
 }
 
-export function WorkbenchHistorySkeleton() {
-  return (
-    <section className="order-detail-section designer-order-modal__history pd-history-skeleton" aria-busy="true" aria-label="Historial de participación" style={{ background: "var(--surface)", padding: 16, marginBottom: 18 }}>
-      <p><Icons.Clock /> Historial de Participación</p>
-      <span className="pd-sr-only" role="status" aria-live="polite">Cargando historial...</span>
-      {[0, 1, 2].map((item) => <div className="pd-history-skeleton-row" aria-hidden="true" key={item}><WorkbenchSkeletonLine className="pd-history-skeleton-icon" /><div><WorkbenchSkeletonLine className="pd-skeleton-line pd-history-skeleton-name" /><WorkbenchSkeletonLine className="pd-skeleton-line pd-history-skeleton-description" /><WorkbenchSkeletonLine className="pd-skeleton-line pd-history-skeleton-date" /></div></div>)}
-    </section>
-  );
-}
-
 export function WorkbenchReturnedBadge({ compact = false, title = "Orden devuelta por caja" }) {
   return (
     <span className={`ps-returned-badge${compact ? " compact" : ""}`} title={title || undefined}>
@@ -115,15 +96,3 @@ export function WorkbenchReturnedBadge({ compact = false, title = "Orden devuelt
   );
 }
 
-export function WorkbenchAttachmentIndicator({ compact = false }) {
-  return (
-    <span
-      className={`pd-attachment-indicator${compact ? " compact" : ""}`}
-      title="Esta orden tiene archivos adjuntos"
-      aria-label="Esta orden tiene archivos adjuntos"
-    >
-      <Icons.File />
-      {!compact && <span>Adjuntos</span>}
-    </span>
-  );
-}

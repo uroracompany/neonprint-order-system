@@ -465,7 +465,7 @@ describe("experiencia del detalle de Caja", () => {
     const footer = document.querySelector(".pq-modal-footer");
     const body = document.querySelector(".pq-modal-body");
     const paymentButton = within(footer).getByRole("button", { name: "Gestionar pagos" });
-    const returnButton = within(footer).getByRole("button", { name: "Devolver al Vendedor" });
+    const returnButton = within(footer).getByRole("button", { name: "Devolver a Ventas" });
     expect(footer).toContainElement(paymentButton);
     expect(footer).toContainElement(returnButton);
     expect(body).not.toContainElement(paymentButton);
@@ -533,7 +533,7 @@ describe("experiencia del detalle de Caja", () => {
     expect(onAuthorizeProduction).toHaveBeenCalledWith(expect.objectContaining({ id: baseOrder.id, payment_status: "pagado" }));
 
     rerender(<QuoteOrderDetailModal open onClose={vi.fn()} order={{ ...baseOrder, is_archived_quote: true }} />);
-    expect(screen.queryByRole("button", { name: "Devolver al Vendedor" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Devolver a Ventas" })).not.toBeInTheDocument();
   });
 
   it("mantiene deshabilitada la autorización y explica datos incompletos en un tooltip", () => {

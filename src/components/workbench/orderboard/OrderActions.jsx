@@ -49,7 +49,8 @@ export function QuickActions({ actions, order, code, onAction }) {
 const MENU_GAP = 8;
 
 // `quick` actions are repeated here for the widths where their buttons do not fit (the CSS shows them only then).
-export function OrderMenu({ items, quick = [], order, code, onAction, onOpenChange }) {
+// `name`: what the actions belong to, for screen readers.
+export function OrderMenu({ items, quick = [], order, code, name = `la orden ${code}`, onAction, onOpenChange }) {
   const [open, setOpen] = useState(false);
   const [opensUp, setOpensUp] = useState(false);
   const rootRef = useRef(null);
@@ -127,7 +128,7 @@ export function OrderMenu({ items, quick = [], order, code, onAction, onOpenChan
         type="button"
         ref={buttonRef}
         className="ob-more__button"
-        aria-label={`Más acciones de la orden ${code}`}
+        aria-label={`Más acciones de ${name}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -136,7 +137,7 @@ export function OrderMenu({ items, quick = [], order, code, onAction, onOpenChan
         <BoardIcon name="dots" size={20} />
       </button>
       {open && (
-        <div className={`ob-menu${opensUp ? " is-up" : ""}`} id={menuId} role="menu" aria-label={`Acciones de la orden ${code}`} ref={menuRef}>
+        <div className={`ob-menu${opensUp ? " is-up" : ""}`} id={menuId} role="menu" aria-label={`Acciones de ${name}`} ref={menuRef}>
           {items.slice(0, 1).map((action) => renderItem(action))}
           {quick.filter((action) => !action.disabled).map((action) => renderItem(action, " ob-menu__item--quick"))}
           {items.slice(1).map((action) => renderItem(action))}

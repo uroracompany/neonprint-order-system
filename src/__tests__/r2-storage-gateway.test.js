@@ -247,19 +247,6 @@ describe("Cloudflare R2 hybrid storage", () => {
     expect(gateway).toContain("No se pueden modificar archivos de una orden en cotizacion.");
   });
 
-  it("removes direct designer Supabase bucket listing so r2 URLs remain visible", () => {
-    const designer = readProjectFile("src/pages/page-designer.jsx");
-
-    expect(designer).toContain("const getDesignerFilesFromOrder = (order) =>");
-    expect(designer).toContain("sortDesignerFilesByStableKey(order?.order_production_files || [])");
-    expect(designer).toContain("const seenUrls = new Map()");
-    expect(designer).toContain("const preview = getPreviewImage(order)");
-    expect(designer).not.toContain("fetchOrderFiles");
-    expect(designer).not.toContain("fetchOrderPreview");
-    expect(designer).not.toContain('.from("order-docs")\n        .list');
-    expect(designer).not.toContain('.from("order-previews")\n        .list');
-  });
-
   it("adds the formal storage gateway migration with RLS, audit and production file linkage", () => {
     const migration = readLatestMigration("_activate_r2_storage_gateway.sql");
 

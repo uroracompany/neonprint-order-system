@@ -698,3 +698,48 @@ describe("FileUploadZone drop scope", () => {
     expect(onFilesAccepted).not.toHaveBeenCalled();
   });
 });
+
+describe("FileUploadZone paste anywhere", () => {
+  const image = new File(["x"], "voucher.png", { type: "image/png" });
+  const paste = (target, files = [image]) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { files } });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const setup = () => {
+    const [below, above] = [vi.fn(), vi.fn()];
+    render(
+      <>
+        <div role="dialog" aria-label="abajo"><FileUploadZone variant="plain" pasteAnywhere mode="image" onFilesAccepted={below}><p>zona</p></FileUploadZone></div>
+        <div role="dialog" aria-label="arriba">
+          <textarea aria-label="nota" />
+          <FileUploadZone variant="plain" pasteAnywhere mode="image" onFilesAccepted={above}><p>zona de arriba</p></FileUploadZone>
+        </div>
+      </>
+    );
+    return { below, above };
+  };
+
+  it("takes an image pasted in its own window, once", () => {
+    const { below, above } = setup();
+    paste(screen.getByRole("dialog", { name: "abajo" }));
+    paste(screen.getByText("zona de arriba"));
+    expect(below).toHaveBeenCalledOnce();
+    expect(above).toHaveBeenCalledOnce();
+  });
+
+  it("gives what is pasted on the page to the window on top", () => {
+    const { below, above } = setup();
+    expect(paste(document.body).defaultPrevented).toBe(true);
+    expect(above).toHaveBeenCalledOnce();
+    expect(below).not.toHaveBeenCalled();
+  });
+
+  it("leaves alone what is pasted while writing, and the text", () => {
+    const { below, above } = setup();
+    expect(paste(screen.getByRole("textbox", { name: "nota" })).defaultPrevented).toBe(false);
+    expect(paste(document.body, []).defaultPrevented).toBe(false);
+    expect([below, above].some((spy) => spy.mock.calls.length)).toBe(false);
+  });
+});

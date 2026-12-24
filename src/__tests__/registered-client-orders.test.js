@@ -119,15 +119,13 @@ describe("registered client order enforcement", () => {
 
     expect(createOrderModal).toContain("const orderId = createRequestIdRef.current || crypto.randomUUID();");
     expect(createOrderModal).toContain("path: `orders/${orderId}/files/${fileName}`");
-    expect(createOrderModal).toContain('creationMode === "designer"');
-    expect(createOrderModal).toContain('"create_seller_order_with_file_specifications"');
-    expect(createOrderModal).toContain('.rpc(createCommand, {');
+    expect(createOrderModal).toContain('.rpc("create_seller_order_with_file_specifications", {');
     expect(createOrderModal).toContain('p_idempotency_key: orderId');
     expect(createOrderModal).toContain('p_production_files: productionRows');
     expect(createOrderModal).not.toContain('.from("order_production_files")');
     expect(createOrderModal).toContain('payment_status: "Pending_Payment"');
-    expect(createOrderModal).toContain("status: creationMode === \"designer\" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING");
-    expect(createOrderModal).toContain("seller_id: creationMode === \"designer\" ? null : userId,");
+    expect(createOrderModal).toContain("status: ORDER_STATUS.PENDING");
+    expect(createOrderModal).toContain("seller_id: userId,");
     expect(createOrderModal).toContain("created_by: userId,");
     expect(atomicCreationMigration).toContain("v_actor uuid := auth.uid();");
     expect(atomicCreationMigration).toMatch(

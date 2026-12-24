@@ -1,7 +1,7 @@
 /* Short confirmation (BoardToast.jsx). Over the windows of the page. */
 @import "@fontsource-variable/plus-jakarta-sans/wght.css";
 @import "./tokens.css";
-.bt { position: fixed; z-index: 1200; bottom: 26px; left: 50%; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); min-height: 52px; padding: 8px 10px 8px 12px; border-radius: var(--ob-radius-xl); background: var(--ob-navy); color: var(--ob-white); font: 600 var(--ob-size-md)/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 20px 50px -14px rgb(9 17 39 / 0.7); transform: translateX(-50%); }
+.bt { position: fixed; z-index: 1280; bottom: 26px; left: 50%; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); min-height: 52px; padding: 8px 10px 8px 12px; border-radius: var(--ob-radius-xl); background: var(--ob-navy); color: var(--ob-white); font: 600 var(--ob-size-md)/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 20px 50px -14px rgb(9 17 39 / 0.7); transform: translateX(-50%); }
 .bt__icon { display: grid; flex: 0 0 30px; place-items: center; height: 30px; border-radius: 50%; background: var(--ob-green); }
 .bt__icon.is-error { background: var(--ob-red); }
 .bt__message { padding-right: 8px; }

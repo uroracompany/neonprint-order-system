@@ -6,7 +6,8 @@ const WORKBENCH = "src/components/workbench";
 const cssIn = (folder) => readdirSync(folder).filter((file) => file.endsWith(".css")).map((file) => `${folder}/${file}`);
 const files = [
   ...cssIn("src/components/seller"),
-  ...cssIn(`${WORKBENCH}/orderboard`),
+  "src/components/designer/DesignerOrderFiles.css",
+  ...["orderboard", "orderforms", "orderpanel"].flatMap((folder) => cssIn(`${WORKBENCH}/${folder}`)),
   ...["BoardForm", "BoardToast", "BoardWindow", "CopyBadge", "PersonOption"].map((name) => `${WORKBENCH}/${name}.css`),
 ];
 const tokens = readFileSync(`${WORKBENCH}/tokens.css`, "utf8");
@@ -20,6 +21,17 @@ describe("shared base of the order boards", () => {
     const missing = [...css.matchAll(/var\((--ob-(?:size|radius)-[\w-]+|--ob-(?:ink|navy|blue|red|green|amber|text|line|border|white|soft|control|off|focus|on)[\w-]*)\)/g)]
       .map((match) => match[1]).filter((name) => !tokens.includes(`${name}:`));
     expect(missing).toEqual([]);
+  });
+
+  it("opens a window over the detail of Caja, a message over the window and a file over everything", () => {
+    const layer = (file, selector) => Number(readFileSync(`src/${file}`, "utf8").match(new RegExp(`${selector.replaceAll(".", "\\.")} \\{[^}]*?z-index: (\\d+)`))[1]);
+    const layers = [
+      layer("css-components/page-quote.css", ".pq-overlay"),
+      layer("components/workbench/BoardWindow.css", ".bw--top"),
+      layer("components/workbench/BoardToast.css", ".bt"),
+      layer("components/designer/DesignerAssetReviewDrawer.css", ".ps-modal-overlay.designer-asset-review-drawer-overlay"),
+    ];
+    expect(layers).toEqual([...new Set(layers)].sort((a, b) => a - b));
   });
 
   it("stays a short list", () => {

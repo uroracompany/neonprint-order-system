@@ -15,41 +15,42 @@ import {
   isPaymentProductionEligible,
 } from "../utils/constants";
 import { useAuth } from "../hooks/useAuth";
-import { useSavedViewMode } from "../hooks/useSavedViewMode";
+import { useBoardLayout } from "../hooks/useBoardLayout";
+import { useToast } from "../hooks/useToast";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
-import NotificationCenter from "../components/NotificationCenter";
+import BoardBell from "../components/workbench/orderboard/BoardBell";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SemiAdminOperationalPanel from "../components/orders/SemiAdminOperationalPanel";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
-import ReturnToDesignerModal from "../components/orders/ReturnToDesignerModal";
+import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
 import StageTakeoverReasonModal from "../components/orders/StageTakeoverReasonModal";
 import { needsStageTakeoverReason } from "../utils/semiAdminStageTakeover";
 import { loadClients, searchClients } from "../utils/clients";
 import { adminApiFetch } from "../utils/adminApi";
-import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
+import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import "../css-components/page-designer.css";
-import BoardHeader from "../components/workbench/orderboard/BoardHeader";
+import BoardPage from "../components/workbench/orderboard/BoardPage";
 import { buildProductionCatalogs } from "../utils/production";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
-import ClientWindow from "../components/seller/ClientWindow";
+import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import OrderPanel from "../components/seller/OrderPanel";
 import SendToDesignWindow from "../components/seller/SendToDesignWindow";
 import BoardToast from "../components/workbench/BoardToast";
 import { getOrderCode, isOrderReturned } from "../utils/orderStage";
-import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
+import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { copyText } from "../utils/copyText";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
-import { getFirstName } from "../utils/sellerOrderView";
+import { getFirstName } from "../utils/orderPresentation";
 import { SELLER_FILTER_DEFAULTS, getSellerPageOptions } from "../utils/sellerOrderFilters";
 import {
   SEMI_ADMIN_MIN_REASON_LENGTH,
@@ -62,22 +63,6 @@ const SELLER_HIDDEN_NOTIFICATION_EVENTS = new Set([
   "designer_assigned",
   "quote_assigned",
 ]);
-
-// What this person just did here and the page already confirmed: a second message would only repeat it.
-const CONFIRMED_ON_PAGE = new Set([
-  "order_created",
-  "designer_assigned_confirmation",
-  "quote_assignment_confirmation",
-  "semi_admin_order_created",
-  "semi_admin_send_to_designer",
-  "semi_admin_send_to_quote",
-  "order_cancelled_confirmation",
-]);
-
-const isConfirmedOnPage = ({ metadata }, userId) => (
-  (metadata?.delivery === "toast" || metadata?.actor_id === userId)
-  && (CONFIRMED_ON_PAGE.has(metadata?.event_kind) || CONFIRMED_ON_PAGE.has(metadata?.event_type))
-);
 
 const EMPTY_SELLER_SUMMARY = {
   todayOrders: 0,
@@ -115,11 +100,6 @@ export default function PageSeller() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filters, setFilters] = useState(SELLER_FILTER_DEFAULTS);
-  const [page, setPage] = useState(1);
-  const [viewMode, setViewMode] = useSavedViewMode("seller-orders", authUser?.id);
-  // Cards side by side on this screen; null until the board measures it.
-  const [cardColumns, setCardColumns] = useState(null);
-  const listPlaceRef = useRef({ page: 1, offset: 0 });
   const [showCreate, setShowCreate] = useState(false);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
   // The client a new order starts with, when it comes from "Agregar cliente".
@@ -161,8 +141,7 @@ export default function PageSeller() {
   const [sendingLoading, setSendingLoading] = useState(false);
   const [returningToCashier, setReturningToCashier] = useState(null);
   const [returningToCashierLoading, setReturningToCashierLoading] = useState(false);
-  const [toastMsg, setToastMsg] = useState(null);
-  const toastTimeoutRef = useRef(null);
+  const [toast, showToast] = useToast();
   const ordersRequestIdRef = useRef(0);
   const visibleOrdersLoadIdRef = useRef(0);
   const visibleOrdersLoadingRef = useRef(false);
@@ -173,21 +152,6 @@ export default function PageSeller() {
   const orderReturns = useOrderReturnHandoffs(user?.id);
   const pendingOrderReviews = orderReviews.pendingByOrder;
   const selectedOrderReview = selectedOrder ? pendingOrderReviews[selectedOrder.id] || null : null;
-  const showToast = useCallback((message, type = "success", action = null) => {
-    if (toastTimeoutRef.current) {
-      clearTimeout(toastTimeoutRef.current);
-    }
-    const hide = () => setToastMsg(null);
-    setToastMsg({ message, type, action: action && { label: action.label, onClick: () => { hide(); action.onClick(); } } });
-    toastTimeoutRef.current = setTimeout(hide, action ? 7000 : type === "error" ? 5000 : 2500);
-  }, []);
-
-  useEffect(() => () => {
-    if (toastTimeoutRef.current) {
-      clearTimeout(toastTimeoutRef.current);
-    }
-  }, []);
-
   const runSellerOrderAction = useCallback(async (action, payload = {}) => {
     const { response, result } = await adminApiFetch("/api/seller-orders", {
       action,
@@ -201,7 +165,12 @@ export default function PageSeller() {
     return result;
   }, []);
 
-  const { pageSize, reserveFirstSlot } = getSellerPageOptions({ viewMode, columns: cardColumns, search: debouncedSearch, filters });
+  const { page, setPage, viewMode, changeViewMode, cardColumns, changeCardColumns, pageOptions, isPageSizeKnown } = useBoardLayout(
+    "seller-orders",
+    authUser?.id,
+    (layout) => getSellerPageOptions({ ...layout, search: debouncedSearch, filters })
+  );
+  const { pageSize, reserveFirstSlot } = pageOptions;
   const fetchOrders = useCallback(async ({
     nextPage = page,
     silent = false,
@@ -299,6 +268,7 @@ export default function PageSeller() {
     pageSize,
     reserveFirstSlot,
     runSellerOrderAction,
+    setPage,
   ]);
 
   // Carga inicial + listener de sesiÃ³n
@@ -332,12 +302,12 @@ export default function PageSeller() {
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setPage]);
 
   const changeFilters = useCallback((patch) => {
     setFilters((current) => ({ ...current, ...patch }));
     setPage(1);
-  }, []);
+  }, [setPage]);
 
   const clearFilters = useCallback(() => {
     setSearch("");
@@ -352,31 +322,8 @@ export default function PageSeller() {
       setDebouncedSearch("");
       setPage(1);
     }
-  }, []);
+  }, [setPage]);
 
-  // The other view, or another number of cards side by side, opens on the same part of the list. The place is
-  // remembered, so that resizing the window back and forth returns to the same page.
-  const changeLayout = (next) => {
-    const pageOptions = (layout) => getSellerPageOptions({ ...layout, search: debouncedSearch, filters });
-    const place = listPlaceRef.current;
-    const offset = place.page === page ? place.offset : getPageWindow({ ...pageOptions({ viewMode, columns: cardColumns }), page }).offset;
-    const nextPage = getPageOfOffset({ ...pageOptions({ viewMode, columns: cardColumns, ...next }), offset });
-    listPlaceRef.current = { page: nextPage, offset };
-    setPage(nextPage);
-  };
-
-  const changeViewMode = (nextView) => {
-    changeLayout({ viewMode: nextView });
-    setViewMode(nextView);
-  };
-
-  const changeCardColumns = (columns) => {
-    if (columns === cardColumns) return;
-    changeLayout({ columns });
-    setCardColumns(columns);
-  };
-
-  const isPageSizeKnown = viewMode !== "cards" || cardColumns !== null;
   useEffect(() => {
     if (isPageSizeKnown) fetchOrders({ nextPage: page });
   }, [fetchOrders, isPageSizeKnown, page]);
@@ -756,7 +703,7 @@ export default function PageSeller() {
     const returnContext = semiAdminQuoteReturn;
     const returnOrder = returnContext?.order || null;
     const actionKey = returnContext?.actionKey || "return_quote_to_design";
-    if (!returnOrder?.id || reason.trim().length < 10) return;
+    if (!returnOrder?.id || reason.trim().length < SEMI_ADMIN_MIN_REASON_LENGTH) return;
     const result = await handleSemiAdminOperation(actionKey, { reason }, returnOrder);
     if (result) {
       setSemiAdminQuoteReturn(null);
@@ -801,7 +748,7 @@ export default function PageSeller() {
     if (action.key === "return_design_to_sales"
       && order.status === ORDER_STATUS.IN_DESIGN
       && order.order_design_type === "INTERNAL_DESING") {
-      setSemiAdminQuoteReturn({ order, actionKey: action.key, targetOverride: "sales" });
+      setSemiAdminQuoteReturn({ order, actionKey: action.key, to: "sales" });
       return;
     }
     if (action.key === "return_quote_to_previous_stage"
@@ -811,7 +758,7 @@ export default function PageSeller() {
       setSemiAdminQuoteReturn({
         order,
         actionKey: action.key,
-        targetOverride: action.target_stage === "sales" ? "sales" : "designer",
+        to: action.target_stage === "sales" ? "sales" : "design",
       });
       return;
     }
@@ -1038,74 +985,60 @@ export default function PageSeller() {
     // Stage 1B of plan 20261216-seller-semiadmin-admin-modules: Sales uses the Designer's page frame instead of the
     // sidebar layout, with the shared order board and its header inside.
     <div className="pd-root ps-seller-workbench">
-      <div className="pd-main-wrap">
-        <BoardHeader
-          className="ps-orders-header"
-          title={isSemiAdmin ? "Semi-Administrador" : "Ventas"}
-          person={sellerDisplayName}
-          dateLabel={sellerTodayLabel}
-          actions={[
+      <BoardPage
+        header={{
+          title: isSemiAdmin ? "Semi-Administrador" : "Ventas",
+          person: sellerDisplayName,
+          dateLabel: sellerTodayLabel,
+          actions: [
             { label: "Nueva orden", icon: "plus", primary: true, onClick: () => openNewOrder() },
             { label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) },
             ...(isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []),
-          ]}
-          onRefresh={() => fetchOrders({ nextPage: page })}
-          onLogout={handleLogout}
-          notifications={(
-            <NotificationCenter
+          ],
+          onRefresh: () => fetchOrders({ nextPage: page }),
+          onLogout: handleLogout,
+          notifications: (
+            <BoardBell
+              notif={notif}
               notifications={visibleSellerNotifications}
               unreadCount={visibleSellerUnreadCount}
               toasts={visibleSellerToasts}
-              onMarkAsRead={notif.markAsRead}
-              onMarkAllAsRead={notif.markAllAsRead}
-              onArchive={notif.archive}
-              onDelete={notif.deleteNotification}
-              onDismissToast={notif.dismissToast}
-              toastClassName="ob-toasts"
-              pushState={notif.pushState}
-              pushEnabled={notif.pushEnabled}
-              pushLoading={notif.pushLoading}
-              pushError={notif.pushError}
-              onEnablePush={notif.enablePush}
-              onDisablePush={notif.disablePush}
               orders={orders}
               onOpenOrder={(order) => handleViewOrder(order)}
             />
-          )}
+          ),
+        }}
+      >
+        <SellerOrders
+          orders={orders}
+          total={ordersTotal}
+          page={page}
+          totalPages={totalPages}
+          summary={sellerSummary}
+          loaded={ordersLoaded}
+          loading={loading || (!ordersLoaded && !ordersError)}
+          error={ordersError}
+          search={search}
+          appliedSearch={debouncedSearch}
+          onSearchChange={changeSearch}
+          filters={filters}
+          onFiltersChange={changeFilters}
+          onClear={clearFilters}
+          viewMode={viewMode}
+          onViewModeChange={changeViewMode}
+          cardColumns={cardColumns}
+          onCardColumnsChange={changeCardColumns}
+          onPageChange={setPage}
+          onRetry={() => fetchOrders({ nextPage: page })}
+          onCreate={() => openNewOrder()}
+          onAction={handleOrderAction}
+          clients={clients}
+          reviews={pendingOrderReviews}
+          actor={actor}
+          getOperationalActions={getSemiAdminRowActions}
+          busy={semiAdminOperationLoading}
         />
-
-        <main className="ps-orders-main">
-          <SellerOrders
-            orders={orders}
-            total={ordersTotal}
-            page={page}
-            totalPages={totalPages}
-            summary={sellerSummary}
-            loaded={ordersLoaded}
-            loading={loading || (!ordersLoaded && !ordersError)}
-            error={ordersError}
-            search={search}
-            appliedSearch={debouncedSearch}
-            onSearchChange={changeSearch}
-            filters={filters}
-            onFiltersChange={changeFilters}
-            onClear={clearFilters}
-            viewMode={viewMode}
-            onViewModeChange={changeViewMode}
-            cardColumns={cardColumns}
-            onCardColumnsChange={changeCardColumns}
-            onPageChange={setPage}
-            onRetry={() => fetchOrders({ nextPage: page })}
-            onCreate={() => openNewOrder()}
-            onAction={handleOrderAction}
-            clients={clients}
-            reviews={pendingOrderReviews}
-            actor={actor}
-            getOperationalActions={getSemiAdminRowActions}
-            busy={semiAdminOperationLoading}
-          />
-        </main>
-      </div>
+      </BoardPage>
 
       <MaterialFormModal
         open={showMaterialModal}
@@ -1212,7 +1145,7 @@ export default function PageSeller() {
               onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}
               onOpenQuoteAssignment={() => setSemiAdminQuoteAssignment(selectedOrder)}
               onOpenQuoteResponsibilityReassignment={() => setSemiAdminQuoteResponsibilityReassignment(selectedOrder)}
-              onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", targetOverride: "designer" })}
+              onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", to: "design" })}
               onOpenProductionAssignment={handleOpenSemiAdminProductionAssignment}
               currentUserId={authUser?.id}
               busy={semiAdminOperationLoading}
@@ -1233,14 +1166,15 @@ export default function PageSeller() {
           onClientSaved={addClientToList}
         />
       )}
-      <ReturnToCashierModal
-        open={!!returningToCashier}
-        handoff={returningToCashier}
-        order={selectedOrder}
-        onClose={() => setReturningToCashier(null)}
-        onConfirm={handleReturnToCashier}
-        loading={returningToCashierLoading}
-      />
+      {returningToCashier && selectedOrder && (
+        <ReturnToCashierWindow
+          order={selectedOrder}
+          handoff={returningToCashier}
+          busy={returningToCashierLoading}
+          onClose={() => setReturningToCashier(null)}
+          onConfirm={handleReturnToCashier}
+        />
+      )}
       <AssignModal
         open={!!semiAdminDesignReassignment}
         onClose={() => setSemiAdminDesignReassignment(null)}
@@ -1270,15 +1204,16 @@ export default function PageSeller() {
         onClose={() => setSellerProductionOrder(null)}
         onConfirm={handleConfirmSellerProductionAssignment}
       />
-      <ReturnToDesignerModal
-        open={!!semiAdminQuoteReturn}
-        onClose={() => { if (!semiAdminOperationLoading) setSemiAdminQuoteReturn(null); }}
-        onConfirm={handleConfirmSemiAdminQuoteReturn}
-        order={semiAdminQuoteReturn?.order}
-        loading={semiAdminOperationLoading}
-        targetOverride={semiAdminQuoteReturn?.targetOverride || "designer"}
-        minReasonLength={10}
-      />
+      {semiAdminQuoteReturn && (
+        <ReturnOrderWindow
+          order={semiAdminQuoteReturn.order}
+          to={semiAdminQuoteReturn.to}
+          minLength={SEMI_ADMIN_MIN_REASON_LENGTH}
+          busy={semiAdminOperationLoading}
+          onClose={() => setSemiAdminQuoteReturn(null)}
+          onConfirm={handleConfirmSemiAdminQuoteReturn}
+        />
+      )}
       <AssignModal
         open={!!sendingToQuotation}
         onClose={() => setSendingToQuotation(null)}
@@ -1335,7 +1270,7 @@ export default function PageSeller() {
       )}
       <ArchiveOrderWindow onClose={() => setArchivingOrder(null)} order={archivingOrder} onConfirm={handleConfirmArchiveOrder} loading={archiveLoading} />
       
-      <BoardToast toast={toastMsg} aside={Boolean(selectedOrder)} />
+      <BoardToast toast={toast} aside={Boolean(selectedOrder)} />
     </div>
   );
 }

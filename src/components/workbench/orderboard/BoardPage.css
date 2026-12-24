@@ -1,0 +1,29 @@
+@import "../tokens.css";
+
+/* The side margin grows with the screen, so that the board stays centred without wasting a large monitor. The top one
+   matches the space between the pieces of the board at each size (OrderBoard.css). The gutter keeps the width, and with
+   it the cards of each row, the same with and without a scrollbar. */
+.ob-page {
+  --ob-page-side: clamp(32px, calc((100vw - 1270px) * 0.15), 325px);
+  --ob-header-side: calc(max(0px, (100% - 3440px) / 2) + var(--ob-page-side));
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden auto;
+  background: var(--ob-page);
+  scrollbar-gutter: stable;
+}
+.ob-page__main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 34px var(--ob-page-side) 40px; }
+
+@media (max-width: 1462px) and (pointer: fine) {
+  .ob-page__main { padding-top: 28px; }
+}
+@media (max-width: 900px) {
+  .ob-page__main { padding-top: 24px; }
+}
+@media (max-width: 860px) {
+  .ob-page { --ob-page-side: 12px; }
+  .ob-page__main { padding-bottom: 28px; }
+}

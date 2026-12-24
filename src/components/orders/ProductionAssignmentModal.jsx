@@ -5,6 +5,7 @@ import { loadActiveProducers, loadProductionAreaOptions } from "../../utils/prod
 import { getOrderStage } from "../../utils/orderStage";
 import { getParticipatingProductionAreaCodes, getProductionFiles, hasUnclassifiedProductionFiles } from "../../utils/production";
 import { getPreselectedAssignments } from "../../utils/productionAssignmentPreselection";
+import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderSummaryRow from "./OrderSummaryRow";
@@ -114,7 +115,7 @@ export default function ProductionAssignmentModal({
           })}
         </div>
       )}
-      {!waiting && error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
+      {!waiting && error && <BoardNote>{error}</BoardNote>}
     </BoardWindow>
   );
 }

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getServerReachable, subscribeToServerReachability } from "../utils/resilientFetch";
+import BoardIcon from "./workbench/orderboard/BoardIcon";
 import "../css-components/ConnectionStatusBanner.css";
 
 const getBrowserOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false);
@@ -22,11 +23,14 @@ export default function ConnectionStatusBanner() {
   if (browserOnline && serverReachable) return null;
 
   return (
-    <div className="csb-banner" role="status" aria-live="polite">
-      <strong className="csb-title">Sin conexión con el servidor.</strong>
-      <span className="csb-text">
-        Lo que ves puede no estar actualizado y los cambios no se guardarán hasta que vuelva la conexión.
-      </span>
+    <div className="ob-root">
+      <div className="csb-banner" data-tone="sales" role="status" aria-live="polite">
+        <BoardIcon name="offline" size={24} strokeWidth={2} />
+        <span>
+          <strong>Sin conexión</strong>
+          Lo que ves puede no estar al día y los cambios no se guardarán hasta que vuelva el internet.
+        </span>
+      </div>
     </div>
   );
 }

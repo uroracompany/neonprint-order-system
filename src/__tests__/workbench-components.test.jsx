@@ -64,13 +64,6 @@ describe("OrderWorkbenchCard", () => {
     render(<OrderWorkbenchCard order={{ id: order.id, status: "pending" }} />);
     expect(screen.getByText("Sin cliente")).toBeInTheDocument();
   });
-
-  it("offers the create tile", () => {
-    const onCreate = vi.fn();
-    render(<WorkbenchCreateTile onCreate={onCreate} />);
-    fireEvent.click(screen.getByRole("button", { name: /Crear orden/ }));
-    expect(onCreate).toHaveBeenCalledTimes(1);
-  });
 });
 
 // ADR 0008 stage 4: the base card every section fills (Caja orders and the Créditos client card).

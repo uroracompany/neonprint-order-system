@@ -1,215 +1,219 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const service = vi.hoisted(() => ({ uploadDesignFile: vi.fn(), attachDesignFile: vi.fn(), configureDesignFile: vi.fn(), replaceDesignFile: vi.fn(), removeDesignFile: vi.fn() }));
+const team = vi.hoisted(() => ({ areas: vi.fn(), producers: vi.fn() }));
+vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
+vi.mock("../services/designerFilesService", () => service);
+vi.mock("../utils/productionAssignmentOptions", () => ({ loadProductionAreaOptions: team.areas, loadActiveProducers: team.producers }));
+vi.mock("../utils/fileThumbnail", async (original) => ({ ...await original(), createFileThumbnail: vi.fn(async () => null), createThumbnailFromUrl: vi.fn(async () => null) }));
+vi.mock("../utils/orderFileThumbnails", async (original) => ({ ...await original(), loadOrderThumbnails: vi.fn(async () => []), saveOrderThumbnail: vi.fn() }));
+vi.mock("../components/designer/DesignerAssetReviewDrawer", () => ({ default: ({ asset, centered }) => <p>{`Viendo ${asset.name}${centered ? " en el centro" : ""}`}</p> }));
+
 import DesignerOrderFiles from "../components/designer/DesignerOrderFiles";
-import { loadActiveProducers } from "../utils/productionAssignmentOptions";
-import { PRODUCTION_AREAS } from "../utils/constants";
+import { useDesignerFiles } from "../hooks/useDesignerFiles";
+import { ORDER_ID, TEAM, makeDesignerOrder, makeFile } from "../test-utils/designer-orders";
 
-const { rpc, uploadOrderAsset } = vi.hoisted(() => ({ rpc: vi.fn(), uploadOrderAsset: vi.fn() }));
-vi.mock("../../supabaseClient", () => {
-  // Chainable query: select().eq().eq().single() resolves the freshly registered production-file row.
-  const query = {
-    select: () => query,
-    eq: () => query,
-    single: () => Promise.resolve({ data: { id: "new-row", url: "r2://order-docs/nuevo.pdf" }, error: null }),
-    then: (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject),
-  };
-  return { supabase: { rpc, from: () => query } };
-});
-vi.mock("../hooks/useSecureFileUrl", () => ({ useSecureFileUrl: () => ({ resolvedUrl: null }) }));
-vi.mock("../utils/productionAssignmentOptions", () => ({
-  loadActiveProducers: vi.fn(),
-  loadProductionAreaOptions: vi.fn(async () => PRODUCTION_AREAS),
-}));
-vi.mock("../utils/uploadOrderAsset", async (importOriginal) => ({
-  ...await importOriginal(),
-  uploadOrderAsset,
-}));
+const pdf = new File(["x"], "banner-frontal.pdf", { type: "application/pdf" });
+const refresh = vi.fn();
 
-const existing = {
-  name: "anterior.pdf",
-  url: "r2://order-docs/anterior.pdf",
-  productionFile: { id: "original", public_label: "Banner", production_area_code: "ploteo" },
+function Files({ order, editable }) {
+  const files = useDesignerFiles({ order, editable, refresh });
+  return (
+    <div role="dialog" aria-label="orden">
+      <p>descripción</p>
+      <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={editable} pasteAnywhere={false} />
+    </div>
+  );
+}
+async function setup({ order = {}, files, editable = true } = {}) {
+  const value = makeDesignerOrder(order, files);
+  const view = render(<Files order={value} editable={editable} />);
+  await waitFor(() => expect(team.producers).toHaveBeenCalled());
+
+  return view;
+}
+const picker = (view) => view.container.querySelector('.file-upload-zone input[type="file"]');
+const drop = (target) => fireEvent.drop(target, { dataTransfer: { types: ["Files"], files: [pdf], items: [] } });
+const field = (what, file) => screen.getByLabelText(`${what} de ${file}`);
+const choose = (what, file, value) => fireEvent.change(field(what, file), { target: { value } });
+const ready = (element) => waitFor(() => expect(element()).toBeEnabled());
+const fromMenu = (action, file = "banner.png") => {
+  fireEvent.click(screen.getByRole("button", { name: `Más acciones de ${file}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: action }));
 };
-const replacement = new File(["pdf"], "nuevo.pdf", { type: "application/pdf" });
-const producers = [
-  { id: "producer-digital", name: "Ana", role: "digital_producer" },
-  { id: "existing-producer", name: "Luis", role: "digital_producer" },
-];
-const configureCalls = () => rpc.mock.calls.filter(([name]) => name === "designer_configure_order_file");
 
-describe("Designer order file autosave", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    uploadOrderAsset.mockResolvedValue({ fileId: "uploaded-file" });
-    rpc.mockResolvedValue({ error: null });
-    loadActiveProducers.mockResolvedValue(producers);
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("IntersectionObserver", undefined);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  team.areas.mockResolvedValue(TEAM.areas);
+  team.producers.mockResolvedValue(TEAM.producers);
+  service.uploadDesignFile.mockResolvedValue({ fileId: "f1" });
+});
+
+describe("adding files", () => {
+  it("adds each file as soon as it is chosen, and reads the order again", async () => {
+    const view = await setup({ files: [] });
+    fireEvent.change(picker(view), { target: { files: [pdf, new File(["y"], "logo.png", { type: "image/png" })] } });
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+    expect(service.uploadDesignFile.mock.calls.map(([orderId, file]) => [orderId, file.name])).toEqual([[ORDER_ID, "banner-frontal.pdf"], [ORDER_ID, "logo.png"]]);
+    expect(service.attachDesignFile).toHaveBeenCalledWith(ORDER_ID, "f1");
+    await waitFor(() => expect(screen.queryByText("banner-frontal.pdf")).not.toBeInTheDocument());
   });
 
-  it("attaches a dropped or selected file immediately using the completed upload ID", async () => {
-    const refresh = vi.fn();
-    const view = render(<DesignerOrderFiles orderId="order" files={[]} editable refresh={refresh} />);
-    fireEvent.change(view.container.querySelector('input[type="file"]'), { target: { files: [replacement] } });
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_mutate_order_file", expect.objectContaining({
-      p_action: "add",
-      p_order_file_id: "uploaded-file",
-    })));
-    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-  });
-
-  it("shows a check when idle and a spinner with \"Guardando…\" while an upload is running", async () => {
-    let finishUpload;
-    uploadOrderAsset.mockImplementation(() => new Promise((resolve) => { finishUpload = () => resolve({ fileId: "uploaded-file" }); }));
-    const view = render(<DesignerOrderFiles orderId="order" files={[]} editable refresh={vi.fn()} />);
-    const indicator = () => view.container.querySelector(".designer-order-files__save-state");
-
-    expect(indicator()).toHaveTextContent("Guardado automático");
-    expect(indicator().querySelector("svg")).toBeInTheDocument();
-    expect(indicator()).not.toHaveClass("is-saving");
-
-    fireEvent.change(view.container.querySelector('input[type="file"]'), { target: { files: [replacement] } });
-
-    await waitFor(() => expect(indicator()).toHaveClass("is-saving"));
-    expect(indicator()).toHaveTextContent("Guardando…");
-    expect(indicator().querySelector(".designer-order-files__save-spinner")).toBeInTheDocument();
-
-    finishUpload();
-    await waitFor(() => expect(indicator()).not.toHaveClass("is-saving"));
-    expect(indicator()).toHaveTextContent("Guardado automático");
-  });
-
-  it("opens the file preview centred (like the voucher), not as the side panel", () => {
-    const onReview = vi.fn();
-    render(<DesignerOrderFiles orderId="order" files={[existing]} editable onReview={onReview} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Ver anterior.pdf" }));
-
-    expect(onReview).toHaveBeenCalledWith({ url: existing.url, name: existing.name, centered: true });
-  });
-
-  describe("dropping a file anywhere in the Files tab", () => {
-    // `types` is what the browser exposes while dragging a real file.
-    const fileDrag = () => ({ dataTransfer: { types: ["Files"], files: [replacement] } });
-    const addCalls = () => rpc.mock.calls.filter(([name, args]) => name === "designer_mutate_order_file" && args.p_action === "add");
-
-    it("adds a file dropped on an existing file row", async () => {
-      const refresh = vi.fn();
-      const view = render(<DesignerOrderFiles orderId="order" files={[existing]} editable refresh={refresh} />);
-
-      fireEvent.drop(view.container.querySelector(".designer-file-row"), fileDrag());
-
-      await waitFor(() => expect(addCalls()).toHaveLength(1));
-      expect(addCalls()[0][1]).toEqual(expect.objectContaining({ p_order_file_id: "uploaded-file" }));
-      expect(uploadOrderAsset).toHaveBeenCalledTimes(1);
-    });
-
-    it("adds a file dropped on the blank area of the tab (the section itself)", async () => {
-      render(<DesignerOrderFiles orderId="order" files={[existing]} editable refresh={vi.fn()} />);
-
-      fireEvent.drop(screen.getByLabelText("Archivos de producción"), fileDrag());
-
-      await waitFor(() => expect(addCalls()).toHaveLength(1));
-    });
-
-    it("adds a file dropped on the empty-state zone exactly once", async () => {
-      const view = render(<DesignerOrderFiles orderId="order" files={[]} editable refresh={vi.fn()} />);
-
-      fireEvent.drop(view.container.querySelector(".designer-file-empty-drop"), fileDrag());
-
-      await waitFor(() => expect(addCalls()).toHaveLength(1));
-      expect(uploadOrderAsset).toHaveBeenCalledTimes(1);
-    });
-
-    it("highlights the whole tab while a real file is dragged over it and clears it on leave", () => {
-      const view = render(<DesignerOrderFiles orderId="order" files={[existing]} editable refresh={vi.fn()} />);
-      const section = screen.getByLabelText("Archivos de producción");
-      const row = view.container.querySelector(".designer-file-row");
-
-      fireEvent.dragOver(row, fileDrag());
-      expect(section).toHaveClass("is-drop-target");
-
-      fireEvent.dragLeave(row, { relatedTarget: null });
-      expect(section).not.toHaveClass("is-drop-target");
-    });
-
-    it("does not accept a drop on a tab that is not editable", () => {
-      const view = render(<DesignerOrderFiles orderId="order" files={[existing]} refresh={vi.fn()} />);
-      const row = view.container.querySelector(".designer-file-row");
-
-      expect(fireEvent.dragOver(row, fileDrag())).toBe(true);
-      fireEvent.drop(row, fileDrag());
-
-      expect(uploadOrderAsset).not.toHaveBeenCalled();
-      expect(screen.getByLabelText("Archivos de producción")).not.toHaveClass("is-drop-target");
-    });
-  });
-
-  it("keeps the original visible when a replacement cannot be saved", async () => {
-    rpc.mockResolvedValueOnce({ error: new Error("connection") });
-    render(<DesignerOrderFiles orderId="order" files={[existing]}
-      areaAssignments={[{ production_area_code: "ploteo", assigned_to: "owner" }]} editable onReview={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Reemplazar anterior.pdf"), { target: { files: [replacement] } });
-    expect(await screen.findByRole("alert")).toHaveTextContent("connection");
-    expect(screen.getByRole("button", { name: "Ver anterior.pdf" })).toBeInTheDocument();
-    expect(uploadOrderAsset).toHaveBeenCalledOnce();
-  });
-
-  it("saves an area change once the responsible is set, and removal without transferring another file", async () => {
-    render(<DesignerOrderFiles orderId="order" files={[existing]}
-      areaAssignments={[{ production_area_code: "digital", assigned_to: "existing-producer" }]} editable onReview={() => {}} />);
-    await screen.findByRole("option", { name: "Ana" }).catch(() => null);
-    fireEvent.change(screen.getByLabelText("Área de producción"), { target: { value: "digital" } });
-    await waitFor(() => expect(configureCalls()).toHaveLength(1));
-    expect(configureCalls()[0][1]).toMatchObject({
-      p_area_code: "digital", p_expected_url: existing.url, p_assigned_to: "existing-producer", p_public_label: "Banner",
-    });
-    const remove = screen.getByRole("button", { name: "Eliminar anterior.pdf" });
-    await waitFor(() => expect(remove).toBeEnabled());
-    fireEvent.click(remove);
-    await waitFor(() => expect(rpc).toHaveBeenLastCalledWith("designer_mutate_order_file", expect.objectContaining({
-      p_action: "remove", p_file_id: "original",
-    })));
-    expect(uploadOrderAsset).not.toHaveBeenCalled();
-  });
-
-  it("removes a file that was uploaded but never attached (no production row) by its storage record", async () => {
-    const refresh = vi.fn();
-    const unattached = { name: "huerfano.pdf", url: "r2://bucket/orders/o/design/huerfano.pdf", orderFile: { id: "of-orphan" } };
-    render(<DesignerOrderFiles orderId="order" files={[unattached]} editable refresh={refresh} />);
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar huerfano.pdf" }));
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith("designer_remove_unattached_order_file", { p_order_id: "order", p_order_file_id: "of-orphan" }));
-    expect(rpc).not.toHaveBeenCalledWith("designer_mutate_order_file", expect.anything());
+  it.each([
+    ["the window", () => screen.getByText("descripción")],
+    ["another file", () => field("Nombre", "banner.png")],
+    ["its own place", () => screen.getByRole("button", { name: /Agregar más archivos/ })],
+  ])("takes once a file dropped on %s", async (_name, target) => {
+    await setup();
+    drop(target());
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(service.uploadDesignFile).toHaveBeenCalledOnce();
   });
 
-  it("shows a readable message instead of a raw database error when removal fails", async () => {
-    rpc.mockImplementation(async (name) => {
-      if (name === "designer_remove_unattached_order_file") throw new Error('Could not find the function public.designer_remove_unattached_order_file in the schema cache');
-      return { error: null };
-    });
-    render(<DesignerOrderFiles orderId="order" files={[{ name: "huerfano.pdf", url: "r2://b/o/h.pdf", orderFile: { id: "of-orphan" } }]} editable refresh={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar huerfano.pdf" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).not.toHaveTextContent(/schema cache|public\./);
+  it("takes nothing in an order that cannot be changed", async () => {
+    const view = await setup({ editable: false });
+    expect(picker(view)).toBeNull();
+    drop(screen.getByText("descripción"));
+    expect(service.uploadDesignFile).not.toHaveBeenCalled();
+    expect(field("Nombre", "banner.png")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones de banner.png" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Ver archivo"]);
   });
 
-  it("requires a responsible in the same step before committing an unassigned area", async () => {
-    render(<DesignerOrderFiles orderId="order" files={[existing]} editable />);
-    fireEvent.change(await screen.findByLabelText("Área de producción"), { target: { value: "digital" } });
-    expect(await screen.findByRole("option", { name: "Ana" })).toBeInTheDocument();
-    expect(loadActiveProducers).toHaveBeenCalledWith(expect.arrayContaining(["digital_producer"]));
-    expect(configureCalls()).toHaveLength(0);
-    fireEvent.change(screen.getByLabelText("Responsable"), { target: { value: "producer-digital" } });
-    await waitFor(() => expect(configureCalls()).toHaveLength(1));
-    expect(configureCalls()[0][1]).toMatchObject({ p_area_code: "digital", p_assigned_to: "producer-digital" });
+  it("continues a failed upload where it stopped", async () => {
+    service.attachDesignFile.mockRejectedValueOnce({ message: "duplicate key value violates unique constraint" });
+    const view = await setup({ files: [] });
+    fireEvent.change(picker(view), { target: { files: [pdf] } });
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("constraint");
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(service.attachDesignFile).toHaveBeenCalledTimes(2));
+    expect(service.uploadDesignFile).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
-  it("asks for a new responsible if the existing assignment became unavailable", async () => {
-    render(<DesignerOrderFiles orderId="order" files={[existing]} editable
-      areaAssignments={[{ production_area_code: "digital", assigned_to: "inactive" }]} />);
-    fireEvent.change(await screen.findByLabelText("Área de producción"), { target: { value: "digital" } });
-    expect(await screen.findByRole("option", { name: "Ana" })).toBeInTheDocument();
-    // The stale assignee is not offered, so nothing is saved until a valid responsible is picked.
-    expect(screen.getByLabelText("Responsable")).toHaveValue("");
-    expect(configureCalls()).toHaveLength(0);
+  it("lets go of a failed upload", async () => {
+    service.uploadDesignFile.mockRejectedValue(new Error("Failed to fetch"));
+    const view = await setup({ files: [] });
+    fireEvent.change(picker(view), { target: { files: [pdf] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar" }));
+    expect(screen.queryByText("banner-frontal.pdf")).not.toBeInTheDocument();
+  });
+});
+
+describe("preparing files", () => {
+  const blank = makeFile("logo.png", { public_label: "", production_area_code: null });
+
+  it("saves a file by itself when it is complete, not before", async () => {
+    await setup({ files: [blank], order: { order_production_assignments: [] } });
+    await ready(() => field("Nombre", "logo.png"));
+    expect(screen.getByText("Falta nombre, área y responsable")).toBeInTheDocument();
+    choose("Nombre", "logo.png", "Logo");
+    fireEvent.blur(field("Nombre", "logo.png"));
+    choose("Área de producción", "logo.png", "digital");
+    expect(service.configureDesignFile).not.toHaveBeenCalled();
+    choose("Responsable", "logo.png", "luis");
+    await waitFor(() => expect(service.configureDesignFile).toHaveBeenCalledExactlyOnceWith(
+      ORDER_ID, expect.objectContaining({ id: "pf-logo.png", url: blank.productionFile.url }), { name: "Logo", area: "digital", responsible: "luis" }
+    ));
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith(ORDER_ID));
+  });
+
+  it("chooses the only person of an area, and respects who already has it", async () => {
+    await setup({ files: [blank] });
+    await ready(() => field("Nombre", "logo.png"));
+    choose("Área de producción", "logo.png", "dtf");
+    expect(field("Responsable", "logo.png")).toHaveValue("pedro");
+    choose("Área de producción", "logo.png", "digital");
+    expect(field("Responsable", "logo.png")).toHaveValue("ana");
+    expect(field("Responsable", "logo.png")).toBeDisabled();
+  });
+
+  it("asks for another person when the one it had no longer works there", async () => {
+    team.producers.mockResolvedValue(TEAM.producers.filter((person) => person.id !== "ana"));
+    await setup();
+    expect(await screen.findByText("Falta responsable")).toBeInTheDocument();
+    expect(field("Responsable", "banner.png")).toBeEnabled();
+    expect(within(field("Responsable", "banner.png")).queryByText("Ana Gil")).toBeNull();
+  });
+
+  it("keeps what was written when it could not be saved, and can undo it", async () => {
+    service.configureDesignFile.mockRejectedValue({ message: "permission denied for table" });
+    await setup();
+    await ready(() => field("Nombre", "banner.png"));
+    choose("Nombre", "banner.png", "Banner nuevo");
+    fireEvent.keyDown(field("Nombre", "banner.png"), { key: "Enter" });
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("table");
+    expect(field("Nombre", "banner.png")).toHaveValue("Banner nuevo");
+    fromMenu("Deshacer lo escrito");
+    expect(field("Nombre", "banner.png")).toHaveValue("Banner");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("puts the area of a ready file in the others with one button", async () => {
+    await setup({ files: [makeFile("banner.png"), blank] });
+    fireEvent.click(await screen.findByRole("button", { name: "Sí" }));
+    await waitFor(() => expect(service.configureDesignFile).toHaveBeenCalledWith(
+      ORDER_ID, expect.objectContaining({ id: "pf-logo.png" }), { name: "Logo", area: "digital", responsible: "ana" }
+    ));
+  });
+
+  it("offers to try again when the areas could not be loaded", async () => {
+    team.areas.mockRejectedValueOnce(new Error("sin red"));
+    render(<Files order={makeDesignerOrder()} editable />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    await ready(() => field("Nombre", "banner.png"));
+  });
+});
+
+describe("changing files", () => {
+  it("replaces a file with its same name, area and person", async () => {
+    const view = await setup();
+    await ready(() => field("Nombre", "banner.png"));
+    fireEvent.change(view.container.querySelector('[aria-label="Reemplazar banner.png"]'), { target: { files: [pdf] } });
+    await waitFor(() => expect(service.replaceDesignFile).toHaveBeenCalledWith(
+      ORDER_ID, expect.objectContaining({ id: "pf-banner.png" }), "f1", { name: "Banner", area: "digital", responsible: "ana" }
+    ));
+  });
+
+  it("keeps the original when the replacement fails", async () => {
+    service.replaceDesignFile.mockRejectedValue(new Error("no"));
+    const view = await setup();
+    await ready(() => field("Nombre", "banner.png"));
+    fireEvent.change(view.container.querySelector('[aria-label="Reemplazar banner.png"]'), { target: { files: [pdf] } });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver banner.png" })).toBeInTheDocument();
+    expect(service.removeDesignFile).not.toHaveBeenCalled();
+  });
+
+  it("asks before taking a file away", async () => {
+    await setup();
+    fromMenu("Quitar");
+    expect(service.removeDesignFile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar archivo" }));
+    await waitFor(() => expect(service.removeDesignFile).toHaveBeenCalledWith(ORDER_ID, expect.objectContaining({ name: "banner.png" })));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Quitar archivo" })).not.toBeInTheDocument());
+  });
+
+  it("explains a file that did not finish entering the order, and lets it be taken away", async () => {
+    await setup({ files: [makeFile("a-medias.png", null)] });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Quítalo y súbelo otra vez");
+    fromMenu("Quitar", "a-medias.png");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar archivo" }));
+    await waitFor(() => expect(service.removeDesignFile).toHaveBeenCalledWith(ORDER_ID, expect.objectContaining({ productionFile: null, orderFile: expect.objectContaining({ id: "of-a-medias.png" }) })));
+  });
+
+  it("does not touch the files that Producción added", async () => {
+    await setup({ files: [makeFile("taller.png", {}, { category: "production" })] });
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones de taller.png" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Ver archivo"]);
+  });
+
+  it("opens a file in the centre", async () => {
+    await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Ver banner.png" }));
+    expect(screen.getByText("Viendo banner.png en el centro")).toBeInTheDocument();
   });
 });

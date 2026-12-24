@@ -41,8 +41,10 @@ describe("useOrderDeepLink", () => {
     expect(search()).toBe("?orderId=a");
   });
 
-  it("drops the parameter without opening anything when the order is not in the list", () => {
-    const { openOrder, search } = setup("/quote?orderId=zzz", { orders, ready: true });
+  it("drops the parameter without opening anything when the order is not in the list, and tells the page", () => {
+    const onMissing = vi.fn();
+    const { openOrder, search } = setup("/quote?orderId=zzz", { orders, ready: true, onMissing });
+    expect(onMissing).toHaveBeenCalledOnce();
     expect(openOrder).not.toHaveBeenCalled();
     expect(search()).toBe("");
   });

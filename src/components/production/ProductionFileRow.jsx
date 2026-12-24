@@ -3,7 +3,7 @@ import { Icons } from "../../utils/icons";
 import { PRODUCTION_FILE_STATUS } from "../../utils/constants";
 import { openOrderAssetUrl, requiresOrderAssetGateway } from "../../utils/fileAccess";
 import { formatFileSize } from "../../utils/uploadOrderAsset";
-import { OrderFileThumbnail } from "../designer/DesignerOrderFiles";
+import OrderFileThumbnail from "../orders/OrderFileThumbnail";
 import "./ProductionFileRow.css";
 
 const STATUS_STEPS = [

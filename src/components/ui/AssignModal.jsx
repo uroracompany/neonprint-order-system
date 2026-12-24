@@ -6,6 +6,7 @@ import { listActiveSemiAdmins, listProfilesByRole } from "../../services/profile
 import { getOrderStage } from "../../utils/orderStage";
 import { toUserMessage } from "../../utils/userFacingError";
 import OrderSummaryRow from "../orders/OrderSummaryRow";
+import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import PersonPicker from "../workbench/PersonPicker";
 
@@ -113,7 +114,7 @@ export function AssignModal({
       )}
     >
       <OrderSummaryRow order={order} />
-      {hasLockedDelivery && <p className="bw-note" data-tone="sales" role="note">Esta orden fue devuelta: solo la recibe quien la devolvió.</p>}
+      {hasLockedDelivery && <BoardNote tone="sales" role="note">Esta orden fue devuelta: solo la recibe quien la devolvió.</BoardNote>}
       <PersonPicker
         label={question}
         people={people}

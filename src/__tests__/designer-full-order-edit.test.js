@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getProductionFiles } from "../utils/production";
-import { buildDesignerGeneralChanges, canEditDesignerFullOrder, getActiveDesignerFiles, DESIGN_ASSET_ROLE } from "../utils/designerFullOrderEdit";
+import { canEditDesignerFullOrder, getActiveDesignerFiles, DESIGN_ASSET_ROLE } from "../utils/designerFullOrderEdit";
 
 const migration = readFileSync(resolve("supabase/migrations/20261205052358_designer_full_order_edit_and_asset_roles.sql"), "utf8");
 const internalEditGuardMigration = readFileSync(resolve("supabase/migrations/20261205132917_designer_internal_edit_asset_guard.sql"), "utf8");
@@ -15,30 +15,8 @@ const designerFieldGuardName = migrationNames.find((name) => /^\d+_designer_orde
 const designerFieldGuardMigration = designerFieldGuardName
   ? readFileSync(resolve("supabase/migrations", designerFieldGuardName), "utf8")
   : "";
-const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
-const editModal = readFileSync(resolve("src/components/orders/DesignerEditOrderModal.jsx"), "utf8");
-const editModalCss = readFileSync(resolve("src/components/orders/DesignerEditOrderModal.css"), "utf8");
-const sharedFields = readFileSync(resolve("src/components/orders/OrderFormFields.jsx"), "utf8");
 
 describe("Designer full order editing", () => {
-  it("builds only general order changes and never serializes design assets in the internal editor payload", () => {
-    expect(buildDesignerGeneralChanges({
-      client_id: "client-42",
-      order_type: "normal",
-      description: "Vinil para fachada",
-      delivery_date: "2026-12-05",
-      order_design_type: "INTERNAL_DESING",
-      order_file_url: '["r2://order-docs/keep.pdf"]',
-      preview_image: "r2://order-previews/keep.png",
-      reference_images: ["r2://order-docs/ref.jpg"],
-    })).toEqual({
-      client_id: "client-42",
-      order_type: "normal",
-      description: "Vinil para fachada",
-      delivery_date: "2026-12-05",
-      order_design_type: "INTERNAL_DESING",
-    });
-  });
 
   it("keeps historical reference files out of Production while retaining current deliverables", () => {
     const files = getProductionFiles({
@@ -106,22 +84,6 @@ describe("Designer full order editing", () => {
     expect(migration).toContain("design_asset_role is distinct from 'reference'");
     expect(migration).toContain("order_file_url contains an unregistered design asset");
     expect(migration).toMatch(/jsonb_array_elements_text\(v_next_urls\)[\s\S]*?f\.category = 'design'[\s\S]*?f\.status = 'uploaded'[\s\S]*?f\.deleted_at is null[\s\S]*?f\.bucket = 'order-docs'[\s\S]*?f\.object_key like/);
-  });
-
-  it("uses one column for narrow layouts and explicitly associates every editor field with a control", () => {
-    expect(editModalCss).not.toContain(".designer-full-edit-modal {");
-    expect(editModalCss).toContain(".designer-full-edit-file");
-    expect(editModalCss).toContain(".ps-create-order-modal select[multiple]");
-    expect(editModal).toContain("<OrderFormFields");
-    expect(sharedFields).toContain("ps-form-grid");
-    expect(sharedFields).toContain("ariaLabel=\"Cliente registrado\"");
-    expect(sharedFields).toContain("${idPrefix}-order_type");
-  });
-
-  it("exposes one dedicated editor entry point in card and table views", () => {
-    expect(designerPage).toContain("DesignerEditOrderModal");
-    expect(designerPage).toContain("Editar orden");
-    expect(designerPage.match(/aria-label="Editar orden"/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
   it("enforces ownership, editable stage, optimistic concurrency, and mode lock in the database command", () => {

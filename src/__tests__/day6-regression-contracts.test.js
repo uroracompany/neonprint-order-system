@@ -40,9 +40,4 @@ describe("Day 6 regression contracts", () => {
     expect(delivery).toContain("aria-label={`Devolver ${referenceName || rawName} (${areaLabel})`}");
     expect(delivery).toContain('{referenceName || displayName}</strong>');
   });
-
-  it("only asks the designer to wait for a save while one is in progress (F1-20)", () => {
-    const designer = read("src/pages/page-designer.jsx");
-    expect(designer).toMatch(/: filesSaving\s*\?\s*"Espera a que termine el guardado de archivos\."/);
-  });
 });

@@ -24,7 +24,7 @@
 .ob-stage-bar i { height: 6px; border-radius: var(--ob-radius-pill); background: var(--ob-stage, var(--ob-border)); }
 .ob-stage-bar i:not([data-stage]) { background: var(--ob-border); }
 .ob-notice { display: inline-block; max-width: 100%; overflow: hidden; padding: 8px 13px; border: 1.5px solid var(--ob-tone-border); border-radius: var(--ob-radius-sm); background: var(--ob-tone-bg); color: var(--ob-tone-text); font-size: var(--ob-size-sm); font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.ob-payment { display: inline-block; padding: 3px 11px; border: 1.5px solid var(--ob-tone-border); border-radius: var(--ob-radius-pill); background: var(--ob-tone-bg); color: var(--ob-tone-text); font-size: var(--ob-size-xs); font-weight: 700; white-space: nowrap; }
+.ob-status { display: inline-block; padding: 3px 11px; border: 1.5px solid var(--ob-tone-border); border-radius: var(--ob-radius-pill); background: var(--ob-tone-bg); color: var(--ob-tone-text); font-size: var(--ob-size-xs); font-weight: 700; white-space: nowrap; }
 .ob-delivery.is-late { color: var(--ob-red); font-weight: 800; }
 .ob-skeleton { display: block; width: 70%; height: 14px; border-radius: var(--ob-radius-sm); background: var(--ob-line); animation: ob-pulse 1.4s ease-in-out infinite; }
 @keyframes ob-pulse { 50% { opacity: 0.45; } }
@@ -35,8 +35,8 @@
 .ob-root .ob-primary:disabled { background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
 .ob-quick { position: relative; z-index: 1; display: flex; gap: 8px; pointer-events: none; }
 .ob-root .ob-quick__button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1.5px solid; border-radius: var(--ob-radius-pill); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; pointer-events: auto; transition: background-color 0.15s ease; }
-.ob-root .ob-quick__button--link { border-color: var(--ob-blue); background: var(--ob-blue-soft); color: var(--ob-blue); }
-.ob-root .ob-quick__button--link:hover:enabled { background: var(--ob-blue-strong); }
+.ob-root :is(.ob-quick__button--link, .ob-quick__button--file) { border-color: var(--ob-blue); background: var(--ob-blue-soft); color: var(--ob-blue); }
+.ob-root :is(.ob-quick__button--link, .ob-quick__button--file):hover:enabled { background: var(--ob-blue-strong); }
 .ob-root .ob-quick__button--edit { border-color: var(--ob-amber); background: var(--ob-amber-soft); color: var(--ob-amber-text); }
 .ob-root .ob-quick__button--edit:hover:enabled { background: var(--ob-amber-strong); }
 .ob-quick__button--edit:enabled svg { color: var(--ob-amber); }
@@ -126,6 +126,9 @@
 .ob-card__open::after { content: ""; position: absolute; inset: 0; border-radius: var(--ob-radius-xl); }
 .ob-root .ob-card__open:focus-visible { outline: none; }
 .ob-card__open:focus-visible::after { outline: 3px solid var(--ob-blue); outline-offset: 3px; }
+/* An order the person has not opened yet (NewOrderBadge). */
+.ob-card:has(.np-new-order-marker) { box-shadow: 0 0 0 2px var(--ob-green), 0 18px 34px -22px rgb(9 17 39 / 0.38); }
+.ob-row:has(.np-new-order-marker) { box-shadow: inset 4px 0 0 var(--ob-green); }
 .ob-card__meta { display: block; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
 .ob-card__meta .ob-urgent { margin: -3px 0 -3px 8px; }
 .ob-card__client { display: block; overflow: hidden; margin-top: 1px; font-size: var(--ob-size-3xl); font-weight: 800; line-height: 1.25; letter-spacing: -0.035em; text-overflow: ellipsis; white-space: nowrap; }
@@ -234,7 +237,8 @@
   .ob-table { --ob-columns: var(--ob-columns-narrow); }
   .ob-table__head,
   .ob-row { gap: 14px; }
-  .ob-cell--payment { display: none; }
+  .ob-cell--payment,
+  .ob-cell--files { display: none; }
 }
 @container ob (max-width: 836px) {
   .ob-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -298,7 +302,7 @@
     .ob-root .ob-more__button { width: 36px; height: 36px; }
     .ob-root .ob-menu__item { min-height: 38px; font-size: var(--ob-size-xs); }
     .ob-notice { padding: 6px 11px; border-radius: var(--ob-radius-sm); font-size: var(--ob-size-xs); }
-    .ob-payment { padding: 2px 9px; font-size: var(--ob-size-2xs); }
+    .ob-status { padding: 2px 9px; font-size: var(--ob-size-2xs); }
 
     .ob-stats { gap: 12px; }
     .ob-root .ob-stat { gap: 11px; padding: 8px 14px; border-radius: var(--ob-radius-lg); }

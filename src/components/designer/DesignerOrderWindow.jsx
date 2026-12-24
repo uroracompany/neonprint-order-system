@@ -1,0 +1,205 @@
+// "Nueva orden" and "Editar orden" of Diseño: who it is for and when on one side, the work and its images on the other.
+// Mount it to open it. Without `order` it creates one. `onSaved` gets the order; the page closes the window.
+import { useId, useRef, useState } from "react";
+import {
+  createDesignerOrder,
+  updateDesignerOrder,
+  uploadNewOrderVoucher,
+  uploadReferenceImages,
+  uploadVoucher,
+} from "../../services/designerOrdersService";
+import { describeOrderFormGaps, getDeliveryProblem, getOrderFormChanges, getOrderFormValues } from "../../utils/designerOrderForm";
+import { getReferenceImages } from "../../utils/orderAssets";
+import { getOrderCode } from "../../utils/orderStage";
+import { getOrderActionError } from "../../utils/orderStale";
+import BoardNote from "../workbench/BoardNote";
+import BoardWindow from "../workbench/BoardWindow";
+import ClientPicker from "../workbench/orderforms/ClientPicker";
+import DeliveryPicker from "../workbench/orderforms/DeliveryPicker";
+import LeaveQuestion from "../workbench/orderforms/LeaveQuestion";
+import PriorityPicker from "../workbench/orderforms/PriorityPicker";
+import ReferenceImagesField from "../workbench/orderforms/ReferenceImagesField";
+import VoucherField from "../workbench/orderforms/VoucherField";
+
+const NEW = {
+  title: "Nueva orden",
+  save: "Crear orden",
+  saving: "Creando…",
+  leave: "¿Salir sin crear la orden?",
+  stay: "Seguir creando",
+  failure: "No se pudo crear la orden. Inténtalo de nuevo en unos minutos.",
+};
+const EDIT = {
+  title: "Editar orden",
+  save: "Guardar cambios",
+  saving: "Guardando…",
+  leave: "¿Salir sin guardar los cambios?",
+  stay: "Seguir editando",
+  failure: "No se pudieron guardar los cambios. Inténtalo de nuevo en unos minutos.",
+};
+
+export default function DesignerOrderWindow({
+  order: openedOrder = null,
+  initialClient = null,
+  userId,
+  clients,
+  clientsLoading = false,
+  recentClientIds,
+  onClientSearch,
+  onClientSaved,
+  // Brings the newest version of the order, when someone changed it first.
+  onReload,
+  onClose,
+  onSaved,
+}) {
+  const workId = useId();
+  const startRef = useRef(null);
+  // What this window already sent for a new order, so that trying again finishes the same one instead of making another.
+  const requestRef = useRef({});
+  // The version the person is editing, and only what they changed over it.
+  const [order, setOrder] = useState(openedOrder);
+  const [edits, setEdits] = useState(initialClient ? { client: initialClient } : {});
+  const [voucher, setVoucher] = useState(null);
+  const [references, setReferences] = useState([]);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const words = order ? EDIT : NEW;
+  const values = { ...getOrderFormValues(order), ...edits };
+  const changes = getOrderFormChanges(order, values);
+  const isTouched = Boolean(Object.keys(changes).length || voucher || references.length);
+  const gaps = describeOrderFormGaps(values, { order, hasVoucher: Boolean(voucher) });
+  const savedReferences = getReferenceImages(order);
+
+  const touch = () => {
+    requestRef.current = {};
+    setError("");
+  };
+  const change = (field) => (value) => {
+    touch();
+    setEdits((current) => ({ ...current, [field]: value }));
+  };
+
+  const create = async () => {
+    const request = requestRef.current;
+    request.orderId ||= crypto.randomUUID();
+    request.voucher ||= await uploadNewOrderVoucher(request.orderId, voucher);
+    return createDesignerOrder({ orderId: request.orderId, values, voucher: request.voucher, userId });
+  };
+  const update = async () => {
+    const request = requestRef.current;
+    [request.voucher, request.references] = await Promise.all([
+      request.voucher || (voucher && uploadVoucher(order.id, voucher)),
+      request.references || uploadReferenceImages(order.id, references),
+    ]);
+    const answer = await updateDesignerOrder(order, {
+      ...changes,
+      ...(request.voucher ? { preview_image: request.voucher } : {}),
+      ...(request.references.length ? { reference_images: [...savedReferences, ...request.references] } : {}),
+    }, async (id) => {
+      const fresh = await onReload(id);
+      if (fresh) setOrder(fresh);
+      return fresh;
+    });
+    return answer;
+  };
+
+  const save = async () => {
+    if (saving) return;
+    const problem = getDeliveryProblem(values, order);
+    setError(problem);
+    if (problem) return;
+    setSaving(true);
+    try {
+      const { data, error: saveError } = await (order ? update() : create());
+      if (saveError || !data) throw saveError || new Error(words.failure);
+      onSaved(data);
+    } catch (saveError) {
+      setError(getOrderActionError(saveError, words.failure, "designer-order-window"));
+      setSaving(false);
+    }
+  };
+  const requestClose = () => {
+    if ((isTouched || hasDraft) && !isLeaving) setIsLeaving(true);
+    else onClose();
+  };
+
+  return (
+    <BoardWindow
+      wide
+      title={words.title}
+      eyebrow={order && <span className="ob-code">Orden {getOrderCode(order)}</span>}
+      stage="design"
+      onClose={requestClose}
+      busy={saving}
+      initialFocusRef={order ? undefined : startRef}
+      footer={isLeaving
+        ? <LeaveQuestion question={words.leave} stayLabel={words.stay} onLeave={onClose} onStay={() => setIsLeaving(false)} />
+        : (
+          <div className="of-foot">
+            <p role="status">{gaps || (isTouched ? "Todo listo" : "Sin cambios todavía")}</p>
+            <button type="button" className="bw-button" disabled={saving || Boolean(gaps) || !isTouched} onClick={save}>
+              {saving ? words.saving : words.save}
+            </button>
+          </div>
+        )}
+    >
+      {error && <BoardNote>{error}</BoardNote>}
+      <div className="of-columns">
+        <div>
+          <ClientPicker
+            client={values.client}
+            onChange={change("client")}
+            onDraftChange={setHasDraft}
+            onBusy={setSaving}
+            inputRef={startRef}
+            disabled={saving}
+            userId={userId}
+            isSemiAdmin={false}
+            clients={clients}
+            loading={clientsLoading}
+            recentClientIds={recentClientIds}
+            onSearch={onClientSearch}
+            onClientSaved={onClientSaved}
+          />
+          {values.client && (
+            <>
+              <PriorityPicker urgent={values.urgent} onChange={change("urgent")} disabled={saving} />
+              <DeliveryPicker value={values.deliveryDate} onChange={change("deliveryDate")} disabled={saving} />
+            </>
+          )}
+        </div>
+        <div>
+          <div className="bw-field">
+            <label className="bw-label" htmlFor={workId}>Trabajo</label>
+            <textarea
+              id={workId}
+              className="bw-input bw-textarea"
+              placeholder="Qué se va a hacer, medidas y material"
+              maxLength={5000}
+              value={values.description}
+              disabled={saving}
+              onChange={(event) => change("description")(event.target.value)}
+            />
+          </div>
+          <VoucherField
+            file={voucher}
+            savedUrl={order?.preview_image}
+            disabled={saving}
+            onChange={(file) => { touch(); setVoucher(file); }}
+          />
+          {order && (
+            <ReferenceImagesField
+              savedUrls={savedReferences}
+              files={references}
+              disabled={saving}
+              onChange={(files) => { touch(); setReferences(files); }}
+            />
+          )}
+        </div>
+      </div>
+    </BoardWindow>
+  );
+}

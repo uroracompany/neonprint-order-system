@@ -337,6 +337,8 @@ export const parseFileUrls = (value) => {
 // Serializa URLs de archivos a JSON string
 export const serializeFileUrls = (value) => JSON.stringify(parseFileUrls(value));
 // Extrae el nombre de archivo de una URL (sin parámetros de query)
+export const isUrgentOrder = (order) => String(order?.order_type || "").toLowerCase().includes("911");
+
 export const getFileNameFromUrl = (value) => {
   if (!value) return "Archivo";
   try {

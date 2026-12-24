@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
+import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import { OrderReturnHandoffPanel } from "../components/orders/OrderReturnHandoff";
 import { groupOrderReturnHandoffs } from "../hooks/useOrderReturnHandoffs";
 import PageSeller from "../pages/pages-seller";
@@ -22,17 +22,17 @@ describe("order return handoffs", () => {
   it("requires a correction note before returning an order to Caja", () => {
     const onConfirm = vi.fn();
     render(
-      <ReturnToCashierModal
-        open
+      <ReturnToCashierWindow
         order={{ id: "order-123", client_name: "Cliente" }}
-        handoff={{ id: "handoff-1", cashier_name: "Caja Uno" }}
+        handoff={{ id: "handoff-1", cashier_name: "Caja Uno", return_reason: "Falta el sangrado" }}
         onClose={vi.fn()}
         onConfirm={onConfirm}
       />
     );
 
+    expect(screen.getByRole("note")).toHaveTextContent("Caja pidió: Falta el sangrado");
     expect(screen.getByRole("button", { name: "Regresar a Caja" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Corrección realizada"), { target: { value: "Se corrigió el arte final." } });
+    fireEvent.change(screen.getByRole("textbox", { name: "¿Qué corregiste?" }), { target: { value: "Se corrigió el arte final." } });
     fireEvent.click(screen.getByRole("button", { name: "Regresar a Caja" }));
     expect(onConfirm).toHaveBeenCalledWith("Se corrigió el arte final.");
   });

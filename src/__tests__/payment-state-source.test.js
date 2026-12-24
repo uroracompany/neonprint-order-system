@@ -27,16 +27,6 @@ describe("payment state integration source guards", () => {
     expect(renderOrderCardSource).not.toContain("labelOverride");
   });
 
-  it("no renderiza etiquetas ni columnas de pago en Diseño, pero conserva elegibilidad interna", () => {
-    const source = readSource("src/pages/page-designer.jsx");
-
-    expect(source).not.toContain("PaymentBadge");
-    expect(source).not.toContain("<th>Pago</th>");
-    expect(source).not.toContain("Estado del pago");
-    expect(source).toContain('"payment_status"');
-    expect(source).toContain("isPaymentProductionEligible(order?.payment_status)");
-  });
-
   it("does not expose payment mutation to Admin while Caja keeps the shared payment modal contract", () => {
     const dashboard = readSource("src/pages/dashboard.jsx");
     const source = readSource("src/components/ui/PaymentFormModal.jsx");

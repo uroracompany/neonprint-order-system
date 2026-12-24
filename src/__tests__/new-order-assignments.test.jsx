@@ -45,8 +45,8 @@ describe("new order assignments", () => {
     expect(migration).toContain("alter publication supabase_realtime add table public.order_assignment_receipts");
   });
 
-  it("connects all four operational pages to the persistent assignment queue", () => {
-    ["page-designer.jsx", "page-quote.jsx", "page-production.jsx", "page-delivery.jsx"].forEach((page) => {
+  it("connects the operational pages to the persistent assignment queue", () => {
+    ["page-quote.jsx", "page-production.jsx", "page-delivery.jsx"].forEach((page) => {
       const content = readProjectFile(`src/pages/${page}`);
       expect(content).toContain("useNewOrderAssignments");
       expect(content).toContain("NewOrderBadge");

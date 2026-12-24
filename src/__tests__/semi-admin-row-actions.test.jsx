@@ -25,12 +25,12 @@ describe("Semi-Admin actions in order assignment records", () => {
     expect(page).toContain('open={!!semiAdminQuoteAssignment}');
     expect(page).toContain('order={semiAdminQuoteAssignment}');
     expect(page).toContain('onConfirm={handleConfirmSemiAdminQuoteAssignment}');
-    expect(page).toContain('setSemiAdminQuoteReturn({ order, actionKey: action.key, targetOverride: "sales" })');
-    expect(page.replace(/\s+/g, " ")).toContain('actionKey: action.key, targetOverride: action.target_stage === "sales" ? "sales" : "designer"');
+    expect(page).toContain('setSemiAdminQuoteReturn({ order, actionKey: action.key, to: "sales" })');
+    expect(page.replace(/\s+/g, " ")).toContain('actionKey: action.key, to: action.target_stage === "sales" ? "sales" : "design"');
     expect(page).toContain('const actionKey = returnContext?.actionKey || "return_quote_to_design";');
     expect(page).toContain('handleSemiAdminOperation(actionKey, { reason }, returnOrder)');
-    expect(page).toContain('targetOverride={semiAdminQuoteReturn?.targetOverride || "designer"}');
-    expect(page).toContain('minReasonLength={10}');
+    expect(page).toContain('to={semiAdminQuoteReturn.to}');
+    expect(page).toContain('minLength={SEMI_ADMIN_MIN_REASON_LENGTH}');
   });
 
   it("keeps catalog actions visible when timestamp formats represent the same exact instant", () => {

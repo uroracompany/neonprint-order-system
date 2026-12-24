@@ -5,11 +5,11 @@ import { getDeliveryDateKey, isPastDeliveryDateChange } from "../../utils/delive
 import { getOrderCode, getOrderStage } from "../../utils/orderStage";
 import { canSellerEditInvoice, isOwnOrder } from "../../utils/sellerOrderRules";
 import { toUserMessage } from "../../utils/userFacingError";
+import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
-import ClientPicker from "./ClientPicker";
-import DeliveryPicker from "./DeliveryPicker";
-import LeaveQuestion from "./LeaveQuestion";
-import "./SellerWindows.css";
+import ClientPicker from "../workbench/orderforms/ClientPicker";
+import DeliveryPicker from "../workbench/orderforms/DeliveryPicker";
+import LeaveQuestion from "../workbench/orderforms/LeaveQuestion";
 
 export default function EditOrderWindow({
   order: openedOrder,
@@ -102,7 +102,7 @@ export default function EditOrderWindow({
       busy={saving}
       footer={footer}
     >
-      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <BoardNote>{error}</BoardNote>}
       <ClientPicker
         client={client}
         onChange={update(setClient)}

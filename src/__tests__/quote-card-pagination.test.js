@@ -13,7 +13,6 @@ describe("paginación de tarjetas de Caja al estilo Diseñador", () => {
     const secondPage = getOrderCardPage(orders, 2, columns);
 
     expect(firstPage.pageItems).toHaveLength(columns * 4);
-    expect(firstPage.showCreateTile).toBe(false);
     expect(firstPage.totalPages).toBe(2);
     expect(secondPage.pageItems).toEqual([columns * 4]);
   });

@@ -1,8 +1,10 @@
 /* Window of the order boards (BoardWindow.jsx). It sits under the older windows, which use 1000 and up; `bw--top` goes over
    their side panels and under the messages (1200). */
 .bw { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; overflow: auto; padding: 28px 20px; background: rgb(9 17 39 / 0.52); }
-.bw--top { z-index: 1190; }
+/* Over the detail of Caja (1200), under the file viewer (1300). */
+.bw--top { z-index: 1250; }
 .bw-window { position: relative; width: 100%; max-width: 468px; border-radius: var(--ob-radius-2xl); background: var(--ob-white); box-shadow: 0 40px 90px -30px rgb(9 17 39 / 0.6); outline: none; animation: bw-rise 0.18s ease-out; }
+.bw--wide .bw-window { max-width: 880px; }
 .bw-window[data-stage]::before { content: ""; position: absolute; top: -11px; left: 50%; width: 84px; height: 22px; margin-left: -42px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
 @keyframes bw-rise { from { opacity: 0; transform: translateY(10px); } }
 .bw-head { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; padding: 26px 20px 0 28px; }
@@ -16,7 +18,8 @@
 .bw-head .ob-more .ob-more__button:is(:hover, [aria-expanded="true"]) { background: var(--ob-control-hover); }
 .bw-body { display: flex; flex-direction: column; gap: 22px; padding: 22px 28px 4px; }
 .bw-body:last-child { padding-bottom: 28px; }
-.bw-foot { padding: 22px 28px 28px; }
+/* In a window taller than the screen the buttons stay in sight while the rest scrolls */
+.bw-foot { position: sticky; z-index: 2; bottom: 0; padding: 22px 28px 28px; border-radius: 0 0 var(--ob-radius-2xl) var(--ob-radius-2xl); background: var(--ob-white); }
 
 /* Attached to the right edge from top to bottom, so without rounded corners. Title and buttons stay, the rest scrolls. */
 .bw--side { grid-template-rows: minmax(0, 1fr); place-items: stretch end; padding: 0; overflow: hidden; }
@@ -26,7 +29,7 @@
 .bw--side .bw-head h2 { font-size: var(--ob-size-5xl); }
 .bw--side .bw-body { position: relative; flex: 1; gap: 28px; min-height: 0; overflow: auto; padding: 22px 28px 26px; }
 .bw--side .bw-body > * { flex: 0 0 auto; }
-.bw--side .bw-foot { padding: 14px 28px 18px; border-top: 1.5px solid var(--ob-line); }
+.bw--side .bw-foot { padding: 14px 28px 18px; border-top: 1.5px solid var(--ob-line); border-radius: 0; }
 
 /* Laptops and other low screens: the same window, more compact */
 @media (min-width: 641px) and (max-height: 700px) {
