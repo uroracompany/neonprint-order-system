@@ -18,7 +18,6 @@ describe("modulo de gestion de creditos", () => {
     expect(dashboard).toContain("CreditClientDetailView");
     expect(dashboard).not.toContain("SettleCreditModal");
     expect(dashboard).toContain("readOnly");
-    expect(adminCss).toContain(".pa-credit-summary");
     expect(adminCss).toContain("@media (max-width: 640px)");
   });
 

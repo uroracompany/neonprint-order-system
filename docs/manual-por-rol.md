@@ -156,3 +156,37 @@ Si un trabajo llegó con un defecto:
 3. Pulsa **Devolver**.
 
 Mientras Producción la corrige, la tarjeta puede decir **En terminación**: todavía no se puede entregar. Cuando vuelva, verás "Regresada de Producción" y podrás registrar la entrega.
+
+---
+
+## Administración
+
+**Tu trabajo:** ver cómo va todo el taller y destrabar lo que se detenga.
+
+### Inicio
+
+- Los cuatro números de arriba son botones: **En curso**, **Atrasadas**, **Sin moverse** (más de 7 días en la misma etapa) y **Por cobrar**. Tócalos para ver esas órdenes.
+- **Requieren tu atención** muestra primero las más urgentes. Pulsa **Resolver** para abrir la orden.
+
+### Intervenir una orden
+
+Abre la orden y entra en la pestaña **Gestión**. Solo aparece lo que se puede hacer en su etapa; si algo todavía no procede, dice por qué.
+
+| Módulo | Para qué sirve |
+|---|---|
+| Responsables | Cambiar al vendedor o a quien tiene la orden en su etapa |
+| Mover la orden | Enviarla a la etapa siguiente o regresarla a una anterior |
+| Pago | Registrar un pago completo o parcial, con el código de facturación |
+| Control | Cambiar la prioridad, bloquear, cancelar, reabrir o archivar |
+
+Cada cambio pide un motivo de al menos 10 letras y queda en el historial de la orden con tu nombre.
+
+Los créditos se saldan solo desde Caja. Una orden con pago parcial no se puede cancelar.
+
+### Créditos, Clientes, Materiales y Equipo
+
+- Las cuatro listas funcionan igual: busca arriba, elige una pestaña y pulsa la fila para ver el detalle.
+- En **Créditos** das seguimiento por cliente y creas recordatorios.
+- En **Clientes**, la flecha de cada fila permite crear una orden, ver todas sus órdenes o ir a su crédito.
+- En **Materiales**, el ojo muestra la actividad de cada material o terminación.
+- En **Equipo** creas empleados, los desactivas cuando se van y ves las estadísticas del equipo.
