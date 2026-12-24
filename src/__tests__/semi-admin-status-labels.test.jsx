@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 import SemiAdminOperationalPanel from "../components/orders/SemiAdminOperationalPanel";
 import { StatusBadge } from "../components/ui/Badge";
 import { ORDER_STATUS } from "../utils/constants";
-import { readProjectFile } from "../test-utils/read-project-file.js";
-
-const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
 
 describe("etiquetas de estado de Semi-Admin", () => {
   it("muestra la etiqueta solicitada sin alterar la etiqueta global por defecto", () => {
@@ -28,14 +25,5 @@ describe("etiquetas de estado de Semi-Admin", () => {
     );
 
     expect(await screen.findByText("Lista para entregar")).toBeInTheDocument();
-  });
-
-  it("scopes the order-list badge overrides to Semi-Admin and canonical in_Completed", () => {
-    // Orders table uses labelOverride; the workbench card passes the same rule as statusLabel (stage 1B).
-    const override = 'labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined}';
-    expect(sellerPage.split(override)).toHaveLength(2);
-    expect(sellerPage).toContain('statusLabel={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined}');
-    expect(sellerPage).toContain("function StatusBadge({ status, type = \"status\", order = null, labelOverride })");
-    expect(sellerPage).toContain("labelOverride={labelOverride}");
   });
 });

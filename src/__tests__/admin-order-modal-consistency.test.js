@@ -80,7 +80,7 @@ describe("admin order modal consistency", () => {
   });
 
   it("order assignment actions use the shared component", () => {
-    const seller = readProjectFile("src/pages/pages-seller.jsx");
+    const detail = readProjectFile("src/components/orders/OrderDetailModal.jsx");
     const action = readProjectFile("src/components/orders/OrderAssignmentAction.jsx");
     const actionCss = readProjectFile("src/components/orders/OrderDetailModal.css");
 
@@ -88,7 +88,7 @@ describe("admin order modal consistency", () => {
     expect(action).toContain('className="pa-order-action pa-order-action-production"');
     expect(actionCss).toContain(".pa-order-action-production {");
     expect(actionCss).toContain("background: var(--primary);");
-    expect(seller).toContain('import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";');
+    expect(detail).toContain('import OrderAssignmentAction from "./OrderAssignmentAction";');
   });
 
   it("opens admin order details from free row clicks without hijacking row actions", () => {

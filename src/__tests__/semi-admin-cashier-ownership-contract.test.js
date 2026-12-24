@@ -51,7 +51,7 @@ describe("Caja-only payment ownership and Semi-Admin production routing", () => 
     expect(migration).toContain("o.order_design_type = 'INTERNAL_DESING' and o.designer_id = p_actor_id");
     expect(migration).toContain("o.order_design_type = 'EXTERNAL_DESING'");
     expect(migration).toContain("v_order.production_authorized_at is not null and v_order.production_authorized_by is not null");
-    expect(sellerPage).toContain('renderSemiAdminRowActions(o, "card")');
+    expect(sellerPage).toContain("getOperationalActions={getSemiAdminRowActions}");
     expect(sellerPage).toContain("onOpenProductionAssignment={handleOpenSemiAdminProductionAssignment}");
     expect(handler).toContain('"designer_id"');
     expect(handler).toContain('"is_archived_admin"');

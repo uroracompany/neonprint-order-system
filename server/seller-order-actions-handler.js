@@ -2,7 +2,8 @@ import { jsonResponse, requireAuthenticated } from "./auth-middleware.js";
 import { createClient } from "@supabase/supabase-js";
 import { areOrderTimestampsEquivalent } from "../src/utils/orderTimestamp.js";
 import { BUSINESS_TIME_ZONE } from "../src/utils/businessTimeZone.js";
-import { getResponsiveCardPaginationWindow } from "../src/utils/designerCardPagination.js";
+import { getPageWindow } from "../src/utils/pageWindow.js";
+import { isOrderReturned } from "../src/utils/orderStage.js";
 
 const ORDER_STATUS = {
   PENDING: "pending",
@@ -57,6 +58,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const SEARCH_FILTER_FIELDS = ["client_name", "description", "material", "invoice_number", "client_contact"];
 const DEFAULT_PAGE_SIZE = 15;
 const MAX_PAGE_SIZE = 100;
+const RANGE_NOT_SATISFIABLE = "PGRST103";
 
 // The list and dashboard never need the complete order record. Keeping these
 // projections explicit avoids transferring descriptions, assets and other
@@ -68,6 +70,8 @@ const SELLER_LIST_COLUMNS = [
   "designer_id",
   "client_id",
   "client_name",
+  "client_contact",
+  "tracking_token",
   "invoice_number",
   "invoice_assignment_mode",
   "operational_status",
@@ -84,6 +88,8 @@ const SELLER_LIST_COLUMNS = [
   "return_reason",
   "updated_at",
 ].join(",");
+// The list also says who is designing each order.
+const SELLER_LIST_SELECT = `${SELLER_LIST_COLUMNS},designer_profile:profiles!orders_designer_id_fkey(name)`;
 const SELLER_SUMMARY_COLUMNS = "id,status,created_at,is_archived,return_reason,order_design_type,delivery_date";
 
 const isPaymentPartial = (value) => ["parcial", "partial"].includes(normalizeKey(value));
@@ -164,14 +170,6 @@ const getBusinessDateKey = (nowValue) => {
 // Stored statuses use mixed case ("Pending", "in_Design"); compare without case so the summary counts real rows.
 const isStatus = (order, status) => normalizeKey(order?.status) === normalizeKey(status);
 
-const isReturnedOrder = (order) => {
-  if (!order?.return_reason) return false;
-  const validStatus = order.order_design_type === "EXTERNAL_DESING"
-    ? ORDER_STATUS.PENDING
-    : ORDER_STATUS.IN_DESIGN;
-  return isStatus(order, validStatus);
-};
-
 const buildSummary = (orders = [], nowValue, total = orders.length) => {
   const now = nowValue ? new Date(nowValue) : new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -185,7 +183,7 @@ const buildSummary = (orders = [], nowValue, total = orders.length) => {
     if (isStatus(order, ORDER_STATUS.IN_PRODUCTION)) summary.inProduction += 1;
     if (isStatus(order, ORDER_STATUS.IN_TERMINATION)) summary.inTermination += 1;
     if (isStatus(order, ORDER_STATUS.IN_COMPLETED)) summary.completed += 1;
-    if (isReturnedOrder(order)) summary.returned += 1;
+    if (isOrderReturned(order)) summary.returned += 1;
     if (!order?.is_archived) summary.unarchived += 1;
     if (
       !order?.is_archived &&
@@ -219,7 +217,7 @@ const applySellerListFilters = (query, payload = {}, sellerId, { global = false 
   const archive = normalizeText(payload.archive || payload.filterArchive || "active");
   const search = sanitizeSearch(payload.search);
   const dateRange = getDateRange(payload.dateFilter || payload.filterDate || "all", payload.now);
-  const overdueToday = payload.overdue === true ? getBusinessDateKey(payload.now) : null;
+  const delivery = payload.overdue === true ? "overdue" : normalizeText(payload.delivery || "all");
 
   if (status !== "all") {
     nextQuery = nextQuery.eq("status", status);
@@ -244,12 +242,28 @@ const applySellerListFilters = (query, payload = {}, sellerId, { global = false 
   if (dateRange.gte) nextQuery = nextQuery.gte("created_at", dateRange.gte);
   if (dateRange.lt) nextQuery = nextQuery.lt("created_at", dateRange.lt);
 
-  if (overdueToday) {
+  if (delivery === "overdue") {
     nextQuery = nextQuery
       .not("delivery_date", "is", null)
-      .lt("delivery_date", overdueToday)
+      .lt("delivery_date", getBusinessDateKey(payload.now))
       .neq("status", ORDER_STATUS.IN_DELIVERED)
       .neq("status", ORDER_STATUS.CANCELLED);
+  } else if (delivery === "today") {
+    nextQuery = nextQuery.eq("delivery_date", getBusinessDateKey(payload.now));
+  } else if (delivery === "unset") {
+    nextQuery = nextQuery.is("delivery_date", null);
+  }
+
+  // Same rule as isOrderReturned, applied before counting so the total and the pages are exact.
+  if (payload.returned === true) {
+    nextQuery = nextQuery
+      .not("return_reason", "is", null)
+      .neq("return_reason", "")
+      .or([
+        "status.ilike.pending",
+        "and(order_design_type.is.null,status.ilike.in\\_Design)",
+        "and(order_design_type.neq.EXTERNAL_DESING,status.ilike.in\\_Design)",
+      ].join(","));
   }
 
   if (search) {
@@ -1374,49 +1388,24 @@ async function handleSemiAdminCatalogCommand(payload, auth, env, action) {
 async function handleList(payload, auth, env) {
   const sellerId = auth.profile.id;
   const globalOrderView = isSemiAdminProfile(auth.profile);
-  const responsiveMode = payload.responsiveCardPagination === true;
+  // Cards keep the first place of page 1 for "create order", so that page brings one order less.
+  const pagination = {
+    page: payload.page,
+    pageSize: clampPageSize(payload.pageSize),
+    reserveFirstSlot: payload.reserveFirstSlot === true,
+  };
+  let pageWindow = getPageWindow(pagination);
 
-  let responsiveWindow = null;
-  if (responsiveMode) {
-    if (!isSemiAdminProfile(auth.profile)) {
-      return jsonResponse(403, { error: "La paginación responsive está reservada para Semi-Administración.", code: "RESPONSIVE_SEMI_ADMIN_ONLY" });
-    }
-    const pageValid = Number.isInteger(payload.page) && payload.page > 0;
-    const columnsValid = Number.isInteger(payload.columns) && payload.columns >= 1 && payload.columns <= 25;
-    if (!pageValid || !columnsValid) {
-      return jsonResponse(400, { error: "Los metadatos de paginación responsive son inválidos.", code: "INVALID_RESPONSIVE_PAGINATION" });
-    }
-  }
-
-  const buildListQuery = ({ returnedOnly = payload.returned === true } = {}) => {
+  const fetchPage = ({ offset, limit }) => {
     let query = auth.supabaseAdmin
       .from("orders")
-      .select(SELLER_LIST_COLUMNS, { count: "exact" });
+      .select(SELLER_LIST_SELECT, { count: "exact" });
     query = applySellerListFilters(query, { ...payload, now: env.now }, sellerId, { global: globalOrderView });
-    if (returnedOnly && responsiveMode && globalOrderView) {
-      query = query
-        .not("return_reason", "is", null)
-        .neq("return_reason", "")
-        .or([
-          "and(order_design_type.eq.EXTERNAL_DESING,status.ilike.pending)",
-          "and(order_design_type.is.null,status.ilike.in\\_Design)",
-          "and(order_design_type.neq.EXTERNAL_DESING,status.ilike.in\\_Design)",
-        ].join(","));
-    }
-    return query.order("created_at", { ascending: false });
+    return query.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   };
 
-  const page = responsiveMode ? payload.page : Math.max(Number.parseInt(payload.page, 10) || 1, 1);
-  const firstRange = responsiveMode
-    ? getResponsiveCardPaginationWindow(page, payload.columns, Number.MAX_SAFE_INTEGER)
-    : null;
-  const pageSize = responsiveMode ? firstRange.pageSize : clampPageSize(payload.pageSize);
-  const from = responsiveMode ? firstRange.offset : (page - 1) * pageSize;
-  const to = responsiveMode ? from + firstRange.pageSize - 1 : from + pageSize - 1;
-  let listQuery = buildListQuery();
-
   let [listResult, summaryResult, recentResult] = await Promise.all([
-    listQuery.range(from, to),
+    fetchPage(pageWindow),
     (globalOrderView ? (query) => query : applySellerOwnershipFilter)(
       auth.supabaseAdmin
         .from("orders")
@@ -1435,19 +1424,15 @@ async function handleList(payload, auth, env) {
         .range(0, 4),
   ]);
 
-  let responsiveListResult = listResult;
-  if (responsiveMode && !listResult.error) {
-    const total = listResult.count || 0;
-    responsiveWindow = getResponsiveCardPaginationWindow(page, payload.columns, total);
-    if (responsiveWindow.page !== page) {
-      responsiveListResult = await buildListQuery().range(
-        responsiveWindow.offset,
-        responsiveWindow.offset + responsiveWindow.pageSize - 1,
-      );
-    }
+  // The requested page may no longer exist (orders archived or moved): answer with the last one that does.
+  if (listResult.error?.code === RANGE_NOT_SATISFIABLE) {
+    pageWindow = getPageWindow({ ...pagination, page: 1 });
+    listResult = await fetchPage(pageWindow);
   }
-  if (responsiveMode) {
-    listResult = responsiveListResult;
+  if (!listResult.error) {
+    const available = getPageWindow({ ...pagination, total: listResult.count || 0 });
+    if (available.page !== pageWindow.page) listResult = await fetchPage(available);
+    pageWindow = available;
   }
 
   if (listResult.error) {
@@ -1569,10 +1554,10 @@ async function handleList(payload, auth, env) {
   }
   return jsonResponse(200, {
     orders: Array.isArray(listResult.data) ? listResult.data : [],
-    page: responsiveWindow?.page ?? page,
-    pageSize: responsiveWindow?.pageSize ?? pageSize,
+    page: pageWindow.page,
+    pageSize: pagination.pageSize,
     total,
-    totalPages: responsiveWindow?.totalPages ?? Math.max(Math.ceil(total / pageSize), 1),
+    totalPages: pageWindow.totalPages,
     summary: buildSummary(Array.isArray(summaryResult.data) ? summaryResult.data : [], env.now, summaryResult.count ?? undefined),
     recent_orders: Array.isArray(recentResult.data) ? recentResult.data : [],
     ...(operationalCatalogs ? { operational_catalogs: operationalCatalogs } : {}),

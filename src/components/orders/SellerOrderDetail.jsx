@@ -1,19 +1,20 @@
 import { useId, useState } from "react";
 import { normalizeOrderStatus, ORDER_STATUS } from "../../utils/constants";
 import { getOrderFiles, getPreviewImage } from "../../utils/orderAssets";
+import { getOrderReturnTitle } from "../../utils/orderStage";
 import { WorkbenchDetailTabs, WorkbenchNextActionBanner, WorkbenchTabPanel } from "../workbench/WorkbenchDetailParts";
 
 const TABS = [["info", "Información"], ["files", "Archivos"], ["history", "Historial"]];
 
 // This is guidance only. Assignment and handoff buttons stay with their existing handlers.
-function getSellerNextAction(order, { designerName, returned, canAssign, canSendToProduction }) {
+function getSellerNextAction(order, { designerName, returned, returnedByCashier, canAssign, canSendToProduction }) {
   const status = normalizeOrderStatus(order.status);
   if (order.is_archived || status === ORDER_STATUS.CANCELLED || status === ORDER_STATUS.IN_DELIVERED) return null;
   if (order.operational_status === "blocked") {
     return { id: "blocked", tone: "danger", title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
   }
   if (returned) {
-    return { id: "returned", tone: "warning", title: "Devuelta por Caja", detail: "Revisa el motivo de la devolución en Información antes de continuar." };
+    return { id: "returned", tone: "warning", title: getOrderReturnTitle(order, returnedByCashier), detail: "Revisa el motivo de la devolución en Información antes de continuar." };
   }
   if (status === ORDER_STATUS.PENDING && canAssign) {
     if (order.order_design_type === "INTERNAL_DESING") {

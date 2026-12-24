@@ -103,8 +103,8 @@ describe("Semi-Admin production routing command gateway", () => {
   it("keeps the table/card fast action catalog-gated and timestamp-safe", () => {
     const page = read("src/pages/pages-seller.jsx");
     expect(page).toContain("if (!catalog || !areOrderTimestampsEquivalent(catalog.order_updated_at, order.updated_at)) return [];");
-    expect(page).toContain("const actions = getSemiAdminRowActions(order)");
+    expect(page).toContain("getSemiAdminRowActions(order).find((item) => item.key === action.key)");
     expect(page).toContain('if (action.key === "route_production")');
-    expect(page).toContain('renderSemiAdminRowActions(o, "card")');
+    expect(page).toContain("getOperationalActions={getSemiAdminRowActions}");
   });
 });

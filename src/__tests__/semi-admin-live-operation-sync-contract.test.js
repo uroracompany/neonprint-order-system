@@ -12,7 +12,7 @@ describe("Semi-Admin design asset live reconciliation", () => {
     expect(handler).toContain("runSellerOrderAction(\"detail\", { order_id: orderId })");
     expect(handler).toContain("setSelectedOrder((current) => current?.id === orderId ? refreshedOrder : current)");
     expect(handler).toContain("setEditingOrder((current) => current?.id === orderId ? refreshedOrder : current)");
-    expect(handler).toContain("await fetchOrders({ nextPage: page, includeDashboard: true, silent: true })");
+    expect(handler).toContain("await fetchOrders({ nextPage: page, silent: true })");
   });
 
   it("does not replace an open detailed order with a partial list row", () => {

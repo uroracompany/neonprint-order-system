@@ -25,18 +25,16 @@ describe("Delivery and Sales responsive UI contracts", () => {
     expect(sellerPage).not.toContain("<span>Mi perfil</span>");
   });
 
-  it("contains the dense Sales table and workbench instead of overflowing the viewport", () => {
+  it("contains the dense tables of the shared workbench instead of overflowing the viewport", () => {
     expect(sellerCss).toContain(".ps-table-wrap {");
     expect(sellerCss).toContain("overscroll-behavior-inline: contain;");
     expect(sellerCss).toContain(".ps-table {\n  min-width: 760px;");
   });
 
-  it("preserves existing operational handlers and shared status badges", () => {
+  it("preserves existing operational handlers", () => {
     const deliveryPage = readProjectFile("src/pages/page-delivery.jsx");
     expect(deliveryPage).toContain('rpc("delivery_mark_order_delivered"');
     expect(deliveryPage).toContain('rpc("delivery_return_completed_files_to_production"');
-    expect(sellerPage).toContain('<StatusBadge status={o.status} order={o} labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined} />');
-    expect(sellerPage).toContain("<StatusBadge status={o.payment_status} type=\"payment\" />");
   });
 
   it("stacks Delivery identity above badges when an alert makes the card header too dense", () => {

@@ -9,6 +9,7 @@ import {
   toDisplayDate,
 } from "../../utils/constants";
 import { formatPhone } from "../../utils/clients";
+import { isOrderReturned } from "../../utils/orderStage";
 import { getOrderFiles, getReferenceImages, hasAnyOrderAsset } from "../../utils/orderAssets";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
 import { FlowTracker, FlowTrackerExternal } from "../FlowTracker";
@@ -36,14 +37,6 @@ const ACTIVE_WORKFLOW_STATUSES_FOR_SELLER = [
   ORDER_STATUS.CANCELLED,
 ];
 
-const isReturnedOrder = (order) => {
-  if (!order || !order.return_reason) return false;
-  const validStatuses = order.order_design_type === "EXTERNAL_DESING"
-    ? [ORDER_STATUS.PENDING]
-    : [ORDER_STATUS.IN_DESIGN];
-  return isOrderStatusIn(order.status, validStatuses);
-};
-
 const getPreviewAssetKey = (url) => `preview:${url}`;
 const getReferenceAssetKey = (url, index) => `reference:${index}:${url}`;
 
@@ -56,7 +49,7 @@ function StatusBadge({ status, type = "status", order = null }) {
 
 function ReturnedBadge({ compact = false }) {
   return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title="Orden devuelta desde caja">
+    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title="Orden devuelta">
       Devuelta
     </span>
   );
@@ -411,7 +404,7 @@ export default function OrderDetailModal({
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   <StatusBadge status={order.status} order={order} />
-                  {isReturnedOrder(order) && <ReturnedBadge />}
+                  {isOrderReturned(order) && <ReturnedBadge />}
                 </div>
               </div>
 
@@ -422,7 +415,7 @@ export default function OrderDetailModal({
                 <StatusBadge status={order.payment_status} type="payment" />
               </div>
 
-              {isReturnedOrder(order) && (
+              {isOrderReturned(order) && (
                 <div style={{
                   background: "rgba(245, 158, 11, 0.12)",
                   border: "1px solid rgba(245, 158, 11, 0.18)",
@@ -666,7 +659,7 @@ export default function OrderDetailModal({
     const displayedUrls = new Set([...productionFiles.map(file => file.url), ...referenceImageUrls]);
     const otherFiles = adminActions ? [...new Set(orderFileUrls)].filter(url => !displayedUrls.has(url)) : [];
     const fileCount = productionFiles.length + otherFiles.length + (adminActions ? referenceImageUrls.length : 0);
-    const returned = isReturnedOrder(order);
+    const returned = isOrderReturned(order);
 
     const designerInformation = (
       <>
@@ -807,6 +800,7 @@ export default function OrderDetailModal({
                 management={adminActions}
                 designerName={designerName}
                 returned={isReturningToCashier || returned}
+                returnedByCashier={isReturningToCashier}
                 canAssign={canRunPrimary}
                 canSendToProduction={Boolean(productionAction)}
                 onRunPrimary={runPrimaryAction}
@@ -868,7 +862,8 @@ export default function OrderDetailModal({
           key={order.id}
           order={order}
           designerName={designerName}
-          returned={isReturningToCashier || isReturnedOrder(order)}
+          returned={isReturningToCashier || isOrderReturned(order)}
+          returnedByCashier={isReturningToCashier}
           canAssign={shouldShowPrimaryAction && Boolean(primaryActionHandler)}
           canSendToProduction={Boolean(productionAction)}
           onRunPrimary={runPrimaryAction}

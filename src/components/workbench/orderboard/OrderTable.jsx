@@ -1,0 +1,106 @@
+// Orders as one joined table. `columns` picks and sorts the columns of each screen; every column says its width on a
+// wide, medium and narrow board (null hides it there). On phones each row becomes a compact block.
+import { getAvatarInitials } from "../../../utils/avatar-initials";
+import { OrderMenu, PrimaryAction, QuickActions } from "./OrderActions";
+import { DeliveryDate, OrderNotice, PaymentPill, StageBar } from "./OrderStatusParts";
+import "./OrderBoard.css";
+
+const COLUMNS = {
+  client: {
+    label: "Cliente",
+    widths: ["minmax(200px, 1.2fr)", "minmax(190px, 1.2fr)", "minmax(170px, 1.2fr)"],
+    render: ({ view, badge, onAction }) => (
+      <button type="button" className="ob-row__open" onClick={() => onAction({ key: "view" }, view.order)} aria-label={`Ver orden ${view.code} de ${view.client}`}>
+        <span className="ob-avatar" data-tone={view.tone} aria-hidden="true">{getAvatarInitials(view.client)}</span>
+        <span className="ob-row__client">
+          <strong>{view.client}</strong>
+          <span className="ob-row__meta">
+            <span><span className="ob-code">{view.code}</span> · {view.createdLabel}</span>
+            {view.urgent && <span className="ob-urgent">911</span>}
+            {badge}
+          </span>
+        </span>
+      </button>
+    ),
+  },
+  stage: {
+    label: "Etapa",
+    widths: ["164px", "150px", "130px"],
+    render: ({ view }) => (
+      <>
+        <strong className={`ob-row__stage${view.returned ? " is-returned" : ""}`}>{view.title}</strong>
+        <StageBar stage={view.stage} />
+      </>
+    ),
+  },
+  next: {
+    label: "Siguiente paso",
+    widths: ["minmax(210px, 1fr)", "minmax(200px, 1fr)", "minmax(180px, 1fr)"],
+    render: ({ view, onAction, busy }) => (view.rowAction
+      ? <PrimaryAction action={view.rowAction} order={view.order} onAction={onAction} busy={busy} />
+      : <OrderNotice tone={view.tone}>{view.notice}</OrderNotice>),
+  },
+  payment: {
+    label: "Pago",
+    widths: ["104px", "104px", null],
+    render: ({ view }) => <PaymentPill tone={view.payment.tone}>{view.payment.label}</PaymentPill>,
+  },
+  delivery: {
+    label: "Entrega",
+    widths: ["92px", "92px", "88px"],
+    render: ({ view }) => <><span className="ob-row__label">Entrega: </span><DeliveryDate delivery={view.delivery} /></>,
+  },
+  actions: {
+    label: "Acciones",
+    labelHidden: true,
+    widths: ["264px", "44px", "44px"],
+    render: ({ view, onAction }) => (
+      <>
+        <QuickActions actions={view.quick} order={view.order} code={view.code} onAction={onAction} />
+        <OrderMenu items={view.menu} quick={view.quick} order={view.order} code={view.code} onAction={onAction} />
+      </>
+    ),
+  },
+};
+
+export const ORDER_TABLE_COLUMNS = Object.keys(COLUMNS);
+
+const getTemplates = (columns) => Object.fromEntries(["wide", "medium", "narrow"].map((size, index) => (
+  [`--ob-columns-${size}`, columns.map((key) => COLUMNS[key].widths[index]).filter(Boolean).join(" ")]
+)));
+
+export default function OrderTable({ views, columns = ORDER_TABLE_COLUMNS, onAction, getBadge, busy = false, firstRow = null, skeletonRows = 0, footer = null }) {
+  return (
+    <div className="ob-table" style={getTemplates(columns)}>
+      <div role="table" aria-label="Órdenes" aria-busy={skeletonRows > 0}>
+        <div className="ob-table__head" role="row">
+          {columns.map((key) => (
+            <span key={key} role="columnheader" className={`ob-cell--${key}`}>
+              {COLUMNS[key].labelHidden ? <span className="ob-sr-only">{COLUMNS[key].label}</span> : COLUMNS[key].label}
+            </span>
+          ))}
+        </div>
+        {firstRow && <div role="row"><div role="cell" aria-colspan={columns.length}>{firstRow}</div></div>}
+        {views.map((view) => (
+          <div key={view.id} role="row" className={`ob-row${view.returned ? " is-returned" : ""}`} data-stage={view.stage}>
+            {columns.map((key) => (
+              <div
+                key={key}
+                role="cell"
+                className={`ob-cell--${key}${key === "next" && !view.rowAction ? " is-notice" : ""}${key === "delivery" && view.delivery.late ? " is-late" : ""}`}
+              >
+                {COLUMNS[key].render({ view, onAction, busy, badge: getBadge?.(view.order) })}
+              </div>
+            ))}
+          </div>
+        ))}
+        {Array.from({ length: skeletonRows }, (_, index) => (
+          <div key={`skeleton-${index}`} className="ob-row ob-row--skeleton" aria-hidden="true">
+            {columns.map((key) => <div key={key} className={`ob-cell--${key}`}><span className="ob-skeleton" /></div>)}
+          </div>
+        ))}
+      </div>
+      {footer}
+    </div>
+  );
+}

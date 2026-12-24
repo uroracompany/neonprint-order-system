@@ -29,17 +29,12 @@ describe("performance optimization contracts", () => {
     expect(dashboard).not.toContain("loadProfiles();\n    fetchClients();\n    fetchAccountsReceivable();");
   });
 
-  it("does not recalculate seller dashboard data for filtered or secondary pages", () => {
-    expect(seller).toContain("const dashboardEligible =");
-    expect(seller).toContain("nextPage === 1");
-    expect(seller).toContain("includeDashboard: includeDashboardRequest");
+  it("does not load the recent orders that the seller page no longer shows", () => {
+    // Sales never showed the recent orders after its redesign, so it does not ask for them.
+    expect(seller).toContain("includeDashboard: false,");
+    expect(seller).not.toContain("includeDashboard: true");
     expect(seller).toContain("hasOwnProperty.call(result || {}, \"summary\")");
-    const dashboardGuard = seller.slice(
-      seller.indexOf("const dashboardEligible ="),
-      seller.indexOf("const includeDashboardRequest =")
-    );
-    expect(dashboardGuard).not.toContain('filterArchive === "active"');
-    expect(seller).toContain('const isReturnedFilter = filterArchive === "returned";');
+    expect(seller).toContain('const isReturnedFilter = filters.archive === "returned";');
   });
 
   it("uses shared projections and avoids the unbounded quote fallback", () => {

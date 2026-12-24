@@ -65,12 +65,13 @@ describe("global overdue order filters contract", () => {
   });
 
   it("sends Sales overdue filtering to the authenticated server list and resets it with the toolbar", () => {
+    // What each option sends and how it is removed is tested in seller-orders-screen.test.jsx.
     const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
+    const sellerOrders = readProjectFile("src/components/seller/SellerOrders.jsx");
 
-    expect(sellerPage).toContain("overdue: filterOverdue === \"overdue\"");
-    expect(sellerPage).toMatch(/prefix="Entrega"[\s\S]*?value=\{filterOverdue\}[\s\S]*?onChange=\{setFilterOverdue\}/);
-    expect(sellerPage).toContain('setFilterOverdue("all"); setPage(1);');
-    expect(sellerPage).toContain("filterArchive, filterOverdue");
+    expect(sellerOrders).toContain('{ value: "overdue", label: "Atrasadas" }');
+    expect(sellerPage).toContain("delivery: filters.delivery,");
+    expect(sellerPage).toContain("changeFilters(SELLER_FILTER_DEFAULTS);");
   });
 
   it("filters Sales overdue rows before exact count, created-at ordering, and range", () => {
@@ -78,7 +79,8 @@ describe("global overdue order filters contract", () => {
 
     expect(handler).toContain("timeZone: BUSINESS_TIME_ZONE");
     expect(handler).not.toContain("America/Asuncion");
-    expect(handler).toContain('payload.overdue === true ? getBusinessDateKey(payload.now) : null');
+    expect(handler).toContain('payload.overdue === true ? "overdue"');
+    expect(handler).toContain('.lt("delivery_date", getBusinessDateKey(payload.now))');
     expect(handler).toContain('.not("delivery_date", "is", null)');
     expect(handler).toContain('.neq("status", ORDER_STATUS.IN_DELIVERED)');
     expect(handler).toContain('.neq("status", ORDER_STATUS.CANCELLED)');

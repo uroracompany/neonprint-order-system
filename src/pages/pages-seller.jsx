@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback, useId } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { supabase } from "../../supabaseClient";
 import { listMaterialCatalog, createMaterial } from "../services/materialsService";
 import { useNavigate } from "react-router-dom";
@@ -10,24 +10,12 @@ import "../css-components/page-quote.css";
 import { Icons } from "../utils/icons";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import CreateClientModal from "../components/ui/CreateClientModal";
-import {
-  canArchiveOrder,
-} from "../utils/archive";
-import { StatusBadge as SharedStatusBadge, PaymentBadge } from "../components/ui/Badge";
 import { AssignModal } from "../components/ui/AssignModal";
-import { Pagination } from "../components/ui/Pagination";
 import {
   ORDER_STATUS,
-  isPaymentCredit,
   isPaymentPaid,
   isPaymentPartial,
   isPaymentProductionEligible,
-  PAYMENT_COLORS,
-  STATUS_OPTIONS,
-  ARCHIVE_MODULES,
-  getOrderStatusConfig,
-  isOrderStatus,
-  isOrderStatusIn,
 } from "../utils/constants";
 import { useAuth } from "../hooks/useAuth";
 import useNotifications from "../hooks/useNotifications";
@@ -36,7 +24,7 @@ import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import NotificationCenter from "../components/NotificationCenter";
-import SharedCreateOrderModal, { Modal } from "../components/orders/CreateOrderModal";
+import SharedCreateOrderModal from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SharedOrderDetailModal from "../components/orders/OrderDetailModal";
 import SellerOrderDetail from "../components/orders/SellerOrderDetail";
@@ -45,131 +33,35 @@ import ProductionAssignmentModal from "../components/orders/ProductionAssignment
 import ReturnToDesignerModal from "../components/orders/ReturnToDesignerModal";
 import StageTakeoverReasonModal from "../components/orders/StageTakeoverReasonModal";
 import { needsStageTakeoverReason } from "../utils/semiAdminStageTakeover";
-import OrderReviewBadge from "../components/orders/OrderReviewBadge";
-import OrderAssignmentAction from "../components/orders/OrderAssignmentAction";
 import { loadClients, searchClients } from "../utils/clients";
 import { adminApiFetch } from "../utils/adminApi";
-import { getAvatarInitials } from "../utils/avatar-initials";
 import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
-import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
-import WorkbenchViewToggle from "../components/workbench/WorkbenchViewToggle";
-import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, WorkbenchCreateTile } from "../components/workbench/OrderWorkbenchCard";
-import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../components/workbench/WorkbenchPrimitives";
-import { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
-import { PAYMENT_STATUS, toDisplayDate } from "../utils/constants";
-import { BUSINESS_TIME_ZONE } from "../utils/businessTimeZone";
 import { buildProductionCatalogs } from "../utils/production";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
-import { countDesignerGridColumns } from "../utils/designerCardPagination";
+import SellerOrders from "../components/seller/SellerOrders";
+import CancelOrderModal from "../components/orders/CancelOrderModal";
+import { isOrderReturned } from "../utils/orderStage";
+import { getPageWindow } from "../utils/pageWindow";
+import { copyText } from "../utils/copyText";
+import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
+import { SELLER_FILTER_DEFAULTS, getSellerPageOptions } from "../utils/sellerOrderFilters";
+import {
+  SEMI_ADMIN_MIN_REASON_LENGTH,
+  canCancelOrder,
+  canSellerArchiveOrder,
+  canSellerRouteExternalOrderToProduction,
+} from "../utils/sellerOrderRules";
 
 export { default as OrderDetailModal } from "../components/orders/OrderDetailModal";
-
-const isReturnedOrder = (order) => {
-  if (!order || !order.return_reason) return false;
-  const validStatuses = order.order_design_type === "EXTERNAL_DESING"
-    ? [ORDER_STATUS.PENDING]
-    : [ORDER_STATUS.IN_DESIGN];
-  return isOrderStatusIn(order.status, validStatuses);
-};
-
-const canSellerEditOrder = (order, isSemiAdmin = false) => (
-  Boolean(order) &&
-  !order.is_archived &&
-  !isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE) &&
-  (!isSemiAdmin || isOrderStatus(order.status, ORDER_STATUS.PENDING))
-);
-
-// Owner decision D3 (2026-12-17): a semi_admin cancels any unpaid order before Production, with a reason.
-const SEMI_ADMIN_MIN_REASON_LENGTH = 10;
-const isOwnOrder = (order, actorId) => Boolean(actorId) && (order?.seller_id === actorId || order?.created_by === actorId);
-
-const canSemiAdminCancelOrder = (order, actorId) => (
-  Boolean(actorId) &&
-  Boolean(order) &&
-  !order?.is_archived &&
-  !isOrderStatus(order?.status, ORDER_STATUS.CANCELLED) &&
-  isOrderStatusIn(order?.status, [ORDER_STATUS.PENDING, ORDER_STATUS.IN_DESIGN, ORDER_STATUS.IN_QUOTE]) &&
-  String(order?.payment_status || "").trim() === "Pending_Payment"
-);
-
-const canCancelOrder = (order, { isSemiAdmin = false, actorId } = {}) => (
-  isSemiAdmin
-    ? canSemiAdminCancelOrder(order, actorId)
-    : Boolean(order) && !isOrderStatus(order.status, ORDER_STATUS.CANCELLED) && !order.is_archived
-      && !isPaymentPaid(order.payment_status) && !isPaymentPartial(order.payment_status) && !isPaymentCredit(order.payment_status)
-);
-
-const canSellerRouteExternalOrderToProduction = (order, { actorId, isSemiAdmin = false } = {}) => (
-  !isSemiAdmin
-  && Boolean(actorId)
-  && Boolean(order)
-  && order.order_design_type === "EXTERNAL_DESING"
-  && isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
-  && (order.seller_id === actorId || order.created_by === actorId)
-  && isPaymentProductionEligible(order.payment_status)
-  && Boolean(order.production_authorized_at && order.production_authorized_by)
-  && !order.is_archived
-  && order.operational_status !== "blocked"
-);
-
-const canSellerSendExternalOrderToQuote = (order, { actorId, isSemiAdmin = false } = {}) => (
-  !isSemiAdmin
-  && Boolean(actorId)
-  && order?.order_design_type === "EXTERNAL_DESING"
-  && isOrderStatus(order?.status, ORDER_STATUS.PENDING)
-  && (order?.seller_id === actorId || order?.created_by === actorId)
-  && !order?.is_archived
-  && order?.operational_status !== "blocked"
-);
-
-const canSellerSendInternalOrderToDesign = (order, { actorId, isSemiAdmin = false } = {}) => (
-  !isSemiAdmin
-  && Boolean(actorId)
-  && order?.order_design_type === "INTERNAL_DESING"
-  && isOrderStatus(order?.status, ORDER_STATUS.PENDING)
-  && (order?.seller_id === actorId || order?.created_by === actorId)
-  && !order?.is_archived
-  && order?.operational_status !== "blocked"
-);
-
-const isInteractiveOrderRowTarget = (target) => Boolean(
-  target?.closest?.("button, a, input, select, textarea, [data-row-action]")
-);
 
 const SELLER_HIDDEN_NOTIFICATION_EVENTS = new Set([
   "admin_edited_order",
   "designer_assigned",
   "quote_assigned",
 ]);
-
-const ACTIVE_WORKFLOW_STATUSES_FOR_SELLER = [
-  ORDER_STATUS.IN_DESIGN,
-  ORDER_STATUS.IN_QUOTE,
-  ORDER_STATUS.IN_PRODUCTION,
-  ORDER_STATUS.IN_TERMINATION,
-  ORDER_STATUS.IN_DELIVERED,
-  ORDER_STATUS.IN_COMPLETED,
-  ORDER_STATUS.CANCELLED,
-];
-
-const SELLER_ORDER_PAGE_SIZE = 15;
-const SELLER_CARD_PAGE_SIZE = 10;
-// The card has room for one short word; the table and detail keep the full payment labels.
-const SELLER_CARD_PAYMENT_LABELS = {
-  [PAYMENT_STATUS.PENDING]: "Pendiente",
-  [PAYMENT_STATUS.PAID]: "Pagado",
-  [PAYMENT_STATUS.PARTIAL]: "Parcial",
-  [PAYMENT_STATUS.CREDIT]: "Crédito",
-};
-
-const formatSellerCardCreatedDate = (value) => {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "Sin fecha";
-  return date.toLocaleDateString("es-DO", { day: "2-digit", month: "short", timeZone: BUSINESS_TIME_ZONE });
-};
 
 const EMPTY_SELLER_SUMMARY = {
   todayOrders: 0,
@@ -189,138 +81,6 @@ const isSellerVisibleNotification = (notification) => {
   return !SELLER_HIDDEN_NOTIFICATION_EVENTS.has(eventKind);
 };
 
-const PHONE_PLACEHOLDER = "Seleccionar Cliente";
-
-function OrderLoadingStatus() {
-  return <span className="ps-orders-loading-status" role="status" aria-live="polite">Cargando órdenes...</span>;
-}
-
-function OrderTableSkeletonRows({ columns, rows }) {
-  return Array.from({ length: rows }, (_, rowIndex) => (
-    <tr key={`skeleton-${rowIndex}`} className="ps-orders-skeleton-row" aria-hidden="true">
-      {Array.from({ length: columns }, (_, columnIndex) => (
-        <td key={`skeleton-${rowIndex}-${columnIndex}`}>
-          <span className="ps-orders-skeleton-line" />
-        </td>
-      ))}
-    </tr>
-  ));
-}
-
-function StatusBadge({ status, type = "status", order = null, labelOverride }) {
-  if (type === "payment") {
-    return <PaymentBadge status={status} className="ps-badge" bordered />;
-  }
-  return <SharedStatusBadge status={status} className="ps-badge" showDot bordered order={order} labelOverride={labelOverride} />;
-}
-
-
-//OVERLAY DE LOS MODALES, RECIBE PROPS DE CONTROL Y CONTENIDO
-// CAMPO DE FORMULARIO QUE RECIBE VALORES
-function ReturnedBadge({ compact = false }) {
-  return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title="Orden devuelta desde caja">
-      Devuelta
-    </span>
-  );
-}
-
-function CancelOrderModal({ open, onClose, onConfirm, order, loading, minReasonLength = 1 }) {
-  const [reason, setReason] = useState("");
-  const reasonId = useId();
-
-  useEffect(() => {
-    if (open) {
-      setReason("");
-    }
-  }, [open]);
-  
-  const isPaid = isPaymentPaid(order?.payment_status);
-  const isPartial = isPaymentPartial(order?.payment_status);
-  const isCredit = isPaymentCredit(order?.payment_status);
-
-  return (
-    <Modal open={open} onClose={onClose} title="Cancelar orden" hideStripe closeOnEscape={!loading}>
-      <div style={{ minWidth: 350, paddingTop: 8 }}>
-        {isPaid || isPartial || isCredit ? (
-          <>
-            <p style={{ fontSize: 14, color: "#991B1B", marginBottom: 16, lineHeight: 1.5, fontWeight: 500 }}>
-              No se puede cancelar esta orden
-            </p>
-            <p style={{ fontSize: 13, color: "#7F1D1D", marginBottom: 20, lineHeight: 1.5 }}>
-              {isPartial
-                ? "Esta orden tiene pago parcial. No se puede cancelar hasta que esté totalmente pagada."
-                : "Esta orden ya fue pagada. No se permite cancelar órdenes con pago confirmado. Si necesitas anularla, contacta a Administración."}
-            </p>
-            {order && (
-              <p style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 16 }}>
-                Orden #{order.id?.slice(0, 8)} - {order.client_name}
-              </p>
-            )}
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button 
-                className="ps-btn-cancel" 
-                onClick={onClose}
-              >
-                Entendido
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p style={{ fontSize: 14, color: "#4A5E80", marginBottom: 16, lineHeight: 1.5 }}>
-              ¿Seguro que deseas cancelar esta orden?{order && (
-                <span style={{ display: "block", marginTop: 8, fontWeight: 500, color: "#0f1e40" }}>
-                  Orden #{order.id?.slice(0, 8)} - {order.client_name}
-                </span>
-              )}
-            </p>
-            <p style={{ fontSize: 13, color: "#8899B5", marginBottom: 20, lineHeight: 1.5 }}>
-              El estado de la orden cambiará a "Cancelada" y esta acción no podrá revertirse fácilmente.
-            </p>
-            <div style={{ marginBottom: 20 }}>
-              <label htmlFor={reasonId} style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#0f1e40", marginBottom: 8 }}>
-                Motivo de cancelación
-              </label>
-              <textarea
-                id={reasonId}
-                className="ps-form-input textarea"
-                placeholder="Describe por qué se cancela esta orden..."
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                disabled={loading}
-                rows={4}
-              />
-              {minReasonLength > 1 && (
-                <p style={{ margin: "6px 0 0", fontSize: 12, color: "#64748b" }}>
-                  Mínimo {minReasonLength} caracteres ({reason.trim().length}/{minReasonLength}). Se avisará al vendedor y a los responsables.
-                </p>
-              )}
-            </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button 
-                className="ps-btn-cancel" 
-                onClick={onClose}
-                disabled={loading}
-              >
-                Mantener orden
-              </button>
-              <button 
-                className="ps-btn-submit" 
-                onClick={() => onConfirm(reason)}
-                disabled={loading || reason.trim().length < Math.max(1, minReasonLength)}
-                style={{ background: "#EF4444", border: "1px solid #DC2626" }}
-              >
-                {loading ? "Cancelando..." : "Sí, cancelar orden"}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
 // â”€â”€â”€ ARCHIVAR ORDEN VENTANA DE CONFIRMACION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 // â”€â”€â”€ MAIN PAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -328,6 +88,7 @@ export default function PageSeller() {
   const navigate = useNavigate();
   const { user: authUser, profile: authProfile, signOut } = useAuth();
   const isSemiAdmin = authProfile?.role === "semi_admin";
+  const actor = useMemo(() => ({ actorId: authUser?.id, isSemiAdmin }), [authUser?.id, isSemiAdmin]);
   const [orders, setOrders] = useState([]);
   const [ordersTotal, setOrdersTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -337,17 +98,9 @@ export default function PageSeller() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterPayment, setFilterPayment] = useState("all");
-  const [filterDate, setFilterDate] = useState("all");
-  const [filterClient, setFilterClient] = useState("all");
-  const [filterArchive, setFilterArchive] = useState("all");
-  const [filterOverdue, setFilterOverdue] = useState("all");
+  const [filters, setFilters] = useState(SELLER_FILTER_DEFAULTS);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState("cards");
-  const [cardGridColumns, setCardGridColumns] = useState(1);
-  const cardGridRef = useRef(null);
-  const previousCardGridColumnsRef = useRef(1);
   const [showCreate, setShowCreate] = useState(false);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
   const [clientToSelectInOrderForm, setClientToSelectInOrderForm] = useState(null);
@@ -402,7 +155,7 @@ export default function PageSeller() {
       clearTimeout(toastTimeoutRef.current);
     }
     setToastMsg({ message, type });
-    toastTimeoutRef.current = setTimeout(() => setToastMsg(null), 1500);
+    toastTimeoutRef.current = setTimeout(() => setToastMsg(null), type === "error" ? 5000 : 2500);
   }, []);
 
   useEffect(() => () => {
@@ -426,7 +179,6 @@ export default function PageSeller() {
 
   const fetchOrders = useCallback(async ({
     nextPage = page,
-    includeDashboard = true,
     silent = false,
   } = {}) => {
     if (!authUser?.id) {
@@ -453,57 +205,29 @@ export default function PageSeller() {
     }
 
     try {
-      const isReturnedFilter = filterArchive === "returned";
-      const responsiveSemiAdminCards = isSemiAdmin && viewMode === "cards";
-      const dashboardEligible = !isReturnedFilter
-        && nextPage === 1
-        && !debouncedSearch
-        && filterStatus === "all"
-        && filterPayment === "all"
-        && filterClient === "all"
-        && filterDate === "all"
-        && filterOverdue !== "overdue";
-      const includeDashboardRequest = includeDashboard && dashboardEligible;
+      const { pageSize, reserveFirstSlot } = getSellerPageOptions({ viewMode, search: debouncedSearch, filters });
+      const isReturnedFilter = filters.archive === "returned";
       const result = await runSellerOrderAction("list", {
         page: nextPage,
-        ...(responsiveSemiAdminCards
-          ? {
-              responsiveCardPagination: true,
-              columns: cardGridColumns,
-            }
-          : {
-              pageSize: isReturnedFilter ? 500 : (viewMode === "cards" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE),
-            }),
-        returned: responsiveSemiAdminCards && isReturnedFilter,
+        pageSize,
+        reserveFirstSlot,
         search: debouncedSearch,
-        status: filterStatus,
-        paymentStatus: filterPayment,
-        clientId: filterClient,
-        archive: responsiveSemiAdminCards && isReturnedFilter ? "all" : (isReturnedFilter ? "all" : filterArchive),
-        dateFilter: filterDate,
-        overdue: filterOverdue === "overdue",
-        includeDashboard: includeDashboardRequest,
+        status: filters.status,
+        paymentStatus: filters.payment,
+        clientId: filters.client,
+        archive: isReturnedFilter ? "all" : filters.archive,
+        returned: isReturnedFilter,
+        dateFilter: filters.date,
+        delivery: filters.delivery,
+        includeDashboard: false,
       });
 
       if (requestId !== ordersRequestIdRef.current) return;
       setOrdersError(null);
       setOrdersLoaded(true);
 
-      const rawOrders = Array.isArray(result?.orders) ? result.orders : [];
-      const nextOrders = isReturnedFilter && !responsiveSemiAdminCards
-        ? rawOrders.filter(o => isReturnedOrder(o))
-        : rawOrders;
-      const filteredTotal = isReturnedFilter && !responsiveSemiAdminCards
-        ? nextOrders.length
-        : (Number(result?.total) || 0);
-      const resolvedTotalPages = isReturnedFilter && !responsiveSemiAdminCards
-        ? Math.max(Math.ceil(nextOrders.length / (viewMode === "cards" ? SELLER_CARD_PAGE_SIZE : SELLER_ORDER_PAGE_SIZE)), 1)
-        : Math.max(Number(result?.totalPages) || 1, 1);
-
-      if (nextPage > resolvedTotalPages) {
-        setPage(resolvedTotalPages);
-        return;
-      }
+      const nextOrders = Array.isArray(result?.orders) ? result.orders : [];
+      const resolvedTotalPages = Math.max(Number(result?.totalPages) || 1, 1);
 
       applyOrdersSnapshot({
         orders: nextOrders,
@@ -514,7 +238,7 @@ export default function PageSeller() {
       setSemiAdminOperationalCatalogs(isSemiAdmin && result?.operational_catalogs && typeof result.operational_catalogs === "object"
         ? result.operational_catalogs
         : {});
-      setOrdersTotal(filteredTotal);
+      setOrdersTotal(Number(result?.total) || 0);
       setTotalPages(resolvedTotalPages);
       if (Object.prototype.hasOwnProperty.call(result || {}, "summary")) {
         setSellerSummary({ ...EMPTY_SELLER_SUMMARY, ...(result.summary || {}) });
@@ -525,8 +249,7 @@ export default function PageSeller() {
       if (silent) {
         console.warn("No se pudo refrescar ordenes en segundo plano:", error?.message || error);
       } else {
-        setOrdersError(error?.message || "No se pudieron cargar las ordenes.");
-        showToast(toUserMessage(error, "No se pudieron cargar las ordenes", { context: "pages-seller" }).message, "error");
+        setOrdersError(toUserMessage(error, "No se pudieron cargar las ordenes", { context: "pages-seller" }).message);
       }
     } finally {
       if (isVisibleLoad && visibleLoadId === visibleOrdersLoadIdRef.current) {
@@ -546,17 +269,10 @@ export default function PageSeller() {
     authUser?.id,
     isSemiAdmin,
     debouncedSearch,
-    filterArchive,
-    filterClient,
-    filterDate,
-    filterPayment,
-    filterStatus,
-    filterOverdue,
+    filters,
     page,
-    cardGridColumns,
     runSellerOrderAction,
     viewMode,
-    showToast,
   ]);
 
   const openOrderDetail = useCallback((order) => {
@@ -586,52 +302,48 @@ export default function PageSeller() {
     setUser({ ...authUser, displayName });
   }, [authUser]);
 
+  // Searching or filtering always starts again from page 1.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search);
+      setDebouncedSearch(search.trim());
+      setPage(1);
     }, 250);
 
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  useEffect(() => {
+  const changeFilters = useCallback((patch) => {
+    setFilters((current) => ({ ...current, ...patch }));
     setPage(1);
-  }, [debouncedSearch, filterDate, filterStatus, filterPayment, filterClient, filterArchive, filterOverdue]);
+  }, []);
 
-  useEffect(() => {
-    setPage(1);
-  }, [viewMode]);
+  const clearFilters = useCallback(() => {
+    setSearch("");
+    setDebouncedSearch("");
+    changeFilters(SELLER_FILTER_DEFAULTS);
+  }, [changeFilters]);
 
-  useEffect(() => {
-    fetchOrders({ nextPage: page, includeDashboard: true });
-  }, [fetchOrders, page]);
-
-  useEffect(() => {
-    if (!isSemiAdmin || viewMode !== "cards") return undefined;
-    const grid = cardGridRef.current;
-    if (!grid) return undefined;
-
-    const updateColumnCount = () => {
-      const columns = countDesignerGridColumns(window.getComputedStyle(grid).gridTemplateColumns);
-      if (columns > 0) setCardGridColumns((current) => current === columns ? current : columns);
-    };
-
-    updateColumnCount();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", updateColumnCount);
-      return () => window.removeEventListener("resize", updateColumnCount);
+  const changeSearch = useCallback((value) => {
+    setSearch(value);
+    // Emptying the field shows the list at once.
+    if (!value) {
+      setDebouncedSearch("");
+      setPage(1);
     }
-    const observer = new ResizeObserver(updateColumnCount);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [isSemiAdmin, viewMode]);
+  }, []);
+
+  // The other view opens on the same part of the list.
+  const changeViewMode = (nextView) => {
+    const pageOptions = (mode) => getSellerPageOptions({ viewMode: mode, search: debouncedSearch, filters });
+    const { offset } = getPageWindow({ ...pageOptions(viewMode), page });
+    const { pageSize, reserveFirstSlot } = pageOptions(nextView);
+    setViewMode(nextView);
+    setPage(Math.floor((offset + (reserveFirstSlot ? 1 : 0)) / pageSize) + 1);
+  };
 
   useEffect(() => {
-    if (!isSemiAdmin || viewMode !== "cards") return;
-    if (previousCardGridColumnsRef.current === cardGridColumns) return;
-    previousCardGridColumnsRef.current = cardGridColumns;
-    setPage((currentPage) => currentPage > totalPages ? totalPages : currentPage);
-  }, [cardGridColumns, isSemiAdmin, totalPages, viewMode]);
+    fetchOrders({ nextPage: page });
+  }, [fetchOrders, page]);
 
   // SincronizaciÃ³n en tiempo real + refresco al volver a la pÃ¡gina
   const sellerUserId = user?.id;
@@ -655,7 +367,7 @@ export default function PageSeller() {
       });
       return;
     }
-    await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+    await fetchOrders({ nextPage: page, silent: true });
     const productionFilesChanged = changedTables instanceof Set
       ? changedTables.has("order_production_files")
       : Array.isArray(changedTables) && changedTables.includes("order_production_files");
@@ -797,7 +509,7 @@ export default function PageSeller() {
 
   // â”€â”€ Funcion para cancelar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleCancelOrder = (order) => {
-    if (!canCancelOrder(order, { isSemiAdmin, actorId: authUser?.id })) {
+    if (!canCancelOrder(order, actor)) {
       showToast(isSemiAdmin
         ? "Solo puedes cancelar órdenes activas previas a Producción con pago pendiente."
         : "La orden no está disponible para cancelar.", "error");
@@ -818,7 +530,7 @@ export default function PageSeller() {
 
   const handleConfirmCancel = async (reason) => {
     if (!cancelingOrder) return;
-    if (!canCancelOrder(cancelingOrder, { isSemiAdmin, actorId: authUser?.id })) {
+    if (!canCancelOrder(cancelingOrder, actor)) {
       showToast("La orden ya no está disponible para cancelar.", "error");
       setCancelingOrder(null);
       return;
@@ -856,7 +568,7 @@ export default function PageSeller() {
 
       setCancelingOrder(null);
       if (result?.order) setSelectedOrder((current) => current?.id === result.order.id ? result.order : current);
-      await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+      await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
       showToast(toUserMessage(error, "Error al cancelar la orden", { context: "pages-seller" }).message, "error");
@@ -910,7 +622,7 @@ export default function PageSeller() {
       if (result?.order) {
         setSelectedOrder((current) => current?.id === result.order.id ? { ...current, ...result.order } : current);
         setSellerProductionOrder(null);
-        await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+        await fetchOrders({ nextPage: page, silent: true });
       }
     } catch (error) {
       showToast(toUserMessage(error, "No se pudo enviar la orden a Producción.", { context: "pages-seller" }).message, "error");
@@ -973,7 +685,7 @@ export default function PageSeller() {
 
         try {
           await Promise.all([
-            fetchOrders({ nextPage: page, includeDashboard: true, silent: true }),
+            fetchOrders({ nextPage: page, silent: true }),
             notif.refresh({ showNewToasts: true }),
           ]);
         } catch (refreshError) {
@@ -1069,12 +781,12 @@ export default function PageSeller() {
     return result?.catalog || { actions: [], unavailable_actions: [] };
   }, [isSemiAdmin, runSellerOrderAction]);
 
-  const getSemiAdminRowActions = (order) => {
+  const getSemiAdminRowActions = useCallback((order) => {
     if (!isSemiAdmin || !order?.id) return [];
     const catalog = semiAdminOperationalCatalogs[order.id];
     if (!catalog || !areOrderTimestampsEquivalent(catalog.order_updated_at, order.updated_at)) return [];
     return Array.isArray(catalog.actions) ? catalog.actions : [];
-  };
+  }, [isSemiAdmin, semiAdminOperationalCatalogs]);
 
   // Push / notification landing: ?orderId= opens that order once the list is loaded.
   useOrderDeepLink({ orders, ready: ordersLoaded && !loading && !ordersError, openOrder: handleViewOrder });
@@ -1127,56 +839,31 @@ export default function PageSeller() {
     }
   };
 
-  const renderSemiAdminRowActions = (order, variant = "table") => {
-    if (!isSemiAdmin) return null;
-    const actionIcons = {
-      send_to_designer: Icons.Brush,
-      send_to_quote: Icons.Send,
-      send_design_to_quote: Icons.Send,
-      route_production: Icons.Package,
-      return_design_to_sales: Icons.ArrowLeft,
-      return_quote_to_previous_stage: Icons.ArrowLeft,
-    };
-    const actions = getSemiAdminRowActions(order)
-      .filter((action) => Object.prototype.hasOwnProperty.call(actionIcons, action.key));
-    if (!actions.length) return null;
-    return (
-      <div className={`semi-admin-direct-actions semi-admin-direct-actions--${variant}`} data-row-action>
-        {actions.map((action) => {
-          const Icon = actionIcons[action.key];
-          const paletteKey = action.key === "send_design_to_quote"
-            ? "send_to_quote"
-            : action.key === "return_design_to_sales"
-              ? "send_to_designer"
-              : action.key === "return_quote_to_previous_stage"
-                ? (action.target_stage === "sales" ? "send_to_quote" : "send_to_designer")
-                : action.key;
-          return (
-            <button
-              key={`${order.id}-${action.key}`}
-              type="button"
-              className={`${variant === "card" ? "card-action-btn" : "table-action-btn"} semi-admin-direct-action semi-admin-direct-action--${action.key} semi-admin-direct-action--${paletteKey}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                void handleOpenSemiAdminRowAction(action, order);
-              }}
-              disabled={semiAdminOperationLoading}
-              title={action.title}
-              aria-label={action.title}
-              data-row-action
-            >
-              <Icon aria-hidden="true" />
-            </button>
-          );
-        })}
-      </div>
-    );
+  const canSellerRouteToProduction = canSellerRouteExternalOrderToProduction(selectedOrder, actor);
+
+  const handleCopyTrackingLink = async (order) => {
+    const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
+    showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Ábrelo desde el detalle.", copied ? "success" : "error");
   };
 
-  const canSellerRouteToProduction = canSellerRouteExternalOrderToProduction(selectedOrder, {
-    actorId: authUser?.id,
-    isSemiAdmin,
-  });
+  // Runs the button pressed on a card or row (utils/sellerOrderView.js names the actions).
+  const handleOrderAction = (action, order) => {
+    if (action.operational) {
+      void handleOpenSemiAdminRowAction(action.operational, order);
+      return;
+    }
+    const run = {
+      view: handleViewOrder,
+      copy_link: handleCopyTrackingLink,
+      edit: handleEditOrder,
+      archive: handleArchiveOrder,
+      cancel: handleCancelOrder,
+      send_to_designer: setSendingToDesigner,
+      send_to_quote: handleSendToQuotation,
+      route_production: handleOpenSellerProductionAssignment,
+    }[action.key];
+    run?.(order);
+  };
 
   const sellerProductionAction = canSellerRouteToProduction ? (
     <button
@@ -1193,18 +880,6 @@ export default function PageSeller() {
     </button>
   ) : null;
 
-  const handleSellerOrderRowClick = useCallback((event, order) => {
-    if (isInteractiveOrderRowTarget(event.target)) return;
-    handleViewOrder(order);
-  }, [handleViewOrder]);
-
-  const handleSellerOrderRowKeyDown = useCallback((event, order) => {
-    if (!["Enter", " "].includes(event.key)) return;
-    if (isInteractiveOrderRowTarget(event.target)) return;
-    event.preventDefault();
-    handleViewOrder(order);
-  }, [handleViewOrder]);
-
   // â”€â”€ Enviar a DiseÃ±o â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleSendToDesigner = (order) => {
     setSendingToDesigner(order);
@@ -1214,24 +889,6 @@ export default function PageSeller() {
   const handleSendToQuotation = (order) => {
     setSelectedOrder(null);
     setSendingToQuotation(order);
-  };
-
-  const renderSellerExternalQuoteAction = (order, variant = "table") => {
-    if (!canSellerSendExternalOrderToQuote(order, { actorId: authUser?.id, isSemiAdmin })) return null;
-    return (
-      <button
-        className={variant === "card" ? "card-action-btn send-icon" : "table-action-btn quote"}
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          handleSendToQuotation(order);
-        }}
-        title="Enviar a Caja"
-        aria-label="Enviar a Caja"
-      >
-        <Icons.Send />
-      </button>
-    );
   };
 
   const handleConfirmSendToQuotation = async (quoteUserId) => {
@@ -1248,7 +905,7 @@ export default function PageSeller() {
 
       setSendingToQuotation(null);
       setSelectedOrder((current) => current?.id === sendingToQuotation.id ? null : current);
-      await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+      await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
       showToast(toUserMessage(error, "Error al enviar a caja", { context: "pages-seller" }).message, "error");
@@ -1272,7 +929,7 @@ export default function PageSeller() {
     setReturningToCashier(null);
     setSelectedOrder(null);
     await Promise.all([
-      fetchOrders({ nextPage: page, includeDashboard: true, silent: true }),
+      fetchOrders({ nextPage: page, silent: true }),
       orderReturns.refresh(),
       notif.refresh({ showNewToasts: true }),
     ]);
@@ -1291,7 +948,7 @@ export default function PageSeller() {
       });
 
       setSendingToDesigner(null);
-      await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+      await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
 
       if (result?.order) {
@@ -1337,7 +994,7 @@ export default function PageSeller() {
       console.warn("No se pudo recargar el detalle actualizado de la orden:", error?.message || error);
     }
 
-    await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+    await fetchOrders({ nextPage: page, silent: true });
   }, [editingOrder?.id, fetchOrders, page, runSellerOrderAction]);
 
   const handleSemiAdminAssetSaved = useCallback(() => {
@@ -1346,11 +1003,9 @@ export default function PageSeller() {
 
   // â”€â”€ Funcion para archivar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleArchiveOrder = (order) => {
-    if (!canArchiveOrder(order, ARCHIVE_MODULES.SELLER, user?.id)) return;
-    // Owner decision D4: a semi_admin archives only its own orders.
-    if (isSemiAdmin && !isOwnOrder(order, authUser?.id)) return;
+    if (!canSellerArchiveOrder(order, actor)) return;
     setArchivingOrder(order);
-  }
+  };
  
   // Funcion por si el usuario confirma el archivado
   const handleConfirmArchiveOrder = async () => {
@@ -1363,7 +1018,7 @@ export default function PageSeller() {
         expected_updated_at: archivingOrder.updated_at,
       });
       if (result?.order) setSelectedOrder((current) => current?.id === result.order.id ? result.order : current);
-      await fetchOrders({ nextPage: page, includeDashboard: true, silent: true });
+      await fetchOrders({ nextPage: page, silent: true });
       setArchivingOrder(null);
     } catch (error) {
       showToast(toUserMessage(error, "Error al archivar la orden", { context: "pages-seller" }).message, "error");
@@ -1373,10 +1028,6 @@ export default function PageSeller() {
   };
 
   // â”€â”€ Metrics Values â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const safePage = Math.min(page, totalPages);
-  // The summary covers the whole inbox. The list only contains one page.
-  const displayCount = (value) => (ordersLoaded && !ordersError && sellerSummary.complete !== false ? value : "—");
-
   const visibleSellerNotifications = useMemo(
     () => notif.notifications.filter(isSellerVisibleNotification),
     [notif.notifications]
@@ -1395,17 +1046,6 @@ export default function PageSeller() {
   const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || (isSemiAdmin ? "Semi-Administrador" : "Vendedor");
   const sellerModuleTitle = isSemiAdmin ? "Semi-Administrador" : "Ventas";
   const sellerTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  const sellerFiltersActive = [search, filterStatus !== "all", filterPayment !== "all", filterClient !== "all", filterDate !== "all", filterArchive !== "all", filterOverdue !== "all"].filter(Boolean).length > 0;
-  const resetSellerFilters = () => { setSearch(""); setFilterStatus("all"); setFilterPayment("all"); setFilterClient("all"); setFilterDate("all"); setFilterArchive("all"); setFilterOverdue("all"); setPage(1); };
-  const sellerWorkbenchTitle = filterArchive === "all" ? "Todas las órdenes" : filterArchive === "archived" ? "Órdenes archivadas" : filterArchive === "returned" ? "Órdenes devueltas" : "Órdenes activas";
-  // Stage 1B: the same four compact metrics as the Designer, with the seller's own numbers.
-  const sellerMetrics = [
-    { icon: <Icons.Package />, label: "Pendientes", value: displayCount(sellerSummary.pending), sub: "Por enviar a Diseño o Caja", accentIdx: 0 },
-    { icon: <Icons.Edit />, label: "En diseño", value: displayCount(sellerSummary.inDesign), sub: "En manos de Diseño", accentIdx: 1 },
-    { icon: <Icons.Money />, label: "En caja", value: displayCount(sellerSummary.inQuote), sub: "En gestión de Caja", accentIdx: 3 },
-    { icon: <Icons.ArrowLeft />, label: "Devueltas", value: displayCount(sellerSummary.returned), sub: "Requieren corrección", accentIdx: 2 },
-  ];
-
   return (
     // Stage 1B of plan 20261216-seller-semiadmin-admin-modules: Sales uses the Designer's workbench (top bar, compact
     // metrics, filter card, cards) instead of the sidebar layout. Data, permissions and actions are unchanged.
@@ -1415,7 +1055,7 @@ export default function PageSeller() {
           title={`${sellerModuleTitle} — ${sellerDisplayName}`}
           dateLabel={sellerTodayLabel}
           onNewOrder={() => setShowCreate(true)}
-          onRefresh={() => fetchOrders({ nextPage: page, includeDashboard: true })}
+          onRefresh={() => fetchOrders({ nextPage: page })}
           onLogout={handleLogout}
           notifications={(
             <NotificationCenter
@@ -1450,312 +1090,34 @@ export default function PageSeller() {
           )}
         </WorkbenchTopbar>
 
-        <main className="pd-main-content">
-          {/* Like the Designer, Sales has a single orders view: notifications live in the bell, with no separate
-              notifications or profile screens (owner decision, 2026-12-16). */}
-          <>
-              <div className="pd-metrics" aria-busy={!ordersLoaded}>
-                {!ordersLoaded && <span className="pd-sr-only" role="status" aria-live="polite">Cargando métricas de órdenes...</span>}
-                {sellerMetrics.map((metric) => <WorkbenchMetricCard key={metric.label} {...metric} />)}
-              </div>
-
-              <section className="pq-section pd-dashboard-orders">
-                <WorkbenchFilters
-                  search={search}
-                  onSearchChange={setSearch}
-                  searchPlaceholder="Buscar por cliente, descripción o ID..."
-                  resultCount={!ordersLoaded || ordersError ? 0 : ordersTotal}
-                  showClear={sellerFiltersActive}
-                  onClear={resetSellerFilters}
-                  categories={[
-                    { id: "all", label: "Todas", icon: Icons.Clipboard, count: sellerSummary.total ?? "—" },
-                    { id: "active", label: "Activas", icon: Icons.Package, count: displayCount(sellerSummary.unarchived) },
-                    { id: "archived", label: "Archivadas", icon: Icons.Archive, count: sellerSummary.total == null ? "—" : displayCount(sellerSummary.total - sellerSummary.unarchived) },
-                    { id: "returned", label: "Devueltas", icon: Icons.ArrowLeft, count: displayCount(sellerSummary.returned) },
-                  ]}
-                  activeCategory={filterArchive}
-                  onCategoryChange={(category) => { setFilterArchive(category); setPage(1); }}
-                  countsPending={!ordersLoaded}
-                  countsFailed={Boolean(ordersError)}
-                >
-                  <DesignerQuickFilter
-                    prefix="Estado"
-                    heading="Estado de la orden"
-                    options={[
-                      { value: "all", label: "Todos los estados", triggerLabel: "Todos" },
-                      ...STATUS_OPTIONS.map((status) => ({ value: status, label: getOrderStatusConfig(status).label })),
-                    ]}
-                    value={filterStatus}
-                    onChange={setFilterStatus}
-                  />
-                  <DesignerQuickFilter
-                    prefix="Pago"
-                    heading="Estado del pago"
-                    icon={Icons.Money}
-                    options={[
-                      { value: "all", label: "Todos los pagos", triggerLabel: "Todos" },
-                      ...Object.entries(PAYMENT_COLORS).map(([value, option]) => ({ value, label: option.label })),
-                    ]}
-                    value={filterPayment}
-                    onChange={setFilterPayment}
-                  />
-                  <DesignerQuickFilter
-                    prefix="Cliente"
-                    heading="Filtrar por cliente"
-                    description="Selecciona un cliente registrado"
-                    icon={Icons.Users}
-                    options={[
-                      { value: "all", label: "Todos los clientes", triggerLabel: "Todos" },
-                      ...clients.map((client) => ({ value: client.id, label: client.name })),
-                    ]}
-                    value={filterClient}
-                    onChange={setFilterClient}
-                    scrollable
-                  />
-                  <DesignerQuickFilter
-                    prefix="Fecha"
-                    heading="Fecha de creación"
-                    icon={Icons.Calendar}
-                    options={[
-                      { value: "all", label: "Todas las fechas", triggerLabel: "Todas" },
-                      { value: "today", label: "Hoy" },
-                      { value: "yesterday", label: "Ayer" },
-                      { value: "3days", label: "Últimos 3 días" },
-                      { value: "7days", label: "Últimos 7 días" },
-                      { value: "thismonth", label: "Este mes" },
-                      { value: "thisyear", label: "Este año" },
-                    ]}
-                    value={filterDate}
-                    onChange={setFilterDate}
-                  />
-                  <DesignerQuickFilter
-                    prefix="Entrega"
-                    heading="Fecha de entrega"
-                    icon={Icons.AlertCircle}
-                    options={[
-                      { value: "all", label: "Todas las fechas", triggerLabel: "Todas" },
-                      { value: "overdue", label: "Atrasadas" },
-                    ]}
-                    value={filterOverdue}
-                    onChange={setFilterOverdue}
-                  />
-                </WorkbenchFilters>
-
-                <div className={`pp-workbench-panel${viewMode === "cards" ? " pp-workbench-panel--cards" : ""}`}>
-                  <div className="pp-workbench-heading">
-                    <div>
-                      <span className="pp-workbench-kicker">Bandeja de trabajo</span>
-                      <h3>{sellerWorkbenchTitle}</h3>
-                    </div>
-                    <WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />
-                  </div>
-
-                  <div className="pp-workbench-body">
-                  <div className={`ps-panel${viewMode === "cards" ? " ps-panel--transparent" : ""}`}>
-                    {viewMode === "table" ? (
-                  <div className="ps-table-wrap" aria-busy={loading}>
-                    {loading && <OrderLoadingStatus />}
-                    <table className="ps-table">
-                      <thead><tr>{["Cliente", "Facturación", "Estado", "Pago", "Tipo", "Fecha", "Acciones"].map(h => <th key={h}>{h}</th>)}</tr></thead>
-                      <tbody>
-                        {loading ? (
-                          <OrderTableSkeletonRows columns={7} rows={SELLER_ORDER_PAGE_SIZE} />
-                        ) : ordersError ? (
-                          <tr>
-                            <td colSpan={7} className="ps-table-empty">
-                              <div className="acm-empty-state">
-                                <Icons.AlertCircle />
-                                <strong>No se pudieron cargar las órdenes</strong>
-                                <span>{ordersError}</span>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : orders.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="ps-table-empty">
-                              <div className="acm-empty-state">
-                                <Icons.Package />
-                                <strong>No hay órdenes disponibles</strong>
-                                <span>{search || filterStatus !== "all" || filterPayment !== "all" || filterClient !== "all" || filterDate !== "all" || filterArchive !== "all" || filterOverdue !== "all"
-                                  ? "Prueba con otros filtros o limpia la búsqueda."
-                                  : "Las órdenes que crees aparecerán aquí."}</span>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : (
-                          orders.map(o => (
-                            <tr
-                              key={o.id}
-                              className="row-hover ps-order-row"
-                              tabIndex={0}
-                              onClick={(event) => handleSellerOrderRowClick(event, o)}
-                              onKeyDown={(event) => handleSellerOrderRowKeyDown(event, o)}
-                              aria-label={`Ver detalles de la orden ${o.id?.slice(0, 8) || ""} de ${o.client_name || "cliente sin nombre"}`}
-                            >
-                              <td className="td-pad td-name">
-                                <div className="ps-client-cell">
-                                  <span className="acm-avatar acm-avatar-small">{getAvatarInitials(o.client_name)}</span>
-                                  <span className="ps-client-cell-main">
-                                    <strong title={o.client_name || "Sin cliente"}>{o.client_name || "Sin cliente"}</strong>
-                                    <span className="ps-client-cell-badges">
-                                      <OrderReviewBadge review={pendingOrderReviews[o.id]} />
-                                      {isReturnedOrder(o) && <ReturnedBadge compact />}
-                                      {isOrderStatus(o.status, ORDER_STATUS.IN_QUOTE) && o.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
-                                    </span>
-                                  </span>
-                                </div>
-                              </td>
-                            <td className="td-pad td-invoice" title={o.invoice_number || "---"}>{o.invoice_number ? <span className="td-invoice-badge">{o.invoice_number}</span> : "---"}</td>
-                              <td className="td-pad"><StatusBadge status={o.status} order={o} labelOverride={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined} /></td>
-                              <td className="td-pad"><StatusBadge status={o.payment_status} type="payment" /></td>
-                              <td className="td-pad">
-                                {o.order_type === "orden 911"
-                                  ? <span className="ps-badge" style={{ background: "#FEF2F2", color: "#991B1B", border: "1px solid #EF444420" }}>911</span>
-                                  : <span className="ps-badge" style={{ background: "#E8EDF8", color: "#0f1e40", border: "1px solid #0f1e4020" }}>Normal</span>
-                                }
-                              </td>
-                              <td className="td-pad td-date">{new Date(o.created_at).toLocaleDateString("es-DO", { day: "2-digit", month: "short" })}</td>
-                              <td className="td-pad td-actions" data-row-action>
-                                <div className="table-actions" data-row-action>
-                                  <button className="table-action-btn view" onClick={() => handleViewOrder(o)} title="Ver detalles">
-                                    <Icons.Eye />
-                                  </button>
-                                  {renderSemiAdminRowActions(o)}
-                                  {canSellerSendInternalOrderToDesign(o, { actorId: authUser?.id, isSemiAdmin }) && (
-                                    <button className="table-action-btn design" onClick={e => { e.stopPropagation(); setSendingToDesigner(o); }} title="Enviar a Diseño" aria-label="Enviar a Diseño"><Icons.Brush /></button>
-                                  )}
-                                  {renderSellerExternalQuoteAction(o)}
-                                  {canSellerRouteExternalOrderToProduction(o, { actorId: authUser?.id, isSemiAdmin }) && (
-                                    <button
-                                      className="table-action-btn production"
-                                      onClick={e => { e.stopPropagation(); handleOpenSellerProductionAssignment(o); }}
-                                      title="Enviar a producción"
-                                      aria-label="Enviar a producción"
-                                    >
-                                      <Icons.Send />
-                                    </button>
-                                  )}
-                                  {canSellerEditOrder(o, isSemiAdmin) && (
-                                    <button className="table-action-btn edit" onClick={() => handleEditOrder(o)} title="Editar orden">
-                                      <Icons.Edit />
-                                    </button>
-                                  )}
-                                  {canCancelOrder(o, { isSemiAdmin, actorId: authUser?.id }) && (
-                                    <button 
-                                      className="table-action-btn cancel" 
-                                      onClick={() => handleCancelOrder(o)} 
-                                      title="Cancelar orden"
-                                    >
-                                      <Icons.Trash />
-                                    </button>
-                                  )}
-                                  {canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) && (!isSemiAdmin || isOwnOrder(o, authUser?.id)) ? (
-                                    <button 
-                                      className="table-action-btn archive"
-                                      onClick={() => handleArchiveOrder(o)}
-                                      title="Archivar orden"
-                                    >
-                                      <Icons.Archived />
-                                    </button>
-                                  ) : o.is_archived ? (
-                                    <button 
-                                      className="table-action-btn archive"
-                                      title="Orden archivada"
-                                      disabled
-                                    >
-                                      <Icons.Check />
-                                    </button>
-                                  ) : null}
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                    ) : loading ? (
-                      <WorkbenchOrderCardsSkeleton count={SELLER_CARD_PAGE_SIZE} />
-                    ) : ordersError ? (
-                      <WorkbenchOrdersLoadError onRetry={() => fetchOrders({ nextPage: page, includeDashboard: true })} />
-                    ) : (
-                      <div className="ps-cards-grid" ref={cardGridRef}>
-                        {(!isSemiAdmin || page === 1) && <WorkbenchCreateTile onCreate={() => setShowCreate(true)} />}
-                        {orders.length === 0 && (
-                          <p className="ps-table-empty ps-order-cards-empty">
-                            {sellerFiltersActive ? "No hay órdenes que coincidan con los filtros." : "Las órdenes que crees aparecerán aquí."}
-                          </p>
-                        )}
-                        {orders.map((o) => {
-                          const isUrgent = String(o.order_type || "").toLowerCase().includes("911");
-                          return (
-                            <OrderWorkbenchCard
-                              key={o.id}
-                              order={o}
-                              onOpen={() => handleViewOrder(o)}
-                              orderType={isUrgent ? "911" : "normal"}
-                              statusLabel={isSemiAdmin && o.status === ORDER_STATUS.IN_COMPLETED ? "Lista para entregar" : undefined}
-                              badges={(
-                                <>
-                                  {isReturnedOrder(o) && <ReturnedBadge compact />}
-                                  <OrderReviewBadge review={pendingOrderReviews[o.id]} />
-                                  {isOrderStatus(o.status, ORDER_STATUS.IN_QUOTE) && o.production_authorized_at && <span className="acm-badge success" title="Autorizada por Caja o Administración">Lista para enviar</span>}
-                                </>
-                              )}
-                              fields={(
-                                <>
-                                  <WorkbenchCardField icon={Icons.Clock} label="Creada">
-                                    <span className="ps-order-card-value">{formatSellerCardCreatedDate(o.created_at)}</span>
-                                  </WorkbenchCardField>
-                                  <WorkbenchCardField icon={Icons.Package} label="Tipo">
-                                    {isUrgent
-                                      ? <span className="acm-badge danger">911</span>
-                                      : <span className="acm-badge neutral">Normal</span>}
-                                  </WorkbenchCardField>
-                                  <WorkbenchCardField icon={Icons.Money} label="Pago">
-                                    <PaymentBadge status={o.payment_status} className="acm-badge" bordered labelOverride={SELLER_CARD_PAYMENT_LABELS[o.payment_status]} />
-                                  </WorkbenchCardField>
-                                  <WorkbenchCardField icon={Icons.Calendar} label="Entrega">
-                                    <span className="ps-order-card-value">
-                                      {o.delivery_date ? toDisplayDate(o.delivery_date).toLocaleDateString("es-DO") : "Por definir"}
-                                    </span>
-                                  </WorkbenchCardField>
-                                </>
-                              )}
-                              actions={(
-                                <WorkbenchCardActions onView={() => handleViewOrder(o)}>
-                                  {renderSemiAdminRowActions(o, "card")}
-                                  {canSellerSendInternalOrderToDesign(o, { actorId: authUser?.id, isSemiAdmin }) && (
-                                    <button className="card-action-btn design" type="button" onClick={(event) => { event.stopPropagation(); setSendingToDesigner(o); }} title="Enviar a Diseño" aria-label="Enviar a Diseño"><Icons.Brush /></button>
-                                  )}
-                                  {renderSellerExternalQuoteAction(o, "card")}
-                                  {canSellerRouteExternalOrderToProduction(o, { actorId: authUser?.id, isSemiAdmin }) && (
-                                    <button className="card-action-btn production" type="button" onClick={(event) => { event.stopPropagation(); handleOpenSellerProductionAssignment(o); }} title="Enviar a producción" aria-label="Enviar a producción"><Icons.Send /></button>
-                                  )}
-                                  {canSellerEditOrder(o, isSemiAdmin) && (
-                                    <button className="card-action-btn edit" type="button" onClick={(event) => { event.stopPropagation(); handleEditOrder(o); }} title="Editar orden" aria-label="Editar orden"><Icons.Edit /></button>
-                                  )}
-                                  {canCancelOrder(o, { isSemiAdmin, actorId: authUser?.id }) && (
-                                    <button className="card-action-btn cancel" type="button" onClick={(event) => { event.stopPropagation(); handleCancelOrder(o); }} title="Cancelar orden" aria-label="Cancelar orden"><Icons.Trash /></button>
-                                  )}
-                                  {canArchiveOrder(o, ARCHIVE_MODULES.SELLER, user?.id) && (!isSemiAdmin || isOwnOrder(o, authUser?.id)) ? (
-                                    <button className="card-action-btn archive" type="button" onClick={(event) => { event.stopPropagation(); handleArchiveOrder(o); }} title="Archivar" aria-label="Archivar orden"><Icons.Archived /></button>
-                                  ) : o.is_archived ? (
-                                    <button className="card-action-btn archive" type="button" disabled title="Orden archivada" aria-label="Orden archivada"><Icons.Archived /></button>
-                                  ) : null}
-                                </WorkbenchCardActions>
-                              )}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-                    <div className="pd-card-pagination"><Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} /></div>
-                  </div>
-                  </div>
-                </div>
-              </section>
-          </>
+        <main className="ps-orders-main">
+          <SellerOrders
+            orders={orders}
+            total={ordersTotal}
+            page={page}
+            totalPages={totalPages}
+            summary={sellerSummary}
+            loaded={ordersLoaded}
+            loading={loading || (!ordersLoaded && !ordersError)}
+            error={ordersError}
+            search={search}
+            appliedSearch={debouncedSearch}
+            onSearchChange={changeSearch}
+            filters={filters}
+            onFiltersChange={changeFilters}
+            onClear={clearFilters}
+            viewMode={viewMode}
+            onViewModeChange={changeViewMode}
+            onPageChange={setPage}
+            onRetry={() => fetchOrders({ nextPage: page })}
+            onCreate={() => setShowCreate(true)}
+            onAction={handleOrderAction}
+            clients={clients}
+            reviews={pendingOrderReviews}
+            actor={actor}
+            getOperationalActions={getSemiAdminRowActions}
+            busy={semiAdminOperationLoading}
+          />
         </main>
       </div>
 
@@ -1776,7 +1138,7 @@ export default function PageSeller() {
         open={showCreate}
         onClose={() => setShowCreate(false)}
         onCreated={async () => {
-          await fetchOrders({ nextPage: 1, includeDashboard: true });
+          await fetchOrders({ nextPage: 1 });
           await notif.refresh({ showNewToasts: true });
         }}
         userId={user?.id}
@@ -1925,7 +1287,7 @@ export default function PageSeller() {
         order={sendingToQuotation}
         role="quote"
         filterActive={isSemiAdmin}
-        defaultUserId={isReturnedOrder(sendingToQuotation) ? (sendingToQuotation?.quote_id || "") : ""}
+        defaultUserId={isOrderReturned(sendingToQuotation) ? (sendingToQuotation?.quote_id || "") : ""}
         onConfirm={handleConfirmSendToQuotation}
         loading={sendingLoading}
       />
@@ -1978,7 +1340,7 @@ export default function PageSeller() {
       />
 
       {toastMsg && (
-        <div className="ps-toast">
+        <div className={`ps-toast ps-toast--${toastMsg.type}`} role="status">
           <div className="ps-toast-icon">
             {toastMsg.type === "success" ? (
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>

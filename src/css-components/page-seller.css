@@ -586,18 +586,6 @@
   border-color: #d97706;
 }
 
-.table-action-btn.design {
-  color: #7c3aed;
-  border-color: #ddd6fe;
-  background: #f5f3ff;
-}
-
-.table-action-btn.design:hover {
-  background: #7c3aed;
-  color: #fff;
-  border-color: #7c3aed;
-}
-
 .table-action-btn.quote {
   color: #0284c7;
   border-color: #bae6fd;
@@ -2022,54 +2010,6 @@ button.ps-multimat-option {
   box-sizing: border-box;
 }
 
-.ps-orders-loading-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.ps-orders-skeleton-row td {
-  height: 63px;
-  padding: 15px 18px;
-}
-
-.ps-orders-skeleton-line {
-  display: block;
-  background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 50%, #eef2f7 75%);
-  background-size: 200% 100%;
-  animation: ps-orders-skeleton-shimmer 1.2s infinite linear;
-}
-
-.ps-orders-skeleton-line {
-  width: 72%;
-  height: 12px;
-  border-radius: 999px;
-}
-
-.ps-orders-skeleton-row td:nth-child(2) .ps-orders-skeleton-line { width: 58%; }
-.ps-orders-skeleton-row td:nth-child(3) .ps-orders-skeleton-line { width: 48%; }
-.ps-orders-skeleton-row td:nth-child(4) .ps-orders-skeleton-line { width: 55%; }
-.ps-orders-skeleton-row td:nth-child(5) .ps-orders-skeleton-line { width: 45%; }
-.ps-orders-skeleton-row td:nth-child(6) .ps-orders-skeleton-line { width: 62%; }
-.ps-orders-skeleton-row td:nth-child(7) .ps-orders-skeleton-line { width: 34%; }
-
-@keyframes ps-orders-skeleton-shimmer {
-  to { background-position: -200% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ps-orders-skeleton-line {
-    animation: none;
-    background-position: 50% 0;
-  }
-}
-
 .ps-cards-empty {
   grid-column: 1 / -1;
   text-align: center;
@@ -2244,13 +2184,10 @@ button.ps-multimat-option {
 
 /* Sales workbench cards: the Designer base rule sets a transparent border; give each action a visible border
    in its own color (owner request 2026-12-16). Hover keeps the solid fill from the rules below. */
-.ps-seller-workbench .ps-order-card-actions .card-action-btn.design:not(:hover) { border-color: #c4b5fd; }
 .ps-seller-workbench .ps-order-card-actions .card-action-btn.edit:not(:hover) { border-color: #fcd34d; }
 .ps-seller-workbench .ps-order-card-actions .card-action-btn.cancel:not(:hover) { border-color: #fca5a5; }
 .ps-seller-workbench .ps-order-card-actions .card-action-btn.archive:not(:hover) { border-color: #fbbf24; }
 .ps-seller-workbench .ps-order-card-actions .card-action-btn.send-icon:not(:hover) { border-color: #6ee7b7; }
-.ps-seller-workbench .ps-order-card-actions .card-action-btn.quote:not(:hover) { border-color: #7dd3fc; }
-
 .card-action-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -2282,32 +2219,6 @@ button.ps-multimat-option {
   color: #fff;
   border-color: #d97706;
   box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25);
-}
-
-.card-action-btn.quote {
-  color: #0284c7;
-  border-color: #bae6fd;
-  background: #e0f2fe;
-}
-
-.card-action-btn.quote:hover {
-  background: #0284c7;
-  color: #fff;
-  border-color: #0284c7;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-}
-
-.card-action-btn.design {
-  color: #7c3aed;
-  border-color: #ddd6fe;
-  background: #f5f3ff;
-}
-
-.card-action-btn.design:hover {
-  background: #7c3aed;
-  color: #fff;
-  border-color: #7c3aed;
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
 }
 
 .card-action-btn.cancel {
@@ -3145,94 +3056,6 @@ button.ps-multimat-option {
   box-shadow: 0 4px 12px rgba(30, 64, 175, 0.25);
 }
 
-/* Only the two direct Semi-Admin assignment actions use this flex group.
-   Existing view/edit/cancel buttons keep their original table/card layout. */
-.semi-admin-direct-actions {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-  justify-content: flex-end;
-}
-
-.semi-admin-direct-actions--card {
-  grid-column: 1 / -1;
-}
-
-.semi-admin-direct-action {
-  flex: 0 0 40px;
-  width: 40px;
-  min-width: 40px;
-}
-
-.semi-admin-direct-actions .table-action-btn.semi-admin-direct-action--send_to_designer,
-.semi-admin-direct-actions .card-action-btn.semi-admin-direct-action--send_to_designer {
-  color: #7c3aed;
-  border-color: #ddd6fe;
-  background: #f5f3ff;
-}
-
-.semi-admin-direct-actions .table-action-btn.semi-admin-direct-action--send_to_quote,
-.semi-admin-direct-actions .card-action-btn.semi-admin-direct-action--send_to_quote {
-  color: #0284c7;
-  border-color: #bae6fd;
-  background: #e0f2fe;
-}
-
-.semi-admin-direct-actions .table-action-btn.semi-admin-direct-action--route_production,
-.semi-admin-direct-actions .card-action-btn.semi-admin-direct-action--route_production {
-  color: #1d4ed8;
-  border-color: #bfdbfe;
-  background: #eff6ff;
-}
-
-.semi-admin-direct-actions .table-action-btn.semi-admin-direct-action--send_to_designer:hover,
-.semi-admin-direct-actions .card-action-btn.semi-admin-direct-action--send_to_designer:hover {
-  color: #fff;
-  border-color: #7c3aed;
-  background: #7c3aed;
-  filter: none;
-}
-
-.semi-admin-direct-actions .table-action-btn.semi-admin-direct-action--send_to_quote:hover,
-.semi-admin-direct-actions .card-action-btn.semi-admin-direct-action--send_to_quote:hover {
-  color: #fff;
-  border-color: #0284c7;
-  background: #0284c7;
-  filter: none;
-}
-
-.semi-admin-direct-actions .table-action-btn.semi-admin-direct-action--route_production:hover,
-.semi-admin-direct-actions .card-action-btn.semi-admin-direct-action--route_production:hover {
-  color: #fff;
-  border-color: #1d4ed8;
-  background: #1d4ed8;
-  filter: none;
-}
-
-.semi-admin-direct-action:focus-visible {
-  outline: 3px solid rgba(30, 64, 175, .32);
-  outline-offset: 2px;
-}
-
-.semi-admin-direct-action:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
-@media (max-width: 560px) {
-  .semi-admin-direct-actions {
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-}
-
 .ps-greeting-main,
 .ps-client-cell-main,
 .ps-order-card-client-main {
@@ -3372,3 +3195,16 @@ button.ps-multimat-option {
 .ps-create-order-modal * {
   box-shadow: none !important;
 }
+
+/* Orders screen of Sales: the shared order board (components/workbench/orderboard) on a plain background. */
+.ps-orders-main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: 22px 26px 40px; }
+.pd-main-wrap:has(> .ps-orders-main) { background: #eef0f6; }
+@media (max-width: 860px) {
+  .ps-orders-main { padding: 12px 12px 28px; }
+}
+
+/* Short confirmation at the bottom of the Sales page. */
+.ps-toast { position: fixed; z-index: 1200; bottom: 26px; left: 50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 28px); padding: 14px 22px 14px 16px; border-radius: 26px; background: #14161f; color: #fff; font: 600 15px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 20px 50px -14px rgb(12 16 36 / 0.6); transform: translateX(-50%); }
+.ps-toast-icon { display: grid; flex: 0 0 26px; place-items: center; height: 26px; border-radius: 50%; background: #2fa85a; }
+.ps-toast--error .ps-toast-icon { background: #d92d20; }
+.ps-toast-icon svg { width: 16px; height: 16px; }

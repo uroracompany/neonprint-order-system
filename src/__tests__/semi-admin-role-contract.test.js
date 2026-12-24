@@ -146,8 +146,8 @@ describe("Semi-Administrador authorization contract", () => {
     expect(sellerActions).toContain("isSemiAdminCancellableOrder");
     expect(sellerActions).toContain('"seller_id",');
     expect(sellerActions).toContain('"created_by",');
-    expect(sellerWorkbench).toContain("canSemiAdminCancelOrder");
-    expect(sellerWorkbench).toContain("order?.seller_id === actorId || order?.created_by === actorId");
+    // The rule is tested in seller-order-view.test.js.
+    expect(sellerWorkbench).toContain("if (!canCancelOrder(order, actor)) {");
     expect(operationalPanel).toContain("const isResponsible = Boolean(currentUserId && responsibleId === currentUserId)");
     expect(operationalPanel).toContain('hasAction("manage_design_assets")');
     expect(operationalPanel).toContain("const candidates = catalog?.candidates || {}");

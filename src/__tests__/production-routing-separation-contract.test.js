@@ -11,6 +11,7 @@ describe("separación de Caja y Producción", () => {
   const quote = read("src/pages/page-quote.jsx");
   const designer = read("src/pages/page-designer.jsx");
   const seller = read("src/pages/pages-seller.jsx");
+  const sellerView = read("src/utils/sellerOrderView.js");
   const handler = read("server/seller-order-actions-handler.js");
   const adminActions = read("src/components/orders/AdminOrderActions.jsx");
   const detailStyles = read("src/components/orders/OrderDetailModal.css");
@@ -50,7 +51,7 @@ describe("separación de Caja y Producción", () => {
     expect(seller).toContain("handleOpenSellerProductionAssignment");
     expect(seller).toContain("onClick={() => handleOpenSellerProductionAssignment(selectedOrder)}");
     expect(seller).not.toContain("onClick={handleOpenSellerProductionAssignment}");
-    expect(seller).toContain('order.order_design_type === "EXTERNAL_DESING"');
+    expect(seller).toContain("route_production: handleOpenSellerProductionAssignment,");
     expect(seller).toContain('runSellerOrderAction("seller_route_production"');
     expect(handler).toContain("handleSellerRouteProduction");
     expect(handler).toContain("SELLER_PRODUCTION_ROLE_FORBIDDEN");
@@ -71,9 +72,8 @@ describe("separación de Caja y Producción", () => {
 
   it("expone el envio directo en los registros solo para ordenes elegibles", () => {
     expect(seller).toContain("canSellerRouteExternalOrderToProduction");
-    expect(seller).toContain('className="table-action-btn production"');
-    expect(seller).toContain('className="card-action-btn production"');
-    expect(seller).toContain("handleOpenSellerProductionAssignment(o)");
+    // Which orders show the button is tested in seller-order-view.test.js.
+    expect(sellerView).toContain('{ key: "route_production", label: "Enviar a Producción" }');
     expect(designer).toContain("canDesignerRouteInternalOrderToProduction");
     expect(designer).toContain('className="table-action-btn production"');
     expect(designer).toContain("handleOpenProductionAssignment(order)");
