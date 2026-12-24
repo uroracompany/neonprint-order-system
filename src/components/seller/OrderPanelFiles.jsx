@@ -1,5 +1,6 @@
-// The work of an order: what Diseño wrote, its files to download and the Voucher. Sales sees the production files with
-// their status; a Semi-Administrador (`withAllFiles`) also sees the other attachments and the references.
+// The work of an order: what Diseño wrote (OrderPanelWork), and the Voucher and the files as rows of the panel's list.
+// Sales sees the production files with their status; a Semi-Administrador (`withAllFiles`) also sees the other
+// attachments and the references.
 import { useState } from "react";
 import { getFileNameFromUrl, getProductionAreaLabel } from "../../utils/constants";
 import { getOrderFiles, getReferenceImages } from "../../utils/orderAssets";
@@ -51,41 +52,37 @@ function FileRow({ file }) {
     }
   };
   return (
-    <>
+    <div>
       <button type="button" className="sp-file" aria-label={`Descargar ${file.name}`} disabled={opening || !file.url} onClick={download}>
         <BoardIcon name="file" />
         <span><b>{file.name}</b>{file.detail && <small>{file.detail}</small>}</span>
         <BoardIcon name="download" size={17} />
       </button>
       {error && <p className="sw-note" data-tone="returned" role="alert">{error}</p>}
-    </>
+    </div>
   );
 }
 
-export default function OrderPanelFiles({ order, loading = false, withAllFiles = false }) {
+export function OrderPanelWork({ order, loading = false }) {
   if (loading) return <p className="sw-muted" role="status">Cargando el trabajo…</p>;
   // Only the list's data arrived.
   if (order.description === undefined) return <p className="sw-muted">No se pudo cargar el trabajo. Cierra la orden y ábrela otra vez.</p>;
-  const files = listFiles(order, withAllFiles);
   const description = String(order.description || "").trim();
-  const specs = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
-  if (!description && !specs && !files.length && !order.preview_image) {
-    return <p className="sw-muted">Diseño agrega la descripción, el material y los archivos.</p>;
-  }
+  const details = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
+  return (
+    <section className="sp-work">
+      <h3>Trabajo</h3>
+      <p className={description ? "sp-work__text" : "sw-muted"}>{description || "Diseño agrega la descripción, el material y los archivos."}</p>
+      {details && <p className="sw-muted">{details}</p>}
+    </section>
+  );
+}
+
+export default function OrderPanelFiles({ order, withAllFiles = false }) {
   return (
     <>
-      <section className="sp-block">
-        <h3>Trabajo</h3>
-        <p className={description ? "sp-block__text" : "sw-muted"}>{description || "Diseño agrega la descripción."}</p>
-        {specs && <p className="sw-muted">{specs}</p>}
-      </section>
-      {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" className="sp-block sp-voucher" />}
-      {files.length > 0 && (
-        <section className="sp-block">
-          <h3>Archivos</h3>
-          {files.map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
-        </section>
-      )}
+      {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" className="sp-voucher" />}
+      {listFiles(order, withAllFiles).map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
     </>
   );
 }

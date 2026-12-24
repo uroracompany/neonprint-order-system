@@ -21,18 +21,17 @@ export default function BoardWindow({
   // While something is being saved the window stays open.
   busy = false,
   closeOnBackdrop = true,
-  // The field to start in; without it the focus goes to the close button.
+  // The field to start in; without it the focus goes to the window itself, so no button looks chosen.
   initialFocusRef,
   children,
 }) {
   const titleId = useId();
   const dialogRef = useRef(null);
-  const closeRef = useRef(null);
   const pressedBackdropRef = useRef(false);
   const close = () => {
     if (!busy) onClose();
   };
-  useModalLayer({ open: true, onEscape: close, dialogRef, initialFocusRef: initialFocusRef || closeRef });
+  useModalLayer({ open: true, onEscape: close, dialogRef, initialFocusRef: initialFocusRef || dialogRef });
 
   // Selecting text and letting go outside the window must not close it: the press has to start on the backdrop too.
   const isBackdrop = (event) => event.target === event.currentTarget;
@@ -64,7 +63,7 @@ export default function BoardWindow({
             {subtitle && <p>{subtitle}</p>}
           </div>
           {headerActions}
-          <button ref={closeRef} type="button" className="bw-close" aria-label="Cerrar" disabled={busy} onClick={close}>
+          <button type="button" className="bw-close" aria-label="Cerrar" disabled={busy} onClick={close}>
             <BoardIcon name="close" strokeWidth={2.4} />
           </button>
         </header>
