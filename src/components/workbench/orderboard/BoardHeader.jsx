@@ -1,11 +1,12 @@
 // Header of a screen built with the order board: brand, the section's own buttons and the common tools.
 // - person and dateLabel go under the title; a phone shows only the person.
 // - actions: [{ label, icon, onClick, primary }], icons from BoardIcon.
-// - notifications: the bell, already configured.
+// - notifications: the bell, already configured; its window takes the look of the board (BoardNotifications.css).
 // The page gives its width and side margins through `className`, so that it lines up with the board.
 import Logo from "../../../assets/images/logo-neonprint.jpg";
 import BoardIcon from "./BoardIcon";
 import "./BoardHeader.css";
+import "./BoardNotifications.css";
 
 export default function BoardHeader({ title, person, dateLabel, actions = [], onRefresh, notifications = null, onLogout, className = "" }) {
   return (

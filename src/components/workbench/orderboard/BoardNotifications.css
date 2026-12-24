@@ -1,0 +1,74 @@
+/* The notifications window (NotificationCenter) with the look of the order board. It only applies inside BoardHeader: the
+   other screens keep the base styles until they use this header. */
+.ob-header .nc-bell-wrap { font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif; }
+.ob-header .nc-panel { width: min(474px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 88px)); border: 1.5px solid #dfe3ee; border-radius: 24px; color: #14161f; box-shadow: 0 24px 60px -16px rgb(9 17 39 / 0.45); }
+.ob-header .nc-panel button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.ob-header .nc-panel button:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
+
+.ob-header .nc-panel-head { gap: 12px; padding: 16px 16px 14px 20px; border: 0; }
+.ob-header .nc-panel-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.ob-header .nc-panel-head strong { color: #14161f; font-size: 18px; font-weight: 800; letter-spacing: -0.03em; }
+.ob-header .nc-unread-badge { min-height: 24px; margin: 0; padding: 0 10px; border: 0; background: #dce8fe; color: #1d4ed8; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ob-header .nc-unread-badge svg { display: none; }
+.ob-header .nc-link-btn { flex: 0 0 auto; min-height: 38px; padding: 0 14px; border: 1.5px solid #1d4ed8; border-radius: 999px; background: #e8effe; color: #1d4ed8; font-size: 12.5px; font-weight: 700; }
+.ob-header .nc-link-btn:hover { border-color: #1d4ed8; background: #d5e1fd; color: #1d4ed8; box-shadow: none; }
+
+/* Alerts of this browser */
+.ob-header .nc-push-setting { flex: 0 0 auto; margin: 0 12px 12px; padding: 12px; border: 0; border-radius: 18px; background: #f1f3f9; }
+.ob-header .nc-push-copy { align-items: center; gap: 11px; }
+.ob-header .nc-push-icon { flex-basis: 38px; width: 38px; height: 38px; border-radius: 50%; background: #e1edfc; color: #134e98; }
+.ob-header .nc-push-copy strong { color: #14161f; font-size: 13px; }
+.ob-header .nc-push-copy p { margin-top: 1px; color: #525a6e; font-size: 12px; }
+.ob-header .nc-push-error { color: #97182a; font-size: 12px; font-weight: 600; }
+.ob-header .nc-push-switch { min-height: 38px; padding: 0 15px; border: 1.5px solid #c3cadb; border-radius: 999px; color: #14161f; font-size: 12.5px; }
+.ob-header .nc-push-switch:hover:enabled { background: #e6eaf4; }
+.ob-header .nc-push-switch.is-enabled { border-color: #c3cadb; background: #fff; color: #14161f; }
+
+/* One notification: joined rows with thin lines, as in the table */
+.ob-header .nc-panel-body { min-height: 0; max-height: none; border-top: 1px solid #e6e9f1; overscroll-behavior: contain; }
+.ob-header .nc-action-error { margin: 12px; padding: 10px 13px; border: 1.5px solid #f0a0a8; border-radius: 13px; background: #fde3e5; color: #97182a; font-size: 12.5px; }
+.ob-header .nc-item { gap: 10px; padding: 13px 14px 13px 16px; border-color: #e6e9f1; }
+.ob-header .nc-item:last-child { border-bottom: 0; }
+.ob-header .nc-item:hover { background: #f7f8fc; }
+.ob-header .nc-item.unread { background: #f1f6ff; }
+.ob-header .nc-item.unread:hover { background: #e8f0fe; }
+.ob-header .nc-item-dot { width: 9px; height: 9px; margin-top: 5px; }
+.ob-header .nc-item.unread .nc-item-dot { background: #1d4ed8; box-shadow: none; }
+.ob-header .nc-item-head { flex-wrap: wrap; gap: 0 8px; margin-bottom: 2px; }
+.ob-header .nc-item-head strong { color: #14161f; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.ob-header .nc-item.unread .nc-item-head strong { font-weight: 800; }
+.ob-header .nc-item-order { color: #1d4ed8; font-size: 12.5px; letter-spacing: 0; }
+.ob-header .nc-item-msg { color: #474e60; font-size: 13px; }
+.ob-header .nc-item-time { color: #626a7e; font-size: 12px; }
+.ob-header .nc-item-open-hint { color: #1757a8; text-decoration: underline; text-underline-offset: 3px; }
+.ob-header .nc-action-btn { --nc-action-bg: #fff; --nc-action-border: #d3d9e6; --nc-action-color: #4a4f5e; width: 34px; height: 34px; border-width: 1.5px; border-radius: 50%; }
+.ob-header .nc-action-btn:hover { background: var(--ob-hover); border-color: var(--nc-action-color); color: var(--nc-action-color); box-shadow: none; }
+.ob-header .nc-action-btn.mark-read:hover { --ob-hover: #ddf5e4; --nc-action-color: #0b5e22; }
+.ob-header .nc-action-btn.archive:hover { --ob-hover: #fff4dc; --nc-action-color: #8a5000; }
+.ob-header .nc-action-btn.delete:hover { --ob-hover: #fde3e5; --nc-action-color: #97182a; }
+.ob-header .nc-action-btn svg { width: 15px; height: 15px; }
+
+.ob-header .nc-empty { gap: 10px; padding: 32px 20px 36px; color: #525a6e; }
+.ob-header .nc-empty svg { box-sizing: content-box; width: 22px; height: 22px; padding: 15px; border-radius: 50%; background: #f1f3f9; color: #626a7e; opacity: 1; }
+.ob-header .nc-empty p { font-size: 14px; font-weight: 600; }
+.ob-header .nc-panel-footer { border-color: #e6e9f1; background: #fff; }
+.ob-header .nc-view-all-btn { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; }
+
+@media (min-width: 769px) {
+  .ob-header .nc-panel { top: calc(100% + 18px); }
+}
+/* Phones: the buttons of each notification go below its text, large enough for a finger */
+@media (max-width: 768px) {
+  .ob-header .nc-panel { width: auto; max-height: calc(100dvh - 88px); }
+  .ob-header .nc-item { flex-wrap: wrap; }
+  .ob-header .nc-item-body { flex-basis: calc(100% - 19px); }
+  .ob-header .nc-item-actions { flex-direction: row; gap: 8px; margin-left: 19px; }
+  .ob-header .nc-action-btn { width: 40px; height: 40px; }
+  .ob-header :is(.nc-link-btn, .nc-push-switch) { min-height: 42px; }
+}
+@media (max-width: 420px) {
+  .ob-header .nc-panel-head { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-header .nc-panel :is(button, .nc-item) { transition: none; }
+}
