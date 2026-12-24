@@ -7,9 +7,11 @@
 .bt button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #1d4ed8; color: #fff; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .bt button:hover { background: #2a5ce6; }
 .bt button:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
-@media (min-width: 1000px) {
-  .bt--aside { left: calc((100% - 680px) / 2); max-width: calc(100% - 710px); }
+/* Computers: top right corner, under the header so that its buttons stay free */
+@media (min-width: 769px) {
+  .bt { top: 84px; right: 24px; bottom: auto; left: auto; max-width: 480px; transform: none; }
 }
-@media (max-width: 999px) {
+/* Phones: at the bottom, over the buttons of an open side panel */
+@media (max-width: 768px) {
   .bt--aside { bottom: 136px; }
 }
