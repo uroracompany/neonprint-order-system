@@ -1,5 +1,5 @@
-// "Nueva orden" and "Editar orden" of Diseño: who it is for and when on one side, the work and its images on the other. A new
-// order asks first only for the client, as in Ventas, and then grows to show the rest.
+// "Nueva orden" and "Editar orden" of Diseño: the client and the work on one side, the Voucher filling the other. A new order asks
+// first only for the client, as in Ventas, and then grows to show the rest.
 // Mount it to open it. Without `order` it creates one. `onSaved` gets the order; the page closes the window.
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -182,9 +182,7 @@ export default function DesignerOrderWindow({
               <DeliveryPicker value={values.deliveryDate} onChange={change("deliveryDate")} disabled={saving} />
             </>
           )}
-        </div>
-        {!isChoosingClient && (
-          <div>
+          {!isChoosingClient && (
             <div className="bw-field">
               <label className="bw-label" htmlFor={workId}>Trabajo</label>
               <textarea
@@ -197,6 +195,10 @@ export default function DesignerOrderWindow({
                 onChange={(event) => change("description")(event.target.value)}
               />
             </div>
+          )}
+        </div>
+        {!isChoosingClient && (
+          <div>
             <VoucherField
               file={voucher}
               savedUrl={order?.preview_image}

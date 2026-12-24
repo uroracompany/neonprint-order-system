@@ -65,14 +65,22 @@
 .of-upload__buttons { display: flex; gap: 8px; }
 .ob-root .file-upload-zone--plain .file-upload-zone__error { color: var(--ob-red); font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
 
-/* The images of a form: the Voucher in a row and the references in a line */
+/* The images of a form: the Voucher as tall as its side and the references in a line */
 .of-picture { display: grid; place-items: center; overflow: hidden; background: var(--ob-control); color: var(--ob-text); font-size: var(--ob-size-2xs); font-weight: 800; }
 .of-picture img { width: 100%; height: 100%; object-fit: cover; }
-.of-chosen-file { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 14px 10px 10px; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); }
-.of-chosen-file .of-picture { flex: none; width: 72px; height: 52px; border: 0; border-radius: var(--ob-radius-sm); }
-.of-chosen-file > span:not(.of-picture) { flex: 1; min-width: 0; }
-.of-chosen-file b { display: block; overflow: hidden; font-size: var(--ob-size-sm); text-overflow: ellipsis; white-space: nowrap; }
-.of-chosen-file small,
+.of-voucher,
+.of-voucher > .file-upload-zone,
+.of-voucher > .file-upload-zone > div { display: flex; flex: 1; flex-direction: column; }
+.of-voucher .of-drop,
+.of-voucher__chosen { flex: 1; }
+.of-voucher__chosen { display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); }
+/* The image does not make the window taller: it fits in the space there is */
+.ob-root .of-voucher__chosen > .of-picture { position: relative; flex: 1; width: auto; height: auto; min-height: 150px; border: 0; border-radius: 0; aspect-ratio: auto; background: var(--ob-soft); }
+.ob-root .of-voucher__chosen > .of-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.of-voucher__chosen > div:last-child { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; border-top: 1.5px solid var(--ob-line); }
+.of-voucher__chosen span:not(.of-picture) { flex: 1; min-width: 0; }
+.of-voucher__chosen b { display: block; overflow: hidden; font-size: var(--ob-size-sm); text-overflow: ellipsis; white-space: nowrap; }
+.of-voucher__chosen small,
 .bw-label > small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 .bw-label > small { margin-left: 4px; }
 .ob-root .of-soft { flex: none; min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-control); font-size: var(--ob-size-sm); font-weight: 700; }
@@ -87,11 +95,23 @@
 /* A long form in two sides, with what it still needs beside its button */
 .of-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; }
 .of-columns > div { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+/* Both sides end at the same height */
+.of-columns > div:first-child > .bw-field:last-child,
+.of-columns > div:first-child > .bw-field:last-child .bw-textarea { flex: 1 0 auto; }
 .of-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 .of-foot p { color: var(--ob-text-soft); font-size: var(--ob-size-sm); font-weight: 600; }
 .ob-root .of-foot .bw-button { flex: none; width: auto; }
 
 @media (min-width: 641px) and (max-height: 700px) {
+  /* On a laptop the whole form is in sight, without scrolling: a wider window, with the date beside its buttons */
+  .bw:has(.of-columns) { padding: 14px 20px 8px; }
+  .bw--wide:has(.of-columns) .bw-window { max-width: 1000px; }
+  .of-columns { grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); gap: 13px 26px; }
+  .of-columns > div { gap: 13px; }
+  .of-columns .bw-field { gap: 6px; }
+  .of-columns .bw-chosen { padding-block: 7px; }
+  .bw:has(.of-columns) .bw-body { padding-top: 10px; }
+  .bw:has(.of-columns) .bw-foot { padding-block: 12px 14px; }
   .ob-root .of-dates .bw-input { min-height: 38px; font-size: var(--ob-size-sm); }
 }
 @media (max-width: 640px) {
