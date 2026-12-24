@@ -1,5 +1,6 @@
 // The open order of Sales and Semi-Administrador, attached to the right edge: where it is, what it needs now and its
-// data. The buttons never leave the bottom. Mount it to open it; the page runs the actions.
+// data. The buttons never leave the bottom; the notice repeats the main one when it asks for it. Mount it to open it; the
+// page runs the actions.
 import { useEffect, useState } from "react";
 import { getProfileName } from "../../services/profilesService";
 import { formatPhone } from "../../utils/clients";
@@ -120,8 +121,11 @@ export default function OrderPanel({
       )}
     >
       <div className="sp-next" data-tone={nextStep.tone}>
-        <b>{nextStep.title}</b>
-        {nextStep.detail && <p>{nextStep.detail}</p>}
+        <div>
+          <b>{nextStep.title}</b>
+          {nextStep.detail && <p>{nextStep.detail}</p>}
+        </div>
+        {nextStep.asks && primary && !canChoose && <PrimaryAction action={primary} order={order} onAction={runPrimary} busy={busy} />}
       </div>
       <OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />
       <dl className="sp-facts">

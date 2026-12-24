@@ -142,7 +142,8 @@ export function presentSellerOrder(order, { actor = {}, operationalActions = [],
 
 const NOTHING_TO_DO = "No tienes que hacer nada por ahora.";
 
-// What the open order needs now: a short title and what to do about it. `handoff` is Caja's open return, if there is one.
+// What the open order needs now: a short title and what to do about it. `asks`: it calls for the main button, so the
+// notice shows it too. `handoff` is Caja's open return, if there is one.
 export function getSellerNextStep(view, { handoff = null, isSemiAdmin = false } = {}) {
   const { order, primary } = view;
   const status = normalizeOrderStatus(order.status);
@@ -152,24 +153,25 @@ export function getSellerNextStep(view, { handoff = null, isSemiAdmin = false } 
   }
   if (order.is_archived) return { tone: "cancelled", title: "Orden archivada", detail: view.notice };
   if (handoff) {
-    return { tone: "returned", title: `${getFirstName(handoff.cashier_name) || "Caja"} la devolvió`, detail: handoff.return_reason };
+    return { tone: "returned", title: `${getFirstName(handoff.cashier_name) || "Caja"} la devolvió`, detail: handoff.return_reason, asks: true };
   }
   if (view.returned) {
     const byDesign = status === ORDER_STATUS.PENDING && !isExternalDesign(order);
     const who = byDesign ? getFirstName(order.designer_profile?.name) || "Diseño" : "Caja";
-    return { tone: "returned", title: `${who} la devolvió`, detail: view.notice };
+    return { tone: "returned", title: `${who} la devolvió`, detail: view.notice, asks: true };
   }
   const next = (detail) => ({ tone: view.tone, title: view.notice, detail });
+  const ask = (detail) => ({ ...next(detail), asks: true });
   if (status === ORDER_STATUS.PENDING) {
     if (primary.disabled) return next(primary.reason);
-    if (!isExternalDesign(order)) return next("Toca Enviar a Diseño y elige quién la hace.");
+    if (!isExternalDesign(order)) return ask("Elige quién la va a diseñar.");
     if (!getOrderFiles(order).length || !getPreviewImage(order)) {
       return { ...next("En Editar, completa los archivos de diseño y la imagen de orden de trabajo."), title: "Faltan adjuntos" };
     }
-    return next("Revisa los archivos y toca Enviar a Caja.");
+    return ask("Revisa los archivos antes de enviarla.");
   }
-  if (primary.key === "route_production") return next("Toca Enviar a Producción y reparte el trabajo.");
-  if (primary.key === "send_design_to_quote") return next("Cuando esté lista, toca Enviar a Caja.");
+  if (primary.key === "route_production") return ask("Ya puedes repartir el trabajo.");
+  if (primary.key === "send_design_to_quote") return ask("Cuando esté lista, envíala a Caja.");
   if (status === ORDER_STATUS.IN_DESIGN) return next(isSemiAdmin ? wait : "Cuando termine, pasa a Caja.");
   if (status === ORDER_STATUS.IN_QUOTE) return next(wait);
   if (status === ORDER_STATUS.IN_DELIVERED) return next("No queda nada pendiente.");
