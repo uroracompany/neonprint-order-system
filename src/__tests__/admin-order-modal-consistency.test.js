@@ -26,9 +26,8 @@ describe("admin order modal consistency", () => {
     expect(dashboard).toContain("referenceName={file.referenceName}");
   });
 
-  it("admin and sales detail flows reuse the shared order detail modal", () => {
+  it("admin keeps the shared order detail modal", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const seller = readProjectFile("src/pages/pages-seller.jsx");
     const detailModal = readProjectFile("src/components/orders/OrderDetailModal.jsx");
 
     expect(detailModal).toContain("export default function OrderDetailModal");
@@ -36,8 +35,6 @@ describe("admin order modal consistency", () => {
     expect(detailModal).toContain("Información del Sistema");
     expect(detailModal).toContain("Archivos Adjuntos");
     expect(detailModal).toContain("<OrderAssignmentAction");
-    expect(seller).toContain('import SharedOrderDetailModal from "../components/orders/OrderDetailModal";');
-    expect(seller).toContain("<SharedOrderDetailModal");
     expect(dashboard).toContain('import SharedOrderDetailModal from "../components/orders/OrderDetailModal";');
     expect(dashboard).toContain("<SharedOrderDetailModal");
     expect(dashboard).toContain("<AdminOrderControlPanel");

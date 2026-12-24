@@ -49,8 +49,6 @@ describe("separación de Caja y Producción", () => {
     expect(designer).toContain('"payment_status"');
     expect(designer).toContain('"operational_status"');
     expect(seller).toContain("handleOpenSellerProductionAssignment");
-    expect(seller).toContain("onClick={() => handleOpenSellerProductionAssignment(selectedOrder)}");
-    expect(seller).not.toContain("onClick={handleOpenSellerProductionAssignment}");
     expect(seller).toContain("route_production: handleOpenSellerProductionAssignment,");
     expect(seller).toContain('runSellerOrderAction("seller_route_production"');
     expect(handler).toContain("handleSellerRouteProduction");
@@ -71,7 +69,7 @@ describe("separación de Caja y Producción", () => {
   });
 
   it("expone el envio directo en los registros solo para ordenes elegibles", () => {
-    expect(seller).toContain("canSellerRouteExternalOrderToProduction");
+    expect(sellerView).toContain("canSellerRouteExternalOrderToProduction");
     // Which orders show the button is tested in seller-order-view.test.js.
     expect(sellerView).toContain('{ key: "route_production", label: "Enviar a Producción" }');
     expect(designer).toContain("canDesignerRouteInternalOrderToProduction");
@@ -89,7 +87,6 @@ describe("separación de Caja y Producción", () => {
   });
 
   it("reutiliza el contrato visual primario en acciones de detalle", () => {
-    expect(seller).toContain("pa-order-action pa-order-action-production");
     expect(detailStyles).toContain(".pa-order-action-production");
     expect(assignmentAction).toContain("pa-order-action pa-order-action-production");
   });

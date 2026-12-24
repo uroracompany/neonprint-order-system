@@ -9,9 +9,9 @@ describe("acción externa Enviar a producción de Ventas", () => {
   const sellerCss = readProjectFile("src/css-components/page-seller.css");
 
   it("conserva el guard y el flujo de asignación desde la lista y el detalle", () => {
-    // Which orders show the button is tested in seller-order-view.test.js.
+    // Which orders show the button is tested in seller-order-view.test.js; the open order runs the same actions.
     expect(sellerPage).toContain("route_production: handleOpenSellerProductionAssignment,");
-    expect(sellerPage).toContain("canSellerRouteExternalOrderToProduction(selectedOrder, actor)");
+    expect(sellerPage.match(/onAction=\{handleOrderAction\}/g)).toHaveLength(2);
   });
 
   it("define una variante azul explícita sin mezclar edición naranja", () => {

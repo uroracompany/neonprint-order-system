@@ -99,8 +99,8 @@ describe("registered client order enforcement", () => {
     const admin = readProjectFile("src/pages/dashboard.jsx");
     const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
-    expect(seller).toMatch(/import\s+(?:SharedCreateOrderModal(?:\s*,\s*\{[^}]*\})?|\{[\s\S]*?default\s+as\s+SharedCreateOrderModal[\s\S]*?\})\s+from\s+["']\.\.\/components\/orders\/CreateOrderModal["'];/);
-    expect(seller).toContain("<SharedCreateOrderModal");
+    expect(seller).toContain("<NewOrderWindow");
+    expect(readProjectFile("src/services/sellerOrdersService.js")).toContain("client_id: client.id,");
     expect(admin).toContain('import CreateOrderModal from "../components/orders/CreateOrderModal";');
     expect(admin).toContain('import CreateClientModal from "../components/ui/CreateClientModal";');
     expect(admin).toContain('orderModalMode === "create"');

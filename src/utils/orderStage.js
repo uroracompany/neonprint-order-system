@@ -1,6 +1,6 @@
 // Where an order is, in the terms every order list shows. Each stage has one colour across the system, defined next to
 // its id in components/workbench/orderboard/OrderBoard.css ([data-stage]).
-import { ORDER_STATUS, normalizeOrderStatus } from "./constants.js";
+import { FLOW_STEPS, FLOW_STEPS_EXTERNAL, ORDER_STATUS, normalizeOrderStatus } from "./constants.js";
 import { BUSINESS_TIME_ZONE } from "./businessTimeZone.js";
 import { getOrderDeadlineState } from "./orderDeadline.js";
 
@@ -18,6 +18,20 @@ const STAGE_BY_STATUS = {
 };
 
 export const getOrderStage = (status) => STAGE_BY_STATUS[normalizeOrderStatus(status)] || STAGE_BY_STATUS[ORDER_STATUS.PENDING];
+
+// The steps of an order with the colour of their stage. An order whose client brought the design skips Diseño.
+export function getOrderSteps(order) {
+  const steps = order?.order_design_type === "EXTERNAL_DESING" ? FLOW_STEPS_EXTERNAL : FLOW_STEPS;
+  const status = normalizeOrderStatus(order?.status);
+  return {
+    current: steps.findIndex((step) => step.key === status),
+    steps: steps.map(({ key, label }) => ({
+      key,
+      label: key === ORDER_STATUS.IN_DELIVERED ? STAGE_BY_STATUS[key].title : label,
+      stage: STAGE_BY_STATUS[key].stage,
+    })),
+  };
+}
 
 // Returned to Sales (Pending), or returned by Caja to Design. Sending the order again clears the reason.
 export const isOrderReturned = (order) => {
@@ -49,6 +63,14 @@ export function formatShortDay(dayKey, now = new Date()) {
   const [year, month, day] = dayKey.split("-");
   const label = `${Number(day)} ${MONTHS[Number(month) - 1]}`;
   return year === today.slice(0, 4) ? label : `${label} ${year}`;
+}
+
+const timeFormat = new Intl.DateTimeFormat("es-DO", { timeZone: BUSINESS_TIME_ZONE, hour: "numeric", minute: "2-digit" });
+
+// "hoy, 10:05 a. m."
+export function formatMoment(value, now = new Date()) {
+  const date = new Date(value || Number.NaN);
+  return Number.isNaN(date.getTime()) ? "" : `${formatShortDay(dayKeyFormat.format(date), now)}, ${timeFormat.format(date)}`;
 }
 
 export function getOrderCreatedLabel(order, now = new Date()) {

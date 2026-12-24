@@ -79,7 +79,7 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).toContain("<BoardHeader");
     expect(sellerPage).toContain('title={isSemiAdmin ? "Semi-Administrador" : "Ventas"}');
     expect(sellerPage).toContain("person={sellerDisplayName}");
-    expect(sellerPage).toContain('{ label: "Nueva orden", icon: "plus", primary: true, onClick: () => setShowCreate(true) }');
+    expect(sellerPage).toContain('{ label: "Nueva orden", icon: "plus", primary: true, onClick: () => openNewOrder() }');
     expect(sellerPage).toContain('{ label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) }');
     expect(sellerPage).toContain('isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []');
     expect(sellerPage).toContain("<SellerOrders");
@@ -203,11 +203,10 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("const EMPTY_FORM");
     expect(sellerPage).not.toContain("function ProductionAreaSelect");
     expect(sellerPage).not.toContain("function Field(");
-    expect(sellerPage).toContain('import SharedCreateOrderModal from "../components/orders/CreateOrderModal";');
+    expect(sellerPage).toContain('import NewOrderWindow from "../components/seller/NewOrderWindow";');
     expect(sellerPage).not.toContain("function Modal(");
     expect(sellerPage).toContain('import SharedEditOrderModal from "../components/orders/EditOrderModal";');
-    expect(sellerPage).toContain('import SharedOrderDetailModal from "../components/orders/OrderDetailModal";');
-    expect(sellerPage).toContain('export { default as OrderDetailModal } from "../components/orders/OrderDetailModal";');
+    expect(sellerPage).toContain('import OrderPanel from "../components/seller/OrderPanel";');
   });
 
   it("preserves the full details of the order in the modal", () => {

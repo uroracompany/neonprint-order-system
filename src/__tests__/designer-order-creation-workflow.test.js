@@ -69,14 +69,14 @@ describe("designer order creation workflow", () => {
 
   it("connects the shared modal and designer page without changing Sales defaults", () => {
     expect(createModal).toContain('creationMode = "seller"');
-    expect(createModal).toContain('creationMode === "designer" || cashierInvoiceOnly ? "cashier" : "seller"');
+    expect(createModal).toContain('creationMode === "designer" ? "cashier" : "seller"');
     expect(createModal).toContain('"designer_create_order_with_voucher"');
     expect(createModal).toContain('creationMode === "designer" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING');
-    expect(createModal).toContain('design_type: creationMode === "designer" || internalDesignOnly ? "INTERNAL_DESING" : ""');
+    expect(createModal).toContain('design_type: creationMode === "designer" ? "INTERNAL_DESING" : ""');
     // Owner decision 2026-12-16: Sales only creates internal-design orders and does not see the design-type choice.
-    expect(createModal).toContain("showDesignType={!isDesignerCreate && !internalDesignOnly}");
+    expect(createModal).toContain("showDesignType={!isDesignerCreate}");
     expect(createModal).toContain('designerVoucher={isDesignerCreate ? (');
-    expect(createModal).toContain('showReferenceImages={!isDesignerCreate && !salesMinimalCreate}');
+    expect(createModal).toContain('showReferenceImages={!isDesignerCreate}');
     expect(createModalStyles).toContain(".ps-create-order-modal.pd-create-order-modal");
     expect(createModalStyles).not.toContain("min-height: min(700px, calc(100dvh - 40px))");
     expect(designerPage).toContain('creationMode="designer"');

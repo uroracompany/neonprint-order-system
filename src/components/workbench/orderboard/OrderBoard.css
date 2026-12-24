@@ -10,9 +10,9 @@
 .ob-root *,
 .ob-root *::before,
 .ob-root *::after { box-sizing: border-box; }
-.ob-root :is(p, h2, h3) { margin: 0; }
+:where(.ob-root) :is(p, h2, h3, ol, dl, dd) { margin: 0; }
 .ob-root :is(button, input) { font-family: inherit; }
-.ob-root button { color: inherit; cursor: pointer; }
+:where(.ob-root) button { color: inherit; cursor: pointer; }
 .ob-root :is(button, a, input):focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
 .ob-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -59,6 +59,8 @@
 .ob-root .ob-quick__button--edit { border-color: #f5a50b; background: #fff4dc; color: #8a5000; }
 .ob-root .ob-quick__button--edit:hover:enabled { background: #ffe9bc; }
 .ob-quick__button--edit:enabled svg { color: #d98200; }
+.ob-root .ob-quick__button--whatsapp { border-color: #1e9a4b; background: #e7f7ec; color: #0b5e22; text-decoration: none; }
+.ob-root .ob-quick__button--whatsapp:hover:not(:disabled) { background: #d3f0dc; }
 .ob-root .ob-quick__button:disabled { border-color: #e3e7ef; background: #f4f5f8; color: #7c859a; cursor: not-allowed; }
 /* Hovering a disabled button says why */
 .ob-quick__button:disabled:hover::after { content: attr(data-reason); position: absolute; bottom: calc(100% + 8px); left: 0; width: max-content; max-width: 210px; padding: 8px 12px; border-radius: 12px; background: #14161f; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.35; white-space: normal; pointer-events: none; }

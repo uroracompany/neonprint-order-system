@@ -1,0 +1,294 @@
+import { readFileSync } from "node:fs";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  insert: vi.fn(),
+  searchClients: vi.fn(),
+  openOrderAssetUrl: vi.fn(),
+  designers: [],
+  semiAdmins: [],
+  timeline: [],
+}));
+
+vi.mock("../../supabaseClient", () => ({
+  supabase: {
+    rpc: mocks.rpc,
+    from: () => ({ insert: (payload) => ({ select: () => ({ single: () => mocks.insert(payload) }) }) }),
+  },
+}));
+vi.mock("../utils/clients", async (importOriginal) => ({ ...(await importOriginal()), searchClients: mocks.searchClients }));
+vi.mock("../utils/fileAccess", async (importOriginal) => ({ ...(await importOriginal()), openOrderAssetUrl: mocks.openOrderAssetUrl }));
+vi.mock("../services/profilesService", () => ({
+  listActiveDesigners: async () => ({ data: mocks.designers, error: null }),
+  listActiveSemiAdmins: async () => ({ data: mocks.semiAdmins, error: null }),
+  getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }),
+}));
+vi.mock("../hooks/useOrderParticipation", () => ({
+  useOrderParticipation: () => ({ timeline: mocks.timeline, loading: false, error: null }),
+}));
+
+import ClientWindow from "../components/seller/ClientWindow";
+import NewOrderWindow from "../components/seller/NewOrderWindow";
+import OrderPanel from "../components/seller/OrderPanel";
+import SendToDesignWindow from "../components/seller/SendToDesignWindow";
+
+const seller = { actorId: "seller-1", isSemiAdmin: false };
+const semiAdmin = { actorId: "semi-1", isSemiAdmin: true };
+const clients = [
+  { id: "c1", name: "Café Aurora", phone: "809-555-0112" },
+  { id: "c2", name: "Hotel Marea", phone: "809-555-0199" },
+];
+const order = {
+  id: "9f3a21b0-1111-4111-8111-111111111111",
+  client_name: "Hotel Marea",
+  client_contact: "809-555-0199",
+  seller_id: "seller-1",
+  created_by: "seller-1",
+  status: "Pending",
+  payment_status: "Pending_Payment",
+  order_design_type: "INTERNAL_DESING",
+  tracking_token: "token",
+  description: null,
+  created_at: "2026-12-24T12:00:00.000Z",
+  updated_at: "2026-12-24T12:00:00.000Z",
+};
+const button = (name) => screen.getByRole("button", { name });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.searchClients.mockResolvedValue([]);
+  mocks.rpc.mockResolvedValue({ data: order, error: null });
+  mocks.designers = [{ id: "d1", name: "Mónica Pérez" }, { id: "d2", name: "Laura Núñez" }];
+  mocks.semiAdmins = [];
+  mocks.timeline = [];
+});
+
+describe("new order of Sales", () => {
+  const setup = (props = {}) => {
+    const spies = { onClose: vi.fn(), onCreated: vi.fn(), onClientSaved: vi.fn(), onClientSearch: vi.fn().mockResolvedValue([]) };
+    render(<NewOrderWindow userId="seller-1" isSemiAdmin={false} clients={clients} recentClientIds={[]} {...spies} {...props} />);
+    return spies;
+  };
+  const sentOrder = (call = 0) => mocks.rpc.mock.calls[call][1];
+
+  it("asks only for the client first, then creates with the priority and the day chosen", async () => {
+    const { onCreated } = setup();
+    expect(screen.queryByText("Prioridad")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear orden" })).not.toBeInTheDocument();
+
+    fireEvent.click(button(/Café Aurora/));
+    expect(button("Normal")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Por definir")).toHaveAttribute("aria-pressed", "true");
+    const date = screen.getByLabelText("Fecha de entrega");
+    fireEvent.click(button("Hoy"));
+    expect(date).toHaveValue(date.min);
+    fireEvent.click(button("911 · Urgente"));
+    fireEvent.click(button("Crear orden"));
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith(order));
+    expect(mocks.rpc.mock.calls[0][0]).toBe("create_seller_order_with_file_specifications");
+    expect(sentOrder().p_order).toMatchObject({
+      id: sentOrder().p_idempotency_key,
+      client_id: "c1",
+      client_name: "Café Aurora",
+      client_contact: "809-555-0112",
+      order_type: "orden 911",
+      order_design_type: "INTERNAL_DESING",
+      invoice_assignment_mode: "cashier",
+      description: null,
+      delivery_date: date.min,
+      status: "Pending",
+      seller_id: "seller-1",
+    });
+  });
+
+  it("sends the Semi-Administrador's order through their own command", async () => {
+    setup({ isSemiAdmin: true, initialClient: clients[1] });
+    fireEvent.click(button("Crear orden"));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("semi_admin_create_order_with_client", expect.objectContaining({ p_client: null })));
+    expect(sentOrder().p_order.delivery_date).toBeNull();
+  });
+
+  it("retries with the same id, and with another one when something changed", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "network" } });
+    setup({ initialClient: clients[0] });
+    const create = async (times) => {
+      fireEvent.click(await screen.findByRole("button", { name: "Crear orden" }));
+      await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(times));
+      await screen.findByRole("alert");
+    };
+    await create(1);
+    await create(2);
+    expect(sentOrder(1).p_idempotency_key).toBe(sentOrder(0).p_idempotency_key);
+    await waitFor(() => expect(button("911 · Urgente")).toBeEnabled());
+    fireEvent.click(button("911 · Urgente"));
+    await create(3);
+    expect(sentOrder(2).p_idempotency_key).not.toBe(sentOrder(0).p_idempotency_key);
+  });
+
+  it("does not accept a day that has passed", () => {
+    setup({ initialClient: clients[0] });
+    fireEvent.change(screen.getByLabelText("Fecha de entrega"), { target: { value: "2020-01-01" } });
+    fireEvent.click(button("Crear orden"));
+    expect(screen.getByRole("alert")).toHaveTextContent("ya pasó");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("asks before losing what was filled in, and closes at once when there is nothing", () => {
+    const { onClose } = setup();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(button(/Café Aurora/));
+    fireEvent.click(button("Cerrar"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(button("Seguir creando"));
+    expect(button("Crear orden")).toBeInTheDocument();
+    fireEvent.click(button("Cerrar"));
+    fireEvent.click(button("Salir"));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("registers a new client without leaving the window", async () => {
+    const saved = { id: "c9", name: "Zapatería Sol", phone: "829-555-0101" };
+    mocks.insert.mockResolvedValue({ data: saved, error: null });
+    const { onClientSaved } = setup();
+    fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "Zapatería Sol" } });
+    fireEvent.click(button("Agregar «Zapatería Sol»"));
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Zapatería Sol");
+    expect(button("Guardar y usar")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "829-555-0101" } });
+    fireEvent.click(button("Guardar y usar"));
+
+    expect(await screen.findByText("Prioridad")).toBeInTheDocument();
+    expect(onClientSaved).toHaveBeenCalledWith(saved, { reusedExisting: false });
+    expect(screen.getByText("Zapatería Sol")).toBeInTheDocument();
+  });
+});
+
+describe("new client of Sales", () => {
+  it("offers the order of the client who already has that phone instead of saving them twice", async () => {
+    mocks.searchClients.mockResolvedValue([clients[1]]);
+    const onCreateOrder = vi.fn();
+    render(<ClientWindow userId="seller-1" isSemiAdmin={false} onClose={vi.fn()} onDone={vi.fn()} onCreateOrder={onCreateOrder} />);
+    fireEvent.change(screen.getByLabelText("Nombre del cliente o negocio"), { target: { value: "Otra persona" } });
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "8095550199" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su orden" }));
+    expect(onCreateOrder).toHaveBeenCalledWith(clients[1]);
+    expect(button("Guardar cliente")).toBeDisabled();
+  });
+});
+
+describe("choosing who designs", () => {
+  it("lets a Semi-Administrador keep the order", async () => {
+    mocks.semiAdmins = [{ id: "semi-1", name: "Carla" }, { id: "semi-2", name: "Ana Ruiz" }];
+    const onSend = vi.fn();
+    render(<SendToDesignWindow order={order} actor={semiAdmin} onClose={vi.fn()} onSend={onSend} sending={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Yo" }));
+    fireEvent.click(button("Asignármela"));
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ id: "semi-1", isMe: true }));
+  });
+
+  it("proposes the designer who had it before", async () => {
+    const onSend = vi.fn();
+    render(<SendToDesignWindow order={{ ...order, designer_id: "d2" }} actor={seller} justCreated onClose={vi.fn()} onSend={onSend} sending={false} />);
+    expect(screen.getByRole("dialog", { name: "Orden creada" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar a Laura" }));
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
+    expect(button("Enviar luego")).toBeInTheDocument();
+  });
+});
+
+describe("open order of Sales", () => {
+  const setup = (props = {}) => {
+    const spies = { onClose: vi.fn(), onAction: vi.fn(), onSendToDesigner: vi.fn().mockResolvedValue(true), onReturnToCashier: vi.fn() };
+    const view = render(<OrderPanel order={order} actor={seller} {...spies} {...props} />);
+    return { ...spies, ...view };
+  };
+  const currentStep = () => within(screen.getByRole("list", { name: "Seguimiento de la orden" })).getAllByRole("listitem").find((step) => step.getAttribute("aria-current") === "step");
+
+  it("follows the order in seven steps and sends it without leaving the panel", async () => {
+    const { onSendToDesigner } = setup();
+    expect(within(screen.getByRole("list", { name: "Seguimiento de la orden" })).getAllByRole("listitem")).toHaveLength(7);
+    expect(currentStep()).toHaveTextContent("Pendiente");
+    expect(screen.getByText("Diseño agrega la descripción, el material y los archivos.")).toBeInTheDocument();
+
+    fireEvent.click(button(/Enviar a Diseño/));
+    fireEvent.click(await screen.findByRole("button", { name: "Mónica Pérez" }));
+    fireEvent.click(button("Enviar a Mónica"));
+    expect(onSendToDesigner).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+    await waitFor(() => expect(screen.queryByText("¿Quién la va a diseñar?")).not.toBeInTheDocument());
+  });
+
+  it("says why it came back", () => {
+    setup({ order: { ...order, return_reason: "Falta la medida del letrero." } });
+    expect(currentStep()).toHaveTextContent("Devuelta");
+    expect(screen.getByText("Falta la medida del letrero.")).toBeInTheDocument();
+    expect(button(/Enviar otra vez/)).toBeInTheDocument();
+  });
+
+  it("answers a return from Caja", () => {
+    const handoff = { id: "h1", cashier_name: "Rosa Gil", return_reason: "El monto no coincide." };
+    const { onReturnToCashier } = setup({ order: { ...order, status: "in_Quote" }, handoff });
+    expect(screen.getByText("Rosa la devolvió")).toBeInTheDocument();
+    fireEvent.click(button(/Regresar a Caja/));
+    expect(onReturnToCashier).toHaveBeenCalledWith(handoff);
+  });
+
+  it("offers the link, the edit and WhatsApp, and keeps the rest in the menu", () => {
+    const { onAction } = setup();
+    fireEvent.click(button(/Editar/));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key: "edit" }), order);
+    expect(screen.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", expect.stringContaining("wa.me"));
+    fireEvent.click(button(/Más acciones/));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cancelar orden"]);
+  });
+
+  it("downloads the files; only a Semi-Administrador sees the references and Gestión", async () => {
+    const worked = {
+      ...order,
+      status: "in_Production",
+      designer_id: "d2",
+      description: "Letrero para la entrada",
+      reference_images: ["https://files.test/referencia.png"],
+      order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", public_label: "Letrero", status: "pending" }],
+    };
+    const { unmount } = setup({ order: worked, management: <p>Herramientas</p> });
+    expect(await screen.findByText("Laura Núñez")).toBeInTheDocument();
+    fireEvent.click(button("Descargar Letrero"));
+    await waitFor(() => expect(mocks.openOrderAssetUrl).toHaveBeenCalledWith({ url: "https://files.test/letrero.pdf", fileName: "letrero.pdf", download: true }));
+    expect(screen.queryByText("Referencia 1")).not.toBeInTheDocument();
+    unmount();
+
+    setup({ order: worked, actor: semiAdmin, operationalActions: [], management: <p>Herramientas</p> });
+    expect(screen.getByText("Referencia 1")).toBeInTheDocument();
+    expect(screen.getByText("Herramientas")).not.toBeVisible();
+    fireEvent.click(button(/Gestión/));
+    expect(screen.getByText("Herramientas")).toBeVisible();
+  });
+
+  it("shows the latest movement first, with the returns of Caja among them", () => {
+    mocks.timeline = [{ action: "Orden creada", user_name: "Carla", timestamp: "2026-12-20T12:00:00Z", metadata: {} }];
+    setup({ returns: [{ id: "h1", recipient_name: "Carla", cashier_name: "Rosa Gil", returned_at: "2026-12-22T12:00:00Z", return_reason: "Falta el monto" }] });
+    const history = button(/Historial/);
+    expect(history).toHaveTextContent("Devuelta a Carla");
+    fireEvent.click(history);
+    const events = within(document.getElementById(history.getAttribute("aria-controls"))).getAllByRole("listitem");
+    expect(events.map((event) => event.textContent)).toEqual([expect.stringContaining("Falta el monto"), expect.stringContaining("Orden creada")]);
+  });
+
+  it("waits for the work before saying that there is none", () => {
+    setup({ loading: true });
+    expect(screen.getByText("Cargando el trabajo…")).toBeInTheDocument();
+    expect(screen.queryByText(/Diseño agrega/)).not.toBeInTheDocument();
+  });
+
+  it("is attached to the right edge without rounded corners", () => {
+    setup();
+    expect(screen.getByRole("dialog", { name: "Hotel Marea" }).parentElement).toHaveClass("bw--side");
+    const css = readFileSync("src/components/workbench/BoardWindow.css", "utf8");
+    expect(css.match(/\.bw--side \.bw-window \{[^}]+\}/)[0]).toContain("border-radius: 0;");
+  });
+});

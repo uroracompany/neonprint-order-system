@@ -21,20 +21,27 @@ export function PrimaryAction({ action, order, onAction, busy = false }) {
 export function QuickActions({ actions, order, code, onAction }) {
   return (
     <span className="ob-quick" role="group" aria-label={`Acciones rápidas de la orden ${code}`}>
-      {actions.map((action) => (
-        <button
-          key={action.key}
-          type="button"
-          className={`ob-quick__button ob-quick__button--${action.icon}`}
-          disabled={action.disabled}
-          data-reason={action.reason || undefined}
-          aria-label={`${action.description}, orden ${code}${action.reason ? `. ${action.reason}` : ""}`}
-          onClick={() => onAction(action, order)}
-        >
-          <BoardIcon name={action.icon} />
-          {action.label}
-        </button>
-      ))}
+      {actions.map((action) => {
+        const props = {
+          className: `ob-quick__button ob-quick__button--${action.icon}`,
+          "aria-label": `${action.description}, orden ${code}${action.reason ? `. ${action.reason}` : ""}`,
+        };
+        const content = <><BoardIcon name={action.icon} />{action.label}</>;
+        return action.href ? (
+          <a key={action.key} {...props} href={action.href} target="_blank" rel="noopener noreferrer">{content}</a>
+        ) : (
+          <button
+            key={action.key}
+            {...props}
+            type="button"
+            disabled={action.disabled}
+            data-reason={action.reason || undefined}
+            onClick={() => onAction(action, order)}
+          >
+            {content}
+          </button>
+        );
+      })}
     </span>
   );
 }

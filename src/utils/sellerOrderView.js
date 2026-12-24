@@ -2,6 +2,7 @@
 // page runs the action whose key they return.
 import { ORDER_STATUS, isPaymentCredit, isPaymentPaid, isPaymentPartial, normalizeOrderStatus } from "./constants.js";
 import { buildClientWhatsAppUrl } from "./clientWhatsApp.js";
+import { getOrderFiles, getPreviewImage } from "./orderAssets.js";
 import { getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage, isOrderReturned } from "./orderStage.js";
 import {
   canCancelOrder,
@@ -26,10 +27,12 @@ const RETURN_ACTIONS = new Set(["return_design_to_sales", "return_quote_to_previ
 
 const isExternalDesign = (order) => order.order_design_type === "EXTERNAL_DESING";
 
+export const getFirstName = (name) => String(name || "").trim().split(/\s+/)[0];
+
 function getNotice(order, status, isSemiAdmin) {
   if (isOrderReturned(order)) return order.return_reason.trim();
   if (status === ORDER_STATUS.IN_DESIGN) {
-    const designer = String(order.designer_profile?.name || "").trim().split(/\s+/)[0];
+    const designer = getFirstName(order.designer_profile?.name);
     return designer ? `${designer} la está diseñando` : "Diseño la está trabajando";
   }
   if (status === ORDER_STATUS.IN_QUOTE) {
@@ -135,4 +138,41 @@ export function presentSellerOrder(order, { actor = {}, operationalActions = [],
       ...(canCancelOrder(order, actor) ? [{ key: "cancel", label: "Cancelar orden", icon: "cancel", danger: true }] : []),
     ],
   };
+}
+
+const NOTHING_TO_DO = "No tienes que hacer nada por ahora.";
+
+// What the open order needs now: a short title and what to do about it. `handoff` is Caja's open return, if there is one.
+export function getSellerNextStep(view, { handoff = null, isSemiAdmin = false } = {}) {
+  const { order, primary } = view;
+  const status = normalizeOrderStatus(order.status);
+  const wait = isSemiAdmin ? "Lo que puedes hacer está en Gestión." : NOTHING_TO_DO;
+  if (order.operational_status === "blocked") {
+    return { tone: "returned", title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
+  }
+  if (order.is_archived) return { tone: "cancelled", title: "Orden archivada", detail: view.notice };
+  if (handoff) {
+    return { tone: "returned", title: `${getFirstName(handoff.cashier_name) || "Caja"} la devolvió`, detail: handoff.return_reason };
+  }
+  if (view.returned) {
+    const byDesign = status === ORDER_STATUS.PENDING && !isExternalDesign(order);
+    const who = byDesign ? getFirstName(order.designer_profile?.name) || "Diseño" : "Caja";
+    return { tone: "returned", title: `${who} la devolvió`, detail: view.notice };
+  }
+  const next = (detail) => ({ tone: view.tone, title: view.notice, detail });
+  if (status === ORDER_STATUS.PENDING) {
+    if (primary.disabled) return next(primary.reason);
+    if (!isExternalDesign(order)) return next("Toca Enviar a Diseño y elige quién la hace.");
+    if (!getOrderFiles(order).length || !getPreviewImage(order)) {
+      return { ...next("En Editar, completa los archivos de diseño y la imagen de orden de trabajo."), title: "Faltan adjuntos" };
+    }
+    return next("Revisa los archivos y toca Enviar a Caja.");
+  }
+  if (primary.key === "route_production") return next("Toca Enviar a Producción y reparte el trabajo.");
+  if (primary.key === "send_design_to_quote") return next("Cuando esté lista, toca Enviar a Caja.");
+  if (status === ORDER_STATUS.IN_DESIGN) return next(isSemiAdmin ? wait : "Cuando termine, pasa a Caja.");
+  if (status === ORDER_STATUS.IN_QUOTE) return next(wait);
+  if (status === ORDER_STATUS.IN_DELIVERED) return next("No queda nada pendiente.");
+  if (status === ORDER_STATUS.CANCELLED) return next(String(order.cancellation_reason || "").trim());
+  return next(status === ORDER_STATUS.IN_COMPLETED ? wait : NOTHING_TO_DO);
 }

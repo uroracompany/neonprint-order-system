@@ -11,8 +11,7 @@ describe("acción directa de Diseño Externo desde Ventas hacia Caja", () => {
 
   it("abre desde la lista el flujo existente de asignación a Caja", () => {
     // Which orders show the button is tested in seller-order-view.test.js.
-    expect(sellerPage).toContain("send_to_quote: handleSendToQuotation,");
-    expect(sellerPage).toContain("setSendingToQuotation(order)");
+    expect(sellerPage).toContain("send_to_quote: setSendingToQuotation,");
     expect(sellerPage).toContain('runSellerOrderAction("send_to_quote"');
     expect(sellerPage).toContain('role="quote"');
     expect(sellerPage).toContain("onConfirm={handleConfirmSendToQuotation}");

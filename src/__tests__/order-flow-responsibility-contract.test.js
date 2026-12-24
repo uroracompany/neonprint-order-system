@@ -15,7 +15,7 @@ describe("responsibility and Caja routing contract", () => {
     expect(assignModal).toContain("currentResponsibleId = \"\"");
     expect(assignModal).toContain("const isCurrentUserResponsible");
     expect(assignModal).toContain("!isCurrentUserResponsible");
-    expect(sellerWorkbench).toContain("currentResponsibleId={sendingToDesigner?.designer_id || \"\"}");
+    expect(sellerWorkbench).toContain("currentResponsibleId={semiAdminDesignReassignment?.designer_id || \"\"}");
   });
 
   it("allows an Admin to leave Caja unselected and persists the actor as quote responsible", () => {

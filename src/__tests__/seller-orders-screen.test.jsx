@@ -210,7 +210,7 @@ describe("styles of the order board", () => {
 
   it("keeps to itself and respects people who reduce motion", () => {
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@[^{;]+[{;]/g, "").match(/[^{}]+(?=\{)/g);
-    const foreign = rules.map((rule) => rule.trim()).filter((rule) => !/^(\.ob-|from$|to$|\d+%)/.test(rule));
+    const foreign = rules.map((rule) => rule.trim()).filter((rule) => !/^((:where\()?\.ob-|from$|to$|\d+%)/.test(rule));
     expect(foreign).toEqual([]);
     expect(css).toContain("prefers-reduced-motion: reduce");
   });
