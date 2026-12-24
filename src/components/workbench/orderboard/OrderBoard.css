@@ -40,10 +40,10 @@
 .ob-stage-bar i { height: 6px; border-radius: 999px; background: var(--ob-stage, #dde2ec); }
 .ob-stage-bar i:not([data-stage]) { background: #dde2ec; }
 .ob-notice { display: inline-block; max-width: 100%; overflow: hidden; padding: 8px 13px; border: 1.5px solid var(--ob-tone-border); border-radius: 13px; background: var(--ob-tone-bg); color: var(--ob-tone-text); font-size: 13.5px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.ob-payment { display: inline-block; padding: 4px 11px; border-radius: 999px; background: #f1f2f7; color: #4a4f5e; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.ob-payment[data-payment="partial"] { background: #dce8fe; color: #1d4ed8; }
-.ob-payment[data-payment="paid"] { background: #eaf7ee; color: #0f6b26; }
-.ob-payment[data-payment="credit"] { background: #e9e2fd; color: #5b34c9; }
+.ob-payment { display: inline-block; padding: 3px 11px; border: 1.5px solid #c6cbd8; border-radius: 999px; background: #f1f2f7; color: #4a4f5e; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.ob-payment[data-payment="partial"] { border-color: #8fb1f5; background: #dce8fe; color: #1d4ed8; }
+.ob-payment[data-payment="paid"] { border-color: #93d6a8; background: #eaf7ee; color: #0f6b26; }
+.ob-payment[data-payment="credit"] { border-color: #bfaef6; background: #e9e2fd; color: #5b34c9; }
 .ob-delivery.is-late { color: #c81e1e; font-weight: 800; }
 .ob-skeleton { display: block; width: 70%; height: 14px; border-radius: 8px; background: #e6e8ef; animation: ob-pulse 1.4s ease-in-out infinite; }
 @keyframes ob-pulse { 50% { opacity: 0.45; } }
@@ -144,7 +144,6 @@
 .ob-card .ob-stage-bar i { height: 9px; }
 .ob-card__notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 58px; padding: 0 12px; border: 1.5px solid var(--ob-tone-border); border-radius: 16px; background: var(--ob-tone-bg); color: var(--ob-tone-text); }
 .ob-card__notice p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; font-weight: 600; line-height: 1.35; }
-.ob-card__notice .ob-payment { box-shadow: 0 0 0 2px #fff; }
 .ob-card .ob-primary { width: 100%; }
 .ob-card--skeleton { min-height: 326px; }
 .ob-card--skeleton:hover { transform: none; }
@@ -302,7 +301,7 @@
     .ob-root .ob-more__button { width: 36px; height: 36px; }
     .ob-root .ob-menu__item { min-height: 38px; font-size: 13px; }
     .ob-notice { padding: 6px 11px; border-radius: 11px; font-size: 12.5px; }
-    .ob-payment { padding: 3px 9px; font-size: 12px; }
+    .ob-payment { padding: 2px 9px; font-size: 12px; }
 
     .ob-stats { gap: 12px; }
     .ob-root .ob-stat { gap: 11px; padding: 8px 14px; border-radius: 18px; }

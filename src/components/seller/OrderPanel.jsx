@@ -6,6 +6,7 @@ import { formatPhone } from "../../utils/clients";
 import { getSellerNextStep, presentSellerOrder } from "../../utils/sellerOrderView";
 import OrderReviewCard from "../orders/OrderReviewCard";
 import BoardWindow from "../workbench/BoardWindow";
+import CopyBadge from "../workbench/CopyBadge";
 import { OrderMenu, PrimaryAction, QuickActions } from "../workbench/orderboard/OrderActions";
 import { DeliveryDate, PaymentPill } from "../workbench/orderboard/OrderStatusParts";
 import OrderTracker from "../workbench/orderboard/OrderTracker";
@@ -77,10 +78,11 @@ export default function OrderPanel({
   };
   const canChoose = isChoosing && primary?.key === "send_to_designer";
 
+  const phone = formatPhone(order.client_contact);
   const facts = [
     ["Entrega", <DeliveryDate key="delivery" delivery={delivery} />],
     ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],
-    ["Teléfono", formatPhone(order.client_contact)],
+    ["Teléfono", phone && <CopyBadge key="phone" value={phone} label="el teléfono" />],
     ["Diseñador", order.designer_id && (designerName || "Asignado")],
     ["Factura", order.invoice_number],
   ].filter(([, value]) => value);
@@ -112,7 +114,7 @@ export default function OrderPanel({
           sending={sending}
         />
       ) : (
-        <div className={`sp-actions${primary ? "" : " is-quick-only"}`}>
+        <div className="sp-actions">
           <QuickActions actions={quick} order={order} code={view.code} onAction={onAction} />
           {primary && <PrimaryAction action={primary} order={order} onAction={runPrimary} busy={busy} />}
         </div>

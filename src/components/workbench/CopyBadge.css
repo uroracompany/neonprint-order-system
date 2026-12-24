@@ -1,0 +1,11 @@
+/* Value that is copied when pressed (CopyBadge.jsx). The number and the message share one place, so its width stays. */
+.ob-root .cb { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 30px; padding: 2px 11px; border: 1.5px solid #1e9a4b; border-radius: 999px; background: #e7f7ec; color: #0b5e22; font-size: 13.5px; font-weight: 700; transition: background-color 0.15s ease; }
+.ob-root .cb:hover { background: #d3f0dc; }
+.ob-root .cb[data-result="copied"] { background: #0f7a35; border-color: #0f7a35; color: #fff; }
+.cb__text { display: grid; min-width: 0; }
+.cb__text > * { grid-area: 1 / 1; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.cb[data-result] .cb__value { visibility: hidden; }
+.cb svg { flex: 0 0 auto; }
+@media (pointer: coarse) {
+  .ob-root .cb { min-height: 40px; }
+}
