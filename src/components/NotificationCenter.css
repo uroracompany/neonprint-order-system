@@ -291,6 +291,7 @@
   display: flex; align-items: center; gap: 8px;
   font-size: 10px; color: #8899b5;
 }
+.nc-item-moment::first-letter { text-transform: uppercase; }
 /* F5-02: a notification about an order opens it. */
 .nc-item-open {
   display: block;

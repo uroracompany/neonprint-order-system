@@ -8,7 +8,7 @@ import "../css-components/page-seller.css";
 import "../css-components/page-production.css";
 import "../css-components/page-quote.css";
 import { Icons } from "../utils/icons";
-import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
+import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import { AssignModal } from "../components/ui/AssignModal";
 import {
   ORDER_STATUS,
@@ -608,6 +608,7 @@ export default function PageSeller() {
         ));
       }
     } catch (error) {
+      setSellerProductionOrder(null);
       showToast(toUserMessage(error, "No se pudo preparar el envío a Producción.", { context: "pages-seller" }).message, "error");
     }
   }, [isSemiAdmin, runSellerOrderAction, selectedOrder, sellerProductionSaving, showToast]);
@@ -1249,8 +1250,7 @@ export default function PageSeller() {
         currentUserId={authUser?.id || ""}
         currentResponsibleId={semiAdminDesignReassignment?.designer_id || ""}
         defaultUserId={semiAdminDesignReassignment?.designer_id || ""}
-        title="Reasignar responsabilidad de Diseño"
-        description="Selecciona el diseñador responsable de esta orden."
+        title="Reasignar Diseño"
         onConfirm={handleConfirmSemiAdminDesignReassignment}
         loading={semiAdminOperationLoading}
       />
@@ -1265,6 +1265,8 @@ export default function PageSeller() {
         open={!!sellerProductionOrder}
         order={sellerProductionOrder}
         loading={sellerProductionSaving}
+        filesPending={!Array.isArray(sellerProductionOrder?.order_production_files)}
+        unclassifiedHelp="A un archivo le falta su área de producción. Pide a Administración que la complete."
         onClose={() => setSellerProductionOrder(null)}
         onConfirm={handleConfirmSellerProductionAssignment}
       />
@@ -1295,8 +1297,6 @@ export default function PageSeller() {
         filterActive
         allowSelfAssignment
         currentUserId={authUser?.id || ""}
-        title="Enviar a Caja"
-        description="Selecciona el responsable de Caja que recibirá la orden."
         onConfirm={handleConfirmSemiAdminQuoteAssignment}
         loading={semiAdminOperationLoading}
       />
@@ -1310,8 +1310,8 @@ export default function PageSeller() {
         currentUserId={authUser?.id || ""}
         currentResponsibleId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}
         defaultUserId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}
-        title="Cambiar responsable de Caja / Cotización"
-        description="Selecciona quién cobra esta orden: Caja o un Semi-Administrador."
+        title="Cambiar responsable de Caja"
+        confirmLabel="Cambiar responsable"
         onConfirm={handleConfirmSemiAdminQuoteResponsibilityReassignment}
         loading={semiAdminOperationLoading}
       />
@@ -1333,7 +1333,7 @@ export default function PageSeller() {
           cancelling={cancelLoading}
         />
       )}
-      <ArchiveOrderModal open={!!archivingOrder} onClose={() => setArchivingOrder(null)} order={archivingOrder} onConfirm={handleConfirmArchiveOrder} loading={archiveLoading} />
+      <ArchiveOrderWindow onClose={() => setArchivingOrder(null)} order={archivingOrder} onConfirm={handleConfirmArchiveOrder} loading={archiveLoading} />
       
       <BoardToast toast={toastMsg} aside={Boolean(selectedOrder)} />
     </div>

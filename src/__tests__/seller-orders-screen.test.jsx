@@ -42,7 +42,7 @@ describe.each(["cards", "table"])("orders of Sales in %s", (viewMode) => {
       ["Enviar a Diseño", "send_to_designer"],
       ["Copiar enlace de seguimiento, orden #9F3A21B0", "copy_link"],
       ["Editar, orden #9F3A21B0", "edit"],
-      ["Ver orden #9F3A21B0 de Cliente de prueba", "view"],
+      [/^Ver .*#9F3A21B0.*Cliente de prueba|^Ver .*Cliente de prueba.*#9F3A21B0/, "view"],
     ]) {
       onAction.mockClear();
       fireEvent.click(screen.getByRole("button", { name }));
@@ -133,10 +133,16 @@ describe("counters, filters and messages of Sales", () => {
   });
 
   it("offers the late deliveries among the filters and removes each one from its chip", () => {
-    const { onFiltersChange, onClear } = setup({ filters: { ...SELLER_FILTER_DEFAULTS, payment: "parcial" } });
-    fireEvent.click(screen.getByRole("button", { name: "Filtros (1)" }));
-    fireEvent.click(screen.getByRole("button", { name: "Atrasadas" }));
+    const { onFiltersChange, onClear } = setup({ filters: { ...SELLER_FILTER_DEFAULTS, payment: "parcial" }, total: 12 });
+    const filters = screen.getByRole("button", { name: "Filtros (1)" });
+    fireEvent.click(filters);
+    fireEvent.click(screen.getByRole("button", { name: "Entrega Todas" }));
+    fireEvent.click(screen.getByRole("option", { name: "Atrasadas" }));
     expect(onFiltersChange).toHaveBeenLastCalledWith({ delivery: "overdue" });
+    // The button says how many orders are left, closes the panel and gives the focus back.
+    fireEvent.click(screen.getByRole("button", { name: "Ver 12 órdenes" }));
+    expect(filters).toHaveAttribute("aria-expanded", "false");
+    expect(filters).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Quitar filtro Pago: Parcial" }));
     expect(onFiltersChange).toHaveBeenLastCalledWith({ payment: "all" });
     fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));

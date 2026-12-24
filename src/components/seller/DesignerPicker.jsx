@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { listActiveDesigners, listActiveSemiAdmins } from "../../services/profilesService";
 import { getFirstName } from "../../utils/sellerOrderView";
 import { toUserMessage } from "../../utils/userFacingError";
-import PersonOption from "../workbench/PersonOption";
+import PersonPicker from "../workbench/PersonPicker";
 
 async function loadDesigners({ actorId, isSemiAdmin }) {
   const [designers, semiAdmins] = await Promise.all([
@@ -48,28 +48,21 @@ export default function DesignerPicker({ order, actor, onBack, onSend, sending =
   if (selected?.isMe) sendLabel = "Asignármela";
 
   return (
-    <div className="sw-picker">
-      <span className="sw-label" id="sw-picker-label">¿Quién la va a diseñar?</span>
-      {error && <div className="sw-note" data-tone="returned" role="alert"><span>{error}</span><button type="button" onClick={load}>Reintentar</button></div>}
-      {!error && !designers && <p className="sw-muted" role="status">Cargando diseñadores…</p>}
-      {designers?.length === 0 && <p className="sw-muted" role="status">No hay diseñadores activos. Pide a Administración que agregue uno.</p>}
-      {designers?.length > 0 && (
-        <div className="po-list sw-picker__list" role="group" aria-labelledby="sw-picker-label">
-          {designers.map((person) => (
-            <PersonOption
-              key={person.id}
-              name={person.name || "Diseñador"}
-              detail={person.id === previousId ? "La tuvo antes" : undefined}
-              selected={person.id === selectedId}
-              disabled={sending}
-              onClick={() => setSelectedId(person.id)}
-            />
-          ))}
-        </div>
-      )}
-      <div className="sw-buttons">
-        <button type="button" className="sw-button sw-button--ghost" disabled={sending} onClick={onBack}>Volver</button>
-        <button type="button" className="sw-button" disabled={!selected || sending} onClick={() => onSend(selected)}>
+    <div className="sw-choose">
+      <PersonPicker
+        label="¿Quién la va a diseñar?"
+        people={designers?.map(({ id, name }) => ({ id, name: name || "Diseñador", detail: id === previousId ? "La tuvo antes" : undefined }))}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        loadingText="Cargando diseñadores…"
+        emptyText="No hay diseñadores activos. Pide a Administración que agregue uno."
+        error={error}
+        onRetry={load}
+        disabled={sending}
+      />
+      <div className="bw-buttons bw-buttons--end">
+        <button type="button" className="bw-button bw-button--soft" disabled={sending} onClick={onBack}>Volver</button>
+        <button type="button" className="bw-button" disabled={!selected || sending} onClick={() => onSend(selected)}>
           {sending ? "Enviando…" : sendLabel}
         </button>
       </div>

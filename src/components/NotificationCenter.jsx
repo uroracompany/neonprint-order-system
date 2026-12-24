@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { toUserMessage } from "../utils/userFacingError";
 import { createPortal } from "react-dom";
 import { Icons } from "../utils/icons";
-import { formatDate, formatUiTerms } from "../utils/constants";
+import { formatUiTerms } from "../utils/constants";
+import { formatMoment } from "../utils/orderStage";
 import { filterActiveNotifications, findNotificationOrder, isCreditNotification, NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE } from "../utils/notifications";
 import { describePushUnsupportedReason } from "../hooks/useBrowserPush";
 import "./NotificationCenter.css";
@@ -351,9 +352,9 @@ export default function NotificationCenter({
                       </span>
                       <span className="nc-item-msg">{formatUiTerms(n.message)}</span>
                       <span className="nc-item-time">
-                        {formatDate(n.created_at)}
-                        {opensOrder && <span className="nc-item-open-hint" aria-hidden="true">Ver orden</span>}
-                        {opensCredit && <span className="nc-item-open-hint" aria-hidden="true">Ver crédito</span>}
+                        <span className="nc-item-moment">{formatMoment(n.created_at)}</span>
+                        {opensOrder && <span className="nc-item-open-hint">Ver orden</span>}
+                        {opensCredit && <span className="nc-item-open-hint">Ver crédito</span>}
                       </span>
                     </>
                   );
@@ -365,7 +366,6 @@ export default function NotificationCenter({
                         type="button"
                         className="nc-item-body nc-item-open"
                         onClick={() => (opensCredit ? handleOpenCredit(n) : handleOpenNotificationOrder(n))}
-                        aria-label={opensCredit ? `Ver crédito: ${title}` : `Ver orden ${orderCode}: ${title}`}
                       >
                         {content}
                       </button>

@@ -5,6 +5,7 @@ import {
   clientMatchesQuery,
   formatClientPhoneForStorage,
   getSelectedClientOrderFields,
+  formatPhoneForDisplay,
   normalizeClientPhone,
   orderMatchesClientFilter,
   validateClientForm,
@@ -98,5 +99,18 @@ describe("client utilities", () => {
       created_by: "user-1",
       phone: "+52 55 1234 5678",
     });
+  });
+});
+
+describe("phones as they are shown", () => {
+  it.each([
+    ["8095550112", "809-555-0112"],
+    ["(829) 555 0170", "829-555-0170"],
+    ["+1 849 555 0144", "849-555-0144"],
+    ["+34 612 345 678", "+34 612 345 678"],
+    [" 555-0112 ", "555-0112"],
+    [null, ""],
+  ])("shows %s as %s", (written, shown) => {
+    expect(formatPhoneForDisplay(written)).toBe(shown);
   });
 });

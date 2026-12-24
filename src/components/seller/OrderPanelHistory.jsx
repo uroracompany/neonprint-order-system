@@ -31,7 +31,7 @@ export default function OrderPanelHistory({ orderId, returns = [] }) {
 
   return (
     <OrderPanelSection title="Historial" summary={summary}>
-      {error && <p className="sw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
       <ol className="sp-events">
         {events.map((event, index) => (
           <li key={`${event.at}-${index}`}>

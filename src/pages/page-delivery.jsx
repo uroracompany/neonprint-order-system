@@ -32,7 +32,7 @@ import { Pagination } from "../components/ui/Pagination";
 import { ClientFilterSelect } from "../components/ui/ClientCombobox";
 import { loadClients, orderMatchesClientFilter } from "../utils/clients";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
-import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
+import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import NewOrderBadge from "../components/orders/NewOrderBadge";
 import {
   archiveOrder,
@@ -1487,8 +1487,7 @@ export default function PageDelivery() {
         </div>
       </main>
 
-      <ArchiveOrderModal
-        open={!!archivingOrder}
+      <ArchiveOrderWindow
         onClose={() => setArchivingOrder(null)}
         onConfirm={handleConfirmArchiveOrder}
         order={archivingOrder}

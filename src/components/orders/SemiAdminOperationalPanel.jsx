@@ -57,6 +57,10 @@ export default function SemiAdminOperationalPanel({ order, onAction, onLoadCatal
   }, [assetRevision, onLoadCatalog, order?.id, order?.updated_at, retry]);
 
   if (!order) return null;
+  const isProtectedProductionStage = ["in_Production", "in_Termination", "in_Completed"].includes(order.status);
+  const stage = order.status === "in_Design" || order.status === "In_Design" ? "design" : order.status === "in_Quote" ? "quote" : order.status === "in_Completed" ? "delivery" : null;
+  const isWorkedStage = Boolean(stage) || isProtectedProductionStage;
+  if (catalogLoading && !isWorkedStage) return null;
   if (catalogLoading) return <p className="sa-op-notice" role="status">Cargando acciones disponibles…</p>;
   if (catalogError) return (
     <div className="sa-op-workspace">
@@ -69,8 +73,6 @@ export default function SemiAdminOperationalPanel({ order, onAction, onLoadCatal
   const actionKeys = new Set((catalog.actions || []).map((item) => item.key));
   const hasAction = (key) => actionKeys.has(key);
   const previousStageReturnAction = (catalog.actions || []).find((item) => item.key === "return_quote_to_previous_stage");
-  const stage = order.status === "in_Design" || order.status === "In_Design" ? "design" : order.status === "in_Quote" ? "quote" : order.status === "in_Completed" ? "delivery" : null;
-  const isProtectedProductionStage = ["in_Production", "in_Termination", "in_Completed"].includes(order.status);
   const isParticipant = ["created_by", "seller_id", "designer_id", "quote_id", "delivery_id"].some((field) => order?.[field] === currentUserId);
   const isQuoteStage = stage === "quote";
   const hasPendingPayment = order.payment_status === "Pending_Payment";
@@ -85,6 +87,9 @@ export default function SemiAdminOperationalPanel({ order, onAction, onLoadCatal
   // Plan 20261217 A1: Caja only receives orders with files, work order and a work description.
   const hasDescription = Boolean(String(order.description || "").trim());
   const canContinueToQuote = designFileCount > 0 && hasWorkOrder && hasDescription;
+
+  // Nothing to do here: the section that holds it does not show.
+  if (!isWorkedStage && !hasAction("manage_design_assets") && !catalog.unavailable_actions?.length && !operationalHistory.length) return null;
 
   return <div className="sa-op-workspace" aria-busy={busy || catalogLoading}>
     <div className="sa-op-intro">

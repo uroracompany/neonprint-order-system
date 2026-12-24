@@ -1,9 +1,10 @@
 // Search, view, categories and filters of a list.
 // - categories: [{ id, label, count }]
 // - groups: [{ id, title, value, defaultValue, options: [{ value, label }], searchable }]; `searchable` is for long
-//   lists (clients), which open as a select with its own search.
-// - onFilter(id, value) changes a group; the applied ones also show as chips that remove them.
-import { useId, useState } from "react";
+//   lists (clients), whose select has its own search.
+// - onFilter(id, value) changes a group; with the filters closed the applied ones show as chips that remove them.
+// - resultCount: how many orders match, for the button that closes the filters; null while it is not known.
+import { useId, useRef, useState } from "react";
 import { FilterSelect } from "../../ui/FilterSelect";
 import BoardIcon from "./BoardIcon";
 import "./OrderBoard.css";
@@ -25,11 +26,19 @@ export default function OrderToolbar({
   groups,
   onFilter,
   onClear,
+  resultCount = null,
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
+  const filtersButtonRef = useRef(null);
   const applied = groups.filter((group) => group.value !== group.defaultValue);
   const filtersLabel = applied.length ? `Filtros (${applied.length})` : "Filtros";
+  const closeFilters = () => {
+    setFiltersOpen(false);
+    filtersButtonRef.current?.focus({ preventScroll: true });
+  };
+  let resultLabel = "Ver órdenes";
+  if (resultCount !== null) resultLabel = `Ver ${resultCount} ${resultCount === 1 ? "orden" : "órdenes"}`;
   const otherView = VIEWS.find((view) => view.id !== viewMode);
 
   return (
@@ -40,6 +49,7 @@ export default function OrderToolbar({
           <input type="search" aria-label="Buscar órdenes" placeholder={searchPlaceholder} value={search} onChange={(event) => onSearchChange(event.target.value)} />
         </label>
         <button
+          ref={filtersButtonRef}
           type="button"
           className="ob-pill ob-pill--filters"
           aria-label={filtersLabel}
@@ -71,34 +81,27 @@ export default function OrderToolbar({
       </div>
 
       {filtersOpen && (
-        <div className="ob-filters" id={filtersId}>
+        <div className="ob-filters" id={filtersId} role="group" aria-label="Filtros">
           {groups.map((group) => (
-            <div key={group.id} role="group" aria-label={group.title}>
-              <h3>{group.title}</h3>
-              {group.searchable ? (
-                <FilterSelect
-                  label={group.title}
-                  value={group.value}
-                  options={group.options}
-                  onChange={(value) => onFilter(group.id, value)}
-                  isActive={group.value !== group.defaultValue}
-                  searchable
-                />
-              ) : (
-                <div className="ob-filters__options">
-                  {group.options.map((option) => (
-                    <button key={option.value} type="button" className="ob-pill" aria-pressed={group.value === option.value} onClick={() => onFilter(group.id, option.value)}>
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <FilterSelect
+              key={group.id}
+              label={group.title}
+              showLabel
+              value={group.value}
+              options={group.options}
+              onChange={(value) => onFilter(group.id, value)}
+              isActive={group.value !== group.defaultValue}
+              searchable={group.searchable}
+            />
           ))}
+          <div className="ob-filters__end">
+            {applied.length > 0 && <button type="button" className="ob-link" onClick={onClear}>Quitar filtros</button>}
+            <button type="button" className="ob-filters__show" onClick={closeFilters}>{resultLabel}</button>
+          </div>
         </div>
       )}
 
-      {applied.length > 0 && (
+      {!filtersOpen && applied.length > 0 && (
         <div className="ob-toolbar__row ob-toolbar__chips">
           {applied.map((group) => {
             const label = `${group.title}: ${group.options.find((option) => option.value === group.value)?.label || group.value}`;

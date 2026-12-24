@@ -11,10 +11,9 @@ describe("responsibility and Caja routing contract", () => {
   const sellerWorkbench = read("src/pages/pages-seller.jsx");
   const migration = read("supabase/migrations/20260905131848_reconcile_admin_semi_admin_order_flow.sql");
 
-  it("hides self-assignment from the real current responsible user", () => {
+  it("tells who has the order now, also when it is oneself", () => {
     expect(assignModal).toContain("currentResponsibleId = \"\"");
-    expect(assignModal).toContain("const isCurrentUserResponsible");
-    expect(assignModal).toContain("!isCurrentUserResponsible");
+    expect(assignModal).toContain('if (person.id === currentResponsibleId) return "La tiene ahora"');
     expect(sellerWorkbench).toContain("currentResponsibleId={semiAdminDesignReassignment?.designer_id || \"\"}");
   });
 

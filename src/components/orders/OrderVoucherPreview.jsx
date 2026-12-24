@@ -75,7 +75,8 @@ function OrderVoucherContent({ previewReference, variant, onUseOriginal, title }
   );
 }
 
-export default function OrderVoucherPreview({ order, title = "Voucher de la orden", className = "" }) {
+export default function OrderVoucherPreview({ order, title = "Voucher de la orden", className = "", headingLevel = "h4" }) {
+  const Heading = headingLevel;
   const previewReference = String(order?.preview_image || "").trim();
   // Remember which file fell back to the original, so a different order starts again with the light variant.
   const [fallback, setFallback] = useState({ reference: "", original: false });
@@ -84,7 +85,7 @@ export default function OrderVoucherPreview({ order, title = "Voucher de la orde
 
   return (
     <section className={`ovp-card${className ? ` ${className}` : ""}`} aria-label={title}>
-      <h4 className="ovp-title"><Icons.Eye /> {title}</h4>
+      <Heading className="ovp-title"><Icons.Eye /> {title}</Heading>
       {previewReference
         ? <OrderVoucherContent key={`${previewReference}:${variant}`} previewReference={previewReference} variant={variant} onUseOriginal={useOriginal} title={title} />
         : <span className="ovp-empty">No hay voucher de la orden cargado.</span>}

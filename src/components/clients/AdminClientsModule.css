@@ -721,32 +721,6 @@
   }
 }
 
-/* ── Materials module (dashboard.jsx) ── */
-
-/* ── Material delete modal ── */
-
-.mat-delete-modal .archive-btn-primary {
-  background: #dc2626;
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3);
-}
-
-.mat-delete-modal .archive-btn-primary:hover:not(:disabled) {
-  background: #b91c1c;
-}
-
-.mat-delete-modal .archive-btn-primary svg {
-  color: #fff;
-  width: 16px;
-  height: 16px;
-}
-
-.mat-delete-modal .archive-modal-close:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #dc2626;
-}
-
 /* ── Orders filter title (dashboard.jsx) ── */
 
 /* ── Orders panel alignment with clients ── */

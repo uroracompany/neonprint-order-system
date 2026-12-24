@@ -166,7 +166,8 @@ export function getSellerNextStep(view, { handoff = null, isSemiAdmin = false } 
     if (primary.disabled) return next(primary.reason);
     if (!isExternalDesign(order)) return ask("Elige quién la va a diseñar.");
     if (!getOrderFiles(order).length || !getPreviewImage(order)) {
-      return { ...next("En Editar, completa los archivos de diseño y la imagen de orden de trabajo."), title: "Faltan adjuntos" };
+      const missing = isSemiAdmin ? "Agrégalos en Gestión." : "Pide a Administración que los agregue.";
+      return { ...next(`Falta el archivo de diseño o la imagen de la orden de trabajo. ${missing}`), title: "Faltan adjuntos" };
     }
     return ask("Revisa los archivos antes de enviarla.");
   }

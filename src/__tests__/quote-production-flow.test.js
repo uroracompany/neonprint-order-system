@@ -114,21 +114,12 @@ describe("flujo de produccion en caja", () => {
 
   it("muestra solo areas participantes en el modal de asignacion de produccion", () => {
     const modal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
-    const shell = readProjectFile("src/components/ui/AssignmentModalShell.jsx");
 
     expect(modal).toContain("getParticipatingProductionAreaCodes");
     expect(modal).toContain("source.filter((item) => participating.includes(item.code))");
     expect(modal).toContain("hasUnclassifiedProductionFiles");
     expect(modal).toContain("Clasifica todos los archivos antes de continuar.");
-    expect(modal).toContain("pq-dialog--production-assignment pq-dialog--return-designer");
-    expect(modal).toContain("<AssignmentModalShell");
-    expect(modal).toContain('titleId="pam-title" descriptionId="pam-description"');
-    expect(shell).toContain('role="dialog" aria-modal="true"');
-    expect(shell).toContain("aria-labelledby={titleId}");
-    expect(shell).toContain("aria-describedby={descriptionId}");
-    expect(shell).toContain('aria-label="Cerrar"');
-    expect(modal).not.toContain("pq-dialog-icon production");
-    expect(modal).toContain("pq-dialog-actions");
+    expect(modal).toContain("<BoardWindow");
   });
 
   it("rehidrata archivos de produccion despues de registrar credito", () => {

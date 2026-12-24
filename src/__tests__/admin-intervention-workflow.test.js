@@ -118,13 +118,13 @@ describe("advanced admin order interventions", () => {
 
   it("keeps advanced modal forms in a single-column layout", () => {
     const actionModalCss = readProjectFile("src/components/orders/AdminAdvancedActionModal.css");
-    const productionModalCss = readProjectFile("src/components/orders/ProductionAssignmentModal.css");
+    const productionModal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
     const paymentModal = readProjectFile("src/components/ui/PaymentFormModal.jsx");
     const sharedModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
     expect(actionModalCss).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(actionModalCss).not.toContain("grid-template-columns: 0.7fr 1.3fr");
-    expect(productionModalCss).toContain("grid-template-columns: minmax(0, 1fr)");
+    expect(productionModal).toContain('className="bw-rows"');
     expect(sharedModal).toContain('role="dialog"');
     expect(paymentModal).toContain("pfm-simple-fields");
   });

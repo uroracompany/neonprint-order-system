@@ -11,8 +11,9 @@ export default function OrderCard({ view, onAction, badge = null, busy = false }
   return (
     <article className={`ob-card${menuOpen ? " is-menu-open" : ""}`} data-stage={view.stage}>
       <div className="ob-card__top">
-        <button type="button" className="ob-card__open" onClick={() => onAction({ key: "view" }, order)} aria-label={`Ver orden ${code} de ${view.client}`}>
+        <button type="button" className="ob-card__open" onClick={() => onAction({ key: "view" }, order)}>
           <span className="ob-card__meta">
+            <span className="ob-sr-only">Ver</span>{" "}
             <span className="ob-code">Orden {code}</span> · {view.createdLabel}
             {view.urgent && <span className="ob-urgent">911</span>}
             {badge}

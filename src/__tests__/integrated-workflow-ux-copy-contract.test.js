@@ -31,16 +31,15 @@ describe("contrato de UX integrada", () => {
   });
 
   it("mantiene una carcasa de asignación accesible y evita el contexto duplicado", () => {
-    const shell = read("src/components/ui/AssignmentModalShell.jsx");
-    const assign = read("src/components/ui/AssignModal.jsx");
+    const frame = read("src/components/workbench/BoardWindow.jsx");
 
-    expect(shell).toContain("requestAnimationFrame");
-    expect(shell).toContain('event.key === "Escape"');
-    expect(shell).toContain('event.key !== "Tab"');
-    expect(shell).toContain("previousFocusRef.current?.focus");
-    expect(shell).toContain("aria-modal=\"true\"");
-    expect(assign).toContain("AssignmentModalShell");
-    expect(assign).not.toContain('background: "#F9FAFB", border: "1px solid #E5E7EB"');
+    expect(frame).toContain("useModalLayer({ open: true");
+    expect(frame).toContain('aria-modal="true"');
+    for (const file of ["ui/AssignModal", "orders/ProductionAssignmentModal", "workbench/ConfirmWindow"]) {
+      const source = read(`src/components/${file}.jsx`);
+      expect(source).toContain("<BoardWindow");
+      expect(source).not.toContain("style={{");
+    }
   });
 
   it("expone el mismo retorno Diseño a Ventas en tabla completa y tarjetas", () => {

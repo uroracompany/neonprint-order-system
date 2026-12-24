@@ -3,7 +3,7 @@
 // page runs the actions.
 import { useEffect, useState } from "react";
 import { getProfileName } from "../../services/profilesService";
-import { formatPhone } from "../../utils/clients";
+import { formatPhoneForDisplay } from "../../utils/clients";
 import { getSellerNextStep, presentSellerOrder } from "../../utils/sellerOrderView";
 import OrderReviewCard from "../orders/OrderReviewCard";
 import BoardWindow from "../workbench/BoardWindow";
@@ -79,7 +79,7 @@ export default function OrderPanel({
   };
   const canChoose = isChoosing && primary?.key === "send_to_designer";
 
-  const phone = formatPhone(order.client_contact);
+  const phone = formatPhoneForDisplay(order.client_contact);
   const facts = [
     ["Entrega", <DeliveryDate key="delivery" delivery={delivery} />],
     ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],

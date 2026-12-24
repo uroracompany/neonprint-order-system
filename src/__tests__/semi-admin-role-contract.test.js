@@ -121,7 +121,7 @@ describe("Semi-Administrador authorization contract", () => {
 
   it("allows an active stage-compatible Semi-Administrador and keeps self-assignment visible", () => {
     expect(assignModal).toContain("allowSelfAssignment = false");
-    expect(assignModal).toContain("Asignarme a mí como responsable de");
+    expect(assignModal).toContain('person.id === currentUserId ? "Yo"');
     // The Semi-Admin lookup lives in the profiles data layer; the modal must use it.
     expect(assignModal).toContain("listActiveSemiAdmins()");
     expect(read("src/services/profilesService.js")).toMatch(/listActiveSemiAdmins[\s\S]*?\.eq\("role", "semi_admin"\)[\s\S]*?\.eq\("employment_status", true\)[\s\S]*?\.is\("deleted_at", null\)/);
@@ -197,7 +197,7 @@ describe("Semi-Administrador authorization contract", () => {
 
   it("offers every active Semi-Administrador as a compatible stage candidate", () => {
     expect(assignModal).toContain("const semiAdminQuery = allowSelfAssignment");
-    expect(assignModal).toContain("(semiAdmins || []).forEach");
+    expect(assignModal).toContain("...(semiAdmins.data || []).filter(");
     expect(assignModal).not.toContain(".eq(\"id\", currentUserId)");
   });
 
