@@ -7,16 +7,15 @@ const sellerPage = readFileSync(
   "utf8",
 );
 
-describe("seller edit order hydration contract", () => {
-  it("loads the authorized detail before opening an editable order", () => {
-    expect(sellerPage).toContain("const handleEditOrder = useCallback(async (order) => {");
-    expect(sellerPage).toContain('runSellerOrderAction("detail", { order_id: order.id })');
-    expect(sellerPage).toContain("setEditingOrder(result.order);");
-    expect(sellerPage).not.toContain("setEditingOrder(o)");
+describe("seller edit order contract", () => {
+  it("routes every seller edit control to the window that only sends what changed", () => {
+    // Cards and rows name the action; the page runs it. The list already brings every field of that window.
+    expect(sellerPage).toContain("edit: setOrderToEdit,");
+    expect(sellerPage).toContain('runSellerOrderAction("update", { order_id: order.id, expected_updated_at: order.updated_at, changes })');
   });
 
-  it("routes every seller edit control through the detail-loading handler", () => {
-    // Cards and rows name the action; the page runs it.
-    expect(sellerPage).toContain("edit: handleEditOrder,");
+  it("opens the full editor, which rewrites the whole order, only with the detail loaded", () => {
+    expect(sellerPage.match(/setEditingOrder\(selectedOrder\)/g)).toHaveLength(2);
+    expect(sellerPage).not.toContain("setEditingOrder(order)");
   });
 });

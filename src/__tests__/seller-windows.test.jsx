@@ -30,6 +30,7 @@ vi.mock("../hooks/useOrderParticipation", () => ({
 }));
 
 import ClientWindow from "../components/seller/ClientWindow";
+import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import OrderPanel from "../components/seller/OrderPanel";
 import SendToDesignWindow from "../components/seller/SendToDesignWindow";
@@ -165,6 +166,83 @@ describe("new order of Sales", () => {
     expect(await screen.findByText("Prioridad")).toBeInTheDocument();
     expect(onClientSaved).toHaveBeenCalledWith(saved, { reusedExisting: false });
     expect(screen.getByText("Zapatería Sol")).toBeInTheDocument();
+  });
+});
+
+describe("edit an order of Sales", () => {
+  const editable = { ...order, client_id: "c2", delivery_date: "2020-01-15", invoice_assignment_mode: "cashier", invoice_number: "B-1042" };
+  const setup = (props = {}) => {
+    const spies = { onClose: vi.fn(), onSave: vi.fn().mockResolvedValue(), onClientSaved: vi.fn(), onClientSearch: vi.fn().mockResolvedValue([]) };
+    render(<EditOrderWindow order={editable} actor={seller} clients={clients} recentClientIds={[]} {...spies} {...props} />);
+    return spies;
+  };
+  const save = () => button("Guardar cambios");
+
+  it("starts with what the order has and sends only what changed", async () => {
+    const { onSave } = setup();
+    const date = screen.getByLabelText("Fecha de entrega");
+    expect(screen.getByRole("dialog", { name: "Editar orden" })).toHaveTextContent("#9F3A21B0");
+    expect(screen.getByText("Hotel Marea")).toBeInTheDocument();
+    expect(date).toHaveValue("2020-01-15");
+    expect(save()).toBeDisabled();
+
+    fireEvent.click(button("Hoy"));
+    fireEvent.click(save());
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(editable, { delivery_date: date.min }));
+  });
+
+  it("changes the client, with the current one first in the list", () => {
+    const { onSave } = setup();
+    fireEvent.click(button("Cambiar"));
+    expect(screen.getByLabelText("Buscar cliente")).toHaveFocus();
+    expect(screen.queryByText("Entrega")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Hotel Marea|Café Aurora/ })[0]).toHaveTextContent("Hotel Marea");
+
+    fireEvent.click(button(/Café Aurora/));
+    expect(button("Hoy")).toHaveFocus();
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith(editable, { client_id: "c1", client_name: "Café Aurora", client_contact: "809-555-0112" });
+  });
+
+  it("does not leave without a day an order that had one, nor move it to a day that has passed", () => {
+    const { onSave } = setup();
+    expect(screen.queryByRole("button", { name: "Por definir" })).not.toBeInTheDocument();
+    for (const [value, reason] of [["", "ya tiene fecha"], ["2020-02-01", "ya pasó"]]) {
+      fireEvent.change(screen.getByLabelText("Fecha de entrega"), { target: { value } });
+      fireEvent.click(save());
+      expect(screen.getByRole("alert")).toHaveTextContent(reason);
+    }
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("shows the invoice only to who may write it", async () => {
+    setup();
+    expect(screen.queryByLabelText("Factura")).not.toBeInTheDocument();
+    const own = { ...editable, invoice_assignment_mode: "seller" };
+    const { onSave } = setup({ order: own });
+    fireEvent.change(screen.getByLabelText("Factura"), { target: { value: " B-2000 " } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Guardar cambios" })[1]);
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(own, { invoice_number: "B-2000" }));
+  });
+
+  it("does not let a Semi-Administrador change the client of someone else's order", () => {
+    setup({ actor: semiAdmin });
+    expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
+    expect(screen.getByText("Solo quien creó la orden puede cambiar el cliente.")).toBeInTheDocument();
+  });
+
+  it("stays open with the reason when it cannot save, and asks before losing the changes", async () => {
+    const { onClose } = setup({ onSave: vi.fn().mockRejectedValue(new Error("La orden cambió mientras la editabas.")) });
+    fireEvent.click(button("Mañana"));
+    fireEvent.click(save());
+    expect(await screen.findByText("La orden cambió mientras la editabas.")).toBeInTheDocument();
+    await waitFor(() => expect(button("Cerrar")).toBeEnabled());
+    fireEvent.click(button("Cerrar"));
+    fireEvent.click(button("Seguir editando"));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(button("Cerrar"));
+    fireEvent.click(button("Salir"));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

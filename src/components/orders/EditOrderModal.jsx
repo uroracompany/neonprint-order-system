@@ -22,6 +22,7 @@ import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
 import { getMinimumDeliveryDate, isPastDeliveryDateChange } from "../../utils/deliveryDate";
 import { adminApiFetch } from "../../utils/adminApi";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
+import { canSellerEditInvoice, isInvoiceNumberOpen } from "../../utils/sellerOrderRules";
 import { getAcceptForMode, validateFilesForMode } from "../../utils/fileValidation";
 import { SecureImage } from "../ui/SecureImage";
 import {
@@ -57,10 +58,6 @@ export default function EditOrderModal({
   onClientSearch,
   editMode = "admin",
   appearance = "default",
-  // Plan 20261216-ventas-crea-diseno-completa: Sales edits only the client and the delivery date of its order.
-  // The work description, the Voucher and the reference images belong to the assigned designer, so this edit
-  // hides them and never sends those keys (the SQL keeps the stored values when a key is absent).
-  salesMinimalEdit: salesMinimalEditRequested = false,
   lockClientIdentity = false,
   assetsOnly = false,
   requireWorkOrder = false,
@@ -113,28 +110,10 @@ export default function EditOrderModal({
   const [replaceExistingFileIndex, setReplaceExistingFileIndex] = useState(null);
   const isSellerEdit = editMode === "seller";
   const designerLook = isSellerEdit && !assetsOnly && appearance === "designer";
-  const salesMinimalEdit = Boolean(salesMinimalEditRequested && isSellerEdit && !assetsOnly);
   const fieldId = useId();
-  const normalizedOrderStatus = String(order?.status || "").trim().toLowerCase();
   const isCashierInvoice = order?.invoice_assignment_mode === "cashier";
-  const isOwnedByActor = Boolean(actorId && (
-    order?.seller_id === actorId || order?.created_by === actorId
-  ));
-  const isProductionAuthorized = Boolean(order?.production_authorized_at || order?.production_authorized_by);
-  const isAdminEdit = !isSellerEdit;
   const canEditInvoiceNumber = !assetsOnly
-    && !isProductionAuthorized
-    && !order?.is_archived
-    && !order?.is_archived_admin
-    && order?.operational_status !== "blocked"
-    && !["cancelled", "in_delivered", "in_completed"].includes(normalizedOrderStatus)
-    && (
-      isAdminEdit
-      || (!isCashierInvoice && isOwnedByActor && (
-        (isSemiAdmin && ["pending", "in_design"].includes(normalizedOrderStatus))
-        || (!isSemiAdmin && normalizedOrderStatus === "pending")
-      ))
-    );
+    && (isSellerEdit ? canSellerEditInvoice(order, { actorId, isSemiAdmin }) : isInvoiceNumberOpen(order));
   const isSemiAdminAssetEdit = Boolean(isSellerEdit && semiAdminVariant && assetsOnly);
   const isSellerEditBlocked = isSellerEdit && (isSemiAdminAssetEdit
     ? !SEMI_ADMIN_ASSET_EDITABLE_STATUSES.has(order?.status)
@@ -293,7 +272,7 @@ export default function EditOrderModal({
       if (!form.client_contact.trim()) {
         errors.client_contact = "Selecciona un cliente registrado con telefono.";
       }
-      if (!salesMinimalEdit && !form.description.trim()) {
+      if (!form.description.trim()) {
         errors.description = "La descripcion es requerida.";
       }
       if (order?.delivery_date && !form.delivery_date) {
@@ -705,12 +684,6 @@ export default function EditOrderModal({
         delivery_date: form.delivery_date || null,
         ...assetChanges,
       };
-    if (salesMinimalEdit) {
-      delete sellerChanges.description;
-      delete sellerChanges.order_file_url;
-      delete sellerChanges.preview_image;
-      delete sellerChanges.reference_images;
-    }
     if (lockClientIdentity) {
       delete sellerChanges.client_id;
       delete sellerChanges.client_name;
@@ -934,13 +907,13 @@ export default function EditOrderModal({
 
   const fields = !assetsOnly && (
         <>
-          {!salesMinimalEdit && <div className="ps-form-section-title">
+          <div className="ps-form-section-title">
             <span className="ps-form-section-num">1</span> Datos del cliente
-          </div>}
+          </div>
           <div className="ps-form-grid">
             <div className="col-full client-field-focus">
-              <Field label={salesMinimalEdit ? "Cliente" : "Cliente registrado"} required
-                error={fieldErrors.client_id || (salesMinimalEdit && (fieldErrors.client_name || fieldErrors.client_contact))}
+              <Field label="Cliente registrado" required
+                error={fieldErrors.client_id}
                 hint={lockClientIdentity ? "Solo el creador o vendedor puede cambiar el cliente." : "Selecciona el cliente registrado de esta orden."}>
                 <ClientSelect
                   clients={clients}
@@ -954,7 +927,6 @@ export default function EditOrderModal({
                 />
               </Field>
             </div>
-            {!salesMinimalEdit && <>
             <div className="col-full">
               <Field label="Nombre del cliente" required error={fieldErrors.client_name}>
                 <input className="ps-form-input" value={form.client_name} readOnly disabled />
@@ -965,14 +937,13 @@ export default function EditOrderModal({
                 <input className="ps-form-input" placeholder={PHONE_PLACEHOLDER} value={form.client_contact} readOnly disabled maxLength="12" />
               </Field>
             </div>
-            </>}
           </div>
 
-          {!salesMinimalEdit && <div className="ps-form-section-title" style={{ marginTop: 20 }}>
+          <div className="ps-form-section-title" style={{ marginTop: 20 }}>
             <span className="ps-form-section-num">2</span> Detalles de la orden
-          </div>}
+          </div>
           <div className="ps-form-grid">
-            {(!salesMinimalEdit || canEditInvoiceNumber || form.invoice_number) && <div className="col-full">
+            <div className="col-full">
               <Field
                 label="Número de Facturación"
                 optional={isCashierInvoice}
@@ -989,12 +960,12 @@ export default function EditOrderModal({
                   aria-label="Número de Facturación"
                 />
               </Field>
-            </div>}
-            {!salesMinimalEdit && <div className="col-full">
+            </div>
+            <div className="col-full">
               <Field label="Descripción" htmlFor={`${fieldId}-description`} required error={fieldErrors.description}>
                 <textarea id={`${fieldId}-description`} className="ps-form-input textarea" value={form.description} onChange={event => set("description", event.target.value)} />
               </Field>
-            </div>}
+            </div>
             <div className="col-full">
               <Field label="Fecha de entrega" htmlFor={`${fieldId}-date`} optional error={fieldErrors.delivery_date}>
                 <div className="ps-input-icon-wrap">
@@ -1023,14 +994,14 @@ export default function EditOrderModal({
       onClose={onClose}
       title={assetsOnly ? `Gestionar archivos #${order?.id?.slice(0, 8).toUpperCase()}` : `Editar Orden #${order?.id?.slice(0, 8).toUpperCase()}`}
       hideStripe={semiAdminVariant || designerLook}
-      wide={designerLook && !salesMinimalEdit}
+      wide={designerLook}
       stickyHeader={designerLook}
       footer={designerLook ? actions : null}
       className={designerLook ? "ps-create-order-modal ps-modal-form-visual pd-create-order-modal" : semiAdminVariant ? "ps-edit-order-modal--semi-admin" : ""}
     >
       {error && <div className="ps-form-error" role="alert">{error}</div>}
-      <OrderFormLayout split={designerLook && !salesMinimalEdit} fields={fields}>
-      {salesMinimalEdit ? null : canEditAssets ? (
+      <OrderFormLayout split={designerLook} fields={fields}>
+      {canEditAssets ? (
         <>
           <div className="ps-form-section-title" style={designerLook ? undefined : { marginTop: 20 }}>
             <span className="ps-form-section-num">{assetsOnly ? <Icons.Paperclip /> : "3"}</span> Archivos e imagen de orden de trabajo
