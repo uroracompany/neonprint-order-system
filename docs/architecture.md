@@ -44,13 +44,14 @@ No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
 | `/production` | `page-production.jsx` | `digital_producer`, `dtf_producer`, `ploteo_producer` |
 | `/delivery` | `page-delivery.jsx` | `delivery` |
 
-- **Cada rol es una pantalla grande** (`dashboard.jsx` ≈5 700 líneas; `page-quote.jsx` ≈3 300), con componentes de apoyo en `src/components/<rol>/`.
+- **Cada rol es una pantalla grande** (`dashboard.jsx` ≈3 600 líneas; `page-quote.jsx` ≈3 300), con componentes de apoyo en `src/components/<rol>/`.
+- **Administración:** cada sección es un módulo (`admin-home`, `admin-orders`, `admin-credits`, `admin-materials`, `clients`, `employees`) sobre las piezas de `src/components/workbench/`; las listas usan `WorkbenchListSection` y `WorkbenchDataTable`. Lo que el administrador puede hacer en cada etapa lo decide `admin_order_action_policy` en la base de datos, no la pantalla.
 - **Acceso a datos:** los componentes y páginas llaman a `supabase.from/rpc` directamente (≈18 archivos de `components`/`pages`, 30 en total en `src`). No existe capa intermedia.
 - **Claves de caché:** `src/utils/queryKeys.js` solo cubre Inicio del administrador y estadísticas; el resto de las consultas define su clave en el sitio.
 - **Tiempo real:** `src/utils/realtimeCoordinator.js` agrupa suscripciones Supabase Realtime, junta cambios (100 ms), descarta duplicados (750 ms) y reconcilia al volver a la pestaña o recuperar conexión. Lo usan `useOrdersRealtimeSync` y `useFlowTrackerRealtime`.
 - **Errores al usuario:** `src/utils/userFacingError.js` (`toUserMessage`) convierte errores técnicos en un mensaje claro con referencia.
 - **Fechas civiles:** `toDisplayDate` en `src/utils/constants.js` para valores `YYYY-MM-DD`.
-- **Estilos:** CSS por página en `src/css-components/` (p. ej. `page-kpi.css` ≈11 000 líneas) más Tailwind 4 desde `index.css`.
+- **Estilos:** CSS por página en `src/css-components/` más Tailwind 4 desde `index.css`.
 
 ## 3. Backend (`api/` y `server/`)
 
@@ -122,7 +123,7 @@ Pending → in_Design → in_Quote → in_Production → in_Termination → in_C
 
 Medida el 2026-12-13; el detalle y las prioridades están en el plan.
 
-- Pantallas y handlers monolíticos (`dashboard.jsx`, `page-quote.jsx`, `kpi-data-handler.js` ≈4 250 líneas).
+- Pantallas y handlers monolíticos (`dashboard.jsx`, `page-quote.jsx`).
 - Sin capa de datos en el front y sin verificación de tipos, cobertura mínima ni límites entre módulos.
 - Advisors de Supabase: 128 funciones `SECURITY DEFINER` ejecutables por `authenticated`, 17 por `anon`, 45 claves foráneas sin índice.
 - Node 22 en CI frente a Node 24 en Vercel.
