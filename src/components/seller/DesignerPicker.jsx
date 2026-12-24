@@ -1,5 +1,5 @@
 // "¿Quién la va a diseñar?": the designers as a list and the button that sends the order. A Semi-Administrador may also
-// keep it. The windows of a new order, a card and the open order share it.
+// keep it. The window of a card and the open order share it.
 import { useCallback, useEffect, useState } from "react";
 import { listActiveDesigners, listActiveSemiAdmins } from "../../services/profilesService";
 import { getFirstName } from "../../utils/sellerOrderView";
@@ -18,7 +18,7 @@ async function loadDesigners({ actorId, isSemiAdmin }) {
   return [...me, ...(designers.data || []), ...others];
 }
 
-export default function DesignerPicker({ order, actor, backLabel, onBack, onSend, sending = false }) {
+export default function DesignerPicker({ order, actor, onBack, onSend, sending = false }) {
   const [designers, setDesigners] = useState(null);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState("");
@@ -68,7 +68,7 @@ export default function DesignerPicker({ order, actor, backLabel, onBack, onSend
         </div>
       )}
       <div className="sw-buttons">
-        <button type="button" className="sw-button sw-button--ghost" disabled={sending} onClick={onBack}>{backLabel}</button>
+        <button type="button" className="sw-button sw-button--ghost" disabled={sending} onClick={onBack}>Volver</button>
         <button type="button" className="sw-button" disabled={!selected || sending} onClick={() => onSend(selected)}>
           {sending ? "Enviando…" : sendLabel}
         </button>

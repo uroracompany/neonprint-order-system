@@ -272,11 +272,10 @@ describe("choosing who designs", () => {
 
   it("proposes the designer who had it before", async () => {
     const onSend = vi.fn();
-    render(<SendToDesignWindow order={{ ...order, designer_id: "d2" }} actor={seller} justCreated onClose={vi.fn()} onSend={onSend} sending={false} />);
-    expect(screen.getByRole("dialog", { name: "Orden creada" })).toBeInTheDocument();
+    render(<SendToDesignWindow order={{ ...order, designer_id: "d2" }} actor={seller} onClose={vi.fn()} onSend={onSend} sending={false} />);
+    expect(screen.getByRole("dialog", { name: "Enviar a Diseño" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Enviar a Laura" }));
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
-    expect(button("Enviar luego")).toBeInTheDocument();
   });
 });
 

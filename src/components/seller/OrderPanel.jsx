@@ -106,7 +106,6 @@ export default function OrderPanel({
         <DesignerPicker
           order={order}
           actor={actor}
-          backLabel="Volver"
           onBack={() => setIsChoosing(false)}
           onSend={async (designer) => {
             if (await onSendToDesigner(designer)) setIsChoosing(false);
