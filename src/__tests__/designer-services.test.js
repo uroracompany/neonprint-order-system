@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, single, uploadOrderAsset, compressImage } = vi.hoisted(() => ({ rpc: vi.fn(), single: vi.fn(), uploadOrderAsset: vi.fn(), compressImage: vi.fn() }));
+const { rpc, single, uploadOrderAsset } = vi.hoisted(() => ({ rpc: vi.fn(), single: vi.fn(), uploadOrderAsset: vi.fn() }));
 vi.mock("../../supabaseClient", () => {
   const query = { select: () => query, eq: () => query, single };
   // Without insert, update or delete: every change of an order goes through a database function.
   return { supabase: { supabaseUrl: "https://proyecto.example", rpc, from: () => query } };
 });
 vi.mock("../utils/uploadOrderAsset", async (original) => ({ ...await original(), uploadOrderAsset }));
-vi.mock("../utils/imageValidation", async (original) => ({ ...await original(), compressImage }));
 
 import {
   createDesignerOrder,
@@ -17,7 +16,6 @@ import {
   sendOrderToQuote,
   updateDesignerOrder,
   uploadNewOrderVoucher,
-  uploadReferenceImages,
   uploadVoucher,
 } from "../services/designerOrdersService";
 import { attachDesignFile, configureDesignFile, removeDesignFile, replaceDesignFile, uploadDesignFile } from "../services/designerFilesService";
@@ -40,7 +38,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   rpc.mockResolvedValue({ data: { id: ORDER_ID }, error: null });
   uploadOrderAsset.mockResolvedValue("r2://order-previews/nuevo.png");
-  compressImage.mockImplementation(async (file) => file);
 });
 
 describe("steps of an order in Diseño", () => {
@@ -90,16 +87,13 @@ describe("steps of an order in Diseño", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("keeps the images of the order in the folder of that order", async () => {
+  it("keeps the voucher in the folder of its order", async () => {
     await uploadVoucher(ORDER_ID, image);
-    await uploadReferenceImages(ORDER_ID, [image, image]);
-    const uploads = uploadOrderAsset.mock.calls.map(([upload]) => upload);
-    expect(uploads.map(({ bucket }) => bucket)).toEqual(["order-previews", "order-docs", "order-docs"]);
-    expect(uploads[0].path).toContain(`orders/${ORDER_ID}/preview/`);
-    expect(uploads[1].path).toContain(`orders/${ORDER_ID}/ref-images/`);
+    expect(uploadOrderAsset).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      bucket: "order-previews", path: expect.stringContaining(`orders/${ORDER_ID}/preview/`),
+    }));
     uploadOrderAsset.mockResolvedValue("");
     await expect(uploadVoucher(ORDER_ID, image)).rejects.toThrow("No se pudo registrar el Voucher.");
-    await expect(uploadReferenceImages(ORDER_ID, [image])).rejects.toThrow("No se pudo registrar una imagen");
   });
 
   it("creates the order with the voucher that was waiting for it", async () => {

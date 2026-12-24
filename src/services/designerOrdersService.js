@@ -2,7 +2,6 @@
 // the files again; these wrappers return its original { data, error }.
 import { supabase } from "../../supabaseClient";
 import { ORDER_STATUS, PAYMENT_STATUS } from "../utils/constants";
-import { compressImage } from "../utils/imageValidation";
 import { isOrderStale } from "../utils/orderStale";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
@@ -61,22 +60,6 @@ export async function uploadVoucher(orderId, file, onProgress) {
   const reference = await uploadOrderAsset(getVoucherUpload(orderId, file, onProgress));
   if (!reference) throw new Error("No se pudo registrar el Voucher.");
   return reference;
-}
-
-// Uploads the images the client sent, one after the other to keep their order.
-export async function uploadReferenceImages(orderId, files) {
-  const references = [];
-  for (const [index, original] of files.entries()) {
-    const file = await compressImage(original);
-    const reference = await uploadOrderAsset({
-      bucket: "order-docs",
-      path: `orders/${orderId}/ref-images/${buildStorageSafeFileName(file, `ref-${index}-`)}`,
-      file,
-    });
-    if (!reference) throw new Error("No se pudo registrar una imagen de referencia.");
-    references.push(reference);
-  }
-  return references;
 }
 
 // The order does not exist yet: its Voucher waits in the storage until the order is created and takes it.

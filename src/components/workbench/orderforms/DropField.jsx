@@ -1,6 +1,6 @@
 // Where files are chosen, dropped or pasted, the same in every window: one click leaves the box ready for Ctrl + V, a double
 // click (or one touch, or Enter) opens the files of the computer, and what is dragged over it lights it up.
-// - kind: what it takes, from KINDS. look: "box", "row" for a low box, or "tile" for a plus beside other pictures.
+// - kind: what it takes, from KINDS. low: in one line, when there are files already.
 // - wholeWindow: what is dropped or pasted anywhere in the window counts too.
 // - chosen: draws what there is already; it gets the function that opens the files. Another file over it takes its place.
 import { useRef, useState } from "react";
@@ -30,16 +30,6 @@ const KINDS = {
     touchTitle: "Agrega los archivos",
     touchHint: "Toca para elegirlos",
     button: "Seleccionar archivos",
-  },
-  images: {
-    mode: "image",
-    icon: "image",
-    iconSize: 36,
-    label: "Agregar imágenes",
-    title: "Arrastra imágenes aquí",
-    drop: "Suelta para agregarlas",
-    touchTitle: "Agrega las imágenes",
-    touchHint: "Toca para elegirlas",
   },
 };
 const LOW_ICON_SIZE = 30;
@@ -101,7 +91,7 @@ function DropBox({ words, low, title, isDragging, disabled, onChoose }) {
   );
 }
 
-export default function DropField({ kind, look = "box", title = "", multiple = false, disabled = false, wholeWindow = false, chosen = null, onFiles }) {
+export default function DropField({ kind, low = false, title = "", multiple = false, disabled = false, wholeWindow = false, chosen = null, onFiles }) {
   const words = KINDS[kind];
   const inputRef = useRef(null);
   const windowRef = useRef(null);
@@ -121,14 +111,7 @@ export default function DropField({ kind, look = "box", title = "", multiple = f
         </div>
       );
     }
-    if (look === "tile") {
-      return (
-        <button type="button" className={`of-tile${isDragging ? " is-dragging" : ""}`} aria-label={words.label} disabled={disabled} onClick={choose}>
-          <BoardIcon name="plus" size={24} />
-        </button>
-      );
-    }
-    return <div ref={boxRef}><DropBox words={words} low={look === "row"} title={title} isDragging={isDragging} disabled={disabled} onChoose={choose} /></div>;
+    return <div ref={boxRef}><DropBox words={words} low={low} title={title} isDragging={isDragging} disabled={disabled} onChoose={choose} /></div>;
   };
 
   return (
