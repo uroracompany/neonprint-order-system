@@ -3197,8 +3197,12 @@ button.ps-multimat-option {
 }
 
 /* Orders screen of Sales: the shared order board (components/workbench/orderboard) on a plain background. */
-.ps-orders-main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: 22px 26px 40px; }
-.pd-main-wrap:has(> .ps-orders-main) { background: #eef0f6; }
+.ps-orders-main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 22px 26px 40px; }
+/* The gutter keeps the width, and with it the cards of each row, the same with and without a scrollbar. */
+.pd-main-wrap:has(> .ps-orders-main) { background: #eef0f6; scrollbar-gutter: stable; }
+@media (max-width: 1440px) and (pointer: fine) {
+  .ps-orders-main { padding-top: 14px; }
+}
 @media (max-width: 860px) {
   .ps-orders-main { padding: 12px 12px 28px; }
 }

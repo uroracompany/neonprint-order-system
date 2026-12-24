@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderReturnTitle, getOrderStage, isOrderReturned,
 } from "../utils/orderStage";
-import { getPageWindow } from "../utils/pageWindow";
+import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
 import { buildClientWhatsAppUrl } from "../utils/clientWhatsApp";
 import { getSellerPageOptions, SELLER_FILTER_DEFAULTS } from "../utils/sellerOrderFilters";
 
@@ -90,6 +90,22 @@ describe("pages of the list", () => {
     expect(getSellerPageOptions({ viewMode: "cards", search: "", filters: { ...filters, archive: "active" } }).showCreate).toBe(true);
     expect(getSellerPageOptions({ viewMode: "cards", search: "ana", filters })).toEqual({ pageSize: 12, reserveFirstSlot: false, showCreate: false });
     expect(getSellerPageOptions({ viewMode: "cards", search: "", filters: { ...filters, status: "Pending" } }).showCreate).toBe(false);
+  });
+
+  it("fills four rows with the cards that fit side by side, and twelve on a phone", () => {
+    const sizeWith = (columns) => getSellerPageOptions({ viewMode: "cards", columns, search: "", filters: SELLER_FILTER_DEFAULTS }).pageSize;
+    expect([null, 1, 2, 4, 5, 7].map(sizeWith)).toEqual([12, 12, 8, 16, 20, 28]);
+    expect(getSellerPageOptions({ viewMode: "table", columns: 7, search: "", filters: SELLER_FILTER_DEFAULTS }).pageSize).toBe(10);
+  });
+
+  it("finds the page that keeps an order in sight when the page size changes", () => {
+    for (const layout of [{ pageSize: 16, reserveFirstSlot: true }, { pageSize: 28, reserveFirstSlot: true }, { pageSize: 10 }]) {
+      for (const offset of [0, 14, 15, 27, 39, 100]) {
+        const { offset: start, limit } = getPageWindow({ ...layout, page: getPageOfOffset({ ...layout, offset }) });
+        expect(offset).toBeGreaterThanOrEqual(start);
+        expect(offset).toBeLessThan(start + limit);
+      }
+    }
   });
 });
 

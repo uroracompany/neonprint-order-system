@@ -2,7 +2,9 @@
 // - views: orders already prepared by the module's presenter; `onAction(action, order)` runs their buttons.
 // - message: { icon, tone, title, text, actions: [{ label, onClick }] } replaces the list when there is nothing to show.
 // - pagination: props of BoardPagination.
+// - onCardColumnsChange(count): how many cards fit side by side, first measured before the board is painted.
 import { useEffect, useRef } from "react";
+import { useGridColumns } from "../../../hooks/useGridColumns";
 import BoardIcon from "./BoardIcon";
 import BoardPagination from "./BoardPagination";
 import CreateOrder from "./CreateOrder";
@@ -25,9 +27,11 @@ function BoardMessage({ icon, tone, title, text, actions }) {
   );
 }
 
-export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, onAction, getBadge, busy = false, pagination }) {
+export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, onAction, getBadge, busy = false, pagination, onCardColumnsChange }) {
   const rootRef = useRef(null);
+  const rulerRef = useRef(null);
   const shownPageRef = useRef(pagination.page);
+  useGridColumns(rulerRef, onCardColumnsChange);
 
   // A new page starts from its first order.
   useEffect(() => {
@@ -73,6 +77,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
 
   return (
     <div className="ob-board" ref={rootRef}>
+      <div className="ob-cards ob-cards--ruler" ref={rulerRef} aria-hidden="true" />
       {loading && <span className="ob-sr-only" role="status">Cargando órdenes...</span>}
       {content}
     </div>

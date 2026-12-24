@@ -12,3 +12,8 @@ export function getPageWindow({ page = 1, pageSize, reserveFirstSlot = false, to
     limit: current === 1 ? size - slot : size,
   };
 }
+
+// The page that holds the row at `offset`, to keep the place in the list when the page size changes.
+export const getPageOfOffset = ({ offset, pageSize, reserveFirstSlot = false }) => (
+  Math.floor((offset + (reserveFirstSlot ? 1 : 0)) / pageSize) + 1
+);

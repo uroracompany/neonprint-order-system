@@ -110,6 +110,8 @@ export default function SellerOrders({
   onClear,
   viewMode,
   onViewModeChange,
+  cardColumns,
+  onCardColumnsChange,
   onPageChange,
   onRetry,
   onCreate,
@@ -126,7 +128,7 @@ export default function SellerOrders({
   );
   const waiting = loading && !loaded;
   const count = (value) => (loaded && !error && summary.complete !== false ? value ?? "—" : "—");
-  const pageOptions = getSellerPageOptions({ viewMode, search: appliedSearch, filters });
+  const pageOptions = getSellerPageOptions({ viewMode, columns: cardColumns, search: appliedSearch, filters });
   const { offset } = getPageWindow({ ...pageOptions, page, total });
   const isEmpty = !loading && orders.length === 0;
 
@@ -180,11 +182,12 @@ export default function SellerOrders({
         views={views}
         viewMode={viewMode}
         loading={loading}
-        skeletonCount={viewMode === "table" ? 7 : 8}
+        skeletonCount={pageOptions.pageSize}
         message={error || isEmpty ? getMessage({ error, search: appliedSearch, filters, onRetry, onCreate, onSearchChange, onClear }) : null}
         onCreate={pageOptions.showCreate && page === 1 ? onCreate : undefined}
         onAction={onAction}
         busy={busy}
+        onCardColumnsChange={onCardColumnsChange}
         getBadge={(order) => (reviews[order.id] ? <OrderReviewBadge review={reviews[order.id]} /> : null)}
         pagination={{ page, totalPages, total, from: offset + 1, to: offset + orders.length, onPageChange }}
       />

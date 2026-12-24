@@ -25,7 +25,7 @@ const COLUMNS = {
   },
   stage: {
     label: "Etapa",
-    widths: ["164px", "150px", "130px"],
+    widths: ["minmax(164px, 0.5fr)", "150px", "130px"],
     render: ({ view }) => (
       <>
         <strong className={`ob-row__stage${view.returned ? " is-returned" : ""}`}>{view.title}</strong>
@@ -42,12 +42,12 @@ const COLUMNS = {
   },
   payment: {
     label: "Pago",
-    widths: ["104px", "104px", null],
+    widths: ["minmax(104px, 0.3fr)", "104px", null],
     render: ({ view }) => <PaymentPill tone={view.payment.tone}>{view.payment.label}</PaymentPill>,
   },
   delivery: {
     label: "Entrega",
-    widths: ["92px", "92px", "88px"],
+    widths: ["minmax(92px, 0.3fr)", "92px", "88px"],
     render: ({ view }) => <><span className="ob-row__label">Entrega: </span><DeliveryDate delivery={view.delivery} /></>,
   },
   actions: {

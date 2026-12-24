@@ -119,7 +119,9 @@
 .ob-create--row::before { content: ""; position: absolute; top: 50%; left: -5px; width: 12px; height: 40px; margin-top: -20px; border-radius: 999px; background: var(--ob-stage, #b9c2d6); }
 
 /* Cards */
-.ob-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 286px), 1fr)); grid-auto-rows: 1fr; gap: 34px 20px; padding-top: 12px; }
+.ob-cards { --ob-card-min: 286px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ob-card-min)), 1fr)); grid-auto-rows: 1fr; gap: 34px 20px; padding-top: 12px; }
+/* Empty copy of the grid: tells how many cards fit side by side, whatever the board is showing */
+.ob-cards--ruler { height: 0; padding: 0; overflow: hidden; visibility: hidden; }
 .ob-card { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 22px 18px 18px; border-radius: 26px; background: #fff; color: #091127; box-shadow: 0 18px 34px -22px rgb(9 17 39 / 0.38); transition: transform 0.22s ease, box-shadow 0.22s ease; }
 .ob-card:hover { transform: translateY(-4px); box-shadow: 0 26px 40px -20px rgb(9 17 39 / 0.42); }
 .ob-card.is-menu-open { z-index: 7; }
@@ -226,7 +228,10 @@
 .ob-root .ob-message__secondary { border: 0; border-radius: 999px; background: #f1f2f7; }
 .ob-root .ob-message__secondary:hover { background: #e6e8f0; }
 
-@container ob (max-width: 1227px) {
+@container ob (min-width: 1389px) {
+  .ob-cards { --ob-card-min: 320px; }
+}
+@container ob (max-width: 1161px) {
   .ob-table { --ob-columns: var(--ob-columns-medium); }
   .ob-cell--actions .ob-quick { display: none; }
   .ob-root .ob-cell--actions .ob-menu__item--quick { display: flex; }
@@ -285,6 +290,88 @@
   .ob-create--card .ob-create__copy > span { margin: 3px 0 0; font-size: 13.5px; }
   .ob-create--card .ob-create__action { grid-column: 1 / -1; }
   .ob-cards { grid-auto-rows: auto; }
+}
+/* Laptops and small monitors: the same board, more compact, so that more orders are in sight. Touch screens keep the
+   large buttons. */
+@media (pointer: fine) {
+  @container ob (min-width: 837px) and (max-width: 1388px) {
+    .ob-root .ob-primary { min-height: 35px; padding: 0 14px; font-size: 13px; }
+    .ob-root .ob-quick__button { min-height: 35px; padding: 0 13px; gap: 6px; font-size: 13px; }
+    .ob-root .ob-more__button { width: 36px; height: 36px; }
+    .ob-root .ob-menu__item { min-height: 38px; font-size: 13px; }
+    .ob-notice { padding: 6px 11px; border-radius: 11px; font-size: 12.5px; }
+    .ob-payment { padding: 3px 9px; font-size: 12px; }
+
+    .ob-stats { gap: 12px; }
+    .ob-root .ob-stat { gap: 11px; padding: 9px 14px; border-radius: 18px; }
+    .ob-stat__icon { flex-basis: 36px; height: 36px; }
+    .ob-stat__icon svg { width: 18px; height: 18px; }
+    .ob-stat__copy strong { font-size: 20px; }
+    .ob-stat__copy strong .ob-skeleton { height: 16px; }
+    .ob-stat__copy > span { font-size: 13px; line-height: 1.35; }
+    .ob-stat__copy small { font-size: 12px; line-height: 1.35; }
+
+    .ob-toolbar { gap: 8px; margin-top: 12px; padding: 10px 14px; border-radius: 22px; }
+    .ob-toolbar__row { gap: 8px; }
+    .ob-search svg { top: 10px; left: 14px; width: 18px; height: 18px; }
+    .ob-root .ob-search input { min-height: 38px; padding-left: 40px; border-radius: 13px; font-size: 13.5px; }
+    .ob-root .ob-pill { min-height: 36px; padding: 0 14px; font-size: 13px; }
+    .ob-root .ob-views button { min-width: 38px; min-height: 32px; }
+    .ob-filters { gap: 12px 20px; padding: 12px; }
+    .ob-filters h3 { margin-bottom: 6px; font-size: 12px; }
+    .ob-root .ob-filters .ob-pill { padding: 0 12px; font-size: 12.5px; }
+    .ob-root .ob-chip { min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+    .ob-root .ob-link { min-height: 34px; font-size: 13px; }
+
+    .ob-board { margin-top: 12px; }
+    .ob-cards { --ob-card-min: 272px; gap: 26px 16px; padding-top: 10px; }
+    .ob-card::before,
+    .ob-create--card::before { top: -8px; width: 60px; height: 16px; margin-left: -30px; }
+    .ob-card { gap: 8px; padding: 16px 15px 13px; border-radius: 21px; }
+    .ob-card__open::after { border-radius: 21px; }
+    .ob-card__top .ob-more { margin: -5px -8px 0 0; }
+    .ob-card__meta { font-size: 12px; }
+    .ob-card__client { font-size: 18px; }
+    .ob-card__line strong { font-size: 14px; }
+    .ob-card__line > span { font-size: 12px; }
+    .ob-card .ob-stage-bar { gap: 5px; margin-bottom: 2px; }
+    .ob-card .ob-stage-bar i { height: 7px; }
+    .ob-card__notice { height: 46px; padding: 0 10px; border-radius: 13px; }
+    .ob-card__notice p { font-size: 12.5px; line-height: 1.3; }
+    .ob-card--skeleton,
+    .ob-root .ob-create--card { min-height: 250px; }
+    .ob-card--skeleton .ob-skeleton:nth-child(4) { height: 46px; }
+    .ob-card--skeleton .ob-skeleton:nth-child(5) { height: 35px; }
+    .ob-root .ob-create--card { padding: 21px 17px 13px; border-radius: 21px; background-size: 152px auto; }
+    .ob-create--card .ob-create__icon { width: 46px; height: 46px; }
+    .ob-create--card .ob-create__copy strong { font-size: 19px; }
+    .ob-create--card .ob-create__copy > span { margin: 4px 0 13px; font-size: 12.5px; }
+    .ob-create--card .ob-create__action { min-height: 38px; font-size: 13px; }
+
+    .ob-table { border-radius: 21px; }
+    .ob-table__head,
+    .ob-row { gap: 14px; }
+    .ob-table__head { min-height: 38px; padding: 0 12px 0 20px; border-radius: 21px 21px 0 0; font-size: 12px; }
+    .ob-row { min-height: 58px; padding: 8px 12px 8px 20px; }
+    .ob-row::before,
+    .ob-create--row::before { height: 32px; margin-top: -16px; }
+    .ob-row:last-child { border-radius: 0 0 21px 21px; }
+    .ob-avatar { flex-basis: 36px; height: 36px; font-size: 12px; }
+    .ob-row__client strong { font-size: 14px; }
+    .ob-row__meta { font-size: 12px; }
+    .ob-row__stage { margin-bottom: 4px; font-size: 13px; }
+    .ob-row > .ob-cell--delivery { font-size: 12.5px; }
+    .ob-root .ob-create--row { min-height: 62px; padding: 9px 14px 9px 20px; }
+    .ob-create--row .ob-create__icon { width: 36px; height: 36px; }
+    .ob-create--row .ob-create__copy strong { font-size: 15px; }
+    .ob-create--row .ob-create__copy > span { font-size: 12.5px; }
+    .ob-create--row .ob-create__action { min-height: 36px; padding: 0 22px; font-size: 13px; }
+
+    .ob-pagination { padding-top: 16px; }
+    .ob-table .ob-pagination { padding: 9px 12px 9px 20px; }
+    .ob-pagination p { font-size: 13px; }
+    .ob-root .ob-pagination button { min-width: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ob-card,

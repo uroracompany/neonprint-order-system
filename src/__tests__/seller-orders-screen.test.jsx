@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import SellerOrders from "../components/seller/SellerOrders";
 import { SELLER_FILTER_DEFAULTS } from "../utils/sellerOrderFilters";
 
@@ -175,6 +175,33 @@ describe("counters, filters and messages of Sales", () => {
     expect(screen.getByRole("heading", { name: "No encontramos «zzz»" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
     expect(onSearchChange).toHaveBeenCalledWith("");
+  });
+});
+
+describe("cards that fit side by side", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(["cards", "table"])("tells the page how many, and again when the window changes, in %s", (viewMode) => {
+    const original = window.getComputedStyle.bind(window);
+    let template = "300px 300px 300px 300px";
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, ...rest) => (
+      element.classList.contains("ob-cards--ruler") ? { gridTemplateColumns: template } : original(element, ...rest)
+    ));
+    const onCardColumnsChange = vi.fn();
+    setup({ viewMode, onCardColumnsChange });
+    expect(onCardColumnsChange.mock.calls).toEqual([[4]]);
+
+    fireEvent(window, new Event("resize"));
+    template = "340px 340px 340px 340px 340px 340px 340px";
+    fireEvent(window, new Event("resize"));
+    expect(onCardColumnsChange.mock.calls).toEqual([[4], [7]]);
+  });
+
+  it("answers one when the browser cannot measure, so the list never waits forever", () => {
+    const onCardColumnsChange = vi.fn();
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ gridTemplateColumns: "none" });
+    setup({ onCardColumnsChange });
+    expect(onCardColumnsChange).toHaveBeenCalledWith(1);
   });
 });
 

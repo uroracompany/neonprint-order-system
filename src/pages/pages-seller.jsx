@@ -44,7 +44,7 @@ import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
 import CancelOrderModal from "../components/orders/CancelOrderModal";
 import { isOrderReturned } from "../utils/orderStage";
-import { getPageWindow } from "../utils/pageWindow";
+import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
 import { copyText } from "../utils/copyText";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { SELLER_FILTER_DEFAULTS, getSellerPageOptions } from "../utils/sellerOrderFilters";
@@ -101,6 +101,9 @@ export default function PageSeller() {
   const [filters, setFilters] = useState(SELLER_FILTER_DEFAULTS);
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState("cards");
+  // Cards side by side on this screen; null until the board measures it.
+  const [cardColumns, setCardColumns] = useState(null);
+  const listPlaceRef = useRef({ page: 1, offset: 0 });
   const [showCreate, setShowCreate] = useState(false);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
   const [clientToSelectInOrderForm, setClientToSelectInOrderForm] = useState(null);
@@ -205,7 +208,7 @@ export default function PageSeller() {
     }
 
     try {
-      const { pageSize, reserveFirstSlot } = getSellerPageOptions({ viewMode, search: debouncedSearch, filters });
+      const { pageSize, reserveFirstSlot } = getSellerPageOptions({ viewMode, columns: cardColumns, search: debouncedSearch, filters });
       const isReturnedFilter = filters.archive === "returned";
       const result = await runSellerOrderAction("list", {
         page: nextPage,
@@ -267,6 +270,7 @@ export default function PageSeller() {
     }
   }, [
     authUser?.id,
+    cardColumns,
     isSemiAdmin,
     debouncedSearch,
     filters,
@@ -332,18 +336,32 @@ export default function PageSeller() {
     }
   }, []);
 
-  // The other view opens on the same part of the list.
-  const changeViewMode = (nextView) => {
-    const pageOptions = (mode) => getSellerPageOptions({ viewMode: mode, search: debouncedSearch, filters });
-    const { offset } = getPageWindow({ ...pageOptions(viewMode), page });
-    const { pageSize, reserveFirstSlot } = pageOptions(nextView);
-    setViewMode(nextView);
-    setPage(Math.floor((offset + (reserveFirstSlot ? 1 : 0)) / pageSize) + 1);
+  // The other view, or another number of cards side by side, opens on the same part of the list. The place is
+  // remembered, so that resizing the window back and forth returns to the same page.
+  const changeLayout = (next) => {
+    const pageOptions = (layout) => getSellerPageOptions({ ...layout, search: debouncedSearch, filters });
+    const place = listPlaceRef.current;
+    const offset = place.page === page ? place.offset : getPageWindow({ ...pageOptions({ viewMode, columns: cardColumns }), page }).offset;
+    const nextPage = getPageOfOffset({ ...pageOptions({ viewMode, columns: cardColumns, ...next }), offset });
+    listPlaceRef.current = { page: nextPage, offset };
+    setPage(nextPage);
   };
 
+  const changeViewMode = (nextView) => {
+    changeLayout({ viewMode: nextView });
+    setViewMode(nextView);
+  };
+
+  const changeCardColumns = (columns) => {
+    if (columns === cardColumns) return;
+    changeLayout({ columns });
+    setCardColumns(columns);
+  };
+
+  const isPageSizeKnown = viewMode !== "cards" || cardColumns !== null;
   useEffect(() => {
-    fetchOrders({ nextPage: page });
-  }, [fetchOrders, page]);
+    if (isPageSizeKnown) fetchOrders({ nextPage: page });
+  }, [fetchOrders, isPageSizeKnown, page]);
 
   // SincronizaciÃ³n en tiempo real + refresco al volver a la pÃ¡gina
   const sellerUserId = user?.id;
@@ -1108,6 +1126,8 @@ export default function PageSeller() {
             onClear={clearFilters}
             viewMode={viewMode}
             onViewModeChange={changeViewMode}
+            cardColumns={cardColumns}
+            onCardColumnsChange={changeCardColumns}
             onPageChange={setPage}
             onRetry={() => fetchOrders({ nextPage: page })}
             onCreate={() => setShowCreate(true)}
