@@ -37,7 +37,8 @@ import { needsStageTakeoverReason } from "../utils/semiAdminStageTakeover";
 import { loadClients, searchClients } from "../utils/clients";
 import { adminApiFetch } from "../utils/adminApi";
 import ReturnToCashierModal from "../components/orders/ReturnToCashierModal";
-import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
+import "../css-components/page-designer.css";
+import BoardHeader from "../components/workbench/orderboard/BoardHeader";
 import { buildProductionCatalogs } from "../utils/production";
 import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
@@ -1063,17 +1064,22 @@ export default function PageSeller() {
   );
 
   const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || (isSemiAdmin ? "Semi-Administrador" : "Vendedor");
-  const sellerModuleTitle = isSemiAdmin ? "Semi-Administrador" : "Ventas";
-  const sellerTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const sellerTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" });
   return (
-    // Stage 1B of plan 20261216-seller-semiadmin-admin-modules: Sales uses the Designer's workbench (top bar, compact
-    // metrics, filter card, cards) instead of the sidebar layout. Data, permissions and actions are unchanged.
+    // Stage 1B of plan 20261216-seller-semiadmin-admin-modules: Sales uses the Designer's page frame instead of the
+    // sidebar layout, with the shared order board and its header inside.
     <div className="pd-root ps-seller-workbench">
       <div className="pd-main-wrap">
-        <WorkbenchTopbar
-          title={`${sellerModuleTitle} — ${sellerDisplayName}`}
+        <BoardHeader
+          className="ps-orders-header"
+          title={isSemiAdmin ? "Semi-Administrador" : "Ventas"}
+          person={sellerDisplayName}
           dateLabel={sellerTodayLabel}
-          onNewOrder={() => setShowCreate(true)}
+          actions={[
+            { label: "Nueva orden", icon: "plus", primary: true, onClick: () => setShowCreate(true) },
+            { label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) },
+            ...(isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []),
+          ]}
           onRefresh={() => fetchOrders({ nextPage: page })}
           onLogout={handleLogout}
           notifications={(
@@ -1096,18 +1102,7 @@ export default function PageSeller() {
               onOpenOrder={(order) => handleViewOrder(order)}
             />
           )}
-        >
-          <button className="pd-topbar-catalog-btn" type="button" onClick={() => setShowNewClientModal(true)} aria-label="Agregar cliente">
-            <Icons.User />
-            <span>Agregar cliente</span>
-          </button>
-          {isSemiAdmin && (
-            <button className="pd-topbar-catalog-btn" type="button" onClick={openMaterialModal} aria-label="Agregar material">
-              <Icons.Package />
-              <span>Agregar material</span>
-            </button>
-          )}
-        </WorkbenchTopbar>
+        />
 
         <main className="ps-orders-main">
           <SellerOrders

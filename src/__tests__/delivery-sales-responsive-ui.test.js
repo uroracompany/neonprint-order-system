@@ -17,11 +17,11 @@ describe("Delivery and Sales responsive UI contracts", () => {
   });
 
   it("keeps Sales actions labelled while their mobile representation is compact", () => {
-    // Stage 1B: Sales uses the Designer's workbench top bar ("Recargar", "Nueva orden") plus its own labelled buttons.
-    const topbar = readProjectFile("src/components/workbench/WorkbenchTopbar.jsx");
-    expect(topbar).toContain('aria-label="Recargar"');
-    expect(topbar).toContain('aria-label="Nueva orden"');
-    expect(sellerPage).toContain('aria-label="Agregar cliente"');
+    // The header of the order board names every button, also where a narrow screen hides its text.
+    const header = readProjectFile("src/components/workbench/orderboard/BoardHeader.jsx");
+    expect(header).toContain('aria-label="Recargar"');
+    expect(header).toContain('aria-label="Cerrar sesión"');
+    expect(header).toContain("aria-label={label}");
     expect(sellerPage).not.toContain("<span>Mi perfil</span>");
   });
 

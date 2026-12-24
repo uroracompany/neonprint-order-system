@@ -3199,7 +3199,9 @@ button.ps-multimat-option {
 /* Orders screen of Sales: the shared order board (components/workbench/orderboard) on a plain background. */
 /* The side margin grows with the screen, so that the board stays centred without wasting a large monitor. The top one
    matches the space between the pieces of the board at each size (OrderBoard.css). */
-.ps-orders-main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 34px clamp(32px, calc((100vw - 1270px) * 0.15), 325px) 40px; }
+.ps-seller-workbench { --ps-orders-side: clamp(32px, calc((100vw - 1270px) * 0.15), 325px); }
+.ps-orders-main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 34px var(--ps-orders-side) 40px; }
+.ps-orders-header { width: calc(min(100%, 3440px) - 2 * var(--ps-orders-side)); margin-inline: auto; }
 /* The gutter keeps the width, and with it the cards of each row, the same with and without a scrollbar. */
 .pd-main-wrap:has(> .ps-orders-main) { background: #eef0f6; scrollbar-gutter: stable; }
 @media (max-width: 1462px) and (pointer: fine) {
@@ -3209,7 +3211,8 @@ button.ps-multimat-option {
   .ps-orders-main { padding-top: 24px; }
 }
 @media (max-width: 860px) {
-  .ps-orders-main { padding: 24px 12px 28px; }
+  .ps-seller-workbench { --ps-orders-side: 12px; }
+  .ps-orders-main { padding-bottom: 28px; }
 }
 
 /* Short confirmation at the bottom of the Sales page. */

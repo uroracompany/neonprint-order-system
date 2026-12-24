@@ -290,6 +290,7 @@
   .ob-create--card .ob-create__copy > span { margin: 3px 0 0; font-size: 13.5px; }
   .ob-create--card .ob-create__action { grid-column: 1 / -1; }
   .ob-cards { grid-auto-rows: auto; }
+  .ob-board { scroll-margin-top: 150px; }
 }
 /* Laptops and small monitors: the same board, more compact, so that more orders are in sight. Touch screens keep the
    large buttons. */

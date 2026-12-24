@@ -5,6 +5,7 @@ import OrderWorkbenchCard, { WorkbenchCardActions, WorkbenchCardField, Workbench
 import WorkbenchCard from "../components/workbench/WorkbenchCard";
 import WorkbenchSectionNav from "../components/workbench/WorkbenchSectionNav";
 import WorkbenchTopbar from "../components/workbench/WorkbenchTopbar";
+import BoardHeader from "../components/workbench/orderboard/BoardHeader";
 import WorkbenchFilters from "../components/workbench/WorkbenchFilters";
 import { WorkbenchMetricCard, WorkbenchOrderCardsSkeleton, WorkbenchOrdersLoadError } from "../components/workbench/WorkbenchPrimitives";
 import { WorkbenchDetailTabs, WorkbenchNextActionBanner, WorkbenchTabPanel } from "../components/workbench/WorkbenchDetailParts";
@@ -136,11 +137,11 @@ describe("WorkbenchTopbar", () => {
     const onRefresh = vi.fn();
     const onLogout = vi.fn();
     render(
-      <WorkbenchTopbar title="Ventas — Ana" dateLabel="miércoles, 16 de diciembre de 2026" onNewOrder={onNewOrder} onRefresh={onRefresh} onLogout={onLogout} notifications={<button type="button">Campana</button>}>
+      <WorkbenchTopbar title="Diseño — Ana" dateLabel="miércoles, 16 de diciembre de 2026" onNewOrder={onNewOrder} onRefresh={onRefresh} onLogout={onLogout} notifications={<button type="button">Campana</button>}>
         <button type="button">Mi perfil</button>
       </WorkbenchTopbar>,
     );
-    expect(screen.getByText("Ventas — Ana")).toHaveClass("pd-page-title");
+    expect(screen.getByText("Diseño — Ana")).toHaveClass("pd-page-title");
     expect(screen.getByText("miércoles, 16 de diciembre de 2026")).toHaveClass("pd-page-date");
     fireEvent.click(screen.getByRole("button", { name: "Nueva orden" }));
     fireEvent.click(screen.getByRole("button", { name: "Recargar" }));
@@ -155,6 +156,38 @@ describe("WorkbenchTopbar", () => {
     expect(screen.queryByRole("button", { name: "Nueva orden" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Recargar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
+  });
+});
+
+describe("BoardHeader", () => {
+  it("shows who works in the section and runs each button", () => {
+    const run = { create: vi.fn(), client: vi.fn(), refresh: vi.fn(), logout: vi.fn() };
+    render(
+      <BoardHeader
+        title="Ventas"
+        person="Ana"
+        dateLabel="jueves, 24 de diciembre"
+        actions={[
+          { label: "Nueva orden", icon: "plus", primary: true, onClick: run.create },
+          { label: "Agregar cliente", icon: "user", onClick: run.client },
+        ]}
+        onRefresh={run.refresh}
+        onLogout={run.logout}
+        notifications={<button type="button">Campana</button>}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Ventas" })).toBeInTheDocument();
+    expect(screen.getByRole("banner")).toHaveTextContent("Ana · jueves, 24 de diciembre");
+    for (const name of ["Nueva orden", "Agregar cliente", "Recargar", "Cerrar sesión"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+    expect(Object.values(run).every((fn) => fn.mock.calls.length === 1)).toBe(true);
+    expect(screen.getByRole("button", { name: "Campana" })).toBeInTheDocument();
+  });
+
+  it("leaves out the tools a section does not have", () => {
+    render(<BoardHeader title="Solo lectura" person="Ana" dateLabel="hoy" />);
+    expect(screen.queryAllByRole("button")).toEqual([]);
   });
 });
 

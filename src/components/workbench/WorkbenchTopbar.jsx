@@ -5,7 +5,7 @@
 //   "Nueva Orden" and "Recargar". "Nueva Orden" only shows when `onNewOrder` is given.
 // - `notifications`: the bell, already configured.
 // - `section`: the section's class set and title markup, so each one keeps its look while the page stylesheets still
-//   differ ("pd" Diseño/Ventas, "pq" Caja). Stage 7 of the plan unifies the styles.
+//   differ ("pd" Diseño/Administración, "pq" Caja). Ventas uses BoardHeader (orderboard/). Stage 7 of the plan unifies the styles.
 import Logo from "../../assets/images/logo-neonprint.jpg";
 import { Icons } from "../../utils/icons";
 import "../../css-components/page-seller.css";
