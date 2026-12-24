@@ -13,13 +13,24 @@ import { queryClient } from './queryClient'
 import './App.css'
 import './css-components/order-deadline.css'
 
+// The page of this address starts downloading now, while the session is checked, instead of after it.
+const WORK_PAGES = {
+  '/dashboard': () => import('./pages/dashboard'),
+  '/designer': () => import('./pages/page-designer'),
+  '/page-seller': () => import('./pages/pages-seller'),
+  '/quote': () => import('./pages/page-quote'),
+  '/production': () => import('./pages/page-production'),
+  '/delivery': () => import('./pages/page-delivery'),
+}
+WORK_PAGES[window.location.pathname]?.().catch(() => {})
+
 const Lobby = lazyWithRetry(() => import('./pages/lobby'))
-const Dashboard = lazyWithRetry(() => import('./pages/dashboard'))
-const PageDesigner = lazyWithRetry(() => import('./pages/page-designer'))
-const PageSeller = lazyWithRetry(() => import('./pages/pages-seller'))
-const PageQuote = lazyWithRetry(() => import('./pages/page-quote'))
-const PageProduction = lazyWithRetry(() => import('./pages/page-production'))
-const PageDelivery = lazyWithRetry(() => import('./pages/page-delivery'))
+const Dashboard = lazyWithRetry(WORK_PAGES['/dashboard'])
+const PageDesigner = lazyWithRetry(WORK_PAGES['/designer'])
+const PageSeller = lazyWithRetry(WORK_PAGES['/page-seller'])
+const PageQuote = lazyWithRetry(WORK_PAGES['/quote'])
+const PageProduction = lazyWithRetry(WORK_PAGES['/production'])
+const PageDelivery = lazyWithRetry(WORK_PAGES['/delivery'])
 const PageTracking = lazyWithRetry(() => import('./pages/page-tracking'))
 
 function App() {

@@ -20,7 +20,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Método no permitido." });
   }
 
-  const { allowed, retryAfter } = rateLimit(req, { maxRequests: 20, scope: "file-actions" });
+  // Opening files only reads, and everyone in the shop shares one address: its limit is higher than the uploads' one.
+  const maxRequests = req.body?.action === "resolve-download" ? 120 : 20;
+  const { allowed, retryAfter } = rateLimit(req, { maxRequests, scope: "file-actions" });
   if (!allowed) {
     return res.status(429).json({ error: `Demasiadas solicitudes. Intente de nuevo en ${retryAfter} segundos.` });
   }

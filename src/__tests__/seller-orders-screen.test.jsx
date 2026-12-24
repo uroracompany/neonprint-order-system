@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { prefetchSecureImage } from "../hooks/useSecureFileUrl";
 import SellerOrders from "../components/seller/SellerOrders";
 import { SELLER_FILTER_DEFAULTS } from "../utils/sellerOrderFilters";
+
+vi.mock("../hooks/useSecureFileUrl", async (original) => ({ ...await original(), prefetchSecureImage: vi.fn() }));
 
 const order = {
   id: "9f3a21b0-1111-4111-8111-111111111111",
@@ -48,6 +51,29 @@ describe.each(["cards", "table"])("orders of Sales in %s", (viewMode) => {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(onAction).toHaveBeenCalledOnce();
       expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key }), order);
+    }
+  });
+
+  it("brings the Voucher when the pointer rests on an order, not when it only passes over", () => {
+    vi.useFakeTimers();
+    try {
+      prefetchSecureImage.mockClear();
+      setup({ viewMode, orders: [{ ...order, preview_image: "supabase://order-previews/orders/1/preview/v.png" }] });
+      const open = screen.getByRole("button", { name: /^Ver .*Cliente de prueba/ });
+      fireEvent.pointerOver(open);
+      vi.advanceTimersByTime(50);
+      fireEvent.pointerOver(document.querySelector(".ob-board"));
+      vi.advanceTimersByTime(500);
+      expect(prefetchSecureImage).not.toHaveBeenCalled();
+
+      fireEvent.pointerOver(open);
+      vi.advanceTimersByTime(500);
+      fireEvent.pointerOver(screen.getByRole("button", { name: "Enviar a Diseño" }));
+      vi.advanceTimersByTime(500);
+      expect(prefetchSecureImage).toHaveBeenCalledOnce();
+      expect(prefetchSecureImage).toHaveBeenCalledWith("supabase://order-previews/orders/1/preview/v.png");
+    } finally {
+      vi.useRealTimers();
     }
   });
 

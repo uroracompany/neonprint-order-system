@@ -222,6 +222,30 @@ describe("handleSellerOrderAction", () => {
     expect(currentClient.getUser).not.toHaveBeenCalled();
   });
 
+  it("reads the profile while the session is checked, but trusts only the verified user", async () => {
+    const claims = (sub) => `Bearer x.${btoa(JSON.stringify({ sub }))}.x`;
+    const orders = [{ id: "o1", seller_id: "seller-1", status: "Pending" }];
+    currentClient = makeSellerOrderClient({ orders });
+    let verify;
+    currentClient.getUser.mockImplementation(() => new Promise((resolve) => { verify = () => resolve({ data: { user: { id: "seller-1" } }, error: null }); }));
+    const pending = handleSellerOrderAction({ action: "detail", order_id: "o1" }, { ...env, authHeader: claims("seller-1") });
+    expect(currentClient.from.mock.calls).toEqual([["profiles"]]);
+    verify();
+    expect((await pending).status).toBe(200);
+    expect(currentClient.from.mock.calls.filter(([table]) => table === "profiles")).toHaveLength(1);
+
+    // A token that claims to be an administrator gets the profile of who it really is.
+    currentClient = makeSellerOrderClient({ orders: [{ id: "o2", seller_id: "seller-2", status: "Pending" }], profiles: [{ id: "admin-1", role: "admin", employment_status: true }] });
+    expect((await handleSellerOrderAction({ action: "detail", order_id: "o2" }, { ...env, authHeader: claims("admin-1") })).status).toBe(403);
+  });
+
+  it("brings in the list what the detail shows first", async () => {
+    currentClient = makeSellerOrderClient();
+    await handleSellerOrderAction({ action: "list" }, env);
+    const columns = currentClient.from.mock.results.flatMap(({ value }) => value.select.mock.calls.map(([select]) => select)).join(" ");
+    for (const column of ["description", "material", "termination_type", "preview_image"]) expect(columns).toContain(column);
+  });
+
   it("rejects paginated list requests without a token", async () => {
     currentClient = makeSellerOrderClient();
 

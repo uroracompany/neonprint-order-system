@@ -9,7 +9,7 @@ export default function OrderCard({ view, onAction, badge = null, busy = false }
   const [menuOpen, setMenuOpen] = useState(false);
   const { order, code } = view;
   return (
-    <article className={`ob-card${menuOpen ? " is-menu-open" : ""}`} data-stage={view.stage}>
+    <article className={`ob-card${menuOpen ? " is-menu-open" : ""}`} data-stage={view.stage} data-item-id={view.id}>
       <div className="ob-card__top">
         <button type="button" className="ob-card__open" onClick={() => onAction({ key: "view" }, order)}>
           <span className="ob-card__meta">

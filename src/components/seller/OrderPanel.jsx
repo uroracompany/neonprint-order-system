@@ -37,7 +37,7 @@ function useDesignerName(order) {
 
 export default function OrderPanel({
   order,
-  // The work and the files are still on their way.
+  // The files are still on their way.
   loading = false,
   actor,
   operationalActions,
@@ -133,7 +133,7 @@ export default function OrderPanel({
       </dl>
       <OrderPanelWork order={order} loading={loading} />
       <div className="sp-list">
-        {!loading && <OrderPanelFiles order={order} withAllFiles={actor.isSemiAdmin} />}
+        <OrderPanelFiles order={order} loading={loading} withAllFiles={actor.isSemiAdmin} />
         {management && !loading && (
           <OrderPanelSection title="Gestión" summary="Responsables, archivos, pagos y envíos">
             <div className="sa-op-management">{management}</div>
