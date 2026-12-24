@@ -1,10 +1,9 @@
 // "Agregar cliente" of Sales. Mount it to open it. `onDone` gets the client and { reusedExisting }.
 import { useRef, useState } from "react";
-import useClientForm from "../../hooks/useClientForm";
-import BoardWindow from "../workbench/BoardWindow";
+import useClientForm from "../../../hooks/useClientForm";
+import BoardWindow from "../BoardWindow";
 import ClientFields from "./ClientFields";
 import LeaveQuestion from "./LeaveQuestion";
-import "./SellerWindows.css";
 
 export default function ClientWindow({ onClose, onDone, onCreateOrder, userId, isSemiAdmin }) {
   const nameRef = useRef(null);

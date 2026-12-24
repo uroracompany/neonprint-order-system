@@ -1,33 +1,18 @@
 // The list itself, as cards or as a table, with its loading, empty and error states and its pages.
 // - views: orders already prepared by the module's presenter; `onAction(action, order)` runs their buttons.
 // - onIntent(order): the pointer rests on an order, or the keyboard reaches it; the module can prepare its detail.
-// - message: { icon, tone, title, text, actions: [{ label, onClick }] } replaces the list when there is nothing to show.
+// - message: props of BoardMessage; it replaces the list when there is nothing to show.
 // - pagination: props of BoardPagination.
 // - onCardColumnsChange(count): how many cards fit side by side, first measured before the board is painted.
 import { useEffect, useRef } from "react";
 import { useGridColumns } from "../../../hooks/useGridColumns";
 import { useItemIntent } from "../../../hooks/useItemIntent";
-import BoardIcon from "./BoardIcon";
+import BoardMessage from "./BoardMessage";
 import BoardPagination from "./BoardPagination";
 import CreateOrder from "./CreateOrder";
 import OrderCard from "./OrderCard";
 import OrderTable from "./OrderTable";
 import "./OrderBoard.css";
-
-function BoardMessage({ icon, tone, title, text, actions }) {
-  return (
-    <section className="ob-message" role="status">
-      <span className="ob-message__icon" data-tone={tone}><BoardIcon name={icon} size={34} strokeWidth={2} /></span>
-      <h2>{title}</h2>
-      <p>{text}</p>
-      <div>
-        {actions.map((action, index) => (
-          <button key={action.label} type="button" className={index ? "ob-message__secondary" : "ob-primary"} onClick={action.onClick}>{action.label}</button>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, onAction, onIntent, getBadge, busy = false, pagination, onCardColumnsChange }) {
   const rootRef = useRef(null);

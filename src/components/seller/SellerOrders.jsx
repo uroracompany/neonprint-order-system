@@ -8,6 +8,7 @@ import { getPageWindow } from "../../utils/pageWindow";
 import { presentSellerOrder } from "../../utils/sellerOrderView";
 import { SELLER_FILTER_DEFAULTS, getSellerPageOptions, hasSellerFilters } from "../../utils/sellerOrderFilters";
 import OrderReviewBadge from "../orders/OrderReviewBadge";
+import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
 import OrderToolbar from "../workbench/orderboard/OrderToolbar";
 import StatFilters from "../workbench/orderboard/StatFilters";
@@ -59,40 +60,8 @@ const getActiveStat = (filters) => Object.keys(STAT_FILTERS).find((id) => (
   Object.entries({ ...SELLER_FILTER_DEFAULTS, ...STAT_FILTERS[id] }).every(([key, value]) => filters[key] === value)
 ));
 
-function getMessage({ error, search, filters, onRetry, onCreate, onSearchChange, onClear }) {
-  const create = { label: "Crear orden", onClick: onCreate };
-  const clear = { label: "Quitar filtros", onClick: onClear };
-  if (error) {
-    return {
-      icon: "offline", tone: "returned", title: "No pudimos cargar tus órdenes",
-      text: "Revisa tu conexión a internet y vuelve a intentarlo. Tus órdenes están guardadas.",
-      actions: [{ label: "Reintentar", onClick: onRetry }],
-    };
-  }
-  if (search) {
-    const filtered = hasSellerFilters(filters);
-    return {
-      icon: "noResults", tone: "quote", title: `No encontramos «${search}»`,
-      text: filtered
-        ? "Puede que los filtros la estén ocultando. Quítalos o prueba con otro nombre."
-        : "Prueba con otro nombre, con el teléfono o con el número de orden.",
-      actions: [filtered ? clear : { label: "Borrar búsqueda", onClick: () => onSearchChange("") }, create],
-    };
-  }
-  if (getActiveStat(filters) === "returned") {
-    return {
-      icon: "check", tone: "delivery", title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino.",
-      actions: [{ label: "Ver todas las órdenes", onClick: onClear }],
-    };
-  }
-  if (hasSellerFilters(filters)) {
-    return { icon: "noResults", tone: "quote", title: "Ninguna orden cumple estos filtros", text: "Quita uno arriba o empieza de nuevo.", actions: [clear] };
-  }
-  return {
-    icon: "box", tone: "quote", title: "Aquí verás las órdenes que crees", text: "Solo necesitas el cliente, el tipo y la entrega.",
-    actions: [{ label: "Crear la primera orden", onClick: onCreate }],
-  };
-}
+const NOTHING_RETURNED = { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." };
+const FIRST_ORDER = { title: "Aquí verás las órdenes que crees", text: "Solo necesitas el cliente, el tipo y la entrega." };
 
 export default function SellerOrders({
   orders,
@@ -185,7 +154,17 @@ export default function SellerOrders({
         viewMode={viewMode}
         loading={loading}
         skeletonCount={pageOptions.pageSize}
-        message={error || isEmpty ? getMessage({ error, search: appliedSearch, filters, onRetry, onCreate, onSearchChange, onClear }) : null}
+        message={error || isEmpty ? getBoardMessage({
+          error,
+          search: appliedSearch,
+          filtered: hasSellerFilters(filters),
+          settled: getActiveStat(filters) === "returned" ? NOTHING_RETURNED : null,
+          empty: FIRST_ORDER,
+          onRetry,
+          onCreate,
+          onClear,
+          onClearSearch: () => onSearchChange(""),
+        }) : null}
         onCreate={pageOptions.showCreate && page === 1 ? onCreate : undefined}
         onAction={onAction}
         onIntent={(order) => prefetchSecureImage(order.preview_image)}

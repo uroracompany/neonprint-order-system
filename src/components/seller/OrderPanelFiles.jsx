@@ -8,6 +8,7 @@ import { openOrderAssetUrl } from "../../utils/fileAccess";
 import { getProductionFileStatusLabel, getProductionFiles } from "../../utils/production";
 import { toUserMessage } from "../../utils/userFacingError";
 import OrderVoucherPreview from "../orders/OrderVoucherPreview";
+import BoardNote from "../workbench/BoardNote";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 
 function listFiles(order, withAllFiles) {
@@ -58,7 +59,7 @@ function FileRow({ file }) {
         <span><b><span className="ob-sr-only">Descargar</span>{" "}{file.name}</b>{file.detail && <small>{file.detail}</small>}</span>
         <BoardIcon name="download" size={17} />
       </button>
-      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <BoardNote>{error}</BoardNote>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Everything that happened to an order, latest first: who took part in each step and Caja's returns.
-import { useOrderParticipation } from "../../hooks/useOrderParticipation";
-import { formatMoment } from "../../utils/orderStage";
+import { useOrderParticipation } from "../../../hooks/useOrderParticipation";
+import { formatMoment } from "../../../utils/orderStage";
+import BoardNote from "../BoardNote";
 import OrderPanelSection from "./OrderPanelSection";
 
 // "Hoy, 9:05 a. m.", after what it belongs to
@@ -31,7 +32,7 @@ export default function OrderPanelHistory({ orderId, returns = [] }) {
 
   return (
     <OrderPanelSection title="Historial" summary={summary}>
-      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <BoardNote>{error}</BoardNote>}
       <ol className="sp-events">
         {events.map((event, index) => (
           <li key={`${event.at}-${index}`}>

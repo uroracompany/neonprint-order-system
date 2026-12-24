@@ -1,11 +1,12 @@
 // Name and phone of a new client, with the warnings about clients that already exist. `client` is what useClientForm returns.
-import { formatPhoneForDisplay } from "../../utils/clients";
+import { formatPhoneForDisplay } from "../../../utils/clients";
+import BoardNote from "../BoardNote";
 
 export default function ClientFields({ client, nameRef, nameLabel = "Nombre", useExistingLabel, onUseExisting }) {
   const { form, change, error, fieldErrors, sameName, samePhone, saving } = client;
   return (
     <>
-      {error && <p className="bw-note" data-tone="returned" role="alert">{Object.values(fieldErrors).find(Boolean) || error}</p>}
+      {error && <BoardNote>{Object.values(fieldErrors).find(Boolean) || error}</BoardNote>}
       <label className="bw-field">
         <span className="bw-label">{nameLabel}</span>
         <input
@@ -20,9 +21,9 @@ export default function ClientFields({ client, nameRef, nameLabel = "Nombre", us
         />
       </label>
       {sameName && !samePhone && (
-        <p className="bw-note" data-tone="sales" role="status">
+        <BoardNote tone="sales" role="status">
           Ya tienes un cliente con ese nombre ({formatPhoneForDisplay(sameName.phone) || "sin teléfono"}). Si es otra persona, sigue.
-        </p>
+        </BoardNote>
       )}
       <label className="bw-field">
         <span className="bw-label">Teléfono</span>
@@ -38,10 +39,9 @@ export default function ClientFields({ client, nameRef, nameLabel = "Nombre", us
         />
       </label>
       {samePhone && (
-        <div className="bw-note" data-tone="quote" role="status">
-          <span>Ese número ya es de <b>{samePhone.name}</b>.</span>
-          <button type="button" onClick={() => onUseExisting(samePhone)}>{useExistingLabel}</button>
-        </div>
+        <BoardNote tone="quote" role="status" action={{ label: useExistingLabel, onClick: () => onUseExisting(samePhone) }}>
+          Ese número ya es de <b>{samePhone.name}</b>.
+        </BoardNote>
       )}
     </>
   );

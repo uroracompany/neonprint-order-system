@@ -1,22 +1,17 @@
-// The open order of Sales and Semi-Administrador, attached to the right edge: where it is, what it needs now and its
-// data. The buttons never leave the bottom; the notice repeats the main one when it asks for it. Mount it to open it; the
-// page runs the actions.
+// The open order of Sales and Semi-Administrador. Mount it to open it; the page runs the actions.
 import { useEffect, useState } from "react";
 import { getProfileName } from "../../services/profilesService";
 import { formatPhoneForDisplay } from "../../utils/clients";
 import { getSellerNextStep, presentSellerOrder } from "../../utils/sellerOrderView";
 import OrderReviewCard from "../orders/OrderReviewCard";
-import BoardWindow from "../workbench/BoardWindow";
 import CopyBadge from "../workbench/CopyBadge";
-import { OrderMenu, PrimaryAction, QuickActions } from "../workbench/orderboard/OrderActions";
 import { DeliveryDate, PaymentPill } from "../workbench/orderboard/OrderStatusParts";
-import OrderTracker from "../workbench/orderboard/OrderTracker";
 import DesignerPicker from "./DesignerPicker";
 import OrderPanelFiles, { OrderPanelWork } from "./OrderPanelFiles";
-import OrderPanelHistory from "./OrderPanelHistory";
-import OrderPanelSection from "./OrderPanelSection";
-import "./SellerWindows.css";
-import "./OrderPanel.css";
+import OrderPanelFrame from "../workbench/orderpanel/OrderPanelFrame";
+import OrderPanelHistory from "../workbench/orderpanel/OrderPanelHistory";
+import OrderPanelSection from "../workbench/orderpanel/OrderPanelSection";
+import "./SemiAdminTools.css";
 
 // The list brings the name with the order; other answers only bring the id.
 function useDesignerName(order) {
@@ -86,24 +81,21 @@ export default function OrderPanel({
     ["Teléfono", phone && <CopyBadge key="phone" value={phone} label="el teléfono" />],
     ["Diseñador", order.designer_id && (designerName || "Asignado")],
     ["Factura", order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
-  ].filter(([, value]) => value);
+  ];
 
   return (
-    <BoardWindow
-      side
-      stage={view.stage}
-      title={view.client}
-      eyebrow={(
-        <>
-          <span className="ob-code">Orden {view.code}</span>{view.createdLabel && ` · ${view.createdLabel}`}
-          {view.urgent && <span className="ob-urgent">911</span>}
-        </>
-      )}
-      headerActions={menu.length > 0 && <OrderMenu items={menu} order={order} code={view.code} onAction={onAction} />}
-      top={<OrderTracker order={order} returned={view.returned || Boolean(handoff)} />}
-      busy={busy || sending}
-      onClose={onClose}
-      footer={canChoose ? (
+    <OrderPanelFrame
+      view={view}
+      returned={view.returned || Boolean(handoff)}
+      menu={menu}
+      quick={quick}
+      primary={primary}
+      onAction={onAction}
+      onPrimary={runPrimary}
+      nextStep={nextStep}
+      review={<OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />}
+      facts={facts}
+      footer={canChoose && (
         <DesignerPicker
           order={order}
           actor={actor}
@@ -113,24 +105,11 @@ export default function OrderPanel({
           }}
           sending={sending}
         />
-      ) : (
-        <div className="sp-actions">
-          <QuickActions actions={quick} order={order} code={view.code} onAction={onAction} />
-          {primary && <PrimaryAction action={primary} order={order} onAction={runPrimary} busy={busy} />}
-        </div>
       )}
+      busy={busy}
+      locked={busy || sending}
+      onClose={onClose}
     >
-      <div className="sp-next" data-tone={nextStep.tone}>
-        <div>
-          <b>{nextStep.title}</b>
-          {nextStep.detail && <p>{nextStep.detail}</p>}
-        </div>
-        {nextStep.asks && primary && !canChoose && <PrimaryAction action={primary} order={order} onAction={runPrimary} busy={busy} />}
-      </div>
-      <OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />
-      <dl className="sp-facts">
-        {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-      </dl>
       <OrderPanelWork order={order} loading={loading} />
       <div className="sp-list">
         <OrderPanelFiles order={order} loading={loading} withAllFiles={actor.isSemiAdmin} />
@@ -141,6 +120,6 @@ export default function OrderPanel({
         )}
         <OrderPanelHistory orderId={order.id} returns={returns} />
       </div>
-    </BoardWindow>
+    </OrderPanelFrame>
   );
 }

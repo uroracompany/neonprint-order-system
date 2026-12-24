@@ -39,7 +39,7 @@ import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
-import ClientWindow from "../components/seller/ClientWindow";
+import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import OrderPanel from "../components/seller/OrderPanel";

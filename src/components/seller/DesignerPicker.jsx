@@ -48,7 +48,7 @@ export default function DesignerPicker({ order, actor, onBack, onSend, sending =
   if (selected?.isMe) sendLabel = "Asignármela";
 
   return (
-    <div className="sw-choose">
+    <div className="of-choose">
       <PersonPicker
         label="¿Quién la va a diseñar?"
         people={designers?.map(({ id, name }) => ({ id, name: name || "Diseñador", detail: id === previousId ? "La tuvo antes" : undefined }))}

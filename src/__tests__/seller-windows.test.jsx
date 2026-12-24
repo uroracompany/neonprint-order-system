@@ -30,7 +30,7 @@ vi.mock("../hooks/useOrderParticipation", () => ({
 }));
 
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
-import ClientWindow from "../components/seller/ClientWindow";
+import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import OrderPanel from "../components/seller/OrderPanel";

@@ -1,10 +1,11 @@
 // The client of an order in the windows of Sales: search one, register a new one without leaving, or change the chosen one.
 import { useEffect, useMemo, useRef, useState } from "react";
-import useClientForm from "../../hooks/useClientForm";
-import { filterClientsByQuery, formatPhoneForDisplay, normalizeClientPhone } from "../../utils/clients";
-import PersonOption, { PersonLabel } from "../workbench/PersonOption";
-import BoardIcon from "../workbench/orderboard/BoardIcon";
+import useClientForm from "../../../hooks/useClientForm";
+import { filterClientsByQuery, formatPhoneForDisplay, normalizeClientPhone } from "../../../utils/clients";
+import PersonOption, { PersonLabel } from "../PersonOption";
+import BoardIcon from "../orderboard/BoardIcon";
 import ClientFields from "./ClientFields";
+import "./OrderForms.css";
 
 const MAX_SUGGESTIONS = 4;
 
@@ -32,9 +33,9 @@ function NewClientStep({ typed, userId, isSemiAdmin, onUse, onSaved, onBack, onB
   };
 
   return (
-    <form className="sw-new-client" onSubmit={submit}>
+    <form className="of-new-client" onSubmit={submit}>
       <ClientFields client={client} nameRef={nameRef} useExistingLabel="Usarlo" onUseExisting={onUse} />
-      <div className="sw-new-client__buttons">
+      <div className="of-new-client__buttons">
         <button type="button" className="bw-link" disabled={saving} onClick={onBack}>Volver</button>
         <button type="submit" className="bw-button" disabled={!isReady || saving}>{saving ? "Guardando…" : "Guardar y usar"}</button>
       </div>

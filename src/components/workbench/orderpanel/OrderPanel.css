@@ -1,4 +1,4 @@
-/* The open order (OrderPanel.jsx). Notices, inputs and buttons it shares with the other windows are in SellerWindows.css */
+/* The open order of every section (OrderPanelFrame.jsx). Notices, inputs and buttons are in BoardForm.css */
 .sp-next { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; padding: 14px 20px; border: 1.5px solid var(--ob-tone-border); border-radius: var(--ob-radius-xl); background: var(--ob-tone-bg); color: var(--ob-tone-text); }
 .sp-next > div { flex: 1; min-width: 0; }
 .sp-next .ob-primary { flex: none; }
@@ -65,35 +65,6 @@
 .sp-events span small { display: block; }
 .sp-events li > small { flex: 0 0 auto; text-align: right; }
 
-/* "Gestión": the tools of a Semi-Administrador (SemiAdminOperationalPanel) with the look of this panel. Without tools the
-   row does not show. The stage is already in the steps above, and each group says what it is in its title. */
-.sp-section:has(.sa-op-management:empty) { display: none; }
-.sa-op-management .sa-op-workspace { gap: 12px; padding-bottom: 16px; }
-.ob-root .sa-op-management { margin: 0; font-size: var(--ob-size-sm); }
-.sa-op-management :is(.sa-op-intro, .sa-op-eyebrow, .sa-op-card-kicker) { display: none; }
-.sa-op-management :is(.sa-op-card, .sa-op-production, .sa-op-boundary) { gap: 12px; padding: 14px 16px; border: 0; border-radius: var(--ob-radius-lg); background: var(--ob-soft); }
-.sa-op-management :is(h4, h5) { margin: 0; color: var(--ob-ink); font-size: var(--ob-size-md); font-weight: 700; letter-spacing: -0.01em; }
-.sa-op-management h5 { font-size: var(--ob-size-sm); }
-.sa-op-management :is(p, .sa-op-field, .sa-op-responsibility-row, .sa-op-history, .sa-op-cashier-confirm, li) { color: var(--ob-text); font-size: var(--ob-size-sm); line-height: 1.45; }
-.sa-op-management :is(small, .sa-op-responsibility-lock) { color: var(--ob-text-soft); font-size: var(--ob-size-xs); }
-.sa-op-management :is(.sa-op-design-action, .sa-op-design-return) { padding: 0; border: 0; background: none; }
-.sa-op-management :is(.sa-op-design-action + .sa-op-design-action, .sa-op-design-return, .sa-op-responsibility-row) { padding: 12px 0 0; border-top: 1.5px solid var(--ob-line); }
-.sa-op-management .sa-op-design-return { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-.sa-op-management .sa-op-design-return > div { grid-column: 1 / -1; }
-.sa-op-management .sa-op-notice { padding: 11px 16px; border: 1.5px solid var(--ob-blue-strong); border-radius: var(--ob-radius-lg); background: var(--ob-blue-tint); color: var(--ob-blue-hover); font-size: var(--ob-size-sm); }
-.sa-op-management .sa-op-notice--error { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
-.sa-op-management .sa-op-design-action .sa-op-notice { margin-top: 8px; font-size: var(--ob-size-xs); }
-.sa-op-management .sa-op-file-count { min-width: 24px; padding: 4px 8px; border: 0; background: var(--ob-blue-strong); color: var(--ob-blue); font-size: var(--ob-size-xs); text-align: center; }
-.sa-op-management .sa-op-field { gap: 8px; font-weight: 700; }
-.ob-root .sa-op-management :is(input:not([type="checkbox"]), select) { max-width: none; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-lg); background: var(--ob-white); color: var(--ob-ink); font-family: inherit; font-size: var(--ob-size-md); font-weight: 600; }
-.ob-root .sa-op-management :is(input, select):focus { border-color: var(--ob-blue); outline: 3px solid var(--ob-blue-strong); box-shadow: none; }
-.ob-root .sa-op-management .sa-op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 0; max-width: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 700; box-shadow: none; transition: background-color 0.15s ease; }
-.ob-root .sa-op-management .sa-op-button:hover:enabled { background: var(--ob-navy-hover); transform: none; }
-.ob-root .sa-op-management .sa-op-button--soft { border: 1.5px solid var(--ob-blue); background: var(--ob-blue-soft); color: var(--ob-blue); }
-.ob-root .sa-op-management .sa-op-button--soft:hover:enabled { background: var(--ob-blue-strong); color: var(--ob-blue); }
-.ob-root .sa-op-management .sa-op-button:disabled { border-color: transparent; background: var(--ob-off); color: var(--ob-text-off); }
-.sa-op-management .sa-op-button svg { width: 15px; height: 15px; }
-
 /* Every button as wide as its text, together on the right */
 .sp-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .ob-root .sp-actions .ob-quick__button { min-height: 48px; padding: 0 15px; gap: 8px; font-size: var(--ob-size-md); }
@@ -109,7 +80,6 @@
   .ob-root .sp-file { min-height: 56px; padding-block: 6px; }
   .ob-root .sp-section__toggle { min-height: 56px; }
   .ob-root .sp-actions .ob-quick__button { min-height: 38px; font-size: var(--ob-size-sm); }
-  .ob-root .sa-op-management .sa-op-button { min-height: 38px; font-size: var(--ob-size-sm); }
   .ob-root .sp-actions .ob-primary { min-height: 38px; padding: 0 22px; font-size: var(--ob-size-sm); }
 }
 @media (min-width: 641px) and (min-height: 900px) {
@@ -124,7 +94,6 @@
   .sp-next { flex-direction: column; align-items: stretch; }
   .sp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sp-section__toggle small { display: none; }
-  .sa-op-management .sa-op-design-return { grid-template-columns: minmax(0, 1fr); }
   .sp-events li { flex-direction: column; gap: 0; }
   .sp-events li > small { text-align: left; }
   .sp-actions { flex-flow: column-reverse; align-items: stretch; }

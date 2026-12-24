@@ -6,7 +6,7 @@ const WORKBENCH = "src/components/workbench";
 const cssIn = (folder) => readdirSync(folder).filter((file) => file.endsWith(".css")).map((file) => `${folder}/${file}`);
 const files = [
   ...cssIn("src/components/seller"),
-  ...cssIn(`${WORKBENCH}/orderboard`),
+  ...["orderboard", "orderforms", "orderpanel"].flatMap((folder) => cssIn(`${WORKBENCH}/${folder}`)),
   ...["BoardForm", "BoardToast", "BoardWindow", "CopyBadge", "PersonOption"].map((name) => `${WORKBENCH}/${name}.css`),
 ];
 const tokens = readFileSync(`${WORKBENCH}/tokens.css`, "utf8");

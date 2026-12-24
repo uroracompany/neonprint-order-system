@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { createSellerOrder } from "../../services/sellerOrdersService";
 import { isDeliveryDateInPast } from "../../utils/deliveryDate";
 import { toUserMessage } from "../../utils/userFacingError";
+import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
-import BoardIcon from "../workbench/orderboard/BoardIcon";
-import ClientPicker from "./ClientPicker";
-import DeliveryPicker from "./DeliveryPicker";
-import LeaveQuestion from "./LeaveQuestion";
-import "./SellerWindows.css";
+import ClientPicker from "../workbench/orderforms/ClientPicker";
+import DeliveryPicker from "../workbench/orderforms/DeliveryPicker";
+import LeaveQuestion from "../workbench/orderforms/LeaveQuestion";
+import PriorityPicker from "../workbench/orderforms/PriorityPicker";
 
 export default function NewOrderWindow({
   onClose,
@@ -83,7 +83,7 @@ export default function NewOrderWindow({
 
   return (
     <BoardWindow title="Nueva orden" stage="sales" onClose={requestClose} busy={saving} initialFocusRef={startRef} footer={footer}>
-      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <BoardNote>{error}</BoardNote>}
       <ClientPicker
         client={client}
         onChange={changeClient}
@@ -101,17 +101,7 @@ export default function NewOrderWindow({
       />
       {client && (
         <>
-          <div className="bw-field">
-            <span className="bw-label" id="sw-priority">Prioridad</span>
-            <div className="bw-segments" role="group" aria-labelledby="sw-priority">
-              <button ref={startRef} type="button" aria-pressed={!urgent} disabled={saving} onClick={() => changeUrgent(false)}>
-                <BoardIcon name="clock" />Normal
-              </button>
-              <button type="button" className="is-urgent" aria-pressed={urgent} disabled={saving} onClick={() => changeUrgent(true)}>
-                <BoardIcon name="alert" strokeWidth={2.4} />911 · Urgente
-              </button>
-            </div>
-          </div>
+          <PriorityPicker urgent={urgent} onChange={changeUrgent} disabled={saving} startRef={startRef} />
           <DeliveryPicker value={deliveryDate} onChange={changeDate} disabled={saving} />
         </>
       )}

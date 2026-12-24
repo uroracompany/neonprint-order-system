@@ -1,6 +1,6 @@
 // Row of the open order that unfolds. Its content stays mounted, so nothing half-written is lost when it closes.
 import { useId, useState } from "react";
-import BoardIcon from "../workbench/orderboard/BoardIcon";
+import BoardIcon from "../orderboard/BoardIcon";
 
 export default function OrderPanelSection({ title, summary, children }) {
   const [open, setOpen] = useState(false);

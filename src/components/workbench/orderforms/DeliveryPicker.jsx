@@ -1,6 +1,7 @@
 // The delivery day of an order: today, tomorrow, any other day, or still to be decided.
 import { useId } from "react";
-import { getMinimumDeliveryDate } from "../../utils/deliveryDate";
+import { getMinimumDeliveryDate } from "../../../utils/deliveryDate";
+import "./OrderForms.css";
 
 const nextDay = (dayKey) => new Date(Date.parse(`${dayKey}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 
@@ -12,7 +13,7 @@ export default function DeliveryPicker({ value, onChange, disabled = false, allo
   return (
     <div className="bw-field">
       <span className="bw-label" id={labelId}>Entrega</span>
-      <div className="sw-dates" role="group" aria-labelledby={labelId}>
+      <div className="of-dates" role="group" aria-labelledby={labelId}>
         {quickDates.map(([label, day], index) => (
           <button key={label} ref={index ? undefined : startRef} type="button" className="bw-pill" aria-pressed={value === day} disabled={disabled} onClick={() => onChange(day)}>{label}</button>
         ))}
