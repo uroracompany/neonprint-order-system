@@ -1,6 +1,6 @@
-@import "@fontsource-variable/archivo/standard.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
-/* Access screen (login-). Same identity as neonprintrd.com. */
+/* Access screen (login-). Colors of neonprintrd.com, typography of the client's tracking page. */
 .login-root {
   --login-ink: #091127;
   --login-ink-soft: #4A5577;
@@ -15,7 +15,7 @@
   overflow-y: auto;
   background: var(--login-paper);
   color: var(--login-ink);
-  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
 }
 
 .login-panel {
@@ -33,10 +33,6 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 23px;
-  font-weight: 700;
-  font-stretch: 112%;
-  letter-spacing: -.03em;
 }
 
 .login-side {
@@ -60,11 +56,11 @@
 }
 
 .login-root h1 {
-  font-size: 38px;
+  font-size: clamp(29px, 7.4vw, 44px);
   font-weight: 800;
-  font-stretch: 118%;
-  line-height: 1.05;
+  line-height: 1.12;
   letter-spacing: -.035em;
+  word-spacing: .05em;
   text-wrap: balance;
 }
 
@@ -267,13 +263,10 @@
   .login-root { flex-direction: column; }
 
   .login-panel {
-    flex: 0 0 604px;
+    flex: 0 0 592px;
     min-height: 0;
     padding: 28px 32px;
   }
-
-  /* A little taller than the panel, so the lanes run off its lower edge. */
-  .login-panel .login-art { bottom: -11px; }
 
   .login-side {
     flex: 1 0 auto;
@@ -288,9 +281,10 @@
     padding: 14px 16px;
   }
 
-  .login-panel .login-art { bottom: -13px; }
+  /* Keeps the lanes clear of the logo. */
+  .login-panel .login-art { top: 10px; }
 
-  .login-brand img {
+  .login-brand-logo {
     width: 40px;
     height: 40px;
   }
@@ -300,7 +294,6 @@
     padding: 18px 20px 12px;
   }
 
-  .login-root h1 { font-size: 30px; }
   .login-badge { display: none; }
 }
 

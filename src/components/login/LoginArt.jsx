@@ -13,7 +13,7 @@ const LANES = [CYAN, MAGENTA, YELLOW].map((color, index) => {
   const [outer, inner] = [370 - d, 130 - d];
   return {
     color,
-    path: `M${970 - d} -400V480A${outer} ${outer} 0 0 1 ${230 + d} 480V300A${inner} ${inner} 0 0 1 360 ${170 + d}H367A${inner} ${inner} 0 0 1 ${497 - d} 300V360`,
+    path: `M${970 - d} -900V480A${outer} ${outer} 0 0 1 ${230 + d} 480V300A${inner} ${inner} 0 0 1 360 ${170 + d}H367A${inner} ${inner} 0 0 1 ${497 - d} 300V360`,
   };
 });
 
@@ -115,8 +115,10 @@ const TrackingPhone = ({ step }) => (
   </g>
 );
 
+// The box is the drawing plus its margins, so it is always shown whole and clear of the panel's edges;
+// only the lanes leave it, through the top.
 const Layer = ({ className = "", children }) => (
-  <svg className={`login-art-layer ${className}`} viewBox="0 0 1200 900" preserveAspectRatio="xMidYMin slice">{children}</svg>
+  <svg className={`login-art-layer ${className}`} viewBox="180 0 840 940">{children}</svg>
 );
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;

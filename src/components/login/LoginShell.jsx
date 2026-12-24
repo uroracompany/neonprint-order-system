@@ -1,3 +1,4 @@
+import Wordmark from "../../assets/images/login-wordmark.svg";
 import LoginArt from "./LoginArt";
 import "./login.css";
 
@@ -8,8 +9,8 @@ export default function LoginShell({ children }) {
       <section className="login-panel">
         <LoginArt />
         <div className="login-brand">
-          <img src="/favicon-128.png" alt="" width="52" height="52" />
-          <span>NeonPrint</span>
+          <img className="login-brand-logo" src="/favicon-128.png" alt="" width="52" height="52" />
+          <img src={Wordmark} alt="NeonPrint" width="119" height="23" />
         </div>
       </section>
       <section className="login-side">
