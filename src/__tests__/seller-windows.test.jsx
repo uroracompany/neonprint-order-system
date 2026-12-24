@@ -246,6 +246,16 @@ describe("open order of Sales", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cancelar orden"]);
   });
 
+  it("copies the phone and says so in the same place", async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    setup();
+    fireEvent.click(button("Copiar el teléfono 809-555-0199"));
+    expect(await screen.findByText("Copiado")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith("809-555-0199");
+    vi.unstubAllGlobals();
+  });
+
   it("downloads the files; only a Semi-Administrador sees the references and Gestión", async () => {
     const worked = {
       ...order,
