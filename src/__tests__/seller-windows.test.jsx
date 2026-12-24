@@ -293,7 +293,11 @@ describe("open order of Sales", () => {
     expect(currentStep()).toHaveTextContent("Pendiente");
     expect(screen.getByText("Diseño agrega la descripción, el material y los archivos.")).toBeInTheDocument();
 
-    fireEvent.click(button(/Enviar a Diseño/));
+    // The notice that asks for it has the button too, besides the one at the bottom.
+    const notice = screen.getByText("Falta enviarla a Diseño").closest(".sp-next");
+    expect(screen.getAllByRole("button", { name: "Enviar a Diseño" })).toHaveLength(2);
+    fireEvent.click(within(notice).getByRole("button", { name: "Enviar a Diseño" }));
+    expect(within(notice).queryByRole("button")).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Mónica Pérez" }));
     fireEvent.click(button("Enviar a Mónica"));
     expect(onSendToDesigner).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
@@ -304,14 +308,20 @@ describe("open order of Sales", () => {
     setup({ order: { ...order, return_reason: "Falta la medida del letrero." } });
     expect(currentStep()).toHaveTextContent("Devuelta");
     expect(screen.getByText("Falta la medida del letrero.")).toBeInTheDocument();
-    expect(button(/Enviar otra vez/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Enviar otra vez" })).toHaveLength(2);
+  });
+
+  it("has no button in a notice that only informs", () => {
+    setup({ order: { ...order, status: "in_Design" } });
+    const notice = screen.getByText("Diseño la está trabajando").closest(".sp-next");
+    expect(within(notice).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("answers a return from Caja", () => {
     const handoff = { id: "h1", cashier_name: "Rosa Gil", return_reason: "El monto no coincide." };
     const { onReturnToCashier } = setup({ order: { ...order, status: "in_Quote" }, handoff });
     expect(screen.getByText("Rosa la devolvió")).toBeInTheDocument();
-    fireEvent.click(button(/Regresar a Caja/));
+    fireEvent.click(screen.getAllByRole("button", { name: "Regresar a Caja" })[0]);
     expect(onReturnToCashier).toHaveBeenCalledWith(handoff);
   });
 
