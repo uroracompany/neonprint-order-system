@@ -28,16 +28,15 @@ describe("recordatorios visibles de creditos pendientes", () => {
     expect(correctiveMigration).toContain("check (period_key ~ '^[0-9]{4}-[0-9]{2}$')");
   });
 
-  it("muestra modal mensual y banner persistente sin notificaciones tradicionales", () => {
+  it("muestra el modal mensual, sin aviso fijo en la lista ni notificaciones tradicionales", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
 
     expect(dashboard).toContain("CreditPendingAlertModal");
     expect(dashboard).toContain("shouldShowCreditPendingAlert");
     expect(dashboard).toContain("acknowledgeCreditPendingAlert");
     expect(dashboard).toContain("credit_pending_alert_acknowledgements");
-    expect(dashboard).toContain("pa-credit-dashboard-alert");
-    expect(dashboard).toContain("pa-credit-pending-banner");
-    expect(dashboard).toContain("Este aviso se mostrara una vez al mes mientras existan créditos pendientes.");
+    expect(dashboard).not.toContain("pa-credit-dashboard-alert");
+    expect(dashboard).not.toContain("pa-credit-pending-banner");
     expect(dashboard).not.toMatch(/CREDIT_PENDING_ALERT_FREQUENCY|CREDIT_PENDING_ALERT_TICK_MS|1 minuto|prueba/i);
     expect(dashboard).not.toContain("create_notification");
     expect(dashboard).not.toContain('type: "credit_pending_alert"');

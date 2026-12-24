@@ -15,11 +15,4 @@ describe("employee team performance routing", () => {
     expect(viteConfig).toContain('"employee-team-performance": handleAdminEmployeeTeamPerformance');
     expect(adminApi).toContain('"employee-team-performance": handleAdminEmployeeTeamPerformance');
   });
-
-  it("uses the primary dark-blue action style in the employee banner", () => {
-    const dashboard = read("../pages/dashboard.jsx");
-
-    expect(dashboard).toContain('<button className="pa-btn primary" type="button" onClick={openEmployeeTeamView}>');
-    expect(dashboard).toContain("Estadísticas de equipo");
-  });
 });

@@ -20,7 +20,7 @@ describe("Caja order loading skeleton contract", () => {
   it("preserves the agreed structural skeleton sizes and accessible announcements", () => {
     // ADR 0008: the skeletons are the shared workbench ones, with the Caja prefix and card layout.
     const shared = read("src/components/workbench/WorkbenchPrimitives.jsx");
-    expect(shared).toContain('export function WorkbenchOrderTableSkeleton({ rows, columns, prefix = "pd" })');
+    expect(shared).toContain('export function WorkbenchOrderTableSkeleton({ rows, columns, prefix = "pd", label = "Cargando órdenes..." })');
     expect(quotePage).toContain('<WorkbenchOrderTableSkeleton prefix="pq" rows={PER_PAGE} columns={6} />');
     expect(shared).toContain('export function WorkbenchOrderCardsSkeleton({ count = 10, prefix = "pd", footerDate = true, actions = 2 })');
     expect(shared).toContain('role="status" aria-live="polite">Cargando órdenes...');

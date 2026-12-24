@@ -131,7 +131,7 @@ const renderModule = (supabase = createSupabaseMock()) => {
 };
 
 describe("AdminClientsModule", () => {
-  it("solicita exactamente siete clientes y muestra el total paginado", async () => {
+  it("solicita una página de clientes y muestra el total paginado", async () => {
     const { supabase } = renderModule();
 
     expect(await screen.findByText("Cliente 1")).toBeInTheDocument();
@@ -139,14 +139,10 @@ describe("AdminClientsModule", () => {
     expect(screen.getByText("9 resultados")).toBeInTheDocument();
     expect(screen.queryByText(/Mostrando/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/por página/i)).not.toBeInTheDocument();
-    const sortSelect = screen.getByRole("button", { name: "Ordenar por" });
-    expect(sortSelect.querySelector(".pp-filter-select-icon")).toBeInTheDocument();
-    expect(sortSelect.lastElementChild?.tagName).toBe("svg");
-    expect(screen.getByText("Registro desde")).toBeInTheDocument();
-    expect(screen.getByText("Registro hasta")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ordenar por: Actividad reciente" })).toBeInTheDocument();
     expect(supabase.rpc).toHaveBeenCalledWith("admin_list_clients_v2", expect.objectContaining({
       p_page: 1,
-      p_page_size: 7,
+      p_page_size: 10,
     }));
   });
 
@@ -156,14 +152,16 @@ describe("AdminClientsModule", () => {
     await screen.findByText("Cliente 1");
 
     await user.type(screen.getByLabelText("Buscar clientes"), "María");
-    await user.click(screen.getByRole("button", { name: "Crédito" }));
-    await user.click(screen.getByRole("option", { name: "Con crédito" }));
+    await user.click(screen.getByRole("button", { name: "Crédito: Todos" }));
+    await user.click(screen.getByRole("button", { name: "Con crédito" }));
+    await user.click(screen.getByRole("button", { name: "Con órdenes activas" }));
 
     await waitFor(() => {
       expect(supabase.rpc).toHaveBeenLastCalledWith("admin_list_clients_v2", expect.objectContaining({
         p_page: 1,
         p_search: "María",
         p_credit_filter: "with_credit",
+        p_activity_filter: "with_active",
       }));
     });
   });
@@ -214,7 +212,7 @@ describe("AdminClientsModule", () => {
     await screen.findByText("Cliente 1");
 
     fireEvent.click(screen.getByRole("button", { name: `Más acciones de ${listRows[0].name}` }));
-    fireEvent.click(within(screen.getAllByRole("row")[1]).getByRole("button", { name: "Nueva orden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nueva orden" }));
     expect(props.onCreateOrder).toHaveBeenCalledWith(expect.objectContaining({ id: listRows[0].id }));
   });
 
@@ -235,19 +233,18 @@ describe("AdminClientsModule", () => {
 
   it("cierra el menú al pulsar fuera o presionar Escape", async () => {
     renderModule();
-    const summary = await screen.findByRole("button", { name: `Más acciones de ${listRows[0].name}` });
-    const details = summary.closest("details");
+    const trigger = await screen.findByRole("button", { name: `Más acciones de ${listRows[0].name}` });
+    const option = () => screen.queryByRole("button", { name: "Nueva orden" });
 
-    fireEvent.click(summary);
-    expect(details).toHaveAttribute("open");
-
+    fireEvent.click(trigger);
+    expect(option()).toHaveFocus();
     fireEvent.pointerDown(document.body);
-    await waitFor(() => expect(details).not.toHaveAttribute("open"));
+    expect(option()).not.toBeInTheDocument();
 
-    fireEvent.click(summary);
-    expect(details).toHaveAttribute("open");
+    fireEvent.click(trigger);
     fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(details).not.toHaveAttribute("open"));
+    expect(option()).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("muestra al cliente retirado y solo permite restaurarlo", async () => {

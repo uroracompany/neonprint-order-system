@@ -14,6 +14,9 @@ import AdminOrderDetail from "../components/admin-orders/AdminOrderDetail";
 import AdminClientsModule from "../components/clients/AdminClientsModule";
 import AdminEmployeeModule from "../components/employees/AdminEmployeeModule";
 import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamModule";
+import AdminTeamModule from "../components/employees/AdminTeamModule";
+import AdminCreditsModule from "../components/admin-credits/AdminCreditsModule";
+import AdminMaterialsModule from "../components/admin-materials/AdminMaterialsModule";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import CreateClientModal from "../components/ui/CreateClientModal";
 import { queryKeys } from "../utils/queryKeys";
@@ -23,7 +26,7 @@ import {
   createSignedOrderAssetUrlFromStoredUrl,
 } from "../utils/uploadOrderAsset";
 import { Icons } from "../utils/icons";
-import { StatusBadge, PaymentBadge, RoleBadge } from "../components/ui/Badge";
+import { StatusBadge, PaymentBadge } from "../components/ui/Badge";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
 import {
   CreditCustomReminderDueModal,
@@ -32,7 +35,6 @@ import {
 import { Pagination } from "../components/ui/Pagination";
 import AdminOrdersModule from "../components/admin-orders/AdminOrdersModule";
 import useAdminOrderFilters from "../hooks/useAdminOrderFilters";
-import { SalesFilterToolbar } from "../components/ui/SalesFilterToolbar";
 import {
   ORDER_STATUS,
   STATUS_LABELS,
@@ -88,7 +90,6 @@ import { getOrderDescriptionText } from "../utils/orderCompletion";
 
 const MaterialDetailModal = lazy(() => import("../components/kpi/MaterialDetailModal"));
 const TerminationDetailModal = lazy(() => import("../components/kpi/TerminationDetailModal"));
-const MaterialAnalyticsOverviewModal = lazy(() => import("../components/kpi/MaterialAnalyticsOverviewModal"));
 
 const DEFAULT_USER_FORM = { name: "", email: "", password: "", confirmPassword: "", role: "seller", employment_status: true };
 const DEFAULT_CLIENT_FORM = { name: "", phone: "", email: "", address: "", notes: "" };
@@ -245,13 +246,6 @@ const isEmploymentActive = (profile) => {
 
 // Convierte el estado booleano a una etiqueta legible para mostrarla en la interfaz.
 const getEmploymentStatus = (profile) => (isEmploymentActive(profile) ? "empleado" : "despedido");
-
-const getInitials = (name) => {
-  const parts = String(name || "").split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  if (parts.length === 1) return (parts[0][0] + parts[0][0]).toUpperCase();
-  return "??";
-};
 
 function ModalShell({ open, title, onClose, children, size = "default", className = "" }) {
   if (!open) return null;
@@ -874,12 +868,6 @@ export default function Dashboard() {
   const [orderCounts, setOrderCounts] = useState(null);
   const ordersRequestRef = useRef(0);
   const notif = useNotifications(user?.id);
-  const [userSearch, setUserSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [employmentFilter, setEmploymentFilter] = useState("all");
-  const [userPage, setUserPage] = useState(1);
-  const USERS_PER_PAGE = 7;
-  // userViewMode eliminado: solo vista tabla
   const [employeeDetailView, setEmployeeDetailView] = useState(false);
   const [employeeTeamView, setEmployeeTeamView] = useState(false);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
@@ -906,6 +894,7 @@ export default function Dashboard() {
   const [productionTerminations, setProductionTerminations] = useState([]);
   const [productionAreas, setProductionAreas] = useState([]);
   const [materialsLoading, setMaterialsLoading] = useState(false);
+  const [materialsError, setMaterialsError] = useState("");
   const [showMaterialModal, setShowMaterialModal] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState(null);
   const [materialFormName, setMaterialFormName] = useState("");
@@ -915,12 +904,6 @@ export default function Dashboard() {
   const [materialDeleteLoading, setMaterialDeleteLoading] = useState(false);
   const [selectedMaterialAnalytics, setSelectedMaterialAnalytics] = useState(null);
   const [selectedTerminationAnalytics, setSelectedTerminationAnalytics] = useState(null);
-const [showMaterialAnalyticsOverview, setShowMaterialAnalyticsOverview] = useState(false);
-  const [materialSearch, setMaterialSearch] = useState("");
-  const [materialsPage, setMaterialsPage] = useState(1);
-  const [materialViewMode, setMaterialViewMode] = useState("materials");
-const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
-  const [terminationsPage, setTerminationsPage] = useState(1);
   const [showTerminationModal, setShowTerminationModal] = useState(false);
   const [editingTermination, setEditingTermination] = useState(null);
   const [terminationFormName, setTerminationFormName] = useState("");
@@ -929,10 +912,8 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const [clients, setClients] = useState([]);
   const [clientsLoading, setClientsLoading] = useState(true);
   const [accountsReceivable, setAccountsReceivable] = useState([]);
-  const [creditSearch, setCreditSearch] = useState("");
-  const [creditStatusFilter, setCreditStatusFilter] = useState("open");
-  const [creditPage, setCreditPage] = useState(1);
-  const [creditView, setCreditView] = useState("list");
+  const [creditsLoading, setCreditsLoading] = useState(true);
+  const [creditsError, setCreditsError] = useState("");
   const [creditDetailClientId, setCreditDetailClientId] = useState(null);
   const [selectedCreditOrderIds, setSelectedCreditOrderIds] = useState({});
   const [creditAlertAcknowledged, setCreditAlertAcknowledged] = useState(true);
@@ -952,9 +933,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const [creditReminderCompletingId, setCreditReminderCompletingId] = useState(null);
   const [creditReminderNow, setCreditReminderNow] = useState(null);
   const creditReminderServerClockRef = useRef(null);
-  const materialAnalyticsTriggerRef = useRef(null);
-  const terminationAnalyticsTriggerRef = useRef(null);
-  const materialAnalyticsOverviewTriggerRef = useRef(null);
+  const catalogAnalyticsTriggerRef = useRef(null);
   const [showClientModal, setShowClientModal] = useState(false);
   const [showOrderClientModal, setShowOrderClientModal] = useState(false);
   const [clientToSelectInOrderForm, setClientToSelectInOrderForm] = useState(null);
@@ -1205,8 +1184,10 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
       setMaterials(materialsResult.data || []);
       setProductionTerminations(terminationsResult.data || []);
       setProductionAreas(areasResult.data || []);
+      setMaterialsError("");
     } catch (err) {
       console.error("Error fetching materials:", err);
+      setMaterialsError("No se pudo cargar el catálogo.");
     } finally {
       setMaterialsLoading(false);
     }
@@ -1243,14 +1224,17 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
         if (!String(error.message || "").includes("accounts_receivable")) {
           console.warn("No se pudieron cargar cuentas por cobrar:", error.message);
         }
-        setAccountsReceivable([]);
+        setCreditsError("No se pudieron cargar los créditos.");
         return;
       }
 
       setAccountsReceivable(Array.isArray(data) ? data : []);
+      setCreditsError("");
     } catch (err) {
       console.warn("No se pudieron cargar cuentas por cobrar:", err?.message || err);
-      setAccountsReceivable([]);
+      setCreditsError("No se pudieron cargar los créditos.");
+    } finally {
+      setCreditsLoading(false);
     }
   }, []);
 
@@ -1446,8 +1430,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
       setCreditAlertAcknowledged(true);
       if (review) {
         selectAdminTab("credits");
-        setCreditView("list");
-        setCreditStatusFilter("open");
+        setCreditDetailClientId(null);
       }
     } catch (error) {
       console.warn("No se pudo guardar el acuse de créditos pendientes:", error?.message || error);
@@ -2272,17 +2255,13 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
 
   const handleManageClientCredit = (clientId) => {
     selectAdminTab("credits");
-    setCreditStatusFilter("all");
     setCreditDetailClientId(clientId);
-    setCreditView("detail");
   };
 
   const handleOpenCreditNotification = useCallback((notification) => {
     const clientId = notification?.metadata?.client_id || null;
     selectAdminTab("credits");
-    setCreditStatusFilter("open");
     setCreditDetailClientId(clientId);
-    setCreditView(clientId ? "detail" : "list");
   }, [selectAdminTab]);
 
   const openCreditReminderModal = (client, invoices = []) => {
@@ -2443,13 +2422,7 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     if (!reminder) return;
     await dismissDueCreditReminders([reminder]);
     selectAdminTab("credits");
-    setCreditStatusFilter("open");
-    if (reminder.client_id) {
-      setCreditDetailClientId(reminder.client_id);
-      setCreditView("detail");
-    } else {
-      setCreditView("list");
-    }
+    setCreditDetailClientId(reminder.client_id || null);
   };
 
   // Filters and ordering execute in the protected endpoint, before paging.
@@ -2514,33 +2487,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   const allCreditClientGroups = useMemo(() => (
     buildCreditClientGroups(creditRows)
   ), [buildCreditClientGroups, creditRows]);
-
-  const creditClientGroups = useMemo(() => {
-    const q = normalizeText(creditSearch);
-    const filtered = creditRows.filter(item => {
-      const matchesStatus = creditStatusFilter === "all"
-        || (creditStatusFilter === "open" && isOpenCreditReceivable(item))
-        || item.status === creditStatusFilter;
-      const matchesSearch = !q || [
-        item.clientName,
-        item.clientPhone,
-        item.invoiceNumber,
-        item.order_id,
-        item.order?.id,
-      ].some(value => normalizeText(value).includes(q));
-      return matchesStatus && matchesSearch;
-    });
-
-    return buildCreditClientGroups(filtered);
-  }, [buildCreditClientGroups, creditRows, creditSearch, creditStatusFilter]);
-
-  const CREDIT_PAGE_SIZE = 7;
-  const creditTotalPages = Math.max(1, Math.ceil(creditClientGroups.length / CREDIT_PAGE_SIZE));
-  const safeCreditPage = Math.min(creditPage, creditTotalPages);
-  const paginatedCreditClientGroups = creditClientGroups.slice((safeCreditPage - 1) * CREDIT_PAGE_SIZE, safeCreditPage * CREDIT_PAGE_SIZE);
-  const hasCreditFilters = Boolean(creditSearch) || creditStatusFilter !== "all";
-
-  useEffect(() => { setCreditPage(1); }, [creditSearch, creditStatusFilter]);
 
   const creditDetailClient = useMemo(() => (
     allCreditClientGroups.find(group => group.client?.id === creditDetailClientId) || null
@@ -2653,12 +2599,9 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
   }, [openCreditOrderIds]);
 
   useEffect(() => {
-    if (creditView !== "detail" || !creditDetailClientId) return;
-    if (creditDetailClient) return;
-
-    setCreditView("list");
+    if (creditsLoading || !creditDetailClientId || creditDetailClient) return;
     setCreditDetailClientId(null);
-  }, [creditDetailClient, creditDetailClientId, creditView]);
+  }, [creditDetailClient, creditDetailClientId, creditsLoading]);
 
   const toggleCreditOrderSelection = (clientId, orderId) => {
     if (!clientId || !orderId) return;
@@ -2680,25 +2623,6 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     });
   };
 
-  const filteredProfiles = useMemo(() => {
-    const q = normalizeText(userSearch);
-    return profiles.filter(item => {
-      const matchesSearch = !q || [getUserDisplayName(item), item.email, item.role, getEmploymentStatus(item)].some(value => normalizeText(value).includes(q));
-      const matchesRole = roleFilter === "all" || item.role === roleFilter;
-      const matchesEmployment = employmentFilter === "all"
-        || (employmentFilter === "active" && isEmploymentActive(item))
-        || (employmentFilter === "inactive" && !isEmploymentActive(item));
-      return matchesSearch && matchesRole && matchesEmployment;
-    });
-  }, [profiles, userSearch, roleFilter, employmentFilter]);
-
-  const userTotalPages = Math.max(1, Math.ceil(filteredProfiles.length / USERS_PER_PAGE));
-  const safeUserPage = Math.min(userPage, userTotalPages);
-  const paginatedUsers = filteredProfiles.slice((safeUserPage - 1) * USERS_PER_PAGE, safeUserPage * USERS_PER_PAGE);
-  const hasUserFilters = Boolean(userSearch) || roleFilter !== "all" || employmentFilter !== "all";
-
-  useEffect(() => { setUserPage(1); }, [userSearch, roleFilter, employmentFilter]);
-
   const clientDirectoryRefreshKey = useMemo(() => [
     clients.length,
     getLatestCollectionTimestamp(clients),
@@ -2708,33 +2632,10 @@ const [materialAreaFilter, setMaterialAreaFilter] = useState("all");
     getLatestCollectionTimestamp(accountsReceivable),
   ].join(":"), [accountsReceivable, clients, orders]);
 
-const filteredMaterials = useMemo(() => {
-  const q = normalizeText(materialSearch);
-  let result = q ? materials.filter(mat => normalizeText(mat.name).includes(q)) : materials;
-  if (materialAreaFilter !== "all") {
-    result = result.filter(mat => mat.production_area_code === materialAreaFilter);
-  }
-  return result;
-}, [materials, materialSearch, materialAreaFilter]);
-
   const productionCatalog = useMemo(
     () => buildProductionCatalogs(materials, productionTerminations),
     [materials, productionTerminations],
   );
-
-  const MATERIALS_PER_PAGE = 7;
-  const totalMaterialPages = Math.ceil(filteredMaterials.length / MATERIALS_PER_PAGE) || 1;
-  const safeMaterialPage = Math.min(materialsPage, totalMaterialPages);
-  const paginatedMaterials = filteredMaterials.slice((safeMaterialPage - 1) * MATERIALS_PER_PAGE, safeMaterialPage * MATERIALS_PER_PAGE);
-
-  useEffect(() => { setMaterialsPage(1); }, [filteredMaterials.length]);
-
-  const TERMINATIONS_PER_PAGE = 7;
-  const totalTerminationPages = Math.ceil(productionTerminations.length / TERMINATIONS_PER_PAGE) || 1;
-  const safeTerminationPage = Math.min(terminationsPage, totalTerminationPages);
-  const paginatedTerminations = productionTerminations.slice((safeTerminationPage - 1) * TERMINATIONS_PER_PAGE, safeTerminationPage * TERMINATIONS_PER_PAGE);
-
-  useEffect(() => { setTerminationsPage(1); }, [productionTerminations.length]);
 
   const handleAdminTabChange = (nextTab) => {
     selectAdminTab(nextTab);
@@ -2822,185 +2723,30 @@ const filteredMaterials = useMemo(() => {
           />
         )}
 
-        {activeTab === "credits" && creditView === "list" && (
-          <section className="pa-section">
-            <div className="pa-section-heading acm-heading">
-              <div>
-                <h2>Gestión de Créditos</h2>
-                <p>Supervisa pendientes administrativos agrupados por cliente.</p>
-                <div className="acm-total-badge">
-                  <Icons.AlertCircle />
-                  <strong>{creditPendingInvoicesCount.toLocaleString("es-PE")}</strong> créditos pendientes
-                </div>
-              </div>
-            </div>
-            <SalesFilterToolbar
-              ariaLabel="Filtros de créditos"
-              search={{
-                label: "Buscar créditos",
-                value: creditSearch,
-                onChange: setCreditSearch,
-                placeholder: "Buscar por cliente, teléfono, factura u orden...",
-              }}
-              controls={[{
-                id: "credit-status",
-                label: "Estado",
-                icon: <Icons.AlertCircle />,
-                value: creditStatusFilter,
-                onChange: setCreditStatusFilter,
-                isActive: creditStatusFilter !== "open",
-                options: [
-                  { value: "open", label: "Pendientes" },
-                  { value: "all", label: "Todos" },
-                  { value: "resolved", label: "Resueltas" },
-                ],
-              }]}
-              resultCount={creditClientGroups.length}
-              resultLabel={`cliente${creditClientGroups.length === 1 ? "" : "s"}`}
-              activeFilters={[Boolean(creditSearch), creditStatusFilter !== "open"].filter(Boolean).length}
-              onReset={() => { setCreditSearch(""); setCreditStatusFilter("open"); }}
-            />
-
-            <div className="pa-credit-metrics" aria-label="Resumen de créditos">
-              <div className="pa-credit-summary-item">
-                <span className="pa-credit-summary-icon client"><Icons.User /></span>
-                <div><strong>{creditClientGroups.length}</strong><span>Clientes filtrados</span></div>
-              </div>
-              <div className="pa-credit-summary-item">
-                <span className="pa-credit-summary-icon pending"><Icons.Receipt /></span>
-                <div><strong>{creditPendingInvoicesCount}</strong><span>Pendientes</span></div>
-              </div>
-              <div className="pa-credit-summary-item">
-                <span className="pa-credit-summary-icon followup"><Icons.AlertCircle /></span>
-                <div><strong>{creditPendingClientCount}</strong><span>Clientes con pendientes</span></div>
-              </div>
-            </div>
-
-            {creditPendingInvoicesCount > 0 && (
-              <div className="pa-credit-pending-banner pa-credit-dashboard-alert" role="status">
-                <span className="pa-credit-pending-banner-icon"><Icons.AlertCircle /></span>
-                <div>
-                  <strong>{creditPendingInvoicesCount} crédito{creditPendingInvoicesCount === 1 ? "" : "s"} pendiente{creditPendingInvoicesCount === 1 ? "" : "s"}</strong>
-                  <span>{creditPendingClientCount} cliente{creditPendingClientCount === 1 ? "" : "s"} requiere{creditPendingClientCount === 1 ? "" : "n"} seguimiento administrativo. Este aviso se mostrara una vez al mes mientras existan créditos pendientes.</span>
-                </div>
-                <button className="pa-btn secondary pa-btn-sm" onClick={() => setCreditStatusFilter("open")}>
-                  Revisar pendientes
-                </button>
-              </div>
-            )}
-
-            <div className="pa-panel pa-credit-panel">
-              <div className="pa-panel-stripe" />
-              <div className="pa-panel-head pa-panel-head-results">
-                <div>
-                  <span className="pa-section-kicker">Créditos</span>
-                  <h2>Créditos por cliente</h2>
-                </div>
-                <span className="pa-results-count">
-                  {creditClientGroups.length} cliente{creditClientGroups.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              <div className="ps-table-wrap">
-                <table className="ps-table acm-table">
-                  <thead>
-                    <tr>
-                      <th>Cliente</th>
-                      <th>Órdenes</th>
-                      <th>Fechas</th>
-                      <th>Estado</th>
-                      <th className="pa-credit-actions-col"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {creditClientGroups.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="ps-table-empty">
-                          <div className="acm-empty-state">
-                            <Icons.Receipt />
-                            <strong>No hay créditos registrados</strong>
-                            <span>{hasCreditFilters ? "Intenta con otros filtros o limpia la búsqueda." : "Los créditos pendientes aparecerán aquí."}</span>
-                            {hasCreditFilters && <button className="pa-btn secondary pa-btn-sm" onClick={() => { setCreditSearch(""); setCreditStatusFilter("open"); }}>Limpiar filtros</button>}
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      paginatedCreditClientGroups.map(group => {
-                        const clientId = group.client?.id;
-                        return (
-                          <tr
-                            key={clientId}
-                            className="row-hover acm-client-row"
-                            onClick={() => { setCreditDetailClientId(clientId); setCreditView("detail"); }}
-                            onKeyDown={(event) => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); setCreditDetailClientId(clientId); setCreditView("detail"); } }}
-                            tabIndex={0}
-                          >
-                            <td className="td-pad td-name">
-                              <div className="pa-credit-client-cell">
-                                <div className="pa-credit-client-meta">
-                                  <strong>{group.client?.name || "Cliente sin nombre"}</strong>
-            <span>{group.client?.phone || "Sin telefono"}</span>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              <div className="pa-credit-badge-stack">
-                                <span className="acm-badge warning">
-                                  {group.pendingCount} pendiente{group.pendingCount === 1 ? "" : "s"}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              <div className="pa-credit-date-stack">
-                                <span>Antigua: <strong>{formatCreditDate(group.oldestIssuedAt)}</strong></span>
-                                <span>Reciente: <strong>{formatCreditDate(group.newestIssuedAt)}</strong></span>
-                              </div>
-                            </td>
-                            <td className="td-pad">
-                              <span className={`acm-badge ${group.pendingCount > 0 ? "warning" : "success"}`}>
-                                {group.pendingCount > 0 ? "Con pendientes" : "Sin pendientes"}
-                              </span>
-                            </td>
-                            <td className="td-pad td-actions" onClick={(event) => event.stopPropagation()}>
-                              <div className="table-actions acm-row-actions">
-                                <button
-                                  className="table-action-btn view"
-                                  onClick={() => { setCreditDetailClientId(clientId); setCreditView("detail"); }}
-                                  title="Ver pendientes del cliente"
-                                >
-                                  <Icons.Eye />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              {creditClientGroups.length > 0 && (
-                <div className="acm-pagination-footer">
-                  <Pagination currentPage={safeCreditPage} totalPages={creditTotalPages} onPageChange={setCreditPage} />
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {activeTab === "credits" && creditView === "detail" && creditDetailClient && (
-          <CreditClientDetailView
-            group={creditDetailClient}
-            selectedCreditOrderIds={selectedCreditOrderIds}
-            onToggleSelection={toggleCreditOrderSelection}
-            onToggleAll={toggleAllCreditOrdersForClient}
-            onCreateReminder={openCreditReminderModal}
-            onViewOrder={setSelectedOrder}
-            onBack={() => { setCreditView("list"); setCreditDetailClientId(null); }}
-            isOpenCreditReceivable={isOpenCreditReceivable}
-            getCreditReceivableStatusLabel={getCreditReceivableStatusLabel}
-            getCreditReceivableStatusStyle={getCreditReceivableStatusStyle}
+        {activeTab === "credits" && (
+          <AdminCreditsModule
+            groups={allCreditClientGroups}
+            loading={creditsLoading}
+            error={creditsError}
+            onRetry={fetchAccountsReceivable}
+            onOpenClient={setCreditDetailClientId}
             formatCreditDate={formatCreditDate}
-            readOnly
+            detail={creditDetailClient && (
+              <CreditClientDetailView
+                group={creditDetailClient}
+                selectedCreditOrderIds={selectedCreditOrderIds}
+                onToggleSelection={toggleCreditOrderSelection}
+                onToggleAll={toggleAllCreditOrdersForClient}
+                onCreateReminder={openCreditReminderModal}
+                onViewOrder={setSelectedOrder}
+                onBack={() => setCreditDetailClientId(null)}
+                isOpenCreditReceivable={isOpenCreditReceivable}
+                getCreditReceivableStatusLabel={getCreditReceivableStatusLabel}
+                getCreditReceivableStatusStyle={getCreditReceivableStatusStyle}
+                formatCreditDate={formatCreditDate}
+                readOnly
+              />
+            )}
           />
         )}
 
@@ -3118,262 +2864,42 @@ const filteredMaterials = useMemo(() => {
         )}
 
         {activeTab === "materials" && (
-          <section className="pa-section">
-            <div className="pa-section-heading acm-heading acm-heading--materials">
-              <div>
-                <h2>Gestión de Materiales</h2>
-                <p>Administra los materiales y terminaciones disponibles para las órdenes de producción.</p>
-                <div className="acm-materials-badges">
-                  <div className="acm-total-badge acm-material-badge" data-tone="materials">
-                    <Icons.Package />
-                    <strong>{materials.length.toLocaleString("es-PE")}</strong> materiales registrados
-                  </div>
-                  <div className="acm-total-badge acm-termination-badge" data-tone="terminations">
-                    <Icons.Paintbrush />
-                    <strong>{productionTerminations.length.toLocaleString("es-PE")}</strong> terminaciones registradas
-                  </div>
-                </div>
-              </div>
-              <div className="acm-heading-actions">
-                <button
-                  type="button"
-                  className="pa-btn primary"
-                  ref={materialAnalyticsOverviewTriggerRef}
-                  onClick={() => setShowMaterialAnalyticsOverview(true)}
-                >
-                  <Icons.ChartArea />
-                  Estadísticas generales
-                </button>
-              </div>
-            </div>
-            <SalesFilterToolbar
-              ariaLabel="Filtros de materiales"
-              search={{
-                label: "Buscar materiales",
-                value: materialSearch,
-                onChange: setMaterialSearch,
-                placeholder: "Buscar por nombre...",
-              }}
-              resultCount={filteredMaterials.length}
-              resultLabel="resultados"
-              activeFilters={materialSearch ? 1 : 0}
-              onReset={() => setMaterialSearch("")}
-              actions={(
-                <>
-                  <button
-                    type="button"
-                    className="pa-btn primary acm-materials-registration-action"
-                    onClick={handleAddMaterial}
-                  >
-                    <Icons.Plus />
-                    Registrar material
-                  </button>
-                  <button
-                    type="button"
-                    className="pa-btn primary acm-materials-registration-action"
-                    onClick={() => openTerminationModal()}
-                  >
-                    <Icons.Paintbrush />
-                    Registrar terminación
-                  </button>
-                </>
-              )}
-            />
-            <div className="pa-panel mat-table-panel">
-              <div className="pa-panel-head mat-unified-head">
-                <div>
-                  <span className="mat-kicker">Catálogo de producción</span>
-                  <h2>Materiales y Terminaciones</h2>
-                </div>
-                <div className="mat-panel-tools">
-                  <div className="mat-tabs" role="tablist" aria-label="Filtro de materiales y terminaciones">
-                    <button
-                      type="button"
-                      className={materialViewMode === "materials" ? "active" : ""}
-                      onClick={() => setMaterialViewMode("materials")}
-                      aria-selected={materialViewMode === "materials"}
-                    >
-                      <Icons.Package />
-                      <span>Materiales</span>
-                      <strong>{materials.length}</strong>
-                    </button>
-                    <button
-                      type="button"
-                      className={materialViewMode === "terminations" ? "active" : ""}
-                      onClick={() => setMaterialViewMode("terminations")}
-                      aria-selected={materialViewMode === "terminations"}
-                    >
-                      <Icons.Clipboard />
-                      <span>Terminaciones</span>
-                      <strong>{productionTerminations.length}</strong>
-                    </button>
-                  </div>
-                  {materialViewMode === "materials" && (
-                    <div className="mat-tabs" role="tablist" aria-label="Filtro por área de producción">
-                      <button
-                        type="button"
-                        className={materialAreaFilter === "all" ? "active" : ""}
-                        onClick={() => setMaterialAreaFilter("all")}
-                        aria-selected={materialAreaFilter === "all"}
-                      >
-                        <span>Todos</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={materialAreaFilter === "ploteo" ? "active" : ""}
-                        onClick={() => setMaterialAreaFilter(materialAreaFilter === "ploteo" ? "all" : "ploteo")}
-                        aria-selected={materialAreaFilter === "ploteo"}
-                      >
-                        <Icons.Package />
-                        <span>Ploteo</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={materialAreaFilter === "digital" ? "active" : ""}
-                        onClick={() => setMaterialAreaFilter(materialAreaFilter === "digital" ? "all" : "digital")}
-                        aria-selected={materialAreaFilter === "digital"}
-                      >
-                        <Icons.Package />
-                        <span>Impresión</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={materialAreaFilter === "dtf" ? "active" : ""}
-                        onClick={() => setMaterialAreaFilter(materialAreaFilter === "dtf" ? "all" : "dtf")}
-                        aria-selected={materialAreaFilter === "dtf"}
-                      >
-                        <Icons.Package />
-                        <span>DTF</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {materialViewMode === "materials" ? (
-                <>
-                  <div className="ps-table-wrap" style={{ maxHeight: 520 }}>
-                    <table className="ps-table">
-                      <thead>
-                        <tr>
-                          <th>Nombre</th>
-                          <th>Área de producción</th>
-                          <th>Registro</th>
-                          <th style={{ width: 120 }}></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {materialsLoading ? (
-                          <tr>
-                            <td colSpan={4} className="ps-table-empty">Cargando materiales...</td>
-                          </tr>
-                        ) : filteredMaterials.length === 0 ? (
-                          <tr>
-                            <td colSpan={4} className="ps-table-empty">
-                              {materialSearch ? "No hay materiales que coincidan con la búsqueda." : "No hay materiales registrados. Agrega el primer material para comenzar."}
-                            </td>
-                          </tr>
-                        ) : (
-                          paginatedMaterials.map((mat) => (
-                            <tr key={mat.id} className="row-hover">
-                              <td className="td-pad td-name">{mat.name}</td>
-                              <td className="td-pad"><span className={`acm-badge ${mat.production_area_code ? "info" : "neutral"}`}>{productionAreas.find((area) => area.code === mat.production_area_code)?.label || "Sin clasificar"}</span></td>
-                              <td className="td-pad td-date">
-                                <span className="acm-badge neutral">{new Date(mat.created_at).toLocaleDateString("es-DO", {
-                                  day: "2-digit", month: "short", year: "numeric"
-                                })}</span>
-                              </td>
-                              <td className="td-pad td-actions" onClick={(e) => e.stopPropagation()}>
-                                <div className="table-actions mat-row-actions">
-                                  <button
-                                    type="button"
-                                    className="table-action-btn view"
-                                    title={`Ver actividad de ${mat.name}`}
-                                    aria-label={`Ver actividad de ${mat.name}`}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      materialAnalyticsTriggerRef.current = event.currentTarget;
-                                      setSelectedMaterialAnalytics({ material_id: mat.id, name: mat.name });
-                                    }}
-                                  >
-                                    <Icons.Eye />
-                                  </button>
-                                  <button type="button" className="table-action-btn edit" onClick={() => handleEditMaterial(mat)} title="Editar material">
-                                    <Icons.Edit />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="table-action-btn cancel"
-                                    onClick={() => handleDeleteMaterial(mat)}
-                                    title="Eliminar material"
-                                  >
-                                    <Icons.Trash />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  {!materialsLoading && filteredMaterials.length > 0 && (
-                    <div className="acm-pagination-footer">
-                      <Pagination currentPage={safeMaterialPage} totalPages={totalMaterialPages} onPageChange={setMaterialsPage} />
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className="ps-table-wrap" style={{ maxHeight: 520 }}>
-                    <table className="ps-table">
-                      <thead><tr><th>Terminación</th><th>Área</th><th style={{ width: 120 }} /></tr></thead>
-                      <tbody>
-                        {productionTerminations.length === 0 ? (
-                          <tr><td colSpan={3} className="ps-table-empty">No hay terminaciones registradas.</td></tr>
-                        ) : paginatedTerminations.map((termination) => (
-                          <tr key={termination.id} className="row-hover">
-                            <td className="td-pad td-name">{termination.name}</td>
-                            <td className="td-pad">{productionAreas.find((area) => area.code === termination.production_area_code)?.label || termination.production_area_code}</td>
-                            <td className="td-pad td-actions"><div className="table-actions mat-row-actions">
-                              <button
-                                type="button"
-                                className="table-action-btn view"
-                                title={`Ver actividad de ${termination.name}`}
-                                aria-label={`Ver actividad de ${termination.name}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  terminationAnalyticsTriggerRef.current = event.currentTarget;
-                                  setSelectedTerminationAnalytics({
-                                    termination_id: termination.id,
-                                    name: termination.name,
-                                    production_area_code: termination.production_area_code,
-                                    production_area_label: productionAreas.find((area) => area.code === termination.production_area_code)?.label || termination.production_area_code,
-                                  });
-                                }}
-                              >
-                                <Icons.Eye />
-                              </button>
-                              <button className="table-action-btn edit" onClick={() => openTerminationModal(termination)} title="Editar terminación"><Icons.Edit /></button>
-                              <button className="table-action-btn cancel" onClick={() => handleDeleteTermination(termination)} title="Eliminar terminación"><Icons.Trash /></button>
-                            </div></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {productionTerminations.length > 0 && (
-                    <div className="acm-pagination-footer">
-                      <Pagination currentPage={safeTerminationPage} totalPages={totalTerminationPages} onPageChange={setTerminationsPage} />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </section>
+          <AdminMaterialsModule
+            materials={materials}
+            terminations={productionTerminations}
+            areas={productionAreas}
+            loading={materialsLoading}
+            error={materialsError}
+            onRetry={fetchMaterials}
+            actions={{
+              materials: {
+                onAdd: handleAddMaterial,
+                onEdit: handleEditMaterial,
+                onDelete: handleDeleteMaterial,
+                onActivity: (material, trigger) => {
+                  catalogAnalyticsTriggerRef.current = trigger;
+                  setSelectedMaterialAnalytics({ material_id: material.id, name: material.name });
+                },
+              },
+              terminations: {
+                onAdd: () => openTerminationModal(),
+                onEdit: openTerminationModal,
+                onDelete: handleDeleteTermination,
+                onActivity: (termination, trigger) => {
+                  catalogAnalyticsTriggerRef.current = trigger;
+                  setSelectedTerminationAnalytics({
+                    termination_id: termination.id,
+                    name: termination.name,
+                    production_area_code: termination.production_area_code,
+                    production_area_label: productionAreas.find((area) => area.code === termination.production_area_code)?.label || termination.production_area_code,
+                  });
+                },
+              },
+            }}
+          />
         )}
 
-        {(selectedMaterialAnalytics || selectedTerminationAnalytics || showMaterialAnalyticsOverview) && (
+        {(selectedMaterialAnalytics || selectedTerminationAnalytics) && (
           <Suspense fallback={null}>
             {selectedMaterialAnalytics && (
               <MaterialDetailModal
@@ -3383,16 +2909,8 @@ const filteredMaterials = useMemo(() => {
                 userId={authUser?.id}
                 source="catalog"
                 periodMeta={getMaterialGlobalBounds()}
-                returnFocusRef={materialAnalyticsTriggerRef}
+                returnFocusRef={catalogAnalyticsTriggerRef}
                 onClose={() => setSelectedMaterialAnalytics(null)}
-              />
-            )}
-            {showMaterialAnalyticsOverview && (
-              <MaterialAnalyticsOverviewModal
-                open={showMaterialAnalyticsOverview}
-                userId={authUser?.id}
-                returnFocusRef={materialAnalyticsOverviewTriggerRef}
-                onClose={() => setShowMaterialAnalyticsOverview(false)}
               />
             )}
             {selectedTerminationAnalytics && (
@@ -3402,7 +2920,7 @@ const filteredMaterials = useMemo(() => {
                 totalReferences={0}
                 userId={authUser?.id}
                 source="catalog"
-                returnFocusRef={terminationAnalyticsTriggerRef}
+                returnFocusRef={catalogAnalyticsTriggerRef}
                 onClose={() => setSelectedTerminationAnalytics(null)}
               />
             )}
@@ -3508,198 +3026,35 @@ const filteredMaterials = useMemo(() => {
           <p className="archive-modal-hint">Esta acción no se puede deshacer. El cliente será eliminado permanentemente del sistema.</p>
         </ArchiveOrderModal>
 
-        {activeTab === "users" && employeeTeamView ? (
-          <AdminEmployeeTeamModule onBack={() => setEmployeeTeamView(false)} />
-        ) : activeTab === "users" && employeeDetailView && selectedEmployeeId ? (
-          <AdminEmployeeModule
-            profile={usersById[selectedEmployeeId]}
-            onBack={closeEmployeeDetail}
-            onEditUser={(profile) => openEditUserModal(profile)}
-            onViewOrder={(order) => setSelectedOrder(order)}
-            onDeleteUser={requestEmployeeRetirement}
-            onRestoreUser={handleRestoreEmployee}
+        {activeTab === "users" && (
+          <AdminTeamModule
+            profiles={profiles}
             currentUserId={user?.id}
+            loading={loadingUsers}
+            error={loadUsersError}
+            onRetry={loadProfiles}
+            getUserName={getUserDisplayName}
+            isActive={isEmploymentActive}
+            onOpen={openEmployeeDetail}
+            onEdit={openEditUserModal}
+            onToggleActive={openEmploymentStatusConfirm}
+            onCreate={openCreateUserModal}
+            onOpenStatistics={openEmployeeTeamView}
+            detail={employeeTeamView ? (
+              <AdminEmployeeTeamModule onBack={() => setEmployeeTeamView(false)} />
+            ) : employeeDetailView && selectedEmployeeId ? (
+              <AdminEmployeeModule
+                profile={usersById[selectedEmployeeId]}
+                onBack={closeEmployeeDetail}
+                onEditUser={(profile) => openEditUserModal(profile)}
+                onViewOrder={(order) => setSelectedOrder(order)}
+                onDeleteUser={requestEmployeeRetirement}
+                onRestoreUser={handleRestoreEmployee}
+                currentUserId={user?.id}
+              />
+            ) : null}
           />
-        ) : activeTab === "users" &&
-          <section className="pa-section acm-section" aria-labelledby="users-title">
-            <div className="pa-section-heading acm-heading">
-              <div>
-                <h2 id="users-title">Gestión del Equipo</h2>
-                <p>Consulta, segmenta y administra los empleados del sistema.</p>
-                {profiles.length > 0 && (
-                  <div className="acm-total-badge">
-                    <Icons.Users />
-                    <strong>{profiles.length.toLocaleString("es-PE")}</strong> empleados registrados
-                  </div>
-                )}
-              </div>
-              <div className="acm-heading-actions">
-                <button className="pa-btn primary" type="button" onClick={openEmployeeTeamView}>
-                  <Icons.BarChart /> Estadísticas de equipo
-                </button>
-                <button className="pa-btn primary" onClick={openCreateUserModal}>
-                <Icons.Plus /> Crear empleado
-                </button>
-              </div>
-            </div>
-
-            <SalesFilterToolbar
-              ariaLabel="Filtros de empleados"
-              search={{
-                label: "Buscar empleados",
-                value: userSearch,
-                onChange: setUserSearch,
-                placeholder: "Buscar por nombre, correo o rol...",
-              }}
-              controls={[
-                { id: "role", label: "Rol", icon: <Icons.Users />, value: roleFilter, onChange: setRoleFilter, isActive: roleFilter !== "all", options: [{ value: "all", label: "Todos los roles" }, { value: "admin", label: "Administrador" }, { value: "semi_admin", label: "Semi-Administrador" }, { value: "seller", label: "Vendedor" }, { value: "designer", label: "Diseñador" }, { value: "quote", label: "Caja" }, { value: "printer", label: "Producción legacy" }, { value: "digital_producer", label: "Producción Digital" }, { value: "dtf_producer", label: "Producción DTF" }, { value: "ploteo_producer", label: "Producción Ploteo" }, { value: "delivery", label: "Entrega" }] },
-                { id: "employment", label: "Estado laboral", icon: <Icons.UserCheck />, value: employmentFilter, onChange: setEmploymentFilter, isActive: employmentFilter !== "all", options: [{ value: "all", label: "Todos" }, { value: "active", label: "Activos" }, { value: "inactive", label: "Inactivos" }] },
-              ]}
-              resultCount={filteredProfiles.length}
-              resultLabel={`resultado${filteredProfiles.length === 1 ? "" : "s"}`}
-              activeFilters={[userSearch, roleFilter !== "all", employmentFilter !== "all"].filter(Boolean).length}
-              onReset={() => { setUserSearch(""); setRoleFilter("all"); setEmploymentFilter("all"); }}
-            />
-
-            <div className="pa-panel acm-table-panel">
-              <div className="pa-panel-head mat-unified-head">
-                <div>
-                  <span className="mat-kicker">Gestión de RRHH</span>
-                  <h2>Empleados del sistema</h2>
-                </div>
-                <div className="mat-panel-tools">
-                  <div className="mat-tabs" role="tablist" aria-label="Filtro de empleados">
-                    <button
-                      type="button"
-                      className={employmentFilter === "all" ? "active" : ""}
-                      onClick={() => setEmploymentFilter("all")}
-                      aria-selected={employmentFilter === "all"}
-                    >
-                      <Icons.Users />
-                      <span>Todos</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={employmentFilter === "active" ? "active" : ""}
-                      onClick={() => setEmploymentFilter(employmentFilter === "active" ? "all" : "active")}
-                      aria-selected={employmentFilter === "active"}
-                    >
-                      <Icons.Check />
-                      <span>Activos</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={employmentFilter === "inactive" ? "active" : ""}
-                      onClick={() => setEmploymentFilter(employmentFilter === "inactive" ? "all" : "inactive")}
-                      aria-selected={employmentFilter === "inactive"}
-                    >
-                      <Icons.UserMinus />
-                      <span>Desactivados</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="ps-table-wrap">
-                <table className="ps-table acm-table">
-                  <thead>
-                    <tr>
-                      <th>Nombre</th>
-                      <th>Correo</th>
-                      <th>Rol</th>
-                      <th>Estado</th>
-                      <th aria-label="Acciones" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loadingUsers ? (
-                      Array.from({ length: USERS_PER_PAGE }, (_, index) => (
-                        <tr key={index} className="acm-skeleton-row" aria-hidden="true">
-                          <td colSpan={5}><span /></td>
-                        </tr>
-                      ))
-                    ) : loadUsersError ? (
-                      <tr>
-                        <td colSpan={5} className="ps-table-empty">
-                          <div className="acm-error-state">
-                            <Icons.AlertCircle />
-                            <span>{loadUsersError}</span>
-                            <button className="pa-btn secondary pa-btn-sm" onClick={loadProfiles}>Reintentar</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : paginatedUsers.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="ps-table-empty">
-                          <div className="acm-empty-state">
-                            <Icons.Users />
-                            <strong>No encontramos empleados</strong>
-                            <span>{hasUserFilters ? "Intenta con otros filtros o limpia la búsqueda." : "Crea el primer empleado para comenzar."}</span>
-                            {hasUserFilters && <button className="pa-btn secondary pa-btn-sm" onClick={() => { setUserSearch(""); setRoleFilter("all"); setEmploymentFilter("all"); }}>Limpiar filtros</button>}
-                          </div>
-                        </td>
-                      </tr>
-                    ) : paginatedUsers.map(item => {
-                      const isActive = isEmploymentActive(item);
-                      return (
-                        <tr
-                          key={item.id}
-                          className="row-hover acm-client-row"
-                          onClick={() => openEmployeeDetail(item)}
-                          onKeyDown={(e) => { if (["Enter", " "].includes(e.key)) { e.preventDefault(); openEmployeeDetail(item); } }}
-                          tabIndex={0}
-                        >
-                          <td className="td-pad">
-                            <div className="acm-client-cell">
-                              <span className="acm-avatar acm-avatar-small">{getInitials(getUserDisplayName(item))}</span>
-                              <span>
-                                <strong>{getUserDisplayName(item)}</strong>
-                                <small className="acm-employee-id">#{item.id.slice(0, 8).toUpperCase()}</small>
-                              </span>
-                            </div>
-                          </td>
-                          <td className="td-pad"><span className="acm-employee-email">{item.email || "Sin correo"}</span></td>
-                          <td className="td-pad"><RoleBadge role={item.role} /></td>
-                          <td className="td-pad">
-                            <span className={`acm-badge ${isActive ? "success" : "neutral"}`}>
-                              {isActive ? "Activo" : "Inactivo"}
-                            </span>
-                          </td>
-                          <td className="td-pad td-actions" onClick={(e) => e.stopPropagation()}>
-                            <div className="table-actions acm-row-actions">
-                              <button className="table-action-btn view" onClick={() => openEmployeeDetail(item)} title="Ver detalles" aria-label={`Ver detalles de ${getUserDisplayName(item)}`}>
-                                <Icons.Eye />
-                              </button>
-                              <button className="table-action-btn edit" onClick={() => openEditUserModal(item)} title="Editar empleado" aria-label={`Editar ${getUserDisplayName(item)}`}>
-                                <Icons.Edit />
-                              </button>
-                              {item.id !== user?.id && (
-                                <button
-                                  className={`table-action-btn ${isActive ? "cancel" : "activate"}`}
-                                  onClick={() => openEmploymentStatusConfirm(item)}
-                                  title={isActive ? "Desactivar empleado" : "Activar empleado"}
-                                  aria-label={isActive ? `Desactivar ${getUserDisplayName(item)}` : `Activar ${getUserDisplayName(item)}`}
-                                >
-                                  {isActive ? <Icons.UserMinus /> : <Icons.Check />}
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {!loadingUsers && !loadUsersError && filteredProfiles.length > 0 && (
-                <div className="acm-pagination-footer">
-                  <Pagination currentPage={safeUserPage} totalPages={userTotalPages} onPageChange={setUserPage} />
-                </div>
-              )}
-            </div>
-          </section>
-        }
+        )}
         </main>
       </div>
 

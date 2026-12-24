@@ -1300,3 +1300,34 @@
     animation: none;
   }
 }
+
+.acm-row-menu {
+  position: fixed;
+  z-index: 60;
+  padding: 7px;
+  border: 1px solid #dde3ef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(15, 30, 64, 0.16);
+}
+
+.acm-row-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #0f1e40;
+  font: 600 12px/1.25 'Poppins', sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.acm-row-menu button:hover,
+.acm-row-menu button:focus-visible {
+  background: #eef2f9;
+}

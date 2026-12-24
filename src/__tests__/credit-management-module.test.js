@@ -13,14 +13,11 @@ describe("modulo de gestion de creditos", () => {
     expect(dashboard).toContain('id: "credits"');
     expect(dashboard).toContain('activeTab === "credits"');
     expect(dashboard).toContain('activeTab === "credits" ?');
-    expect(dashboard).toContain("agrupados por cliente");
-    expect(dashboard).toContain("pa-credit-metrics");
-    expect(dashboard).toContain("pa-credit-summary-item");
-    expect(dashboard).toContain("creditView");
+    expect(dashboard).toContain("<AdminCreditsModule");
+    expect(dashboard).not.toContain("pa-credit-metrics");
     expect(dashboard).toContain("CreditClientDetailView");
     expect(dashboard).not.toContain("SettleCreditModal");
     expect(dashboard).toContain("readOnly");
-    expect(adminCss).toContain(".pa-credit-metrics");
     expect(adminCss).toContain(".pa-credit-summary");
     expect(adminCss).toContain("@media (max-width: 640px)");
   });
@@ -29,14 +26,11 @@ describe("modulo de gestion de creditos", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
 
     expect(dashboard).toContain("const allCreditClientGroups = useMemo");
-    expect(dashboard).toContain("const creditClientGroups = useMemo");
     expect(dashboard).toContain("const creditDetailClient = useMemo");
     expect(dashboard).toContain("creditDetailClientId");
     expect(dashboard).toContain("clientName");
     expect(dashboard).toContain("clientPhone");
     expect(dashboard).toContain("invoiceNumber");
-    expect(dashboard).toContain("creditStatusFilter");
-    expect(dashboard).toContain("Buscar por cliente, teléfono, factura u orden...");
     expect(dashboard).not.toContain("setCreditDetailClient(group)");
   });
 
@@ -53,13 +47,8 @@ describe("modulo de gestion de creditos", () => {
     expect(dashboard).toContain("Crear recordatorio");
     expect(dashboard).not.toMatch(/CREDIT_PENDING_ALERT_FREQUENCY|CREDIT_PENDING_ALERT_TICK_MS|1 minuto|prueba/i);
     expect(dashboard).toContain("credit_pending_alert_acknowledgements");
-    expect(dashboard).toContain("pa-credit-dashboard-alert");
-    expect(dashboard).toContain("pa-credit-pending-banner");
-    expect(dashboard).toContain("pa-credit-pending-banner");
     expect(dashboard).not.toContain('value="overdue"');
     expect(dashboard).not.toMatch(/vencid|mora|creditOverdue|creditDueAt|creditAgeDays/i);
-    expect(adminCss).toContain(".pa-credit-dashboard-alert");
-    expect(adminCss).toContain(".pa-credit-pending-banner");
     expect(adminCss).toContain(".pa-credit-alert-modal");
     expect(migration).toContain("credit_pending_alert_acknowledgements");
     expect(migration).toContain("drop function if exists public.get_overdue_credit_receivables(integer)");
@@ -115,7 +104,6 @@ describe("modulo de gestion de creditos", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
 
     expect(dashboard).toContain('activeTab === "credits" ?');
-    expect(dashboard).toContain("agrupados por cliente");
     expect(dashboard).not.toMatch(/total adeudado/i);
     expect(dashboard).not.toMatch(/Rango de deuda/i);
     expect(dashboard).not.toMatch(/p_amount/);

@@ -1,57 +1,117 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toUserMessage } from "../../utils/userFacingError";
-import { Pagination } from "../ui/Pagination";
-import { SalesFilterToolbar } from "../ui/SalesFilterToolbar";
+import { DesignerQuickFilter } from "../orders/DesignerOrderTypeFilter";
+import WorkbenchDataTable, { WorkbenchNameCell } from "../workbench/WorkbenchDataTable";
+import WorkbenchListSection from "../workbench/WorkbenchListSection";
 import { Icons } from "../../utils/icons";
 import { adminApiFetch } from "../../utils/adminApi";
 import ClientAnalyticsModal from "./ClientAnalyticsModal";
 import "./AdminClientsModule.css";
 
-const PAGE_SIZE = 7;
-const DEFAULT_FILTERS = {
-  credit: "all",
-  activity: "all",
-  frequency: "all",
-  registeredFrom: "",
-  registeredTo: "",
-  sort: "recent_activity_desc",
-};
+const PAGE_SIZE = 10;
+const ROW_MENU = { width: 224, height: 150 };
+const DEFAULT_FILTERS = { activity: "all", credit: "all", frequency: "all", sort: "recent_activity_desc" };
+
+const TABS = [
+  { id: "all", label: "Todos", title: "Todos los clientes", icon: Icons.Users },
+  { id: "with_active", label: "Con órdenes activas", title: "Clientes con órdenes activas", icon: Icons.Orders },
+  { id: "without_active", label: "Sin órdenes activas", title: "Clientes sin órdenes activas", icon: Icons.Check },
+  { id: "inactive", label: "Inactivos", title: "Clientes con 180 días o más sin pedir", icon: Icons.Clock },
+];
+
+const QUICK_FILTERS = [
+  { key: "credit", prefix: "Crédito", icon: Icons.Receipt, options: [{ value: "all", label: "Todos" }, { value: "with_credit", label: "Con crédito" }, { value: "without_credit", label: "Sin crédito" }] },
+  { key: "frequency", prefix: "Frecuencia", icon: Icons.TrendUp, options: [{ value: "all", label: "Todos" }, { value: "frequent", label: "Frecuentes" }, { value: "not_frequent", label: "No frecuentes" }] },
+  { key: "sort", prefix: "Ordenar por", icon: Icons.Clock, options: [{ value: "recent_activity_desc", label: "Actividad reciente" }, { value: "registered_desc", label: "Registro: más reciente" }, { value: "registered_asc", label: "Registro: más antiguo" }, { value: "name_asc", label: "Nombre: A–Z" }, { value: "name_desc", label: "Nombre: Z–A" }] },
+];
 
 const numberValue = (value) => Number(value || 0);
 
-const formatDate = (value, includeTime = false) => {
-  if (!value) return "—";
-  const date = new Date(value);
+const formatDate = (value) => {
+  const date = new Date(value || NaN);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("es-DO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    ...(includeTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-  }).format(date);
+  return date.toLocaleDateString("es-DO", { day: "2-digit", month: "short", year: "numeric" });
 };
 
-const getInitials = (name) => {
-  const parts = String(name || "").split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  if (parts.length === 1) return (parts[0][0] + parts[0][0]).toUpperCase();
-  return "??";
-};
-
-function ClientStatusBadges({ client }) {
+function ActivityBadges({ client }) {
+  const [label, tone] = client.deleted_at ? ["Dado de baja", "neutral"]
+    : client.is_inactive ? ["Inactivo", "neutral"]
+      : client.active_orders > 0 ? [`${client.active_orders} activa${client.active_orders === 1 ? "" : "s"}`, "success"]
+        : ["Sin órdenes activas", "info"];
   return (
-    <div className="acm-badge-stack">
-      {client.deleted_at ? (
-        <span className="acm-badge neutral">Dado de baja</span>
-      ) : client.is_inactive ? (
-        <span className="acm-badge neutral">Inactivo</span>
-      ) : client.active_orders > 0 ? (
-        <span className="acm-badge success">{client.active_orders} activa{client.active_orders === 1 ? "" : "s"}</span>
-      ) : (
-        <span className="acm-badge info">Sin órdenes activas</span>
-      )}
+    <div className="wb-table__badges">
+      <span className={`acm-badge ${tone}`}>{label}</span>
       {client.is_frequent && <span className="acm-badge cyan">Frecuente</span>}
     </div>
+  );
+}
+
+function CreditBadge({ client }) {
+  if (client.active_credit_count > 0) return <span className="acm-badge warning">{client.active_credit_count} pendiente{client.active_credit_count === 1 ? "" : "s"}</span>;
+  if (client.credit_history_count > 0) return <span className="acm-badge success">Al día</span>;
+  return <span className="acm-badge neutral">Sin crédito</span>;
+}
+
+const COLUMNS = [
+  { id: "client", header: "Cliente", className: "td-name", render: (client) => <WorkbenchNameCell name={client.name} detail={client.phone || "Sin teléfono"} /> },
+  { id: "email", header: "Correo", hideBelow: "laptop", render: (client) => client.email || "Sin correo" },
+  { id: "registered", header: "Registro", className: "td-date", hideBelow: "laptop", render: (client) => formatDate(client.created_at) },
+  { id: "activity", header: "Actividad", render: (client) => <ActivityBadges client={client} /> },
+  { id: "credit", header: "Crédito", hideBelow: "phone", render: (client) => <CreditBadge client={client} /> },
+];
+
+// options: [{ label, icon, onSelect }]. The menu is drawn over the page: inside the table its last rows would be cut.
+function ClientRowMenu({ name, options }) {
+  const [position, setPosition] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const open = Boolean(position);
+
+  const toggle = () => {
+    if (open) return setPosition(null);
+    const { top, bottom, right } = triggerRef.current.getBoundingClientRect();
+    const end = Math.max(16, Math.min(window.innerWidth - right, window.innerWidth - ROW_MENU.width - 16));
+    const fitsBelow = bottom + ROW_MENU.height < window.innerHeight;
+    return setPosition({ right: end, ...(fitsBelow ? { top: bottom + 6 } : { bottom: window.innerHeight - top + 6 }) });
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setPosition(null);
+    const closeOutside = ({ target }) => { if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) close(); };
+    const closeOnEscape = (event) => {
+      if (event.key !== "Escape") return;
+      close();
+      triggerRef.current?.focus();
+    };
+    menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button ref={triggerRef} type="button" className="table-action-btn" aria-haspopup="true" aria-expanded={open} title="Más acciones" aria-label={`Más acciones de ${name}`} onClick={toggle}>
+        <Icons.ChevronDown aria-hidden="true" />
+      </button>
+      {open && createPortal(
+        <div ref={menuRef} className="acm-row-menu" role="group" aria-label={`Acciones de ${name}`} style={{ ...position, width: ROW_MENU.width }}>
+          {options.map(({ label, icon, onSelect }) => (
+            <button key={label} type="button" onClick={() => { setPosition(null); onSelect(); }}>{createElement(icon)} {label}</button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -68,40 +128,28 @@ function ClientList({
   onManageCredit,
 }) {
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [page, setPage] = useState(1);
+  const [request, setRequest] = useState({ query: "", filters: DEFAULT_FILTERS, page: 1 });
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [openMoreMenuId, setOpenMoreMenuId] = useState(null);
   const requestIdRef = useRef(0);
+  const { query, filters, page } = request;
 
+  // A new search or filter always starts on page one, in the same change, so it costs one request.
   useEffect(() => {
-    const closeMenuOnOutsidePointer = (event) => {
-      const target = event.target;
-      if (target && typeof target.closest === "function" && target.closest("[data-client-more-menu]")) return;
-      setOpenMoreMenuId(null);
-    };
-    const closeMenuOnEscape = (event) => {
-      if (event.key === "Escape") setOpenMoreMenuId(null);
-    };
-
-    document.addEventListener("pointerdown", closeMenuOnOutsidePointer);
-    document.addEventListener("keydown", closeMenuOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeMenuOnOutsidePointer);
-      document.removeEventListener("keydown", closeMenuOnEscape);
-    };
-  }, []);
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setQuery(search.trim()), 250);
+    const timeout = window.setTimeout(() => {
+      setRequest((current) => (current.query === search.trim() ? current : { ...current, query: search.trim(), page: 1 }));
+    }, 250);
     return () => window.clearTimeout(timeout);
   }, [search]);
 
-  useEffect(() => setPage(1), [query, filters]);
+  const setPage = (nextPage) => setRequest((current) => ({ ...current, page: nextPage }));
+  const updateFilter = (key, value) => setRequest((current) => ({ ...current, filters: { ...current.filters, [key]: value }, page: 1 }));
+  const resetFilters = () => {
+    setSearch("");
+    setRequest((current) => ({ query: "", filters: { ...DEFAULT_FILTERS, activity: current.filters.activity }, page: 1 }));
+  };
 
   const loadPage = useCallback(async () => {
     const requestId = requestIdRef.current + 1;
@@ -116,8 +164,8 @@ function ClientList({
       p_credit_filter: filters.credit,
       p_activity_filter: filters.activity,
       p_frequency_filter: filters.frequency,
-      p_registered_from: filters.registeredFrom || null,
-      p_registered_to: filters.registeredTo || null,
+      p_registered_from: null,
+      p_registered_to: null,
       p_sort: filters.sort,
     });
 
@@ -157,248 +205,72 @@ function ClientList({
     loadPage();
   }, [loadPage, refreshKey]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const hasFilters = Boolean(search)
-    || Object.entries(filters).some(([key, value]) => value !== DEFAULT_FILTERS[key]);
-  const activeFilterCount = Number(Boolean(search))
-    + Object.entries(filters).filter(([key, value]) => value !== DEFAULT_FILTERS[key]).length;
-
-  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
-  const resetFilters = () => {
-    setSearch("");
-    setQuery("");
-    setFilters(DEFAULT_FILTERS);
-    setPage(1);
-  };
+  const tab = TABS.find((item) => item.id === filters.activity);
+  const filtered = Boolean(search) || QUICK_FILTERS.some(({ key }) => filters[key] !== DEFAULT_FILTERS[key]);
 
   return (
-    <section className="pa-section acm-section" aria-labelledby="clients-title">
-      <div className="pa-section-heading acm-heading">
-        <div>
-          <h2 id="clients-title">Gestión de Clientes</h2>
-          <p>Consulta, segmenta y administra los clientes registrados.</p>
-          {total > 0 && (
-            <div className="acm-total-badge">
-              <Icons.Users />
-              <strong>{total.toLocaleString("es-PE")}</strong> clientes registrados
-            </div>
-          )}
-        </div>
-        <button className="pa-btn primary" onClick={onAddClient}>
-          <Icons.Plus /> Agregar cliente
-        </button>
-      </div>
-
-      <SalesFilterToolbar
-        ariaLabel="Filtros de clientes"
-        search={{
-          label: "Buscar clientes",
-          value: search,
-          onChange: setSearch,
-          placeholder: "Buscar por nombre, teléfono, correo o ID…",
-        }}
-        controls={[
-          { id: "credit", label: "Crédito", icon: <Icons.Receipt />, value: filters.credit, onChange: (value) => updateFilter("credit", value), isActive: filters.credit !== DEFAULT_FILTERS.credit, options: [{ value: "all", label: "Todos" }, { value: "with_credit", label: "Con crédito" }, { value: "without_credit", label: "Sin crédito" }] },
-          { id: "activity", label: "Actividad", icon: <Icons.Orders />, value: filters.activity, onChange: (value) => updateFilter("activity", value), isActive: filters.activity !== DEFAULT_FILTERS.activity, options: [{ value: "all", label: "Todos" }, { value: "with_active", label: "Con órdenes activas" }, { value: "without_active", label: "Sin órdenes activas" }, { value: "inactive", label: "Inactivos (180 días)" }] },
-          { id: "frequency", label: "Frecuencia", icon: <Icons.TrendUp />, value: filters.frequency, onChange: (value) => updateFilter("frequency", value), isActive: filters.frequency !== DEFAULT_FILTERS.frequency, options: [{ value: "all", label: "Todos" }, { value: "frequent", label: "Frecuentes" }, { value: "not_frequent", label: "No frecuentes" }] },
-          { id: "registered-from", label: "Desde", dateLabel: "Registro desde", className: "pp-filter-date--range", type: "date", value: filters.registeredFrom, onChange: (value) => updateFilter("registeredFrom", value), isActive: Boolean(filters.registeredFrom) },
-          { id: "registered-to", label: "Hasta", dateLabel: "Registro hasta", className: "pp-filter-date--range", type: "date", value: filters.registeredTo, onChange: (value) => updateFilter("registeredTo", value), isActive: Boolean(filters.registeredTo) },
-          { id: "sort", label: "Ordenar por", icon: <Icons.Clock />, value: filters.sort, onChange: (value) => updateFilter("sort", value), isActive: filters.sort !== DEFAULT_FILTERS.sort, options: [{ value: "recent_activity_desc", label: "Actividad reciente" }, { value: "registered_desc", label: "Registro: más reciente" }, { value: "registered_asc", label: "Registro: más antiguo" }, { value: "name_asc", label: "Nombre: A–Z" }, { value: "name_desc", label: "Nombre: Z–A" }] },
-        ]}
-        resultCount={total}
-        resultLabel={`resultado${total === 1 ? "" : "s"}`}
-        activeFilters={activeFilterCount}
-        onReset={resetFilters}
+    <WorkbenchListSection
+      kicker="Directorio"
+      title={tab.title}
+      action={<button type="button" className="pa-btn primary" onClick={onAddClient}><Icons.Plus /> Agregar cliente</button>}
+      pagination={!loading && !error && total > 0 ? { currentPage: page, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)), onPageChange: setPage } : null}
+      filters={{
+        search,
+        onSearchChange: setSearch,
+        searchPlaceholder: "Buscar por nombre, teléfono, correo o ID...",
+        searchLabel: "Buscar clientes",
+        countIcon: false,
+        resultCount: error ? 0 : total,
+        showClear: filtered,
+        onClear: resetFilters,
+        categories: TABS,
+        activeCategory: filters.activity,
+        onCategoryChange: (activity) => updateFilter("activity", activity),
+        categoriesLabel: "Actividad de los clientes",
+      }}
+      quickFilters={QUICK_FILTERS.map(({ key, prefix, icon, options }) => (
+        <DesignerQuickFilter
+          key={key}
+          prefix={prefix}
+          heading={prefix}
+          icon={icon}
+          options={options}
+          value={filters[key]}
+          clearValue={DEFAULT_FILTERS[key]}
+          onChange={(value) => updateFilter(key, value)}
+          viewportBounded
+        />
+      ))}
+    >
+      <WorkbenchDataTable
+        columns={COLUMNS}
+        rows={items}
+        getRowLabel={(client) => `Ver detalles de ${client.name}`}
+        onOpenRow={onOpenAnalytics}
+        renderActions={(client) => (client.deleted_at ? (
+          <button type="button" className="table-action-btn view" onClick={() => onRestoreClient(client)} title="Restaurar cliente" aria-label={`Restaurar ${client.name}`}><Icons.UserCheck /></button>
+        ) : (
+          <>
+            <button type="button" className="table-action-btn view" onClick={() => onOpenAnalytics(client)} title="Ver estadísticas" aria-label={`Ver estadísticas de ${client.name}`}><Icons.Eye /></button>
+            <button type="button" className="table-action-btn edit" onClick={() => onEditClient(client)} title="Editar cliente" aria-label={`Editar ${client.name}`}><Icons.Edit /></button>
+            <button type="button" className="table-action-btn cancel" onClick={() => onRequestDelete(client)} title="Eliminar cliente" aria-label={`Eliminar ${client.name}`}><Icons.Trash /></button>
+            <ClientRowMenu
+              name={client.name}
+              options={[
+                { label: "Nueva orden", icon: Icons.Plus, onSelect: () => onCreateOrder?.(client) },
+                { label: "Ver todas las órdenes", icon: Icons.Orders, onSelect: () => onViewOrders?.(client.id) },
+                { label: "Gestionar crédito", icon: Icons.Receipt, onSelect: () => onManageCredit?.(client.id) },
+              ]}
+            />
+          </>
+        ))}
+        loading={loading}
+        loadingLabel="Cargando clientes..."
+        error={error}
+        onRetry={loadPage}
+        emptyMessage={filtered ? "Ningún cliente coincide con los filtros." : "No hay clientes en esta lista."}
       />
-
-      <div className="pa-panel acm-table-panel">
-        <div className="pa-panel-head mat-unified-head">
-          <div>
-            <span className="mat-kicker">Gestión de clientes</span>
-            <h2>Clientes registrados</h2>
-          </div>
-          <div className="mat-panel-tools">
-            <div className="mat-tabs" role="tablist" aria-label="Filtro de actividad">
-              <button
-                type="button"
-                className={filters.activity === "all" ? "active" : ""}
-                onClick={() => updateFilter("activity", "all")}
-                aria-selected={filters.activity === "all"}
-              >
-                <Icons.Users />
-                <span>Todos</span>
-              </button>
-              <button
-                type="button"
-                className={filters.activity === "with_active" ? "active" : ""}
-                onClick={() => updateFilter("activity", filters.activity === "with_active" ? "all" : "with_active")}
-                aria-selected={filters.activity === "with_active"}
-              >
-                <Icons.Orders />
-                <span>Con órdenes activas</span>
-              </button>
-              <button
-                type="button"
-                className={filters.activity === "without_active" ? "active" : ""}
-                onClick={() => updateFilter("activity", filters.activity === "without_active" ? "all" : "without_active")}
-                aria-selected={filters.activity === "without_active"}
-              >
-                <Icons.Users />
-                <span>Sin órdenes activas</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="ps-table-wrap">
-          <table className="ps-table acm-table">
-            <thead>
-              <tr>
-                <th>Cliente</th>
-                <th>Contacto</th>
-                <th>Registro</th>
-                <th>Actividad</th>
-                <th>Crédito</th>
-                <th aria-label="Acciones" />
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: PAGE_SIZE }, (_, index) => (
-                  <tr key={index} className="acm-skeleton-row" aria-hidden="true">
-                    <td colSpan={6}><span /></td>
-                  </tr>
-                ))
-              ) : error ? (
-                <tr>
-                  <td colSpan={6} className="ps-table-empty">
-                    <div className="acm-error-state">
-                      <Icons.AlertCircle />
-                      <span>{error}</span>
-                      <button className="pa-btn secondary pa-btn-sm" onClick={loadPage}>Reintentar</button>
-                    </div>
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="ps-table-empty">
-                    <div className="acm-empty-state">
-                      <Icons.Users />
-                      <strong>No encontramos clientes</strong>
-                      <span>{hasFilters ? "Prueba con otros filtros o limpia la búsqueda." : "Agrega el primer cliente para comenzar."}</span>
-                      {hasFilters && <button className="pa-btn secondary pa-btn-sm" onClick={resetFilters}>Limpiar filtros</button>}
-                    </div>
-                  </td>
-                </tr>
-              ) : items.map((client) => (
-                <tr
-                  key={client.id}
-                  className="row-hover acm-client-row"
-                  onClick={() => onOpenAnalytics(client)}
-                  onKeyDown={(event) => {
-                    if (["Enter", " "].includes(event.key)) {
-                      event.preventDefault();
-                      onOpenAnalytics(client);
-                    }
-                  }}
-                  tabIndex={0}
-                >
-                  <td className="td-pad">
-                    <div className="acm-client-cell">
-                      <span className="acm-avatar acm-avatar-small">{getInitials(client.name)}</span>
-                      <span>
-                        <strong>{client.name}</strong>
-                      </span>
-                    </div>
-                  </td>
-                  <td className="td-pad acm-contact-cell">
-                    <span className="acm-contact-phone">{client.phone || "Sin teléfono"}</span>
-                    <small className="acm-contact-email">{client.email || "Sin correo"}</small>
-                  </td>
-                  <td className="td-pad td-date"><span className="acm-badge neutral">{formatDate(client.created_at)}</span></td>
-                  <td className="td-pad"><ClientStatusBadges client={client} /></td>
-                  <td className="td-pad">
-                    {client.active_credit_count > 0 ? (
-                      <span className="acm-badge violet">{client.active_credit_count} pendiente{client.active_credit_count === 1 ? "" : "s"}</span>
-                    ) : client.credit_history_count > 0 ? (
-                      <span className="acm-badge success">Sin pendientes</span>
-                    ) : (
-                      <span className="acm-badge neutral">Sin crédito</span>
-                    )}
-                  </td>
-                  <td className="td-pad td-actions" onClick={(event) => event.stopPropagation()}>
-                    <div className="table-actions acm-row-actions">
-                      {client.deleted_at ? (
-                        <button
-                          className="table-action-btn view"
-                          onClick={() => onRestoreClient(client)}
-                          title="Restaurar cliente"
-                          aria-label={`Restaurar ${client.name}`}
-                        >
-                          <Icons.UserCheck />
-                        </button>
-                      ) : (
-                        <>
-                          <button className="table-action-btn view" onClick={() => onOpenAnalytics(client)} title="Ver estadísticas" aria-label={`Ver estadísticas de ${client.name}`}><Icons.Eye /></button>
-                          <button className="table-action-btn edit" onClick={() => onEditClient(client)} title="Editar cliente" aria-label={`Editar ${client.name}`}><Icons.Edit /></button>
-                          <button
-                            className="table-action-btn cancel"
-                            onClick={() => onRequestDelete(client)}
-                            title="Eliminar cliente"
-                            aria-label={`Eliminar ${client.name}`}
-                          >
-                            <Icons.Trash />
-                          </button>
-                          <details
-                            className="acm-more-menu acm-row-more-menu"
-                            data-client-more-menu
-                            open={openMoreMenuId === client.id}
-                          >
-                            <summary
-                              role="button"
-                              aria-expanded={openMoreMenuId === client.id}
-                              aria-label={`Más acciones de ${client.name}`}
-                              onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                setOpenMoreMenuId((current) => current === client.id ? null : client.id);
-                              }}
-                            >
-                              <Icons.ChevronDown aria-hidden="true" />
-                            </summary>
-                            <div>
-                              <button type="button" onClick={() => { setOpenMoreMenuId(null); onCreateOrder?.(client); }}><Icons.Plus /> Nueva orden</button>
-                              <button type="button" onClick={() => { setOpenMoreMenuId(null); onViewOrders?.(client.id); }}><Icons.Orders /> Ver todas las órdenes</button>
-                              <button type="button" onClick={() => { setOpenMoreMenuId(null); onManageCredit?.(client.id); }}><Icons.Receipt /> Gestionar crédito</button>
-                            </div>
-                          </details>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {!loading && !error && total > 0 && (
-          <div className="acm-pagination-footer">
-            <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function StatLine({ icon, label, value, tone = "info" }) {
-  return (
-    <div className="acm-stat-line">
-      <span className={`acm-stat-icon ${tone}`}>{icon}</span>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
+    </WorkbenchListSection>
   );
 }
 
