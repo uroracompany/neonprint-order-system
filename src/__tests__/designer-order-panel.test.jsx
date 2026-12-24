@@ -16,6 +16,8 @@ import { ME, ORDER_ID, TEAM, makeDesignerOrder } from "../test-utils/designer-or
 
 const image = new File(["x"], "voucher.png", { type: "image/png" });
 const button = (name) => screen.getByRole("button", { name });
+const link = (name) => screen.getByRole("tab", { name });
+const chooseVoucher = () => act(async () => { fireEvent.change(screen.getByRole("group", { name: "Subir el voucher" }).querySelector("input"), { target: { files: [image] } }); });
 const work = () => screen.getByRole("textbox", { name: "Descripción del trabajo" });
 
 async function setup(order = {}, props = {}) {
@@ -50,7 +52,8 @@ describe("open order of Diseño", () => {
     fireEvent.click(button(/Descripción ?\(falta\)/));
     expect(work()).toHaveFocus();
     fireEvent.click(button(/Voucher ?\(falta\)/));
-    expect(button(/Pega, arrastra o elige la imagen/)).toHaveFocus();
+    expect(button("Subir el voucher")).toHaveFocus();
+    expect(screen.getByText("Lista para pegar")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Enviar a Caja/ }).at(-1)).toBeDisabled();
   });
 
@@ -91,7 +94,7 @@ describe("open order of Diseño", () => {
 
   it("saves the voucher as soon as it is chosen", async () => {
     const { onSaved, order } = await setup({ preview_image: null });
-    await act(async () => { fireEvent.change(screen.getByLabelText("Cambiar el voucher"), { target: { files: [image] } }); });
+    await chooseVoucher();
     expect(mocks.uploadVoucher).toHaveBeenCalledWith(ORDER_ID, image, expect.any(Function));
     expect(mocks.updateDesignerOrder).toHaveBeenCalledWith(order, { preview_image: "r2://order-previews/nuevo.png" }, expect.any(Function));
     expect(onSaved).toHaveBeenCalledWith("Voucher guardado");
@@ -100,12 +103,11 @@ describe("open order of Diseño", () => {
   it("does not send an image that is not valid, nor changes the order if it could not be uploaded", async () => {
     mocks.validateImage.mockResolvedValueOnce({ isValid: false, error: "La imagen está dañada." });
     await setup({ preview_image: null });
-    const choose = () => act(async () => { fireEvent.change(screen.getByLabelText("Cambiar el voucher"), { target: { files: [image] } }); });
-    await choose();
+    await chooseVoucher();
     expect(screen.getByText("La imagen está dañada.")).toBeInTheDocument();
     expect(mocks.uploadVoucher).not.toHaveBeenCalled();
     mocks.uploadVoucher.mockRejectedValue(new Error("Failed to fetch"));
-    await choose();
+    await chooseVoucher();
     expect(screen.queryByText("La imagen está dañada.")).not.toBeInTheDocument();
     expect(mocks.updateDesignerOrder).not.toHaveBeenCalled();
     expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
@@ -135,12 +137,51 @@ describe("open order of Diseño", () => {
   it("closes the description and the voucher after Caja has the order, but not the files", async () => {
     await setup({ status: "in_Quote" });
     expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
+    fireEvent.click(link(/^Archivos/));
     expect(screen.getByText("archivos")).toBeInTheDocument();
   });
 
   it("only shows an order that belongs to someone else", async () => {
     await setup({ designer_id: "otra" });
-    expect(screen.getByText("archivos cerrados")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
+    fireEvent.click(link(/^Archivos/));
+    expect(screen.getByText("archivos cerrados")).toBeInTheDocument();
+  });
+
+  it("starts in the information, and its links open each page without losing what was written", async () => {
+    await setup({ description: null });
+    expect(link("Información")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("archivos")).not.toBeInTheDocument();
+    fireEvent.change(work(), { target: { value: "Letrero" } });
+    fireEvent.keyDown(link("Información"), { key: "ArrowRight" });
+    expect(link(/^Archivos/)).toHaveFocus();
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("archivos");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(link("Información"));
+    expect(work()).toHaveValue("Letrero");
+  });
+
+  it("starts in the files when the order was opened from there", async () => {
+    await setup({}, { startAt: "files" });
+    expect(screen.getByText("archivos")).toBeInTheDocument();
+  });
+
+  it("goes to the files from what is missing", async () => {
+    mocks.files = { ...mocks.files, items: [{ missing: ["responsible"] }], team: { ...TEAM, status: "ready" } };
+    await setup();
+    expect(link("Archivos 0 de 1")).toBeInTheDocument();
+    fireEvent.click(button(/Archivos 0 de 1 ?\(falta\)/));
+    expect(link(/^Archivos/)).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("takes for the voucher what is pasted in the information, not in the files", async () => {
+    await setup();
+    const paste = () => act(async () => { fireEvent.paste(screen.getByRole("dialog"), { clipboardData: { files: [image] } }); });
+    fireEvent.click(link(/^Archivos/));
+    await paste();
+    expect(mocks.uploadVoucher).not.toHaveBeenCalled();
+    fireEvent.click(link("Información"));
+    await paste();
+    expect(mocks.uploadVoucher).toHaveBeenCalledOnce();
   });
 });

@@ -78,6 +78,7 @@ export default function FileUploadZone({
   onScopeDragChange,
   // Images or files pasted anywhere in the same window, except while writing.
   pasteAnywhere = false,
+  // What it shows, or a function that draws it and gets { isDragging }.
   children = null,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
@@ -328,6 +329,8 @@ export default function FileUploadZone({
         if (files?.length) {
           event.preventDefault();
           handleFiles(files, "paste");
+        } else if (isPlain && !disabled) {
+          showError(mode === "image" ? "Lo que copiaste no es una imagen." : "Lo que copiaste no es un archivo.", "paste");
         }
       }}
       onDragOver={(event) => {
@@ -364,7 +367,7 @@ export default function FileUploadZone({
           event.target.value = "";
         }}
       />
-      {children || (
+      {(typeof children === "function" ? children({ isDragging: dragOver || scopeDragOver }) : children) || (
         <>
           {!isCompact && <div className="file-upload-zone__icon"><Icon /></div>}
           <button

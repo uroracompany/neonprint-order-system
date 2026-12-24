@@ -12,10 +12,57 @@
 .ob-root.bw--wide .of-leave .bw-button { flex: none; width: auto; }
 .of-choose { display: flex; flex-direction: column; gap: 18px; }
 
-.ob-root .of-drop { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 18px; border: 2px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-soft); font-size: var(--ob-size-sm); font-weight: 700; text-align: left; transition: border-color 0.15s ease, background-color 0.15s ease; }
-.ob-root :is(.of-drop:hover:enabled, .is-drag-over > .of-drop, .is-scope-drag-over > .of-drop) { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
-.of-drop svg { flex: none; color: var(--ob-blue); }
-.of-drop small { display: block; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 500; }
+/* Where files are put (DropField.jsx). The button that covers the box is what is clicked; the box shows what is going on. */
+.of-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; box-sizing: border-box; min-height: 172px; padding: 14px 16px; border: 2px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-soft); text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+.ob-root .of-drop__area { position: absolute; z-index: 1; inset: -2px; width: auto; min-height: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; outline: none; }
+.ob-root .of-drop__area:disabled { cursor: not-allowed; }
+.of-drop:has(.of-drop__area:hover:enabled) { border-color: var(--ob-blue); }
+.of-drop.is-ready,
+.of-drop.is-dragging { border: 2px solid var(--ob-blue); box-shadow: 0 0 0 5px var(--ob-blue-strong); }
+.of-drop.is-ready { background: var(--ob-white); }
+.of-drop.is-dragging { background: var(--ob-blue-soft); }
+.of-drop__icon { display: grid; color: var(--ob-blue); transition: transform 0.2s ease; }
+.is-dragging .of-drop__icon { transform: translateY(-4px) scale(1.25); }
+.of-drop__text { display: grid; justify-items: inherit; gap: 7px; min-width: 0; }
+.of-drop__text b { font-size: var(--ob-size-md); font-weight: 800; }
+.of-drop.is-dragging b { color: var(--ob-blue); font-size: var(--ob-size-xl); }
+.of-drop__text small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+.of-keys { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; color: var(--ob-text); font-size: var(--ob-size-xs); text-align: left; }
+.of-keys > span { display: contents; }
+.of-keys > span > :first-child { justify-self: end; }
+.of-drop kbd { display: inline-block; padding: 0 7px; border: 1.5px solid var(--ob-border-strong); border-bottom-width: 3px; border-radius: calc(var(--ob-radius-sm) / 2); background: var(--ob-white); color: var(--ob-ink); font: inherit; font-weight: 800; }
+.ob-root .of-drop__button { position: relative; z-index: 2; min-height: 38px; margin-top: 4px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; }
+.ob-root .of-drop__button:hover:enabled { background: var(--ob-navy-hover); }
+.ob-root .of-drop__button:disabled { background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
+/* With files already there: low, in one line */
+.of-drop--low { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 16px; min-height: 84px; padding: 12px 16px 12px 20px; text-align: left; }
+.of-drop--low .of-keys { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+.of-drop--low .of-keys > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.of-drop--low .of-drop__button { margin: 0; }
+.ob-root .of-tile { display: grid; place-items: center; width: 72px; height: 72px; padding: 0; border: 2px dashed var(--ob-border-strong); border-radius: var(--ob-radius-md); background: var(--ob-soft); color: var(--ob-blue); }
+.ob-root .of-tile:is(:hover:enabled, .is-dragging) { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+/* Over what there is already, while another file is dragged */
+.of-filled { position: relative; }
+.of-over { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; border: 2px solid var(--ob-blue); border-radius: var(--ob-radius-lg); background: var(--ob-blue-soft); box-shadow: 0 0 0 5px var(--ob-blue-strong); color: var(--ob-blue); font-size: var(--ob-size-lg); }
+
+/* A file on its way (UploadProgress.jsx) */
+.of-uploads { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.of-upload { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; overflow: hidden; min-height: 76px; box-sizing: border-box; padding: 11px 16px 11px 12px; border: 1.5px solid var(--ob-focus); border-radius: var(--ob-radius-lg); background: var(--ob-white); }
+.of-upload__fill { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--ob-blue-tint), var(--ob-blue-strong)); transform-origin: left; transition: transform 0.3s ease; }
+.of-upload.is-moving .of-upload__fill { width: 55%; background: linear-gradient(90deg, transparent, var(--ob-blue-strong), transparent); animation: of-moving 1.2s ease-in-out infinite alternate; }
+@keyframes of-moving { from { transform: translateX(-40%); } to { transform: translateX(120%); } }
+.of-upload__picture { display: grid; flex: none; place-items: center; width: 72px; height: 50px; border-radius: var(--ob-radius-sm); background: var(--ob-control); color: var(--ob-text-soft); object-fit: cover; }
+.of-upload__text { flex: 1; min-width: 0; }
+.of-upload__text b { display: block; overflow: hidden; font-size: var(--ob-size-sm); text-overflow: ellipsis; white-space: nowrap; }
+.of-upload__text small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+.of-upload strong { display: inline-flex; align-items: center; gap: 5px; color: var(--ob-blue); font-size: var(--ob-size-xl); font-weight: 800; font-variant-numeric: tabular-nums; }
+.of-upload[data-status="queued"] { border-color: var(--ob-line); }
+.of-upload[data-status="done"] { border-color: var(--ob-green); }
+.of-upload[data-status="done"] .of-upload__fill { background: var(--ob-green-soft); }
+.of-upload[data-status="done"] strong { color: var(--ob-green-text); font-size: var(--ob-size-md); }
+.of-upload[data-status="failed"] { border-color: var(--ob-red-border); background: var(--ob-red-tint); }
+.of-upload[data-status="failed"] small { color: var(--ob-red); }
+.of-upload__buttons { display: flex; gap: 8px; }
 .ob-root .file-upload-zone--plain .file-upload-zone__error { color: var(--ob-red); font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
 
 /* The images of a form: the Voucher in a row and the references in a line */
@@ -32,12 +79,10 @@
 .ob-root .of-soft:hover:enabled { background: var(--ob-control-hover); }
 .of-pictures { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .of-pictures li { position: relative; }
-.ob-root .of-pictures :is(.of-picture, .of-drop) { width: 72px; height: 72px; border-radius: var(--ob-radius-md); }
+.ob-root .of-pictures .of-picture { width: 72px; height: 72px; border-radius: var(--ob-radius-md); }
 .ob-root .of-pictures .of-picture { min-height: 0; border: 0; aspect-ratio: auto; }
 .ob-root .of-picture img { object-fit: cover; }
-.ob-root .of-pictures .of-drop { min-height: 0; padding: 0; }
 .ob-root .of-pictures li > button { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 2px solid var(--ob-white); border-radius: 50%; background: var(--ob-navy); color: var(--ob-white); }
-.is-drag-over > .of-chosen-file { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
 
 /* A long form in two sides, with what it still needs beside its button */
 .of-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; }
@@ -50,6 +95,11 @@
   .ob-root .of-dates .bw-input { min-height: 38px; font-size: var(--ob-size-sm); }
 }
 @media (max-width: 640px) {
+  .of-drop:not(.of-drop--low) { min-height: 150px; }
+  .ob-root .of-drop__button { min-height: 44px; }
+  .of-upload { flex-wrap: wrap; }
+  .of-upload__buttons { flex: 1 1 100%; }
+  .of-upload__buttons button { flex: 1; }
   .of-columns { grid-template-columns: minmax(0, 1fr); }
   .of-foot,
   .bw--wide .of-leave { flex-direction: column; align-items: stretch; gap: 10px; text-align: center; }
@@ -59,4 +109,9 @@
   .ob-root .of-soft { min-height: 44px; }
   .of-dates,
   .of-reasons { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .of-drop__icon,
+  .of-upload__fill { transition: none; }
+  .of-upload.is-moving .of-upload__fill { animation: none; }
 }

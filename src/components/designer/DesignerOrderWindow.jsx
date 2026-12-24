@@ -1,6 +1,7 @@
-// "Nueva orden" and "Editar orden" of Diseño: who it is for and when on one side, the work and its images on the other.
+// "Nueva orden" and "Editar orden" of Diseño: who it is for and when on one side, the work and its images on the other. A new
+// order asks first only for the client, as in Ventas, and then grows to show the rest.
 // Mount it to open it. Without `order` it creates one. `onSaved` gets the order; the page closes the window.
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   createDesignerOrder,
   updateDesignerOrder,
@@ -49,6 +50,7 @@ export default function DesignerOrderWindow({
   onSaved,
 }) {
   const workId = useId();
+  // Where each step starts: the search, and with a client the first choice.
   const startRef = useRef(null);
   // What this window already sent for a new order, so that trying again finishes the same one instead of making another.
   const requestRef = useRef({});
@@ -69,6 +71,11 @@ export default function DesignerOrderWindow({
   const wouldLose = isTouched || hasDraft;
   const gaps = describeOrderFormGaps(values, { order, hasVoucher: Boolean(voucher) });
   const savedReferences = getReferenceImages(order);
+  const isChoosingClient = !order && !values.client;
+
+  useEffect(() => {
+    if (!openedOrder && !isChoosingClient) startRef.current?.focus({ preventScroll: true });
+  }, [isChoosingClient, openedOrder]);
 
   const touch = () => {
     requestRef.current = {};
@@ -124,9 +131,23 @@ export default function DesignerOrderWindow({
     else onClose();
   };
 
+  let footer = null;
+  if (isLeaving) {
+    footer = <LeaveQuestion question="¿Salir sin guardar los cambios?" stayLabel="Seguir editando" onLeave={onClose} onStay={() => setIsLeaving(false)} />;
+  } else if (!isChoosingClient) {
+    footer = (
+      <div className="of-foot">
+        <p role="status">{gaps || (isTouched ? "Todo listo" : "Sin cambios todavía")}</p>
+        <button type="button" className="bw-button" disabled={saving || Boolean(gaps) || !isTouched} onClick={save}>
+          {saving ? words.saving : words.save}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <BoardWindow
-      wide
+      wide={!isChoosingClient}
       title={words.title}
       eyebrow={order && <span className="ob-code">Orden {getOrderCode(order)}</span>}
       stage="design"
@@ -135,19 +156,10 @@ export default function DesignerOrderWindow({
       // As a new order closes without asking, a stray click outside must not throw away what was filled in.
       closeOnBackdrop={Boolean(order) || !wouldLose}
       initialFocusRef={order ? undefined : startRef}
-      footer={isLeaving
-        ? <LeaveQuestion question="¿Salir sin guardar los cambios?" stayLabel="Seguir editando" onLeave={onClose} onStay={() => setIsLeaving(false)} />
-        : (
-          <div className="of-foot">
-            <p role="status">{gaps || (isTouched ? "Todo listo" : "Sin cambios todavía")}</p>
-            <button type="button" className="bw-button" disabled={saving || Boolean(gaps) || !isTouched} onClick={save}>
-              {saving ? words.saving : words.save}
-            </button>
-          </div>
-        )}
+      footer={footer}
     >
       {error && <BoardNote>{error}</BoardNote>}
-      <div className="of-columns">
+      <div className={isChoosingClient ? undefined : "of-columns"}>
         <div>
           <ClientPicker
             client={values.client}
@@ -166,39 +178,41 @@ export default function DesignerOrderWindow({
           />
           {values.client && (
             <>
-              <PriorityPicker urgent={values.urgent} onChange={change("urgent")} disabled={saving} />
+              <PriorityPicker urgent={values.urgent} onChange={change("urgent")} disabled={saving} startRef={order ? undefined : startRef} />
               <DeliveryPicker value={values.deliveryDate} onChange={change("deliveryDate")} disabled={saving} />
             </>
           )}
         </div>
-        <div>
-          <div className="bw-field">
-            <label className="bw-label" htmlFor={workId}>Trabajo</label>
-            <textarea
-              id={workId}
-              className="bw-input bw-textarea"
-              placeholder="Qué se va a hacer, medidas y material"
-              maxLength={5000}
-              value={values.description}
+        {!isChoosingClient && (
+          <div>
+            <div className="bw-field">
+              <label className="bw-label" htmlFor={workId}>Trabajo</label>
+              <textarea
+                id={workId}
+                className="bw-input bw-textarea"
+                placeholder="Qué se va a hacer, medidas y material"
+                maxLength={5000}
+                value={values.description}
+                disabled={saving}
+                onChange={(event) => change("description")(event.target.value)}
+              />
+            </div>
+            <VoucherField
+              file={voucher}
+              savedUrl={order?.preview_image}
               disabled={saving}
-              onChange={(event) => change("description")(event.target.value)}
+              onChange={(file) => { touch(); setVoucher(file); }}
             />
+            {order && (
+              <ReferenceImagesField
+                savedUrls={savedReferences}
+                files={references}
+                disabled={saving}
+                onChange={(files) => { touch(); setReferences(files); }}
+              />
+            )}
           </div>
-          <VoucherField
-            file={voucher}
-            savedUrl={order?.preview_image}
-            disabled={saving}
-            onChange={(file) => { touch(); setVoucher(file); }}
-          />
-          {order && (
-            <ReferenceImagesField
-              savedUrls={savedReferences}
-              files={references}
-              disabled={saving}
-              onChange={(files) => { touch(); setReferences(files); }}
-            />
-          )}
-        </div>
+        )}
       </div>
     </BoardWindow>
   );

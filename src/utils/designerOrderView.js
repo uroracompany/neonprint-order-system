@@ -45,6 +45,13 @@ function getFilesPill({ total, ready }) {
   return { tone: "delivery", label: plural(total, "archivo", "archivos") };
 }
 
+// What the link of the files says in the open order. `isNeeded`: the order still has to reach Caja with its files.
+export function getDesignerFilesBadge({ total, ready }, { isBusy, isNeeded }) {
+  if (isBusy) return { tone: "info", label: "Guardando…" };
+  if (!total) return isNeeded ? { tone: "sales", label: "Faltan" } : null;
+  return ready < total ? { tone: "sales", label: `${ready} de ${total}` } : { tone: "delivery", label: String(total) };
+}
+
 function getNotice(order, status, { returned, gapsText }) {
   if (returned) return order.return_reason.trim();
   if (status === ORDER_STATUS.IN_DESIGN) return gapsText || "Lista para enviar a Caja";

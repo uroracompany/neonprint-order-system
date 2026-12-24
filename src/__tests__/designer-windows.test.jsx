@@ -45,9 +45,12 @@ function openForm(props = {}) {
 describe("new order of Diseño", () => {
   it("asks for the client, the work and the voucher before creating it", async () => {
     const { onSaved } = openForm();
-    expect(screen.getByText("Falta el cliente, el trabajo y el voucher")).toBeInTheDocument();
-    expect(button("Crear orden")).toBeDisabled();
+    expect(screen.queryByRole("textbox", { name: "Trabajo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear orden" })).not.toBeInTheDocument();
     fireEvent.click(button(/Café Aurora/));
+    expect(button("Normal")).toHaveFocus();
+    expect(screen.getByText("Falta el trabajo y el voucher")).toBeInTheDocument();
+    expect(button("Crear orden")).toBeDisabled();
     fireEvent.change(work(), { target: { value: "Letrero" } });
     expect(screen.getByText("Falta el voucher")).toBeInTheDocument();
     await choose(picker("Voucher"), image());
@@ -81,6 +84,15 @@ describe("new order of Diseño", () => {
     expect(button("Crear orden")).toBeDisabled();
   });
 
+  it("keeps what was filled in while another client is chosen", () => {
+    openForm({ initialClient: clients[0] });
+    fireEvent.change(work(), { target: { value: "Letrero" } });
+    fireEvent.click(button("Cambiar"));
+    expect(screen.queryByRole("textbox", { name: "Trabajo" })).not.toBeInTheDocument();
+    fireEvent.click(button(/Hotel Marea/));
+    expect(work()).toHaveValue("Letrero");
+  });
+
   it("closes at once with the X, also with something written", () => {
     const { onClose } = openForm({ initialClient: clients[0] });
     fireEvent.change(work(), { target: { value: "Letrero" } });
@@ -96,10 +108,11 @@ describe("new order of Diseño", () => {
       fireEvent.pointerDown(backdrop);
       fireEvent.click(backdrop);
     };
-    fireEvent.change(work(), { target: { value: "Letrero" } });
+    const search = screen.getByRole("searchbox", { name: "Buscar cliente" });
+    fireEvent.change(search, { target: { value: "Hotel" } });
     clickOutside();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.change(work(), { target: { value: "" } });
+    fireEvent.change(search, { target: { value: "" } });
     clickOutside();
     expect(onClose).toHaveBeenCalledOnce();
   });

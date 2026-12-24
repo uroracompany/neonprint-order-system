@@ -119,6 +119,7 @@ export function useDesignerFiles({ order, editable, refresh }) {
       }
       await attachDesignFile(orderId, fileId);
       addThumbnail(fileId, await thumbnail);
+      patchUpload(key, { status: "done" });
       await refresh(orderId);
       dismiss(key);
     } catch (error) {
