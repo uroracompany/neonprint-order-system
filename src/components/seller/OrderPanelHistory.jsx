@@ -3,7 +3,11 @@ import { useOrderParticipation } from "../../hooks/useOrderParticipation";
 import { formatMoment } from "../../utils/orderStage";
 import OrderPanelSection from "./OrderPanelSection";
 
-const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+// "Hoy, 9:05 a. m.", after what it belongs to
+function Moment({ after, at }) {
+  const text = formatMoment(at);
+  return <>{after}{after && text && " · "}{text && <time dateTime={at}>{text.charAt(0).toUpperCase() + text.slice(1)}</time>}</>;
+}
 
 const getEvents = (timeline, returns) => [
   ...timeline.map((entry) => ({
@@ -21,7 +25,7 @@ const getEvents = (timeline, returns) => [
 export default function OrderPanelHistory({ orderId, returns = [] }) {
   const { timeline, loading, error } = useOrderParticipation(orderId);
   const events = getEvents(timeline, returns);
-  let summary = events.length ? `${events[0].title} · ${upperFirst(formatMoment(events[0].at))}` : "Sin movimientos todavía";
+  let summary = events.length ? <Moment after={events[0].title} at={events[0].at} /> : "Sin movimientos todavía";
   if (loading && !events.length) summary = "Cargando…";
   if (error) summary = "No se pudo cargar";
 
@@ -32,7 +36,7 @@ export default function OrderPanelHistory({ orderId, returns = [] }) {
         {events.map((event, index) => (
           <li key={`${event.at}-${index}`}>
             <span>{event.title}{event.note && <small>{event.note}</small>}</span>
-            <small>{[event.who, upperFirst(formatMoment(event.at))].filter(Boolean).join(" · ")}</small>
+            <small><Moment after={event.who} at={event.at} /></small>
           </li>
         ))}
       </ol>

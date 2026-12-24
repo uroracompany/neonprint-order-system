@@ -42,12 +42,15 @@
 .sp-voucher:has(.ovp-open:hover) .ovp-open-full { background: #1a43bd; }
 .sp-voucher .ovp-empty { order: 2; }
 
-.sp-section { padding: 0 16px; }
-.ob-root .sp-section__toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; text-align: left; }
+.sp-section > div { padding: 0 16px; }
+.ob-root .sp-section__toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 18px; background: none; text-align: left; }
+/* The keyboard ring stays inside its row */
+.ob-root :is(.sp-file, .sp-section__toggle):focus-visible { outline-offset: -4px; }
 .sp-section__toggle b { flex: 1 0 auto; }
 .sp-section__toggle small { min-width: 0; overflow: hidden; color: #565c6e; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .sp-section__toggle svg { flex: 0 0 auto; transition: transform 0.15s ease; }
 .sp-section__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.sp-section time { color: #1d4ed8; font-weight: 600; }
 .sp-events { padding: 0; list-style: none; }
 .sp-events li { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 7px 0 7px 22px; font-size: 14px; font-weight: 600; }
 .sp-events li::before { content: ""; position: absolute; top: 14px; left: 4px; width: 8px; height: 8px; border-radius: 50%; background: #1d4ed8; }

@@ -297,7 +297,8 @@ describe("open order of Sales", () => {
     mocks.timeline = [{ action: "Orden creada", user_name: "Carla", timestamp: "2026-12-20T12:00:00Z", metadata: {} }];
     setup({ returns: [{ id: "h1", recipient_name: "Carla", cashier_name: "Rosa Gil", returned_at: "2026-12-22T12:00:00Z", return_reason: "Falta el monto" }] });
     const history = button(/Historial/);
-    expect(history).toHaveTextContent("Devuelta a Carla");
+    expect(history).toHaveTextContent(/^HistorialDevuelta a Carla · 22 dic/);
+    expect(history.querySelector("time")).toHaveAttribute("datetime", "2026-12-22T12:00:00Z");
     fireEvent.click(history);
     const events = within(document.getElementById(history.getAttribute("aria-controls"))).getAllByRole("listitem");
     expect(events.map((event) => event.textContent)).toEqual([expect.stringContaining("Falta el monto"), expect.stringContaining("Orden creada")]);
