@@ -73,14 +73,19 @@ export default function OrderPanelFiles({ order, loading = false, withAllFiles =
     return <p className="sw-muted">Diseño agrega la descripción, el material y los archivos.</p>;
   }
   return (
-    <div className={`sp-work${order.preview_image ? " has-voucher" : ""}`}>
-      <div>
+    <>
+      <section className="sp-block">
         <h3>Trabajo</h3>
-        <p className={description ? "sp-work__text" : "sw-muted"}>{description || "Diseño agrega la descripción."}</p>
+        <p className={description ? "sp-block__text" : "sw-muted"}>{description || "Diseño agrega la descripción."}</p>
         {specs && <p className="sw-muted">{specs}</p>}
-        {files.map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
-      </div>
-      {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" className="sp-voucher" />}
-    </div>
+      </section>
+      {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" className="sp-block sp-voucher" />}
+      {files.length > 0 && (
+        <section className="sp-block">
+          <h3>Archivos</h3>
+          {files.map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
+        </section>
+      )}
+    </>
   );
 }

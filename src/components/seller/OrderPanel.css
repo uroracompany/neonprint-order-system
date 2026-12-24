@@ -9,24 +9,29 @@
 .sp-facts .ob-delivery::first-letter { text-transform: uppercase; }
 .sp-facts .ob-payment { padding: 2px 11px; font-size: 13px; }
 
-.sp-work { display: grid; gap: 24px; align-items: start; }
-.sp-work.has-voucher { grid-template-columns: minmax(0, 1fr) 220px; }
-.sp-work > div { min-width: 0; }
-.sp-work h3 { margin-bottom: 4px; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
-.sp-work__text { color: #3e4454; overflow-wrap: anywhere; white-space: pre-line; }
-.ob-root .sp-file { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 12px; padding: 6px 14px; border: 1.5px solid #e0e4ed; border-radius: 16px; background: #fff; font-size: 14px; text-align: left; }
-.ob-root .sp-file + .sp-file { margin-top: 8px; }
+/* Work, Voucher and files: one under the other, each with its title */
+.sp-block :is(h3, .ovp-title) { margin-bottom: 4px; color: #14161f; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+.sp-block__text { color: #3e4454; overflow-wrap: anywhere; white-space: pre-line; }
+.ob-root .sp-file { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 8px; padding: 6px 14px; border: 1.5px solid #e0e4ed; border-radius: 16px; background: #fff; font-size: 14px; text-align: left; }
 .ob-root .sp-file:hover:enabled { background: #f4f6fb; }
 .ob-root .sp-file:disabled { color: #6b7487; cursor: progress; }
 .sp-file svg { flex: 0 0 auto; }
 .sp-file span { flex: 1; min-width: 0; }
 .sp-file b { display: block; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .sp-file small { display: block; color: #565c6e; font-size: 12.5px; }
-.sp-voucher.ovp-card { gap: 6px; padding: 0; border: 0; background: none; }
-.sp-voucher .ovp-title { font-size: 14px; font-weight: 700; }
-.sp-voucher :is(.ovp-title svg, .ovp-actions) { display: none; }
-.sp-voucher .ovp-frame { min-height: 130px; border-radius: 20px; }
-.sp-voucher .ovp-image { max-height: 210px; }
+/* The Voucher is one row that opens it large; on tall screens (below) the whole image shows */
+.sp-voucher.ovp-card { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; border: 1.5px solid #e0e4ed; border-radius: 20px; }
+.sp-voucher:has(.ovp-open:hover) { background: #f4f6fb; }
+.sp-voucher .ovp-title { flex: 1; order: 1; margin: 0; }
+.sp-voucher .ovp-title svg { display: none; }
+.sp-voucher .ovp-frame { flex: 0 0 auto; width: 104px; height: 72px; min-height: 0; border: 0; border-radius: 14px; }
+/* So its button covers the whole row */
+.sp-voucher .ovp-frame.is-ready { position: static; }
+.sp-voucher .ovp-open { border-radius: 19px; }
+.sp-voucher .ovp-image { height: 100%; max-height: none; border-radius: inherit; object-fit: cover; }
+.sp-voucher .ovp-actions { order: 2; }
+.sp-voucher .ovp-open-full { min-height: 36px; padding: 0 14px; border: 1.5px solid #cfd5e2; border-radius: 999px; background: #fff; color: #14161f; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.sp-voucher .ovp-empty { order: 2; }
 
 .sp-section { border-top: 1.5px solid #e8ebf2; padding: 8px 0; }
 .sp-section:last-child { padding-bottom: 0; }
@@ -54,20 +59,25 @@
   .sp-next { padding: 10px 18px; border-radius: 20px; }
   .sp-next b { font-size: 15.5px; }
   .sp-next p,
-  .sp-work p,
+  .sp-block p,
   .sp-facts dd { font-size: 13.5px; }
   .sp-facts { gap: 12px 26px; }
-  .sp-work.has-voucher { grid-template-columns: minmax(0, 1fr) 190px; }
-  .ob-root .sp-file { min-height: 42px; margin-top: 8px; padding-block: 3px; }
+  .ob-root .sp-file { min-height: 42px; padding-block: 3px; }
   .sp-section { padding: 2px 0; }
   .ob-root .sp-section__toggle { min-height: 42px; }
   .ob-root .sp-actions .ob-quick__button { min-height: 38px; font-size: 13.5px; }
   .ob-root .sp-actions .ob-primary { min-height: 38px; padding: 0 22px; font-size: 14px; }
 }
+@media (min-width: 641px) and (min-height: 900px) {
+  .sp-voucher.ovp-card { display: grid; gap: 4px; padding: 0; border: 0; background: none; }
+  .sp-voucher :is(.ovp-title, .ovp-actions) { order: 0; }
+  .sp-voucher .ovp-frame { width: auto; height: clamp(240px, 27vh, 420px); border: 1.5px solid #e0e4ed; border-radius: 20px; background: #f4f6fb; }
+  .sp-voucher .ovp-image { border-radius: 0; object-fit: contain; }
+  .sp-voucher .ovp-actions { position: absolute; right: 12px; bottom: 12px; }
+}
 @media (max-width: 640px) {
   .sp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sp-work,
-  .sp-work.has-voucher { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .sp-voucher .ovp-frame { width: 84px; }
   .sp-section__toggle small { display: none; }
   .sp-events li { flex-direction: column; gap: 0; }
   .sp-events li > small { text-align: left; }
