@@ -260,6 +260,34 @@ describe("new client of Sales", () => {
   });
 });
 
+describe("leaving Agregar cliente", () => {
+  const open = () => {
+    const onClose = vi.fn();
+    render(<ClientWindow userId="seller-1" isSemiAdmin={false} onClose={onClose} onDone={vi.fn()} onCreateOrder={vi.fn()} />);
+    return onClose;
+  };
+
+  it("closes at once while nothing is typed", () => {
+    const onClose = open();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("asks before losing what was typed", () => {
+    const onClose = open();
+    const name = screen.getByLabelText("Nombre del cliente o negocio");
+    fireEvent.change(name, { target: { value: "Panadería Sol" } });
+    fireEvent.click(button("Cerrar"));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("¿Salir sin guardar el cliente?");
+    fireEvent.click(button("Seguir editando"));
+    expect(name).toHaveValue("Panadería Sol");
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(button("Salir"));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
 describe("choosing who designs", () => {
   it("lets a Semi-Administrador keep the order", async () => {
     mocks.semiAdmins = [{ id: "semi-1", name: "Carla" }, { id: "semi-2", name: "Ana Ruiz" }];
@@ -351,7 +379,7 @@ describe("open order of Sales", () => {
       preview_image: "https://files.test/voucher.png",
       order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", status: "pending" }],
     } });
-    const pieces = [screen.getByText("Trabajo"), screen.getByRole("heading", { name: "Voucher" }), button("Descargar letrero.pdf"), button(/^Historial/)];
+    const pieces = [screen.getByText("Trabajo"), screen.getByRole("heading", { name: "Voucher" }), button(/^Descargar letrero\.pdf/), button(/^Historial/)];
     pieces.slice(1).forEach((element, index) => {
       expect(pieces[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
@@ -369,7 +397,7 @@ describe("open order of Sales", () => {
     };
     const { unmount } = setup({ order: worked, management: <p>Herramientas</p> });
     expect(await screen.findByText("Laura Núñez")).toBeInTheDocument();
-    fireEvent.click(button("Descargar Letrero"));
+    fireEvent.click(button(/^Descargar Letrero/));
     await waitFor(() => expect(mocks.openOrderAssetUrl).toHaveBeenCalledWith({ url: "https://files.test/letrero.pdf", fileName: "letrero.pdf", download: true }));
     expect(screen.queryByText("Referencia 1")).not.toBeInTheDocument();
     unmount();

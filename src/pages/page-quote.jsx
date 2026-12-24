@@ -60,7 +60,7 @@ import { compareCreditClientUrgency, formatCreditAge, getCreditAgeDays, getCredi
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import "../css-components/page-production.css";
 import "../css-components/page-quote.css";
-import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
+import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import PaymentFormModal from "../components/ui/PaymentFormModal";
 import {
   canArchiveOrder,
@@ -3283,8 +3283,7 @@ export default function PageQuote() {
         nested={Boolean(selectedOrder && paymentModalOrder?.id === selectedOrder.id)}
       />
 
-      <ArchiveOrderModal
-        open={!!archivingOrder}
+      <ArchiveOrderWindow
         onClose={() => setArchivingOrder(null)}
         onConfirm={handleConfirmArchive}
         order={archivingOrder}

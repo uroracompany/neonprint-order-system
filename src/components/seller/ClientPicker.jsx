@@ -1,7 +1,7 @@
 // The client of an order in the windows of Sales: search one, register a new one without leaving, or change the chosen one.
 import { useEffect, useMemo, useRef, useState } from "react";
 import useClientForm from "../../hooks/useClientForm";
-import { filterClientsByQuery, formatPhone, normalizeClientPhone } from "../../utils/clients";
+import { filterClientsByQuery, formatPhoneForDisplay, normalizeClientPhone } from "../../utils/clients";
 import PersonOption, { PersonLabel } from "../workbench/PersonOption";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import ClientFields from "./ClientFields";
@@ -35,8 +35,8 @@ function NewClientStep({ typed, userId, isSemiAdmin, onUse, onSaved, onBack, onB
     <form className="sw-new-client" onSubmit={submit}>
       <ClientFields client={client} nameRef={nameRef} useExistingLabel="Usarlo" onUseExisting={onUse} />
       <div className="sw-new-client__buttons">
-        <button type="button" className="sw-link" disabled={saving} onClick={onBack}>Volver</button>
-        <button type="submit" className="sw-button" disabled={!isReady || saving}>{saving ? "Guardando…" : "Guardar y usar"}</button>
+        <button type="button" className="bw-link" disabled={saving} onClick={onBack}>Volver</button>
+        <button type="submit" className="bw-button" disabled={!isReady || saving}>{saving ? "Guardando…" : "Guardar y usar"}</button>
       </div>
     </form>
   );
@@ -66,11 +66,11 @@ function ClientSearch({ inputRef, takesFocus, query, onQueryChange, clients, loa
 
   return (
     <>
-      <div className="sw-search">
+      <div className="bw-search">
         <BoardIcon name="search" />
         <input
           ref={inputRef}
-          className="sw-input"
+          className="bw-input"
           type="search"
           aria-label="Buscar cliente"
           placeholder="Nombre o teléfono"
@@ -86,9 +86,9 @@ function ClientSearch({ inputRef, takesFocus, query, onQueryChange, clients, loa
         />
       </div>
       <div className="po-list">
-        {loading && !clients.length && <p className="sw-muted" role="status">Cargando clientes…</p>}
+        {loading && !clients.length && <p className="bw-muted" role="status">Cargando clientes…</p>}
         {suggestions.map((client) => (
-          <PersonOption key={client.id} name={client.name || "Sin nombre"} detail={formatPhone(client.phone)} onClick={() => onPick(client)} />
+          <PersonOption key={client.id} name={client.name || "Sin nombre"} detail={formatPhoneForDisplay(client.phone)} onClick={() => onPick(client)} />
         ))}
         <button type="button" className="po po--add" onClick={() => onAdd(suggestions.length ? "" : typed)}>
           <span className="po-avatar" aria-hidden="true"><BoardIcon name="plus" /></span>
@@ -141,9 +141,9 @@ export default function ClientPicker({
   let content;
   if (client) {
     content = (
-      <div className="sw-chosen">
-        <PersonLabel name={client.name || "Sin nombre"} detail={formatPhone(client.phone)} />
-        {!lockedReason && <button type="button" className="sw-link" disabled={disabled} onClick={() => pick(null)}>Cambiar</button>}
+      <div className="bw-chosen">
+        <PersonLabel name={client.name || "Sin nombre"} detail={formatPhoneForDisplay(client.phone)} />
+        {!lockedReason && <button type="button" className="bw-link" disabled={disabled} onClick={() => pick(null)}>Cambiar</button>}
       </div>
     );
   } else if (newClientText !== null) {
@@ -182,10 +182,10 @@ export default function ClientPicker({
   }
 
   return (
-    <div className="sw-field">
-      <span className="sw-label">Cliente</span>
+    <div className="bw-field">
+      <span className="bw-label">Cliente</span>
       {content}
-      {client && lockedReason && <p className="sw-muted">{lockedReason}</p>}
+      {client && lockedReason && <p className="bw-muted">{lockedReason}</p>}
     </div>
   );
 }

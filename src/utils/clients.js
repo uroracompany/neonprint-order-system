@@ -13,7 +13,14 @@ export const normalizeClientPhone = (value) => {
   return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
 };
 
+// What is typed and saved, as it was written.
 export const formatPhone = (value) => String(value || "").trim();
+
+// What is shown: 809-555-0112. Numbers of other countries stay as they were written.
+export const formatPhoneForDisplay = (value) => {
+  const digits = normalizeClientPhone(value);
+  return digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : formatPhone(value);
+};
 
 export const formatClientPhoneForStorage = (value) => {
   return formatPhone(value);

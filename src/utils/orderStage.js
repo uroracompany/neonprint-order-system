@@ -1,5 +1,5 @@
 // Where an order is, in the terms every order list shows. Each stage has one colour across the system, defined next to
-// its id in components/workbench/orderboard/OrderBoard.css ([data-stage]).
+// its id in components/workbench/tokens.css ([data-stage]).
 import { FLOW_STEPS, FLOW_STEPS_EXTERNAL, ORDER_STATUS, normalizeOrderStatus } from "./constants.js";
 import { BUSINESS_TIME_ZONE } from "./businessTimeZone.js";
 import { getOrderDeadlineState } from "./orderDeadline.js";

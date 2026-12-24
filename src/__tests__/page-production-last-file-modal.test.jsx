@@ -277,7 +277,7 @@ describe("Production last pending file confirmation", () => {
     expect(screen.getByText(/la orden pasará a Completada/)).toBeInTheDocument();
     expect(screen.queryByText(/Finalizar orden/i)).not.toBeInTheDocument();
 
-    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "delivery-user-1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Carlos Delivery" }));
     fireEvent.click(screen.getByText("Completar y enviar a Entrega"));
 
     await waitFor(() => {
@@ -337,8 +337,7 @@ describe("Production last pending file confirmation", () => {
     }, { reworkHandoffsReady: true, onClose });
 
     fireEvent.click(screen.getByRole("button", { name: "Completado" }));
-    await screen.findByRole("combobox");
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "delivery-user-1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Carlos Delivery" }));
     fireEvent.click(screen.getByText("Completar y enviar a Entrega"));
 
     expect(await screen.findByText("No se pudo actualizar el estado del archivo. Intenta nuevamente.")).toBeInTheDocument();
@@ -380,7 +379,7 @@ describe("Production last pending file confirmation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Completado" }));
     await screen.findByText("Completar orden y enviar a Entrega");
-    fireEvent.click(screen.getByText("Cancelar"));
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
 
     expect(screen.queryByText("Completar orden y enviar a Entrega")).not.toBeInTheDocument();
     expect(supabase.rpc).not.toHaveBeenCalledWith("update_production_file_status", expect.anything());
@@ -452,11 +451,7 @@ describe("Production last pending file confirmation", () => {
       supabase.rpc.mock.calls.filter(([fnName]) => fnName === "update_production_file_status")
     ).toHaveLength(1);
 
-    await waitFor(() => {
-      expect(screen.getByRole("combobox")).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "delivery-user-1" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Carlos Delivery" }));
     fireEvent.click(screen.getByText("Completar y enviar a Entrega"));
 
     await waitFor(() => {

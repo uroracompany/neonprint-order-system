@@ -90,7 +90,7 @@ export default function EditOrderWindow({
   if (isLeaving) {
     footer = <LeaveQuestion question="¿Salir sin guardar los cambios?" stayLabel="Seguir editando" onLeave={onClose} onStay={() => setIsLeaving(false)} />;
   } else if (client) {
-    footer = <button type="button" className="sw-button" disabled={saving || !hasChanges} onClick={save}>{saving ? "Guardando…" : "Guardar cambios"}</button>;
+    footer = <button type="button" className="bw-button" disabled={saving || !hasChanges} onClick={save}>{saving ? "Guardando…" : "Guardar cambios"}</button>;
   }
 
   return (
@@ -102,7 +102,7 @@ export default function EditOrderWindow({
       busy={saving}
       footer={footer}
     >
-      {error && <p className="sw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
       <ClientPicker
         client={client}
         onChange={update(setClient)}
@@ -120,9 +120,9 @@ export default function EditOrderWindow({
       />
       {client && <DeliveryPicker value={deliveryDate} onChange={update(setDeliveryDate)} disabled={saving} allowsUndecided={!currentDate} startRef={dateRef} />}
       {client && canSellerEditInvoice(order, actor) && (
-        <label className="sw-field">
-          <span className="sw-label">Factura</span>
-          <input className="sw-input" autoComplete="off" placeholder="Número de factura" value={invoice} disabled={saving} onChange={(event) => update(setInvoice)(event.target.value)} />
+        <label className="bw-field">
+          <span className="bw-label">Factura</span>
+          <input className="bw-input" autoComplete="off" placeholder="Número de factura" value={invoice} disabled={saving} onChange={(event) => update(setInvoice)(event.target.value)} />
         </label>
       )}
     </BoardWindow>

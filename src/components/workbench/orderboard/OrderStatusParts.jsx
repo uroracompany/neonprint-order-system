@@ -1,4 +1,4 @@
-// Small pieces that say where an order is. Colours come from `data-stage` and `data-tone` (OrderBoard.css).
+// Small pieces that say where an order is. Colours come from `data-stage` and `data-tone` (tokens.css).
 import { ORDER_STAGES } from "../../../utils/orderStage";
 import "./OrderBoard.css";
 
@@ -15,8 +15,10 @@ export function OrderNotice({ tone, children }) {
   return <span className="ob-notice" data-tone={tone} title={children}>{children}</span>;
 }
 
+const PAYMENT_TONES = { partial: "info", paid: "delivery", credit: "design" };
+
 export function PaymentPill({ tone, children }) {
-  return <span className="ob-payment" data-payment={tone}>{children}</span>;
+  return <span className="ob-payment" data-tone={PAYMENT_TONES[tone] || "cancelled"}>{children}</span>;
 }
 
 export function DeliveryDate({ delivery }) {

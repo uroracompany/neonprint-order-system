@@ -10,7 +10,8 @@ const COLUMNS = {
     label: "Cliente",
     widths: ["minmax(200px, 1.2fr)", "minmax(190px, 1.2fr)", "minmax(170px, 1.2fr)"],
     render: ({ view, badge, onAction }) => (
-      <button type="button" className="ob-row__open" onClick={() => onAction({ key: "view" }, view.order)} aria-label={`Ver orden ${view.code} de ${view.client}`}>
+      <button type="button" className="ob-row__open" onClick={() => onAction({ key: "view" }, view.order)}>
+        <span className="ob-sr-only">Ver orden de</span>{" "}
         <span className="ob-avatar" data-tone={view.tone} aria-hidden="true">{getAvatarInitials(view.client)}</span>
         <span className="ob-row__client">
           <strong>{view.client}</strong>

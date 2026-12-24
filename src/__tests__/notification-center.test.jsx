@@ -474,11 +474,17 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver orden #A4236F4B: Nueva orden" }));
+      fireEvent.click(screen.getByRole("button", { name: /Nueva orden\s*#A4236F4B.*Ver orden$/ }));
 
       expect(onOpenOrder).toHaveBeenCalledWith(order);
       await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("order-notification"));
       expect(screen.queryByText("Orden de Cliente Demo lista para Caja.")).not.toBeInTheDocument();
+    });
+
+    it("says the day the way people do", () => {
+      render(<NotificationCenter {...baseProps} notifications={[{ ...orderNotification, created_at: new Date().toISOString() }]} unreadCount={1} />);
+      openBell();
+      expect(screen.getByText(/^hoy, \d{1,2}:\d{2} [ap]\.\s?m\.$/)).toBeInTheDocument();
     });
 
     it("explains instead of doing nothing when the order is no longer in the user's list", () => {
@@ -494,7 +500,7 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      fireEvent.click(screen.getByRole("button", { name: /^Ver orden #A4236F4B/ }));
+      fireEvent.click(screen.getByRole("button", { name: /#A4236F4B.*Ver orden$/ }));
 
       expect(onOpenOrder).not.toHaveBeenCalled();
       expect(screen.getByRole("alert")).toHaveTextContent("Esta orden ya no está en tu lista");
@@ -510,7 +516,7 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver crédito: Nueva orden" }));
+      fireEvent.click(screen.getByRole("button", { name: /Nueva orden.*Ver crédito$/ }));
 
       expect(onOpenCredit).toHaveBeenCalledWith(creditNotification);
       await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("credit-notification"));
@@ -522,7 +528,7 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      expect(screen.queryByRole("button", { name: /^Ver orden/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Ver orden/ })).not.toBeInTheDocument();
       expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
     });
   });

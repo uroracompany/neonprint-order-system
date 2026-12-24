@@ -10,14 +10,14 @@ export default function DeliveryPicker({ value, onChange, disabled = false, allo
   const quickDates = [["Hoy", today], ["Mañana", nextDay(today)], ...(allowsUndecided ? [["Por definir", ""]] : [])];
   const isCustomDate = Boolean(value) && !quickDates.some(([, day]) => day === value);
   return (
-    <div className="sw-field">
-      <span className="sw-label" id={labelId}>Entrega</span>
+    <div className="bw-field">
+      <span className="bw-label" id={labelId}>Entrega</span>
       <div className="sw-dates" role="group" aria-labelledby={labelId}>
         {quickDates.map(([label, day], index) => (
-          <button key={label} ref={index ? undefined : startRef} type="button" className="sw-pill" aria-pressed={value === day} disabled={disabled} onClick={() => onChange(day)}>{label}</button>
+          <button key={label} ref={index ? undefined : startRef} type="button" className="bw-pill" aria-pressed={value === day} disabled={disabled} onClick={() => onChange(day)}>{label}</button>
         ))}
         <input
-          className={`sw-input${isCustomDate ? " is-chosen" : ""}`}
+          className={`bw-input${isCustomDate ? " is-chosen" : ""}`}
           type="date"
           aria-label="Fecha de entrega"
           min={today}

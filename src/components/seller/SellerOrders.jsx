@@ -177,6 +177,7 @@ export default function SellerOrders({
         ].map((group) => ({ ...group, value: filters[group.id], defaultValue: SELLER_FILTER_DEFAULTS[group.id] }))}
         onFilter={(id, value) => onFiltersChange({ [id]: value })}
         onClear={onClear}
+        resultCount={loading || error ? null : total}
       />
       <OrderBoard
         views={views}

@@ -10,7 +10,7 @@ import "../css-components/page-designer.css";
 import "../css-components/page-production.css";
 import { Icons } from "../utils/icons";
 import { AssignModal } from "../components/ui/AssignModal";
-import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
+import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import OrderReviewCard from "../components/orders/OrderReviewCard";
 import OrderReviewBadge from "../components/orders/OrderReviewBadge";
 import NewOrderBadge from "../components/orders/NewOrderBadge";
@@ -2272,8 +2272,7 @@ export default function PageDesigner() {
         defaultUserId={originalQuoterId || ""}
         description="Confirma que agregaste los archivos correctos antes de enviar esta orden al proceso de caja."
       />
-      <ArchiveOrderModal
-        open={!!archivingOrder}
+      <ArchiveOrderWindow
         onClose={() => setArchivingOrder(null)}
         onConfirm={handleConfirmArchiveDesignerOrder}
         order={archivingOrder}

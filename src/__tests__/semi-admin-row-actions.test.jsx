@@ -24,7 +24,6 @@ describe("Semi-Admin actions in order assignment records", () => {
     expect(page).toContain('handleSemiAdminOperation("send_design_to_quote", { quote_id: quoteId }, semiAdminQuoteAssignment)');
     expect(page).toContain('open={!!semiAdminQuoteAssignment}');
     expect(page).toContain('order={semiAdminQuoteAssignment}');
-    expect(page).toContain('title="Enviar a Caja"');
     expect(page).toContain('onConfirm={handleConfirmSemiAdminQuoteAssignment}');
     expect(page).toContain('setSemiAdminQuoteReturn({ order, actionKey: action.key, targetOverride: "sales" })');
     expect(page.replace(/\s+/g, " ")).toContain('actionKey: action.key, targetOverride: action.target_stage === "sales" ? "sales" : "designer"');

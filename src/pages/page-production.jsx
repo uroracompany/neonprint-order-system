@@ -30,7 +30,7 @@ import { Pagination } from "../components/ui/Pagination";
 import { ClientFilterSelect } from "../components/ui/ClientCombobox";
 import { FilterSelect } from "../components/ui/FilterSelect";
 import { NO_CLIENT_FILTER_VALUE } from "../utils/clients";
-import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
+import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import { AssignModal } from "../components/ui/AssignModal";
 import { Modal } from "../components/orders/CreateOrderModal";
 import {
@@ -1932,8 +1932,7 @@ export default function PageProduction() {
         onTransferComplete={() => refreshOrders(true, { reconcileSelection: true })}
       />
 
-      <ArchiveOrderModal
-        open={!!archivingOrder}
+      <ArchiveOrderWindow
         onClose={() => setArchivingOrder(null)}
         onConfirm={handleConfirmArchiveOrder}
         order={archivingOrder}

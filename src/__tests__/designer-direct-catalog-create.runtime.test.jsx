@@ -96,7 +96,7 @@ vi.mock("../utils/clients", () => ({
 }));
 
 vi.mock("../components/ui/AssignModal", () => ({ AssignModal: () => null }));
-vi.mock("../components/ui/ArchiveOrderModal", () => ({ default: () => null }));
+vi.mock("../components/orders/ArchiveOrderWindow", () => ({ default: () => null }));
 vi.mock("../components/ui/FileUploadZone", () => ({ default: () => null }));
 vi.mock("../components/orders/OrderReviewCard", () => ({ default: () => null }));
 vi.mock("../components/orders/OrderReviewBadge", () => ({ default: () => null }));

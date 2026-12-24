@@ -1,5 +1,5 @@
 // Sends an order to Diseño from its card or from the notice of a new order. Mount it to open it.
-import { getOrderCode } from "../../utils/orderStage";
+import OrderSummaryRow from "../orders/OrderSummaryRow";
 import BoardWindow from "../workbench/BoardWindow";
 import DesignerPicker from "./DesignerPicker";
 import "./SellerWindows.css";
@@ -8,7 +8,6 @@ export default function SendToDesignWindow({ order, actor, onClose, onSend, send
   return (
     <BoardWindow
       title="Enviar a Diseño"
-      subtitle={<><span className="ob-code">{getOrderCode(order)}</span> · {order.client_name || "Sin cliente"}</>}
       stage="sales"
       busy={sending}
       onClose={onClose}
@@ -21,6 +20,8 @@ export default function SendToDesignWindow({ order, actor, onClose, onSend, send
           sending={sending}
         />
       )}
-    />
+    >
+      <OrderSummaryRow order={order} />
+    </BoardWindow>
   );
 }

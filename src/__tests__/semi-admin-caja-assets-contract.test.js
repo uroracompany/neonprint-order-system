@@ -66,6 +66,5 @@ describe("Semi-Admin Caja and asset authority contract", () => {
     expect(workbench).toContain("onConfirm={handleConfirmSemiAdminQuoteResponsibilityReassignment}");
     expect(workbench).toContain('defaultUserId={semiAdminDesignReassignment?.designer_id || ""}');
     expect(workbench).toContain('defaultUserId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}');
-    expect(workbench).toContain('title="Enviar a Caja"');
   });
 });

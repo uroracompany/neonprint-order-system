@@ -97,7 +97,7 @@ vi.mock("../components/orders/OrderReturnHandoff", () => ({
   ReturnedToCashierBadge: () => null,
 }));
 vi.mock("../components/orders/ReturnToDesignerModal", () => ({ default: () => null }));
-vi.mock("../components/ui/ArchiveOrderModal", () => ({ default: () => null }));
+vi.mock("../components/orders/ArchiveOrderWindow", () => ({ default: () => null }));
 vi.mock("../components/ui/SettleCreditModal", () => ({
   default: ({ open, onClose, onConfirm, loading, error }) => open ? <div role="dialog" aria-label="mock-settlement"><button onClick={onClose}>Cerrar liquidación</button><button onClick={onConfirm} disabled={loading}>Confirmar liquidación</button>{error && <p role="alert">{error}</p>}</div> : null,
 }));

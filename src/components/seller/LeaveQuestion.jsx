@@ -3,9 +3,9 @@ export default function LeaveQuestion({ question, stayLabel, onLeave, onStay }) 
   return (
     <div className="sw-leave" role="alert">
       <b>{question}</b>
-      <div className="sw-buttons">
-        <button type="button" className="sw-button sw-button--ghost" onClick={onLeave}>Salir</button>
-        <button type="button" className="sw-button" onClick={onStay}>{stayLabel}</button>
+      <div className="bw-buttons">
+        <button type="button" className="bw-button bw-button--ghost" onClick={onLeave}>Salir</button>
+        <button type="button" className="bw-button" onClick={onStay}>{stayLabel}</button>
       </div>
     </div>
   );

@@ -53,27 +53,27 @@ function FileRow({ file }) {
   };
   return (
     <div>
-      <button type="button" className="sp-file" aria-label={`Descargar ${file.name}`} disabled={opening || !file.url} onClick={download}>
+      <button type="button" className="sp-file" disabled={opening || !file.url} onClick={download}>
         <BoardIcon name="file" />
-        <span><b>{file.name}</b>{file.detail && <small>{file.detail}</small>}</span>
+        <span><b><span className="ob-sr-only">Descargar</span>{" "}{file.name}</b>{file.detail && <small>{file.detail}</small>}</span>
         <BoardIcon name="download" size={17} />
       </button>
-      {error && <p className="sw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
     </div>
   );
 }
 
 export function OrderPanelWork({ order, loading = false }) {
-  if (loading) return <p className="sw-muted" role="status">Cargando el trabajo…</p>;
+  if (loading) return <p className="bw-muted" role="status">Cargando el trabajo…</p>;
   // Only the list's data arrived.
-  if (order.description === undefined) return <p className="sw-muted">No se pudo cargar el trabajo. Cierra la orden y ábrela otra vez.</p>;
+  if (order.description === undefined) return <p className="bw-muted">No se pudo cargar el trabajo. Cierra la orden y ábrela otra vez.</p>;
   const description = String(order.description || "").trim();
   const details = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
   return (
     <section className="sp-work">
       <h3>Trabajo</h3>
-      <p className={description ? "sp-work__text" : "sw-muted"}>{description || "Diseño agrega la descripción, el material y los archivos."}</p>
-      {details && <p className="sw-muted">{details}</p>}
+      <p className={description ? "sp-work__text" : "bw-muted"}>{description || "Diseño agrega la descripción, el material y los archivos."}</p>
+      {details && <p className="bw-muted">{details}</p>}
     </section>
   );
 }
@@ -81,7 +81,7 @@ export function OrderPanelWork({ order, loading = false }) {
 export default function OrderPanelFiles({ order, withAllFiles = false }) {
   return (
     <>
-      {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" className="sp-voucher" />}
+      {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" headingLevel="h3" className="sp-voucher" />}
       {listFiles(order, withAllFiles).map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
     </>
   );

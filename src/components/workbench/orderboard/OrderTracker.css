@@ -1,23 +1,23 @@
-/* Steps of an order (OrderTracker.jsx). The colours come from data-stage in OrderBoard.css. */
-.ot { isolation: isolate; flex: 0 0 auto; margin: 18px 28px 0; border-radius: 24px; background: #f4f6fb; }
+/* Steps of an order (OrderTracker.jsx). The colours come from data-stage in tokens.css. */
+.ot { isolation: isolate; flex: 0 0 auto; margin: 18px 28px 0; border-radius: var(--ob-radius-xl); background: var(--ob-soft); }
 .ot ol { display: grid; grid-template-columns: repeat(var(--ot-steps), minmax(0, 1fr)); padding: 16px 2px 13px; list-style: none; }
-.ot li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #5f6577; font-size: 12.5px; }
+.ot li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); }
 .ot li b { font-weight: 600; }
-.ot__line { position: absolute; top: 15px; right: 50%; width: 100%; height: 4px; background: var(--ob-stage, #dde2ec); }
-.ot__line:not([data-stage]) { background: #dde2ec; }
-.ot i { position: relative; z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; border: 2.5px solid #d3d9e6; border-radius: 50%; background: #fff; font-size: 14px; font-style: normal; font-weight: 800; }
-.ot :is(.is-done, .is-current) { color: #14161f; }
-.ot :is(.is-done, .is-current) i { border-color: var(--ob-stage); background: var(--ob-stage); color: #fff; }
-.ot :is([data-stage="sales"], [data-stage="production"]) i { color: #14161f; }
-.ot .is-current i { box-shadow: 0 0 0 4px #f4f6fb, 0 0 0 7px var(--ob-stage); }
+.ot__line { position: absolute; top: 15px; right: 50%; width: 100%; height: 4px; background: var(--ob-stage, var(--ob-border)); }
+.ot__line:not([data-stage]) { background: var(--ob-border); }
+.ot i { position: relative; z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; border: 2.5px solid var(--ob-border); border-radius: 50%; background: var(--ob-white); font-size: var(--ob-size-sm); font-style: normal; font-weight: 800; }
+.ot :is(.is-done, .is-current) { color: var(--ob-ink); }
+.ot :is(.is-done, .is-current) i { border-color: var(--ob-stage); background: var(--ob-stage); color: var(--ob-white); }
+.ot :is([data-stage="sales"], [data-stage="production"]) i { color: var(--ob-ink); }
+.ot .is-current i { box-shadow: 0 0 0 4px var(--ob-soft), 0 0 0 7px var(--ob-stage); }
 .ot .is-current b { font-weight: 800; }
-.ot .is-returned { color: #b42323; }
+.ot .is-returned { color: var(--ob-red); }
 .ot > p { display: none; }
 
 @media (min-width: 641px) and (max-height: 700px) {
   .ot { margin: 12px 24px 0; }
   .ot ol { padding: 12px 2px 10px; }
-  .ot li { gap: 6px; font-size: 12px; }
+  .ot li { gap: 6px; font-size: var(--ob-size-2xs); }
   .ot i { width: 30px; height: 30px; }
   .ot__line { top: 13px; }
 }
@@ -26,6 +26,6 @@
   .ot ol { padding: 15px 0 5px; }
   .ot li b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ot i { width: 32px; height: 32px; }
-  .ot > p { display: block; padding: 4px 0 11px; font-size: 14px; text-align: center; }
+  .ot > p { display: block; padding: 4px 0 11px; font-size: var(--ob-size-sm); text-align: center; }
   .ot > p b { font-weight: 800; }
 }

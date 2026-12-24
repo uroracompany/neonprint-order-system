@@ -17,6 +17,7 @@ import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamMo
 import AdminTeamModule from "../components/employees/AdminTeamModule";
 import AdminCreditsModule from "../components/admin-credits/AdminCreditsModule";
 import AdminMaterialsModule from "../components/admin-materials/AdminMaterialsModule";
+import "../css-components/page-quote.css";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import CreateClientModal from "../components/ui/CreateClientModal";
 import { queryKeys } from "../utils/queryKeys";
@@ -27,7 +28,8 @@ import {
 } from "../utils/uploadOrderAsset";
 import { Icons } from "../utils/icons";
 import { StatusBadge, PaymentBadge } from "../components/ui/Badge";
-import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
+import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
+import ConfirmWindow from "../components/workbench/ConfirmWindow";
 import {
   CreditCustomReminderDueModal,
   CreditReminderCreateModal,
@@ -2967,64 +2969,50 @@ export default function Dashboard() {
           </div>
         )}
 
-        <ArchiveOrderModal
-          open={!!materialToDelete}
-          onClose={() => setMaterialToDelete(null)}
-          onConfirm={handleConfirmDeleteMaterial}
-          order={materialToDelete}
-          loading={materialDeleteLoading}
-          title="Eliminar material"
-          confirmText="Eliminar material"
-          cancelText="Cancelar"
-          className="mat-delete-modal"
-        >
-          <p>
-            ¿Estás seguro de que deseas eliminar <strong>{materialToDelete?.name}</strong>?
-          </p>
-          <p className="archive-modal-hint">Esta acción no se puede deshacer. El material será eliminado permanentemente del sistema.</p>
-        </ArchiveOrderModal>
+        {materialToDelete && (
+          <ConfirmWindow
+            danger
+            title="¿Eliminar este material?"
+            hint="No se puede deshacer. El material se borra del sistema."
+            confirmLabel="Eliminar material"
+            busyLabel="Eliminando…"
+            busy={materialDeleteLoading}
+            onConfirm={handleConfirmDeleteMaterial}
+            onClose={() => setMaterialToDelete(null)}
+          >
+            <p><strong>{materialToDelete.name}</strong></p>
+          </ConfirmWindow>
+        )}
 
-        <ArchiveOrderModal
-          open={!!employeeToDelete}
-          onClose={() => setEmployeeToDelete(null)}
-          onConfirm={handleConfirmDeleteEmployee}
-          order={employeeToDelete}
-          loading={employeeDeleteLoading}
-          title="Dar de baja empleado"
-          confirmText="Dar de baja"
-          cancelText="Cancelar"
-          className="emp-delete-modal"
-          variant="danger"
-          loadingText="Dando de baja..."
-          confirmIcon={<Icons.Trash />}
-        >
-          <p>
-            ¿Estás seguro de que deseas eliminar a{" "}
-            <strong>{employeeToDelete?.name || employeeToDelete?.email}</strong>?
-          </p>
-          <p className="archive-modal-hint">Esta acción no se puede deshacer. El empleado será eliminado permanentemente del sistema.</p>
-        </ArchiveOrderModal>
+        {employeeToDelete && (
+          <ConfirmWindow
+            danger
+            title="¿Dar de baja a este empleado?"
+            hint="No se puede deshacer. El empleado se borra del sistema."
+            confirmLabel="Dar de baja"
+            busyLabel="Dando de baja…"
+            busy={employeeDeleteLoading}
+            onConfirm={handleConfirmDeleteEmployee}
+            onClose={() => setEmployeeToDelete(null)}
+          >
+            <p><strong>{employeeToDelete.name || employeeToDelete.email}</strong></p>
+          </ConfirmWindow>
+        )}
 
-        <ArchiveOrderModal
-          open={!!clientToDelete}
-          onClose={() => setClientToDelete(null)}
-          onConfirm={handleConfirmDeleteClient}
-          order={clientToDelete}
-          loading={clientDeleteLoading}
-          title="Dar de baja cliente"
-          confirmText="Dar de baja"
-          cancelText="Cancelar"
-          className="client-delete-modal"
-          variant="danger"
-          loadingText="Dando de baja..."
-          confirmIcon={<Icons.Trash />}
-        >
-          <p>
-            ¿Estás seguro de que deseas eliminar al cliente{" "}
-            <strong>{clientToDelete?.name}</strong>?
-          </p>
-          <p className="archive-modal-hint">Esta acción no se puede deshacer. El cliente será eliminado permanentemente del sistema.</p>
-        </ArchiveOrderModal>
+        {clientToDelete && (
+          <ConfirmWindow
+            danger
+            title="¿Dar de baja a este cliente?"
+            hint="No se puede deshacer. El cliente se borra del sistema."
+            confirmLabel="Dar de baja"
+            busyLabel="Dando de baja…"
+            busy={clientDeleteLoading}
+            onConfirm={handleConfirmDeleteClient}
+            onClose={() => setClientToDelete(null)}
+          >
+            <p><strong>{clientToDelete.name}</strong></p>
+          </ConfirmWindow>
+        )}
 
         {activeTab === "users" && (
           <AdminTeamModule
@@ -3139,8 +3127,7 @@ export default function Dashboard() {
         onClose={() => setAdvancedProduction(null)}
         onConfirm={handleAdvancedProductionConfirm}
       />
-      <ArchiveOrderModal
-        open={!!archivingOrder}
+      <ArchiveOrderWindow
         onClose={() => setArchivingOrder(null)}
         onConfirm={handleConfirmArchiveOrder}
         order={archivingOrder}

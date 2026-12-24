@@ -1,11 +1,12 @@
 /* Value that is copied when pressed (CopyBadge.jsx). The number and the message share one place, so its width stays. */
-.ob-root .cb { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 30px; padding: 2px 11px; border: 1.5px solid #1e9a4b; border-radius: 999px; background: #e7f7ec; color: #0b5e22; font-size: 13.5px; font-weight: 700; transition: background-color 0.15s ease; }
-.ob-root .cb:hover { background: #d3f0dc; }
-.ob-root .cb[data-result="copied"] { background: #0f7a35; border-color: #0f7a35; color: #fff; }
+.ob-root .cb { position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 30px; padding: 2px 11px; border: 1.5px solid var(--ob-green); border-radius: var(--ob-radius-pill); background: var(--ob-green-soft); color: var(--ob-green-text); font-size: var(--ob-size-sm); font-weight: 700; transition: background-color 0.15s ease; }
+.ob-root .cb:hover { background: var(--ob-green-strong); }
+.ob-root .cb[data-result="copied"] { background: var(--ob-green-text); border-color: var(--ob-green-text); color: var(--ob-white); }
 .cb__text { display: grid; min-width: 0; }
 .cb__text > * { grid-area: 1 / 1; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .cb[data-result] .cb__value { visibility: hidden; }
 .cb svg { flex: 0 0 auto; }
+/* Room for a finger without a larger badge */
 @media (pointer: coarse) {
-  .ob-root .cb { min-height: 40px; }
+  .cb::after { content: ""; position: absolute; inset: 50% -4px auto; height: 44px; translate: 0 -50%; }
 }

@@ -78,12 +78,12 @@ export default function NewOrderWindow({
   if (isLeaving) {
     footer = <LeaveQuestion question="¿Salir sin crear la orden?" stayLabel="Seguir creando" onLeave={onClose} onStay={() => setIsLeaving(false)} />;
   } else if (client) {
-    footer = <button type="button" className="sw-button" disabled={saving} onClick={create}>{saving ? "Creando…" : "Crear orden"}</button>;
+    footer = <button type="button" className="bw-button" disabled={saving} onClick={create}>{saving ? "Creando…" : "Crear orden"}</button>;
   }
 
   return (
     <BoardWindow title="Nueva orden" stage="sales" onClose={requestClose} busy={saving} initialFocusRef={startRef} footer={footer}>
-      {error && <p className="sw-note" data-tone="returned" role="alert">{error}</p>}
+      {error && <p className="bw-note" data-tone="returned" role="alert">{error}</p>}
       <ClientPicker
         client={client}
         onChange={changeClient}
@@ -101,9 +101,9 @@ export default function NewOrderWindow({
       />
       {client && (
         <>
-          <div className="sw-field">
-            <span className="sw-label" id="sw-priority">Prioridad</span>
-            <div className="sw-segments" role="group" aria-labelledby="sw-priority">
+          <div className="bw-field">
+            <span className="bw-label" id="sw-priority">Prioridad</span>
+            <div className="bw-segments" role="group" aria-labelledby="sw-priority">
               <button ref={startRef} type="button" aria-pressed={!urgent} disabled={saving} onClick={() => changeUrgent(false)}>
                 <BoardIcon name="clock" />Normal
               </button>
