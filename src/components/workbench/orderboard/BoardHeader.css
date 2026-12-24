@@ -1,16 +1,15 @@
 @import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
-/* Floating header of the order board (docs/architecture.md). It stays in sight while the list scrolls: the shadow in the
-   colour of the page hides the cards that would show above it. */
-.ob-header { position: sticky; z-index: 15; top: 12px; display: flex; flex: 0 0 auto; align-items: center; gap: 12px; box-sizing: border-box; min-height: 70px; margin-top: 16px; padding: 0 14px 0 18px; border-radius: 28px; background: #091127; color: #fff; font: 500 14px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 0 0 1.5px #34406a, 0 -40px 0 8px var(--ob-page, #eef0f6), 0 18px 34px -18px rgb(9 17 39 / 0.7); }
+/* Header of the order board (docs/architecture.md): a card like the others, which scrolls with the page. It sits above the
+   board so that the notifications open over it. */
+.ob-header { position: relative; z-index: 15; display: flex; flex: 0 0 auto; align-items: center; gap: 12px; box-sizing: border-box; min-height: 70px; margin-top: 16px; padding: 0 14px 0 18px; border-radius: 28px; background: #091127; color: #fff; font: 500 14px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 0 0 1.5px #34406a, 0 18px 34px -18px rgb(9 17 39 / 0.7); }
 .ob-header *,
 .ob-header *::before,
 .ob-header *::after { box-sizing: border-box; }
 .ob-header__logo { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.14); }
-.ob-header__brand { min-width: 0; }
+.ob-header__brand { flex: 1 1 0; min-width: 0; }
 .ob-header__brand h1 { margin: 0; overflow: hidden; color: inherit; font: inherit; font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.035em; text-overflow: ellipsis; }
 .ob-header__brand p { margin: 0; overflow: hidden; color: #c6cee2; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.ob-header__lines { flex: 1 1 auto; align-self: stretch; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='100' fill='none' stroke-width='11'%3E%3Cpath d='M20 -12C20 44 58 56 58 112' stroke='%231BB4E9'/%3E%3Cpath d='M42 -12C42 44 80 56 80 112' stroke='%23E8399A'/%3E%3Cpath d='M64 -12C64 44 102 56 102 112' stroke='%23FFE600'/%3E%3C/svg%3E") right 34px center / auto 100% no-repeat; }
 .ob-header__actions { display: flex; flex: 0 0 auto; gap: 8px; }
 .ob-header__action { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #1e2847; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease; }
 .ob-header__action:hover { background: #2c3860; }
@@ -44,15 +43,13 @@
   .ob-header .nc-bell-count { top: 0; right: -1px; min-width: 18px; height: 18px; }
 }
 @media (max-width: 1000px) {
-  .ob-header__lines { display: none; }
-  .ob-header__brand { flex: 1 1 0; }
   .ob-header__action { padding: 0 15px; }
   /* With three buttons only the main one keeps its text */
   .ob-header__actions:has(> :nth-child(3)) > :not(.is-primary) > .ob-header__label { display: none; }
 }
 /* Phones and small tablets: brand and tools above, the buttons with their text below */
 @media (max-width: 760px) {
-  .ob-header { top: 8px; flex-wrap: wrap; gap: 12px 10px; margin-top: 10px; padding: 12px 12px 14px; }
+  .ob-header { flex-wrap: wrap; gap: 12px 10px; margin-top: 10px; padding: 12px 12px 14px; }
   .ob-header__date { display: none; }
   .ob-header__tools { order: 1; }
   .ob-header__actions { order: 2; flex: 1 0 100%; flex-wrap: wrap; }

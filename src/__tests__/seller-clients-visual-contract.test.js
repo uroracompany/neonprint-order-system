@@ -72,7 +72,7 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("onMouseEnter={e => e.currentTarget.style.borderColor");
   });
 
-  it("uses the floating header of the order board and its own counters instead of the sidebar and greeting banner", () => {
+  it("uses the header of the order board and its own counters instead of the sidebar and greeting banner", () => {
     expect(sellerPage).not.toContain("<Sidebar");
     expect(sellerPage).not.toContain("<GreetingBanner");
     expect(sellerPage).toContain('<div className="pd-root ps-seller-workbench">');

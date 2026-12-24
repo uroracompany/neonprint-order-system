@@ -112,7 +112,7 @@
 .ob-root .ob-link { min-height: 44px; padding: 0 8px; border: 0; background: none; color: #1757a8; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 /* The clip of each order, in the colour of its stage */
-.ob-board { position: relative; margin-top: 34px; scroll-margin-top: 84px; }
+.ob-board { position: relative; margin-top: 34px; scroll-margin-top: 24px; }
 .ob-card::before,
 .ob-create--card::before { content: ""; position: absolute; z-index: 1; top: -10px; left: 50%; width: 74px; height: 20px; margin-left: -37px; border-radius: 999px; background: var(--ob-stage, #b9c2d6); }
 .ob-row::before,
@@ -290,7 +290,6 @@
   .ob-create--card .ob-create__copy > span { margin: 3px 0 0; font-size: 13.5px; }
   .ob-create--card .ob-create__action { grid-column: 1 / -1; }
   .ob-cards { grid-auto-rows: auto; }
-  .ob-board { scroll-margin-top: 150px; }
 }
 /* Laptops and small monitors: the same board, more compact, so that more orders are in sight. Touch screens keep the
    large buttons. */
