@@ -1,0 +1,143 @@
+.login-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.login-art-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Own compositing layer: its per-frame repaint never touches the lanes, the card or the phone. */
+.login-art-motion {
+  will-change: transform;
+}
+
+.login-art-lane {
+  fill: none;
+  stroke-width: 14;
+  stroke-dasharray: 1 1;
+  animation: login-art-draw 2.6s cubic-bezier(.45, 0, .2, 1) backwards;
+}
+
+.login-art-lane:nth-child(2) { animation-delay: .14s; }
+.login-art-lane:nth-child(3) { animation-delay: .28s; }
+
+.login-art-light {
+  fill: none;
+  stroke: rgb(255 255 255 / .5);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 70 830;
+  animation: login-art-light 5s linear infinite, login-art-appear .6s 2.8s backwards;
+}
+
+.login-art-light:nth-child(2) { animation-delay: -1.3s, 2.8s; }
+.login-art-light:nth-child(3) { animation-delay: -2.6s, 2.8s; }
+
+/* One leg of the route; each step re-creates the ticket with the next --from and --to. */
+.login-art-ticket {
+  offset-path: path("M948 -60V480A348 348 0 0 1 252 480V300A108 108 0 0 1 360 192H367A108 108 0 0 1 475 300V335");
+  offset-rotate: 0deg;
+  stroke-width: 6;
+  stroke-linecap: round;
+  animation: login-art-leg 2.4s ease-in-out both;
+}
+
+.login-art-ticket.is-resting {
+  visibility: hidden;
+}
+
+.login-art-lit {
+  opacity: 0;
+  transition: opacity .25s;
+}
+
+.login-art-lit.is-on {
+  opacity: 1;
+}
+
+.login-art-pop {
+  transform: scale(.6);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity .25s, transform .45s cubic-bezier(.3, 1.7, .5, 1);
+}
+
+.login-art-pop.is-on {
+  transform: none;
+}
+
+.login-art-cover {
+  transform-box: fill-box;
+  transform-origin: right;
+  transition: transform .9s cubic-bezier(.4, 0, .2, 1);
+}
+
+.login-art-cover.is-open {
+  transform: scaleX(0);
+}
+
+.login-art-status {
+  font-weight: 800;
+  font-stretch: 115%;
+  letter-spacing: -.03em;
+  animation: login-art-status .35s ease-out backwards;
+}
+
+/* The phone answers half a second after the order. */
+.login-art-phone .login-art-lit,
+.login-art-phone .login-art-status,
+.login-art-ripple {
+  transition-delay: .5s;
+  animation-delay: .5s;
+}
+
+.login-art-ripple {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: login-art-ripple .8s .5s ease-out;
+}
+
+@keyframes login-art-draw {
+  from { stroke-dashoffset: 1; }
+}
+
+@keyframes login-art-light {
+  from { stroke-dashoffset: 900; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes login-art-appear {
+  from { opacity: 0; }
+}
+
+@keyframes login-art-leg {
+  0%, 38% { offset-distance: var(--from); transform: scale(0); }
+  48% { offset-distance: var(--from); transform: scale(1); }
+  92% { offset-distance: var(--to); transform: scale(1); }
+  100% { offset-distance: var(--to); transform: scale(0); }
+}
+
+@keyframes login-art-status {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes login-art-ripple {
+  from { opacity: .9; transform: none; }
+  to { opacity: 0; transform: scale(1.13, 1.07); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-art *,
+  .login-art-layer * {
+    animation: none;
+    transition: none;
+  }
+}
