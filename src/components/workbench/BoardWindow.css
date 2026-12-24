@@ -42,6 +42,11 @@
   .bw--side .bw-foot { padding: 10px 24px 12px; }
 }
 
+/* Tall screens: the buttons follow the content instead of staying far below it */
+@media (min-width: 641px) and (min-height: 900px) {
+  .bw--side .bw-body { flex: 0 1 auto; }
+}
+
 @media (max-width: 640px) {
   .bw { place-items: end stretch; padding: 34px 0 0; }
   .bw-window { max-width: none; border-radius: 30px 30px 0 0; }
