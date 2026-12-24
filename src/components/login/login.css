@@ -259,6 +259,25 @@
   to { transform: rotate(360deg); }
 }
 
+/* Side by side: only the form scrolls, the panel stays in place. */
+@media (min-width: 900px) {
+  .login-panel {
+    position: sticky;
+    top: 0;
+    height: 100%;
+  }
+}
+
+/* Short windows (a laptop zoomed in): a tighter form, so it fits without scrolling. */
+@media (min-width: 900px) and (max-height: 640px) {
+  .login-side {
+    gap: 16px;
+    padding: 20px 40px 16px;
+  }
+
+  .login-content { gap: 18px; }
+}
+
 @media (max-width: 899px) {
   .login-root { flex-direction: column; }
 
