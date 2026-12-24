@@ -13,17 +13,17 @@ const LANES = [CYAN, MAGENTA, YELLOW].map((color, index) => {
   const [outer, inner] = [370 - d, 130 - d];
   return {
     color,
-    path: `M${970 - d} -900V480A${outer} ${outer} 0 0 1 ${230 + d} 480V300A${inner} ${inner} 0 0 1 360 ${170 + d}H367A${inner} ${inner} 0 0 1 ${497 - d} 300V360`,
+    path: `M${1070 - d} -900V480A${outer} ${outer} 0 0 1 700 ${850 - d}H600A${outer} ${outer} 0 0 1 ${230 + d} 480V310A${inner} ${inner} 0 0 1 360 ${180 + d}H396A${inner} ${inner} 0 0 1 ${526 - d} 310V320`,
   };
 });
 
 // `stop` is where the area sits along the ticket route, as a percentage of its length (see LoginArt.css).
 const AREAS = [
-  { x: 948, y: 300, color: CYAN, stop: 16.36, icon: "M6 3h9l4 4v14H6zM9 12h6M9 16h6" },
-  { x: 846, y: 726, color: MAGENTA, stop: 36.96, icon: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" },
-  { x: 600, y: 828, color: YELLOW, stop: 49.38, icon: "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0" },
-  { x: 354, y: 726, color: CYAN, stop: 61.8, icon: "M2 20h20M4 20V9l5 3V9l5 3V5h6v15" },
-  { x: 252, y: 380, color: MAGENTA, stop: 78.77, icon: "M1 4h14v12H1zM15 9h4l4 4v3h-8M4 18.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M17 18.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" },
+  { x: 1048, y: 300, color: CYAN, stop: 15.73, icon: "M6 3h9l4 4v14H6zM9 12h6M9 16h6" },
+  { x: 946, y: 726, color: MAGENTA, stop: 35.54, icon: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" },
+  { x: 650, y: 828, color: YELLOW, stop: 49.67, icon: "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0" },
+  { x: 354, y: 726, color: CYAN, stop: 63.79, icon: "M2 20h20M4 20V9l5 3V9l5 3V5h6v15" },
+  { x: 252, y: 380, color: MAGENTA, stop: 80.11, icon: "M1 4h14v12H1zM15 9h4l4 4v3h-8M4 18.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M17 18.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" },
 ];
 const STOPS = [0, ...AREAS.map((area) => area.stop), 98];
 const DELIVERED = AREAS.length + 1;
@@ -51,7 +51,7 @@ const AreaBadge = ({ x, y, icon, fill, iconColor }) => (
 );
 
 const OrderCard = ({ step }) => (
-  <g transform="translate(-14.6 59.8) scale(.816)">
+  <g transform="translate(-96 -60)">
     <rect x="410" y="340" width="380" height="352" rx="30" fill="#14204A" transform="rotate(-6 600 516)" />
     <rect x="410" y="340" width="380" height="352" rx="30" fill="#22315F" transform="rotate(3 600 516)" />
     <rect x="410" y="336" width="380" height="356" rx="30" fill="#FFFFFF" />
@@ -80,7 +80,7 @@ const OrderCard = ({ step }) => (
 );
 
 const TrackingPhone = ({ step }) => (
-  <g className="login-art-phone">
+  <g className="login-art-phone" transform="translate(-127 -228.6) scale(1.3)">
     {step > 0 && <rect key={step} className="login-art-ripple" x="650" y="222" width="206" height="428" rx="36" fill="none" stroke={CYAN} strokeWidth="5" />}
     <rect x="650" y="222" width="206" height="428" rx="36" fill={INK} />
     <rect x="652" y="224" width="202" height="424" rx="34" fill="none" stroke="#5A668A" strokeWidth="4" />
@@ -118,7 +118,7 @@ const TrackingPhone = ({ step }) => (
 // The box is the drawing plus its margins, so it is always shown whole and clear of the panel's edges;
 // only the lanes leave it, through the top.
 const Layer = ({ className = "", children }) => (
-  <svg className={`login-art-layer ${className}`} viewBox="180 0 840 940">{children}</svg>
+  <svg className={`login-art-layer ${className}`} viewBox="180 0 940 940">{children}</svg>
 );
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
@@ -162,7 +162,7 @@ function LoginArt() {
             <g className={lit(step > index, "login-art-pop")}><AreaBadge {...area} fill={area.color} iconColor={INK} /></g>
           </g>
         ))}
-        {[CYAN, MAGENTA, YELLOW].map((color, index) => <path key={color} d={`M600 ${484 + index * 12}H670`} stroke={color} strokeWidth="6" />)}
+        {[CYAN, MAGENTA, YELLOW].map((color, index) => <path key={color} d={`M690 ${444 + index * 14}H724`} stroke={color} strokeWidth="6" />)}
         <OrderCard step={step} />
         <TrackingPhone step={step} />
       </Layer>

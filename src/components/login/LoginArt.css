@@ -42,7 +42,7 @@
 
 /* One leg of the route; each step re-creates the ticket with the next --from and --to. */
 .login-art-ticket {
-  offset-path: path("M948 -60V480A348 348 0 0 1 252 480V300A108 108 0 0 1 360 192H367A108 108 0 0 1 475 300V335");
+  offset-path: path("M1048 -60V480A348 348 0 0 1 700 828H600A348 348 0 0 1 252 480V310A108 108 0 0 1 360 202H396A108 108 0 0 1 504 310V320");
   offset-rotate: 0deg;
   stroke-width: 6;
   stroke-linecap: round;

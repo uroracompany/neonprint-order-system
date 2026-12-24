@@ -307,3 +307,9 @@
   .login-spinner { animation-duration: 3s; }
   .login-submit .login-icon { transition: none; }
 }
+
+/* The smallest phones: the name stays clear of the drawing. */
+@media (max-width: 359px) {
+  .login-brand { gap: 10px; }
+  .login-brand-logo + img { width: 98px; height: auto; }
+}
