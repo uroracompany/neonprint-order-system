@@ -22,7 +22,7 @@ function Files({ order, editable }) {
   return (
     <div role="dialog" aria-label="orden">
       <p>descripción</p>
-      <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={editable} pasteAnywhere={false} />
+      <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={editable} />
     </div>
   );
 }
@@ -65,7 +65,7 @@ describe("adding files", () => {
   it.each([
     ["the window", () => screen.getByText("descripción")],
     ["another file", () => field("Nombre", "banner.png")],
-    ["its own place", () => screen.getByRole("button", { name: /Agregar más archivos/ })],
+    ["its own place", () => screen.getByRole("button", { name: "Subir archivos" })],
   ])("takes once a file dropped on %s", async (_name, target) => {
     await setup();
     drop(target());

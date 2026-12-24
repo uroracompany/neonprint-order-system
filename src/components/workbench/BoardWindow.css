@@ -3,7 +3,7 @@
 .bw { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; overflow: auto; padding: 28px 20px; background: rgb(9 17 39 / 0.52); }
 /* Over the detail of Caja (1200), under the file viewer (1300). */
 .bw--top { z-index: 1250; }
-.bw-window { position: relative; width: 100%; max-width: 468px; border-radius: var(--ob-radius-2xl); background: var(--ob-white); box-shadow: 0 40px 90px -30px rgb(9 17 39 / 0.6); outline: none; animation: bw-rise 0.18s ease-out; }
+.bw-window { position: relative; width: 100%; max-width: 468px; border-radius: var(--ob-radius-2xl); background: var(--ob-white); box-shadow: 0 40px 90px -30px rgb(9 17 39 / 0.6); outline: none; animation: bw-rise 0.18s ease-out; transition: max-width 0.2s ease; }
 .bw--wide .bw-window { max-width: 880px; }
 .bw-window[data-stage]::before { content: ""; position: absolute; top: -11px; left: 50%; width: 84px; height: 22px; margin-left: -42px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
 @keyframes bw-rise { from { opacity: 0; transform: translateY(10px); } }
@@ -75,5 +75,5 @@
   .bw--side .bw-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bw-window { animation: none; }
+  .bw-window { animation: none; transition: none; }
 }

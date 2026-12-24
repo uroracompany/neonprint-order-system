@@ -1,12 +1,13 @@
-// The open order of Diseño: what it still needs for Caja and, in the same place, where each thing is completed. Mount it
-// with the order's id as key. The page runs the actions.
-import { useEffect, useRef, useState } from "react";
+// The open order of Diseño: what it still needs for Caja and, in the same place, where each thing is completed. Its files
+// have their own page; they keep uploading while the other one is open. Mount it with the order's id as key. The page runs the actions.
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useDesignerFiles } from "../../hooks/useDesignerFiles";
 import { useProfileName } from "../../hooks/useProfileName";
 import { updateDesignerOrder, uploadVoucher } from "../../services/designerOrdersService";
 import { formatPhoneForDisplay } from "../../utils/clients";
 import { canChangeDesignerFiles } from "../../utils/designerOrderRules";
-import { getDesignerPanel, presentDesignerOrder } from "../../utils/designerOrderView";
+import { getDesignerFilesBadge, getDesignerPanel, presentDesignerOrder } from "../../utils/designerOrderView";
 import { canEditDesignerFullOrder } from "../../utils/designerFullOrderEdit";
 import { getOrderActionError } from "../../utils/orderStale";
 import OrderReviewCard from "../orders/OrderReviewCard";
@@ -45,7 +46,7 @@ const useCreator = (order, actorId) => {
 export default function DesignerOrderPanel({
   order,
   actorId,
-  // Part to show first: "files", or none.
+  // Page to show first: "files", or none.
   startAt = null,
   onClose,
   onAction,
@@ -60,6 +61,7 @@ export default function DesignerOrderPanel({
   acknowledging = false,
   reviewError = "",
 }) {
+  const [page, setPage] = useState(startAt === "files" ? "files" : "info");
   const [draft, setDraft] = useState(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const canEdit = canEditDesignerFullOrder(order, actorId);
@@ -82,17 +84,12 @@ export default function DesignerOrderPanel({
 
   // Takes the person to a part and leaves the cursor on what it needs.
   const goTo = (key) => {
+    if (key === "files") flushSync(() => setPage("files"));
     const part = parts[key].current;
     part?.scrollIntoView?.({ block: "start", behavior: "smooth" });
-    const target = part?.querySelector(".is-missing") || part?.querySelector("textarea, .of-drop, button");
+    const target = part?.querySelector(".is-missing") || part?.querySelector("textarea, .of-drop__area, button");
     target?.focus({ preventScroll: true });
   };
-  useEffect(() => {
-    if (startAt !== "files") return undefined;
-    // After the window has taken the focus.
-    const frame = window.requestAnimationFrame(() => filesRef.current?.scrollIntoView?.({ block: "start" }));
-    return () => window.cancelAnimationFrame(frame);
-  }, [startAt]);
 
   const save = async (changes, done, failure) => {
     const { error } = await updateDesignerOrder(order, changes, onRefresh);
@@ -140,6 +137,19 @@ export default function DesignerOrderPanel({
       nextStepExtra={checks.some((check) => !check.done) && <Checks checks={checks} onPick={goTo} />}
       review={<OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />}
       facts={facts}
+      pages={[{
+        key: "files",
+        label: "Archivos",
+        icon: "file",
+        badge: getDesignerFilesBadge(gaps.files, { isBusy: files.isBusy, isNeeded: canEdit }),
+        content: (
+          <div ref={filesRef}>
+            <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={canChangeFiles} />
+          </div>
+        ),
+      }]}
+      page={page}
+      onPage={setPage}
       footer={stays && (
         <LeaveQuestion
           question={hasDraft || files.hasUnsaved
@@ -154,14 +164,7 @@ export default function DesignerOrderPanel({
       onClose={close}
     >
       <DesignerOrderWork order={order} editable={canEdit} draft={draft} onDraft={setDraft} onSave={saveWork} partRef={workRef} />
-      <DesignerOrderVoucher order={order} editable={canEdit} onSave={saveVoucher} partRef={voucherRef} />
-      <DesignerOrderFiles
-        files={files}
-        assignments={order.order_production_assignments}
-        editable={canChangeFiles}
-        pasteAnywhere={!canEdit || Boolean(order.preview_image)}
-        partRef={filesRef}
-      />
+      <DesignerOrderVoucher order={order} editable={canEdit} active={page === "info"} onSave={saveVoucher} partRef={voucherRef} />
       <div className="sp-list">
         <OrderPanelReferences order={order} />
         <OrderPanelHistory orderId={order.id} returns={returns} />

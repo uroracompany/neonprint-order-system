@@ -19,17 +19,6 @@
 .df-row > small[data-tone="error"] { flex-wrap: wrap; white-space: normal; }
 .df-row > small[data-tone="error"] span:not(:last-child) { flex: 1 1 100%; color: var(--ob-red); }
 
-.df-row--upload { grid-template-columns: 46px minmax(0, 1fr) auto; min-height: 66px; }
-.df-row--upload img { opacity: 0.6; }
-.df-upload b { display: block; overflow: hidden; font-size: var(--ob-size-sm); text-overflow: ellipsis; white-space: nowrap; }
-.df-upload small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
-.df-row--upload[data-status="failed"] small { color: var(--ob-red); }
-.df-upload progress { display: block; width: 100%; height: 5px; margin-top: 4px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-off); accent-color: var(--ob-blue); appearance: none; }
-.df-upload progress::-webkit-progress-bar { border-radius: var(--ob-radius-pill); background: var(--ob-off); }
-.df-upload progress::-webkit-progress-value { border-radius: var(--ob-radius-pill); background: var(--ob-blue); transition: width 0.2s ease; }
-.df-upload progress::-moz-progress-bar { border-radius: var(--ob-radius-pill); background: var(--ob-blue); }
-.df-buttons { display: flex; gap: 8px; }
-
 @media (max-width: 640px) {
   .df-row { grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) 44px; }
   .df-name { grid-column: 2 / 4; }
@@ -39,7 +28,4 @@
   .df-row > small { grid-column: 1 / -1; }
   .ob-root .df-row .bw-input { min-height: 44px; font-size: var(--ob-size-lg); }
   .ob-root .df-row .ob-more__button { width: 44px; height: 44px; }
-  .df-row--upload { grid-template-columns: 46px minmax(0, 1fr); }
-  .df-buttons { grid-column: 1 / -1; }
-  .df-buttons button { flex: 1; }
 }

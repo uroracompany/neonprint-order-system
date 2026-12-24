@@ -27,7 +27,7 @@ export default function ReferenceImagesField({ savedUrls, files, disabled = fals
     setError(problems.join(" "));
   };
 
-  const renderDrop = (look) => <DropField mode="image" multiple label="Agregar imágenes" disabled={disabled} onFiles={add} {...look} />;
+  const renderDrop = (look) => <DropField kind="images" look={look} multiple disabled={disabled} onFiles={add} />;
 
   return (
     <div className="bw-field" role="group" aria-labelledby={labelId}>
@@ -43,10 +43,10 @@ export default function ReferenceImagesField({ savedUrls, files, disabled = fals
               </button>
             </li>
           ))}
-          {count < LIMIT && <li>{renderDrop({ icon: "plus", tile: true })}</li>}
+          {count < LIMIT && <li>{renderDrop("tile")}</li>}
         </ul>
       )}
-      {count === 0 && renderDrop({ icon: "image", hint: `Hasta ${LIMIT} por orden` })}
+      {count === 0 && renderDrop("row")}
       {error && <BoardNote>{error}</BoardNote>}
     </div>
   );

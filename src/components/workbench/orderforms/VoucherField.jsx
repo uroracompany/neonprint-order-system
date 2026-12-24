@@ -18,29 +18,21 @@ export default function VoucherField({ file, savedUrl = "", disabled = false, on
     setError(check.isValid ? "" : check.error);
     if (check.isValid) onChange(next);
   };
-  let chosen = null;
-  if (file) chosen = { picture: <FilePicture file={file} />, name: file.name, detail: formatFileSize(file.size) };
-  else if (savedUrl) {
-    chosen = {
-      picture: <OrderFileThumbnail className="of-picture" url={savedUrl} name="voucher.png" />,
-      name: "Voucher de la orden",
-      detail: "Guardado",
-    };
-  }
+  const renderChosen = (openFiles) => (
+    <div className="of-chosen-file">
+      {file ? <FilePicture file={file} /> : <OrderFileThumbnail className="of-picture" url={savedUrl} name="voucher.png" />}
+      <span>
+        <b>{file ? file.name : "Voucher de la orden"}</b>
+        <small>{file ? formatFileSize(file.size) : "Guardado"}</small>
+      </span>
+      <button type="button" className="of-soft" disabled={disabled} onClick={openFiles}>Cambiar</button>
+    </div>
+  );
 
   return (
     <div className="bw-field" role="group" aria-labelledby={labelId}>
       <span className="bw-label" id={labelId}>Voucher</span>
-      <DropField
-        mode="image"
-        icon="image"
-        label="Pega, arrastra o elige la imagen"
-        hint="JPG, PNG o WebP, hasta 10 MB"
-        disabled={disabled}
-        pasteAnywhere
-        chosen={chosen}
-        onFiles={choose}
-      />
+      <DropField kind="voucher" wholeWindow disabled={disabled} chosen={file || savedUrl ? renderChosen : null} onFiles={choose} />
       {error && <BoardNote>{error}</BoardNote>}
     </div>
   );
