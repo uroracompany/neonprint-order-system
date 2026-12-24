@@ -9,17 +9,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NeonPrint | Sistema de Órdenes</title>
     <style>
-      .boot { display: none; }
-      .is-tracking .boot { position: fixed; inset: 0; display: grid; place-items: center; background: #eef0f6; }
+      /* Spinner until the first page is ready. App shows the same one while a page downloads (PageLoader). */
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; background: #eef0f6; }
       .boot::after { content: ""; width: 48px; height: 48px; border: 4px solid #d5dcea; border-top-color: #1d6fd6; border-radius: 50%; animation: boot-spin .8s linear infinite; }
       @keyframes boot-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .boot::after { animation-duration: 4s; } }
     </style>
     <script>
-      // Customer tracking only: show a spinner until the app starts, and ask for the
-      // page's font now so the text does not change typeface halfway through loading.
+      // Customer tracking only: ask for the page's font now so the text does not
+      // change typeface halfway through loading.
       if (location.pathname.startsWith("/track/")) {
-        document.documentElement.classList.add("is-tracking");
         const font = document.createElement("link");
         font.rel = "stylesheet";
         font.href = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap";
