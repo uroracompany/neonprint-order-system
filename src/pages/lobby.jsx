@@ -24,6 +24,8 @@ const ROLE_ROUTES = {
   delivery: "/delivery",
 };
 
+const SUCCESS_NOTICE_MS = 900; // Long enough to read "Acceso concedido" before the work area opens.
+
 const INVALID_CODE_MESSAGE = "Ese código no es válido. Escribe el que ves ahora en tu aplicación.";
 
 const loadUserProfile = async (userId) => {
@@ -81,17 +83,18 @@ export default function Lobby() {
   const suppressRestoredRedirect = useRef(Boolean(location.state?.loginNotice));
 
   useEffect(() => {
-    if (!pendingNavigation) return;
+    if (!pendingNavigation) return undefined;
     if (authError?.code === AUTH_NOTICE.PROFILE_UNAVAILABLE) {
       setPendingNavigation(null);
       setError(getAuthFeedbackMessage(AUTH_NOTICE.PROFILE_UNAVAILABLE));
       void Promise.resolve(signOutAuth({ scope: "local", suppressRemoteError: true })).catch(() => undefined);
-      return;
+      return undefined;
     }
-    if (authUser?.id !== pendingNavigation.userId || authProfile?.role !== pendingNavigation.role) return;
+    if (authUser?.id !== pendingNavigation.userId || authProfile?.role !== pendingNavigation.role) return undefined;
 
-    setPendingNavigation(null);
-    navigate(ROLE_ROUTES[pendingNavigation.role] || "/", { replace: true });
+    // pendingNavigation stays set: the notice, not the form, is what shows while the work area downloads.
+    const timer = window.setTimeout(() => navigate(ROLE_ROUTES[pendingNavigation.role] || "/", { replace: true }), SUCCESS_NOTICE_MS);
+    return () => window.clearTimeout(timer);
   }, [authError?.code, authProfile?.role, authUser?.id, navigate, pendingNavigation]);
 
   const clearLoginFields = useCallback(() => {

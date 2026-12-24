@@ -251,6 +251,7 @@
   animation: login-spin .8s linear infinite;
 }
 
+.login-success { animation: login-appear .25s ease-out; }
 .login-success svg { margin-bottom: 20px; }
 
 .login-footer {
@@ -328,7 +329,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-root > * { animation: none; }
+  .login-root > *,
+  .login-success { animation: none; }
   .login-spinner { animation-duration: 3s; }
   .login-submit .login-icon { transition: none; }
 }
