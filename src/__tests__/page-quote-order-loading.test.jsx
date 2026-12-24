@@ -463,7 +463,8 @@ describe("Caja order loading recovery", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Resolver pago" })).not.toBeInTheDocument());
     expect(document.querySelector(".pq-order-detail-header-summary")).toHaveTextContent("Pagado");
     expect(screen.queryByText("La orden cambió en otro lugar. Cierra y vuelve a abrirla.")).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(document.querySelector(".pq-order-detail-drawer"));
+    // React gives the focus back just after it removes the window.
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector(".pq-order-detail-drawer")));
   });
 
   it("keeps the partial-payment submodal open when the Caja resolution fails", async () => {
