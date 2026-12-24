@@ -125,7 +125,8 @@ describe("Semi-Administrador authorization contract", () => {
     // The Semi-Admin lookup lives in the profiles data layer; the modal must use it.
     expect(assignModal).toContain("listActiveSemiAdmins()");
     expect(read("src/services/profilesService.js")).toMatch(/listActiveSemiAdmins[\s\S]*?\.eq\("role", "semi_admin"\)[\s\S]*?\.eq\("employment_status", true\)[\s\S]*?\.is\("deleted_at", null\)/);
-    expect(sellerWorkbench).toContain("allowSelfAssignment={isSemiAdmin}");
+    expect(read("src/components/seller/DesignerPicker.jsx")).toContain("isSemiAdmin ? listActiveSemiAdmins()");
+    expect(sellerWorkbench).toContain("actor={actor}");
     expect(sellerActions).toContain('semiAdminActor ? ["designer", "semi_admin"] : "designer"');
     expect(sellerActions).toContain('"semi_admin_execute_order_command"');
     expect(read("supabase/migrations/20260902205733_semi_admin_design_self_assignment.sql")).toContain("v_target_role is null or v_target_role not in ('designer','semi_admin')");

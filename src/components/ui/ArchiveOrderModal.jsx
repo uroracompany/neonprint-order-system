@@ -1,3 +1,5 @@
+import { useId, useRef } from "react";
+import useModalLayer from "../../hooks/useModalLayer";
 import { Icons } from "../../utils/icons";
 import "./ArchiveOrderModal.css";
 
@@ -16,7 +18,12 @@ export default function ArchiveOrderModal({
   loadingText,
   confirmIcon,
 }) {
-  if (!open || !order) return null;
+  const titleId = useId();
+  const dialogRef = useRef(null);
+  const cancelRef = useRef(null);
+  const isOpen = Boolean(open && order);
+  useModalLayer({ open: isOpen, onEscape: () => { if (!loading) onClose(); }, dialogRef, initialFocusRef: cancelRef });
+  if (!isOpen) return null;
 
   const isDanger = variant === "danger";
   const stripeClass = `archive-modal-stripe${isDanger ? " danger" : ""}`;
@@ -24,13 +31,13 @@ export default function ArchiveOrderModal({
 
   return (
     <div className="archive-modal-overlay" onClick={onClose}>
-      <div className={`archive-modal ${className}`.trim()} onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className={`archive-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
         <div className={stripeClass} />
         <div className="archive-modal-header">
           <div className="archive-modal-title">
-            <h3>{title}</h3>
+            <h3 id={titleId}>{title}</h3>
           </div>
-          <button className="archive-modal-close" onClick={onClose}>
+          <button type="button" className="archive-modal-close" aria-label="Cerrar" onClick={onClose}>
             <Icons.Close />
           </button>
         </div>
@@ -51,7 +58,7 @@ export default function ArchiveOrderModal({
           )}
         </div>
         <div className="archive-modal-footer">
-          <button className="archive-btn archive-btn-secondary" onClick={onClose} disabled={loading}>
+          <button ref={cancelRef} type="button" className="archive-btn archive-btn-secondary" onClick={onClose} disabled={loading}>
             {cancelText}
           </button>
           <button className={btnClass} onClick={onConfirm} disabled={loading}>

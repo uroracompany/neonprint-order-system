@@ -19,7 +19,7 @@ export default function CancelOrderModal({ open, onClose, onConfirm, order, load
 
   return (
     <Modal open={open} onClose={onClose} title="Cancelar orden" hideStripe closeOnEscape={!loading}>
-      <div style={{ minWidth: 350, paddingTop: 8 }}>
+      <div style={{ minWidth: "min(350px, 100%)", paddingTop: 8 }}>
         {isPaid || isPartial || isCredit ? (
           <>
             <p style={{ fontSize: 14, color: "#991B1B", marginBottom: 16, lineHeight: 1.5, fontWeight: 500 }}>

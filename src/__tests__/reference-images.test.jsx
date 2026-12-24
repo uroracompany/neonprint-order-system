@@ -6,7 +6,7 @@ import {
   hasAnyOrderAsset,
   serializeReferenceImages,
 } from "../utils/orderAssets";
-import { OrderDetailModal } from "../pages/pages-seller.jsx";
+import OrderDetailModal from "../components/orders/OrderDetailModal.jsx";
 
 const { resolveOrderAssetUrl } = vi.hoisted(() => ({
   resolveOrderAssetUrl: vi.fn(),

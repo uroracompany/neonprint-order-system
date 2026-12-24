@@ -3214,9 +3214,3 @@ button.ps-multimat-option {
   .ps-seller-workbench { --ps-orders-side: 12px; }
   .ps-orders-main { padding-bottom: 28px; }
 }
-
-/* Short confirmation at the bottom of the Sales page. */
-.ps-toast { position: fixed; z-index: 1200; bottom: 26px; left: 50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 28px); padding: 14px 22px 14px 16px; border-radius: 26px; background: #14161f; color: #fff; font: 600 15px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 20px 50px -14px rgb(12 16 36 / 0.6); transform: translateX(-50%); }
-.ps-toast-icon { display: grid; flex: 0 0 26px; place-items: center; height: 26px; border-radius: 50%; background: #2fa85a; }
-.ps-toast--error .ps-toast-icon { background: #d92d20; }
-.ps-toast-icon svg { width: 16px; height: 16px; }

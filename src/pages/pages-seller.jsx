@@ -9,7 +9,6 @@ import "../css-components/page-production.css";
 import "../css-components/page-quote.css";
 import { Icons } from "../utils/icons";
 import ArchiveOrderModal from "../components/ui/ArchiveOrderModal";
-import CreateClientModal from "../components/ui/CreateClientModal";
 import { AssignModal } from "../components/ui/AssignModal";
 import {
   ORDER_STATUS,
@@ -25,10 +24,7 @@ import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import NotificationCenter from "../components/NotificationCenter";
-import SharedCreateOrderModal from "../components/orders/CreateOrderModal";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
-import SharedOrderDetailModal from "../components/orders/OrderDetailModal";
-import SellerOrderDetail from "../components/orders/SellerOrderDetail";
 import SemiAdminOperationalPanel from "../components/orders/SemiAdminOperationalPanel";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import ReturnToDesignerModal from "../components/orders/ReturnToDesignerModal";
@@ -44,26 +40,44 @@ import MaterialFormModal from "../components/materials/MaterialFormModal";
 import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
+import ClientWindow from "../components/seller/ClientWindow";
+import NewOrderWindow from "../components/seller/NewOrderWindow";
+import OrderPanel from "../components/seller/OrderPanel";
+import SendToDesignWindow from "../components/seller/SendToDesignWindow";
+import BoardToast from "../components/workbench/BoardToast";
 import CancelOrderModal from "../components/orders/CancelOrderModal";
-import { isOrderReturned } from "../utils/orderStage";
+import { getOrderCode, isOrderReturned } from "../utils/orderStage";
 import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
 import { copyText } from "../utils/copyText";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
+import { getFirstName } from "../utils/sellerOrderView";
 import { SELLER_FILTER_DEFAULTS, getSellerPageOptions } from "../utils/sellerOrderFilters";
 import {
   SEMI_ADMIN_MIN_REASON_LENGTH,
   canCancelOrder,
   canSellerArchiveOrder,
-  canSellerRouteExternalOrderToProduction,
 } from "../utils/sellerOrderRules";
-
-export { default as OrderDetailModal } from "../components/orders/OrderDetailModal";
 
 const SELLER_HIDDEN_NOTIFICATION_EVENTS = new Set([
   "admin_edited_order",
   "designer_assigned",
   "quote_assigned",
 ]);
+
+// What this person just did here and the page already confirmed: a second message would only repeat it.
+const CONFIRMED_ON_PAGE = new Set([
+  "order_created",
+  "designer_assigned_confirmation",
+  "quote_assignment_confirmation",
+  "semi_admin_order_created",
+  "semi_admin_send_to_designer",
+  "semi_admin_send_to_quote",
+]);
+
+const isConfirmedOnPage = ({ metadata }, userId) => (
+  (metadata?.delivery === "toast" || metadata?.actor_id === userId)
+  && (CONFIRMED_ON_PAGE.has(metadata?.event_kind) || CONFIRMED_ON_PAGE.has(metadata?.event_type))
+);
 
 const EMPTY_SELLER_SUMMARY = {
   todayOrders: 0,
@@ -108,8 +122,12 @@ export default function PageSeller() {
   const listPlaceRef = useRef({ page: 1, offset: 0 });
   const [showCreate, setShowCreate] = useState(false);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
-  const [clientToSelectInOrderForm, setClientToSelectInOrderForm] = useState(null);
+  // The client a new order starts with, when it comes from "Agregar cliente".
+  const [newOrderClient, setNewOrderClient] = useState(null);
+  // The order just created, while its window asks who designs it.
+  const [createdOrder, setCreatedOrder] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [loadingDetailId, setLoadingDetailId] = useState(null);
   const [semiAdminOperationLoading, setSemiAdminOperationLoading] = useState(false);
   const [semiAdminOperationalCatalogs, setSemiAdminOperationalCatalogs] = useState({});
   const [semiAdminProductionOrder, setSemiAdminProductionOrder] = useState(null);
@@ -155,12 +173,13 @@ export default function PageSeller() {
   const orderReturns = useOrderReturnHandoffs(user?.id);
   const pendingOrderReviews = orderReviews.pendingByOrder;
   const selectedOrderReview = selectedOrder ? pendingOrderReviews[selectedOrder.id] || null : null;
-  const showToast = useCallback((message, type = "success") => {
+  const showToast = useCallback((message, type = "success", action = null) => {
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
     }
-    setToastMsg({ message, type });
-    toastTimeoutRef.current = setTimeout(() => setToastMsg(null), type === "error" ? 5000 : 2500);
+    const hide = () => setToastMsg(null);
+    setToastMsg({ message, type, action: action && { label: action.label, onClick: () => { hide(); action.onClick(); } } });
+    toastTimeoutRef.current = setTimeout(hide, action ? 7000 : type === "error" ? 5000 : 2500);
   }, []);
 
   useEffect(() => () => {
@@ -240,9 +259,10 @@ export default function PageSeller() {
         setSelectedOrder,
         preserveMissingOpenOrders: silent,
       });
-      setSemiAdminOperationalCatalogs(isSemiAdmin && result?.operational_catalogs && typeof result.operational_catalogs === "object"
-        ? result.operational_catalogs
-        : {});
+      // The ones already loaded stay: the open order may be on another page. They only count for their own `updated_at`.
+      setSemiAdminOperationalCatalogs((current) => (isSemiAdmin && result?.operational_catalogs && typeof result.operational_catalogs === "object"
+        ? { ...current, ...result.operational_catalogs }
+        : {}));
       setOrdersTotal(Number(result?.total) || 0);
       setTotalPages(resolvedTotalPages);
       if (Object.prototype.hasOwnProperty.call(result || {}, "summary")) {
@@ -280,10 +300,6 @@ export default function PageSeller() {
     reserveFirstSlot,
     runSellerOrderAction,
   ]);
-
-  const openOrderDetail = useCallback((order) => {
-    setSelectedOrder(order);
-  }, []);
 
   // Carga inicial + listener de sesiÃ³n
   useEffect(() => {
@@ -505,26 +521,26 @@ export default function PageSeller() {
 
   const handleLogout = async () => { await signOut(); navigate("/"); };
 
-  const handleNewClientCreated = async (newClient, options = {}) => {
-    setClients(prev => {
-      const exists = prev.some(c => c.id === newClient.id);
-      return exists ? prev : [...prev, newClient].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-    });
-    if (showCreate) {
-      setClientToSelectInOrderForm(newClient);
-    }
-    notif.showActionNotification({
-      type: "info",
-      title: options.reusedExisting ? "Cliente vinculado" : "Cliente registrado",
-      message: options.reusedExisting
-        ? `Cliente "${newClient.name}" encontrado y vinculado correctamente.`
-        : `Cliente "${newClient.name}" registrado correctamente.`,
-      metadata: {
-        variant: "success",
-        event_kind: options.reusedExisting ? "client_reused" : "client_created",
-        client_id: newClient.id,
-      },
-    });
+  const addClientToList = useCallback((client) => {
+    setClients((prev) => (prev.some((item) => item.id === client.id)
+      ? prev
+      : [...prev, client].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))));
+  }, []);
+
+  const openNewOrder = useCallback((client = null) => {
+    setShowNewClientModal(false);
+    setNewOrderClient(client);
+    setShowCreate(true);
+  }, []);
+
+  const handleNewClientCreated = (client, { reusedExisting = false } = {}) => {
+    addClientToList(client);
+    setShowNewClientModal(false);
+    showToast(
+      reusedExisting ? `${client.name} ya estaba en tus clientes` : `${client.name} quedó guardado`,
+      "success",
+      { label: "Crear su orden", onClick: () => openNewOrder(client) },
+    );
   };
 
   // â”€â”€ Funcion para cancelar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -601,14 +617,18 @@ export default function PageSeller() {
   const handleViewOrder = useCallback(async (order) => {
     if (!order?.id) return;
 
+    // The window opens at once with what the list knows; its work and files arrive right after.
+    setSelectedOrder(order);
+    setLoadingDetailId(order.id);
     try {
       const result = await runSellerOrderAction("detail", { order_id: order.id });
-      openOrderDetail(result?.order || order);
+      if (result?.order) setSelectedOrder((current) => current?.id === order.id ? result.order : current);
     } catch (error) {
       showToast(toUserMessage(error, "No se pudo cargar el detalle de la orden", { context: "pages-seller" }).message, "error");
-      openOrderDetail(order);
+    } finally {
+      setLoadingDetailId((current) => current === order.id ? null : current);
     }
-  }, [openOrderDetail, runSellerOrderAction, showToast]);
+  }, [runSellerOrderAction, showToast]);
 
   const handleOpenSellerProductionAssignment = useCallback(async (orderOverride = null) => {
     const sourceOrder = orderOverride || selectedOrder;
@@ -798,7 +818,9 @@ export default function PageSeller() {
   const loadSemiAdminOperationalCatalog = useCallback(async (orderId) => {
     if (!isSemiAdmin || !orderId) return { actions: [], unavailable_actions: [] };
     const result = await runSellerOrderAction("operational_catalog", { order_id: orderId });
-    return result?.catalog || { actions: [], unavailable_actions: [] };
+    const catalog = result?.catalog || { actions: [], unavailable_actions: [] };
+    setSemiAdminOperationalCatalogs((current) => ({ ...current, [orderId]: catalog }));
+    return catalog;
   }, [isSemiAdmin, runSellerOrderAction]);
 
   const getSemiAdminRowActions = useCallback((order) => {
@@ -859,14 +881,12 @@ export default function PageSeller() {
     }
   };
 
-  const canSellerRouteToProduction = canSellerRouteExternalOrderToProduction(selectedOrder, actor);
-
   const handleCopyTrackingLink = async (order) => {
     const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
-    showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Ábrelo desde el detalle.", copied ? "success" : "error");
+    showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Inténtalo de nuevo.", copied ? "success" : "error");
   };
 
-  // Runs the button pressed on a card or row (utils/sellerOrderView.js names the actions).
+  // Runs the button pressed on a card, a row or the open order (utils/sellerOrderView.js names the actions).
   const handleOrderAction = (action, order) => {
     if (action.operational) {
       void handleOpenSemiAdminRowAction(action.operational, order);
@@ -879,38 +899,13 @@ export default function PageSeller() {
       archive: handleArchiveOrder,
       cancel: handleCancelOrder,
       send_to_designer: setSendingToDesigner,
-      send_to_quote: handleSendToQuotation,
+      send_to_quote: setSendingToQuotation,
       route_production: handleOpenSellerProductionAssignment,
     }[action.key];
     run?.(order);
   };
 
-  const sellerProductionAction = canSellerRouteToProduction ? (
-    <button
-      type="button"
-      className={isSemiAdmin ? "pa-order-action pa-order-action-production" : "designer-order-modal__button designer-order-modal__button--production"}
-      // The detail modal invokes this handler from a button event.  Keep the
-      // order explicit so the event object is never mistaken for an order
-      // override (the row actions already pass their order explicitly).
-      onClick={() => handleOpenSellerProductionAssignment(selectedOrder)}
-      disabled={sellerProductionSaving}
-    >
-      {isSemiAdmin ? <span className="pa-order-action-icon" aria-hidden="true"><Icons.Package /></span> : <Icons.Package aria-hidden="true" />}
-      {sellerProductionSaving ? "Preparando..." : "Enviar a Producción"}
-    </button>
-  ) : null;
-
-  // â”€â”€ Enviar a DiseÃ±o â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const handleSendToDesigner = (order) => {
-    setSendingToDesigner(order);
-  };
-
   // â”€â”€ Enviar a CotizaciÃ³n (DiseÃ±o Externo) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const handleSendToQuotation = (order) => {
-    setSelectedOrder(null);
-    setSendingToQuotation(order);
-  };
-
   const handleConfirmSendToQuotation = async (quoteUserId) => {
     if (!sendingToQuotation) return;
 
@@ -925,6 +920,7 @@ export default function PageSeller() {
 
       setSendingToQuotation(null);
       setSelectedOrder((current) => current?.id === sendingToQuotation.id ? null : current);
+      showToast("Enviada a Caja");
       await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
@@ -955,31 +951,53 @@ export default function PageSeller() {
     ]);
   };
 
-  const handleConfirmSendToDesigner = async (designerId) => {
-    if (!sendingToDesigner) return;
-
+  // Shared by a card, the window of a new order and the open order. Resolves to true when it was sent.
+  const sendOrderToDesigner = async (order, designer) => {
+    const isJustCreated = createdOrder?.id === order.id;
+    const isOpen = selectedOrder?.id === order.id;
     setSendingLoading(true);
 
     try {
       const result = await runSellerOrderAction("send_to_designer", {
-        order_id: sendingToDesigner.id,
-        designer_id: designerId,
-        expected_updated_at: sendingToDesigner.updated_at,
+        order_id: order.id,
+        designer_id: designer.id,
+        ...(isJustCreated ? {} : { expected_updated_at: order.updated_at }),
       });
+      const sentOrder = result?.order || order;
 
       setSendingToDesigner(null);
-      await fetchOrders({ nextPage: page, silent: true });
-      await notif.refresh({ showNewToasts: true });
-
-      if (result?.order) {
-        setSelectedOrder((current) => current?.id === result.order.id ? result.order : current);
-      }
+      setCreatedOrder(null);
+      setSelectedOrder((current) => current?.id === sentOrder.id ? sentOrder : current);
+      showToast(
+        designer.isMe ? "Ahora la tienes tú" : `Enviada a ${getFirstName(designer.name)}`,
+        "success",
+        isOpen ? null : { label: "Ver orden", onClick: () => handleViewOrder(sentOrder) },
+      );
+      void fetchOrders({ nextPage: page, silent: true });
+      void notif.refresh({ showNewToasts: true });
+      return true;
     } catch (err) {
       console.error("Error inesperado:", err);
       showToast(toUserMessage(err, "No se pudo completar la operación por un error inesperado.", { context: "pages-seller" }).message, "error");
+      return false;
     } finally {
       setSendingLoading(false);
     }
+  };
+
+  const handleOrderCreated = (order) => {
+    setShowCreate(false);
+    setCreatedOrder(order);
+    void fetchOrders({ nextPage: 1 });
+    void notif.refresh({ showNewToasts: true });
+  };
+
+  const handleSendLater = () => {
+    if (createdOrder) {
+      showToast(`Orden ${getOrderCode(createdOrder)} creada`, "success", { label: "Ver orden", onClick: () => handleViewOrder(createdOrder) });
+    }
+    setCreatedOrder(null);
+    setSendingToDesigner(null);
   };
 
   const handleOrderUpdated = useCallback(async (updatedOrder) => {
@@ -1054,8 +1072,8 @@ export default function PageSeller() {
   );
 
   const visibleSellerToasts = useMemo(
-    () => notif.toasts.filter(isSellerVisibleNotification),
-    [notif.toasts]
+    () => notif.toasts.filter((toast) => isSellerVisibleNotification(toast) && !isConfirmedOnPage(toast, sellerUserId)),
+    [notif.toasts, sellerUserId]
   );
 
   const visibleSellerUnreadCount = useMemo(
@@ -1063,6 +1081,9 @@ export default function PageSeller() {
     [visibleSellerNotifications]
   );
 
+  // The list goes from the newest to the oldest, so its first clients are the latest ones served.
+  const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
+  const designOrder = createdOrder || sendingToDesigner;
   const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || (isSemiAdmin ? "Semi-Administrador" : "Vendedor");
   const sellerTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" });
   return (
@@ -1076,7 +1097,7 @@ export default function PageSeller() {
           person={sellerDisplayName}
           dateLabel={sellerTodayLabel}
           actions={[
-            { label: "Nueva orden", icon: "plus", primary: true, onClick: () => setShowCreate(true) },
+            { label: "Nueva orden", icon: "plus", primary: true, onClick: () => openNewOrder() },
             { label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) },
             ...(isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []),
           ]}
@@ -1126,7 +1147,7 @@ export default function PageSeller() {
             onCardColumnsChange={changeCardColumns}
             onPageChange={setPage}
             onRetry={() => fetchOrders({ nextPage: page })}
-            onCreate={() => setShowCreate(true)}
+            onCreate={() => openNewOrder()}
             onAction={handleOrderAction}
             clients={clients}
             reviews={pendingOrderReviews}
@@ -1150,27 +1171,39 @@ export default function PageSeller() {
         onSave={saveSemiAdminMaterial}
       />
 
-      <SharedCreateOrderModal
-        open={showCreate}
-        onClose={() => setShowCreate(false)}
-        onCreated={async () => {
-          await fetchOrders({ nextPage: 1 });
-          await notif.refresh({ showNewToasts: true });
-        }}
-        userId={user?.id}
-        productionCatalog={productionCatalog}
-        clients={clients}
-        clientsLoading={clientsLoading}
-        onClientSearch={handleClientSearch}
-        onAddNewClient={() => setShowNewClientModal(true)}
-        clientToSelect={clientToSelectInOrderForm}
-        onClientToSelectConsumed={() => setClientToSelectInOrderForm(null)}
-        isSemiAdmin={isSemiAdmin}
-        appearance="designer"
-        internalDesignOnly
-        cashierInvoiceOnly
-        salesMinimalCreate
-      />
+      {showCreate && (
+        <NewOrderWindow
+          onClose={() => setShowCreate(false)}
+          onCreated={handleOrderCreated}
+          userId={authUser?.id}
+          isSemiAdmin={isSemiAdmin}
+          initialClient={newOrderClient}
+          clients={clients}
+          clientsLoading={clientsLoading}
+          recentClientIds={recentClientIds}
+          onClientSearch={handleClientSearch}
+          onClientSaved={addClientToList}
+        />
+      )}
+      {showNewClientModal && (
+        <ClientWindow
+          onClose={() => setShowNewClientModal(false)}
+          onDone={handleNewClientCreated}
+          onCreateOrder={openNewOrder}
+          userId={authUser?.id}
+          isSemiAdmin={isSemiAdmin}
+        />
+      )}
+      {designOrder && (
+        <SendToDesignWindow
+          order={designOrder}
+          actor={actor}
+          justCreated={Boolean(createdOrder)}
+          onClose={handleSendLater}
+          onSend={(designer) => sendOrderToDesigner(designOrder, designer)}
+          sending={sendingLoading}
+        />
+      )}
       <SharedEditOrderModal
         open={!!editingOrder}
         onClose={() => {
@@ -1196,51 +1229,52 @@ export default function PageSeller() {
         requireWorkOrder={isSemiAdmin && editingAssetsOnly}
         lockClientIdentity={isSemiAdmin && editingOrder?.seller_id !== authUser?.id && editingOrder?.created_by !== authUser?.id}
       />
-      <SharedOrderDetailModal
-        detailSections={SellerOrderDetail}
-        appearance="designer"
-        open={!!selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        closeOnBackdrop={!semiAdminOperationLoading}
-        closeOnEscape={!semiAdminOperationLoading}
-        order={selectedOrder}
-        user={user}
-        pendingReview={selectedOrderReview}
-        onAcknowledgeReview={selectedOrderReview ? () => orderReviews.acknowledgeOrder(selectedOrder.id) : undefined}
-        reviewAcknowledging={orderReviews.acknowledgingOrderId === selectedOrder?.id}
-        reviewError={orderReviews.acknowledgeError}
-        onSendToDesigner={handleSendToDesigner}
-        onSendToQuotation={handleSendToQuotation}
-        returnHandoff={selectedOrder ? orderReturns.incomingByOrder[selectedOrder.id] : null}
-        returnHistory={selectedOrder ? orderReturns.historyByOrder[selectedOrder.id] || [] : []}
-        onReturnToCashier={setReturningToCashier}
-        productionAction={sellerProductionAction}
-        adminActions={isSemiAdmin ? (
-          <SemiAdminOperationalPanel
-            order={selectedOrder}
-            productionCatalog={productionCatalog}
-            onAction={handleSemiAdminPanelAction}
-            onLoadCatalog={loadSemiAdminOperationalCatalog}
-            onOpenDesignEditor={() => {
-              setEditingAssetsOnly(true);
-              setEditingOrder(selectedOrder);
-            }}
-            onOpenOrderEditor={() => {
-              // Design hat: the full designer edit, including the work description Caja requires.
-              setEditingAssetsOnly(false);
-              setEditingAsDesignResponsible(true);
-              setEditingOrder(selectedOrder);
-            }}
-            onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}
-            onOpenQuoteAssignment={() => setSemiAdminQuoteAssignment(selectedOrder)}
-            onOpenQuoteResponsibilityReassignment={() => setSemiAdminQuoteResponsibilityReassignment(selectedOrder)}
-            onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", targetOverride: "designer" })}
-            onOpenProductionAssignment={handleOpenSemiAdminProductionAssignment}
-            currentUserId={authUser?.id}
-            busy={semiAdminOperationLoading}
-          />
-        ) : null}
-      />
+      {selectedOrder && (
+        <OrderPanel
+          key={selectedOrder.id}
+          order={selectedOrder}
+          loading={loadingDetailId === selectedOrder.id}
+          actor={actor}
+          operationalActions={getSemiAdminRowActions(selectedOrder)}
+          onClose={() => setSelectedOrder(null)}
+          onAction={handleOrderAction}
+          onSendToDesigner={(designer) => sendOrderToDesigner(selectedOrder, designer)}
+          sending={sendingLoading}
+          busy={semiAdminOperationLoading}
+          handoff={orderReturns.incomingByOrder[selectedOrder.id] || null}
+          returns={orderReturns.historyByOrder[selectedOrder.id]}
+          onReturnToCashier={setReturningToCashier}
+          review={selectedOrderReview}
+          onAcknowledgeReview={() => orderReviews.acknowledgeOrder(selectedOrder.id)}
+          acknowledging={orderReviews.acknowledgingOrderId === selectedOrder.id}
+          reviewError={orderReviews.acknowledgeError}
+          management={isSemiAdmin ? (
+            <SemiAdminOperationalPanel
+              order={selectedOrder}
+              productionCatalog={productionCatalog}
+              onAction={handleSemiAdminPanelAction}
+              onLoadCatalog={loadSemiAdminOperationalCatalog}
+              onOpenDesignEditor={() => {
+                setEditingAssetsOnly(true);
+                setEditingOrder(selectedOrder);
+              }}
+              onOpenOrderEditor={() => {
+                // Design hat: the full designer edit, including the work description Caja requires.
+                setEditingAssetsOnly(false);
+                setEditingAsDesignResponsible(true);
+                setEditingOrder(selectedOrder);
+              }}
+              onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}
+              onOpenQuoteAssignment={() => setSemiAdminQuoteAssignment(selectedOrder)}
+              onOpenQuoteResponsibilityReassignment={() => setSemiAdminQuoteResponsibilityReassignment(selectedOrder)}
+              onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", targetOverride: "designer" })}
+              onOpenProductionAssignment={handleOpenSemiAdminProductionAssignment}
+              currentUserId={authUser?.id}
+              busy={semiAdminOperationLoading}
+            />
+          ) : null}
+        />
+      )}
       <ReturnToCashierModal
         open={!!returningToCashier}
         handoff={returningToCashier}
@@ -1248,17 +1282,6 @@ export default function PageSeller() {
         onClose={() => setReturningToCashier(null)}
         onConfirm={handleReturnToCashier}
         loading={returningToCashierLoading}
-      />
-      <AssignModal
-        open={!!sendingToDesigner}
-        onClose={() => setSendingToDesigner(null)}
-        order={sendingToDesigner}
-        role="designer"
-        allowSelfAssignment={isSemiAdmin}
-        currentUserId={isSemiAdmin ? authUser?.id : ""}
-        currentResponsibleId={sendingToDesigner?.designer_id || ""}
-        onConfirm={handleConfirmSendToDesigner}
-        loading={sendingLoading}
       />
       <AssignModal
         open={!!semiAdminDesignReassignment}
@@ -1346,27 +1369,7 @@ export default function PageSeller() {
       <CancelOrderModal open={!!cancelingOrder} onClose={() => setCancelingOrder(null)} order={cancelingOrder} onConfirm={handleConfirmCancel} loading={cancelLoading} minReasonLength={isSemiAdmin ? SEMI_ADMIN_MIN_REASON_LENGTH : 1} />
       <ArchiveOrderModal open={!!archivingOrder} onClose={() => setArchivingOrder(null)} order={archivingOrder} onConfirm={handleConfirmArchiveOrder} loading={archiveLoading} />
       
-      <CreateClientModal
-        open={showNewClientModal}
-        onClose={() => setShowNewClientModal(false)}
-        onCreated={handleNewClientCreated}
-        supabase={supabase}
-        userId={user?.id}
-        createWithSemiAdminCommand={isSemiAdmin}
-      />
-
-      {toastMsg && (
-        <div className={`ps-toast ps-toast--${toastMsg.type}`} role="status">
-          <div className="ps-toast-icon">
-            {toastMsg.type === "success" ? (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-            ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-            )}
-          </div>
-          <span className="ps-toast-message">{toastMsg.message}</span>
-        </div>
-      )}
+      <BoardToast toast={toastMsg} aside={Boolean(selectedOrder)} />
     </div>
   );
 }

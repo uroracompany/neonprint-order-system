@@ -1,0 +1,15 @@
+/* Short confirmation (BoardToast.jsx). Over the windows of the page. */
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+.bt { position: fixed; z-index: 1200; bottom: 26px; left: 50%; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); min-height: 52px; padding: 8px 10px 8px 12px; border-radius: 26px; background: #091127; color: #fff; font: 600 15px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 20px 50px -14px rgb(9 17 39 / 0.7); transform: translateX(-50%); }
+.bt__icon { display: grid; flex: 0 0 30px; place-items: center; height: 30px; border-radius: 50%; background: #22a652; }
+.bt__icon.is-error { background: #d92d20; }
+.bt__message { padding-right: 8px; }
+.bt button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #1d4ed8; color: #fff; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.bt button:hover { background: #2a5ce6; }
+.bt button:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
+@media (min-width: 1000px) {
+  .bt--aside { left: calc((100% - 680px) / 2); max-width: calc(100% - 710px); }
+}
+@media (max-width: 999px) {
+  .bt--aside { bottom: 136px; }
+}
