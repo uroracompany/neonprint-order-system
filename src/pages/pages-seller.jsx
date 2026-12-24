@@ -125,7 +125,6 @@ export default function PageSeller() {
   // The client a new order starts with, when it comes from "Agregar cliente".
   const [newOrderClient, setNewOrderClient] = useState(null);
   // The order just created, while its window asks who designs it.
-  const [createdOrder, setCreatedOrder] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [loadingDetailId, setLoadingDetailId] = useState(null);
   const [semiAdminOperationLoading, setSemiAdminOperationLoading] = useState(false);
@@ -901,7 +900,6 @@ export default function PageSeller() {
 
   // Shared by a card, the window of a new order and the open order. Resolves to true when it was sent.
   const sendOrderToDesigner = async (order, designer) => {
-    const isJustCreated = createdOrder?.id === order.id;
     const isOpen = selectedOrder?.id === order.id;
     setSendingLoading(true);
 
@@ -909,12 +907,11 @@ export default function PageSeller() {
       const result = await runSellerOrderAction("send_to_designer", {
         order_id: order.id,
         designer_id: designer.id,
-        ...(isJustCreated ? {} : { expected_updated_at: order.updated_at }),
+        expected_updated_at: order.updated_at,
       });
       const sentOrder = result?.order || order;
 
       setSendingToDesigner(null);
-      setCreatedOrder(null);
       setSelectedOrder((current) => current?.id === sentOrder.id ? sentOrder : current);
       showToast(
         designer.isMe ? "Ahora la tienes tú" : `Enviada a ${getFirstName(designer.name)}`,
@@ -935,17 +932,13 @@ export default function PageSeller() {
 
   const handleOrderCreated = (order) => {
     setShowCreate(false);
-    setCreatedOrder(order);
+    // It stays in Pendientes: many orders are registered now and sent later. Without `updated_at` the server takes the current one.
+    showToast(`Orden ${getOrderCode(order)} creada`, "success", {
+      label: "Enviar a Diseño",
+      onClick: () => setSendingToDesigner({ ...order, updated_at: undefined }),
+    });
     void fetchOrders({ nextPage: 1 });
     void notif.refresh({ showNewToasts: true });
-  };
-
-  const handleSendLater = () => {
-    if (createdOrder) {
-      showToast(`Orden ${getOrderCode(createdOrder)} creada`, "success", { label: "Ver orden", onClick: () => handleViewOrder(createdOrder) });
-    }
-    setCreatedOrder(null);
-    setSendingToDesigner(null);
   };
 
   const handleOrderUpdated = useCallback(async (updatedOrder) => {
@@ -1038,7 +1031,6 @@ export default function PageSeller() {
 
   // The list goes from the newest to the oldest, so its first clients are the latest ones served.
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
-  const designOrder = createdOrder || sendingToDesigner;
   const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || (isSemiAdmin ? "Semi-Administrador" : "Vendedor");
   const sellerTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" });
   return (
@@ -1150,13 +1142,12 @@ export default function PageSeller() {
           isSemiAdmin={isSemiAdmin}
         />
       )}
-      {designOrder && (
+      {sendingToDesigner && (
         <SendToDesignWindow
-          order={designOrder}
+          order={sendingToDesigner}
           actor={actor}
-          justCreated={Boolean(createdOrder)}
-          onClose={handleSendLater}
-          onSend={(designer) => sendOrderToDesigner(designOrder, designer)}
+          onClose={() => setSendingToDesigner(null)}
+          onSend={(designer) => sendOrderToDesigner(sendingToDesigner, designer)}
           sending={sendingLoading}
         />
       )}

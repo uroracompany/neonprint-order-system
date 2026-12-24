@@ -62,7 +62,6 @@
 .sw-picker { gap: 10px; }
 .sw-picker__list { max-height: min(300px, 38vh); overflow: auto; padding: 0 0 2px; }
 .sw-picker .sw-buttons { margin-top: 8px; }
-.sw-done { display: grid; flex: 0 0 44px; place-items: center; height: 44px; border-radius: 50%; background: #ddf5e4; color: #0b5e22; }
 
 @media (min-width: 641px) and (max-height: 700px) {
   .sw-form { gap: 16px; }
