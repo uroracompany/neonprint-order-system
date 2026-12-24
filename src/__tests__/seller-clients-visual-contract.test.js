@@ -72,15 +72,16 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("onMouseEnter={e => e.currentTarget.style.borderColor");
   });
 
-  it("uses the Designer workbench header and its own counters instead of the sidebar and greeting banner", () => {
-    // Stage 1B (plan 20261216-seller-semiadmin-admin-modules): Sales looks like the Designer.
+  it("uses the floating header of the order board and its own counters instead of the sidebar and greeting banner", () => {
     expect(sellerPage).not.toContain("<Sidebar");
     expect(sellerPage).not.toContain("<GreetingBanner");
     expect(sellerPage).toContain('<div className="pd-root ps-seller-workbench">');
-    expect(sellerPage).toContain("<WorkbenchTopbar");
-    expect(sellerPage).toContain("title={`${sellerModuleTitle} — ${sellerDisplayName}`}");
-    expect(sellerPage).toContain("onNewOrder={() => setShowCreate(true)}");
-    expect(sellerPage).toContain('aria-label="Agregar cliente"');
+    expect(sellerPage).toContain("<BoardHeader");
+    expect(sellerPage).toContain('title={isSemiAdmin ? "Semi-Administrador" : "Ventas"}');
+    expect(sellerPage).toContain("person={sellerDisplayName}");
+    expect(sellerPage).toContain('{ label: "Nueva orden", icon: "plus", primary: true, onClick: () => setShowCreate(true) }');
+    expect(sellerPage).toContain('{ label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) }');
+    expect(sellerPage).toContain('isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []');
     expect(sellerPage).toContain("<SellerOrders");
     for (const label of ["Pendientes", "En diseño", "En caja", "Devueltas"]) {
       expect(sellerOrders).toContain(`label: "${label}"`);
