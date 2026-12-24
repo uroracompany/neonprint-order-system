@@ -2,12 +2,7 @@
 .sp-next { padding: 14px 20px; border: 1.5px solid var(--ob-tone-border); border-radius: 24px; background: var(--ob-tone-bg); color: var(--ob-tone-text); }
 .sp-next b { display: block; font-size: 17px; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .sp-next p { font-size: 14px; overflow-wrap: anywhere; white-space: pre-line; }
-/* One row from edge to edge, divided by thin lines */
-.sp-facts { display: flex; gap: 14px 0; }
-.sp-facts > div { flex: 1 1 auto; padding: 0 16px; }
-.sp-facts > div + div { border-left: 1.5px solid #e8ebf2; }
-.sp-facts > div:first-child { padding-left: 0; }
-.sp-facts > div:last-child { flex: 0 0 auto; padding-right: 0; }
+.sp-facts { display: flex; flex-wrap: wrap; gap: 18px 30px; }
 .sp-facts dt { color: #565c6e; font-size: 13px; }
 .sp-facts dd { display: flex; align-items: center; min-height: 30px; font-weight: 700; overflow-wrap: anywhere; }
 .sp-facts .ob-delivery { display: inline-block; }
@@ -72,6 +67,7 @@
   .sp-next p,
   .sp-work p,
   .sp-facts dd { font-size: 13.5px; }
+  .sp-facts { gap: 12px 26px; }
   .ob-root .sp-file { min-height: 46px; padding-block: 3px; }
   .ob-root .sp-section__toggle { min-height: 44px; }
   .ob-root .sp-actions .ob-quick__button { min-height: 38px; font-size: 13.5px; }
@@ -87,8 +83,6 @@
 }
 @media (max-width: 640px) {
   .sp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sp-facts > div,
-  .sp-facts > div + div { padding: 0; border: 0; }
   .sp-section__toggle small { display: none; }
   .sp-events li { flex-direction: column; gap: 0; }
   .sp-events li > small { text-align: left; }

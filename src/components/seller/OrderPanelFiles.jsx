@@ -1,5 +1,6 @@
-// The work of an order: what Diseño wrote (OrderPanelWork), and the Voucher and its files as rows of the panel's list. Sales sees the production files with
-// their status; a Semi-Administrador (`withAllFiles`) also sees the other attachments and the references.
+// The work of an order: what Diseño wrote (OrderPanelWork), and the Voucher and the files as rows of the panel's list.
+// Sales sees the production files with their status; a Semi-Administrador (`withAllFiles`) also sees the other
+// attachments and the references.
 import { useState } from "react";
 import { getFileNameFromUrl, getProductionAreaLabel } from "../../utils/constants";
 import { getOrderFiles, getReferenceImages } from "../../utils/orderAssets";
@@ -62,13 +63,12 @@ function FileRow({ file }) {
   );
 }
 
-export function OrderPanelWork({ order, designerName = "", loading = false }) {
+export function OrderPanelWork({ order, loading = false }) {
   if (loading) return <p className="sw-muted" role="status">Cargando el trabajo…</p>;
   // Only the list's data arrived.
   if (order.description === undefined) return <p className="sw-muted">No se pudo cargar el trabajo. Cierra la orden y ábrela otra vez.</p>;
   const description = String(order.description || "").trim();
-  const details = [order.material, order.termination_type, order.designer_id && `Diseño: ${designerName || "asignado"}`]
-    .map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
+  const details = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
   return (
     <section className="sp-work">
       <h3>Trabajo</h3>

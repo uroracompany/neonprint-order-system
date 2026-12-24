@@ -280,7 +280,7 @@ describe("open order of Sales", () => {
       order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", public_label: "Letrero", status: "pending" }],
     };
     const { unmount } = setup({ order: worked, management: <p>Herramientas</p> });
-    expect(await screen.findByText("Diseño: Laura Núñez")).toBeInTheDocument();
+    expect(await screen.findByText("Laura Núñez")).toBeInTheDocument();
     fireEvent.click(button("Descargar Letrero"));
     await waitFor(() => expect(mocks.openOrderAssetUrl).toHaveBeenCalledWith({ url: "https://files.test/letrero.pdf", fileName: "letrero.pdf", download: true }));
     expect(screen.queryByText("Referencia 1")).not.toBeInTheDocument();

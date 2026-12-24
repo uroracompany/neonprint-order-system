@@ -82,8 +82,9 @@ export default function OrderPanel({
   const facts = [
     ["Entrega", <DeliveryDate key="delivery" delivery={delivery} />],
     ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],
-    ["Factura", order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
     ["Teléfono", phone && <CopyBadge key="phone" value={phone} label="el teléfono" />],
+    ["Diseñador", order.designer_id && (designerName || "Asignado")],
+    ["Factura", order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
   ].filter(([, value]) => value);
 
   return (
@@ -127,7 +128,7 @@ export default function OrderPanel({
       <dl className="sp-facts">
         {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <OrderPanelWork order={order} designerName={designerName} loading={loading} />
+      <OrderPanelWork order={order} loading={loading} />
       <div className="sp-list">
         {!loading && <OrderPanelFiles order={order} withAllFiles={actor.isSemiAdmin} />}
         {management && !loading && (
