@@ -84,7 +84,7 @@ export default function OrderPanel({
     ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],
     ["Teléfono", phone && <CopyBadge key="phone" value={phone} label="el teléfono" />],
     ["Diseñador", order.designer_id && (designerName || "Asignado")],
-    ["Factura", order.invoice_number],
+    ["Factura", order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
   ].filter(([, value]) => value);
 
   return (
