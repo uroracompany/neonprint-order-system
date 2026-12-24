@@ -1,0 +1,157 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  service: Object.fromEntries(["sendOrderToQuote", "sendOrderToProduction", "returnOrderToSales", "returnOrderToCashier"].map((name) => [name, vi.fn()])),
+  list: {},
+  user: {},
+  acknowledge: vi.fn(),
+  signOut: vi.fn(),
+  handoffs: {},
+  copyText: vi.fn(),
+  bell: null,
+}));
+vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
+vi.mock("../services/designerOrdersService", () => mocks.service);
+vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
+vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user, signOut: mocks.signOut }) }));
+vi.mock("../hooks/useDesignerOrders", () => ({ useDesignerOrders: () => mocks.list }));
+vi.mock("../hooks/useDesignerClients", () => ({ useDesignerClients: () => ({ clients: [], clientsLoading: false, addClient: vi.fn(), search: vi.fn() }) }));
+vi.mock("../hooks/useNewOrderAssignments", () => ({ default: () => ({ pendingByOrder: { [mocks.newOrderId]: {} }, acknowledgeOrder: mocks.acknowledge }) }));
+vi.mock("../hooks/useNotifications", () => ({ default: () => ({ notifications: [], toasts: [], unreadCount: 0, refresh: vi.fn() }) }));
+vi.mock("../hooks/useOrderEventReviews", () => ({ default: () => ({ pendingByOrder: {}, acknowledgeOrder: vi.fn(), acknowledgeError: "" }) }));
+vi.mock("../hooks/useOrderReturnHandoffs", () => ({ default: () => ({ incomingByOrder: mocks.handoffs, historyByOrder: {}, refresh: vi.fn() }) }));
+vi.mock("../components/NotificationCenter", () => ({ default: ({ orders, onOpenOrder }) => <button type="button" onClick={() => onOpenOrder(orders[0])}>campana</button> }));
+vi.mock("../components/designer/DesignerOrderPanel", () => ({
+  default: ({ order, startAt, onAction }) => (
+    <section aria-label="detalle">
+      {order.client_name} {startAt}
+      <button type="button" onClick={() => onAction({ key: "return_to_cashier" }, order)}>Regresar desde el detalle</button>
+    </section>
+  ),
+}));
+vi.mock("../components/designer/DesignerOrderWindow", () => ({
+  default: ({ order, onSaved }) => <button type="button" onClick={() => onSaved(order || mocks.list.orders[0])}>{order ? "guardar edición" : "guardar nueva"}</button>,
+}));
+vi.mock("../components/ui/AssignModal", () => ({ AssignModal: ({ open, onConfirm }) => open && <button type="button" onClick={() => onConfirm("caja")}>confirmar Caja</button> }));
+vi.mock("../components/orders/ProductionAssignmentModal", () => ({ default: () => null }));
+vi.mock("../utils/copyText", () => ({ copyText: mocks.copyText }));
+
+import PageDesigner from "../pages/page-designer";
+import { ME, ORDER_ID, makeDesignerOrder } from "../test-utils/designer-orders";
+
+const order = makeDesignerOrder();
+const button = (name) => screen.getByRole("button", { name });
+const press = (name) => act(async () => { fireEvent.click(button(name)); });
+const fromMenu = async (name) => {
+  fireEvent.click(button(/^Más acciones de la orden/));
+  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name })); });
+};
+const Address = () => <output>{useLocation().search}</output>;
+const open = (path = "/designer") => act(async () => { render(<MemoryRouter initialEntries={[path]}><PageDesigner /><Address /></MemoryRouter>); });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.clear();
+  Object.values(mocks.service).forEach((step) => step.mockResolvedValue({ data: {}, error: null }));
+  mocks.user = { id: ME, email: "sofia@example.com" };
+  mocks.newOrderId = ORDER_ID;
+  mocks.handoffs = {};
+  mocks.list = {
+    orders: [order], loaded: true, loading: false, error: null, edited: {},
+    refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(), markSeen: vi.fn(),
+  };
+});
+
+describe("page of Diseño", () => {
+  it("opens the order of a notification once, and marks it as seen", async () => {
+    await open(`/designer?orderId=${ORDER_ID}&vista=1`);
+    expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("Café Aurora");
+    expect(screen.getByText("?vista=1")).toBeInTheDocument();
+    expect(mocks.list.markSeen).toHaveBeenCalledExactlyOnceWith(ORDER_ID);
+    expect(mocks.acknowledge).toHaveBeenCalledWith(ORDER_ID);
+  });
+
+  it("says that it cannot open an order that is not in their list", async () => {
+    await open("/designer?orderId=de-otra-persona");
+    expect(screen.queryByRole("region", { name: "detalle" })).not.toBeInTheDocument();
+    expect(screen.getByText(/No se pudo abrir la orden del aviso/)).toBeInTheDocument();
+  });
+
+  it("opens an order from the bell", async () => {
+    await open();
+    await press("campana");
+    expect(screen.getByRole("region", { name: "detalle" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ id: ME, user_metadata: { display_name: "Sofía Lara" } }, "Sofía Lara"],
+    [{ id: ME, email: "sofia@example.com" }, "sofia"],
+  ])("names whoever is working", async (user, name) => {
+    mocks.user = user;
+    await open();
+    expect(within(screen.getByRole("banner")).getByText(new RegExp(name))).toBeInTheDocument();
+  });
+
+  it("sends to Caja and shows it at once", async () => {
+    await open();
+    await press("Enviar a Caja");
+    await press("confirmar Caja");
+    expect(mocks.service.sendOrderToQuote).toHaveBeenCalledExactlyOnceWith(order, "caja");
+    expect(mocks.list.patchOrder).toHaveBeenCalledWith(ORDER_ID, expect.objectContaining({ status: "in_Quote" }));
+    expect(screen.getByText("Enviada a Caja")).toBeInTheDocument();
+    expect(mocks.list.refresh).toHaveBeenCalled();
+  });
+
+  it("keeps the window, over the new version, when the step fails", async () => {
+    const fresh = { ...order, updated_at: "nueva" };
+    mocks.service.returnOrderToSales.mockResolvedValueOnce({ data: null, error: { message: "ORDER_STALE" } });
+    mocks.list.refreshOrder.mockResolvedValue(fresh);
+    await open();
+    await fromMenu("Devolver a Ventas");
+    expect(await screen.findByText(/Laura Núñez, de Ventas,/)).toBeInTheDocument();
+    fireEvent.click(button("Falta la medida"));
+    await press("Devolver a Ventas");
+    expect(screen.getByText(/Alguien cambió esta orden/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "¿Qué hace falta?" })).toHaveValue("Falta la medida");
+    await press("Devolver a Ventas");
+    expect(mocks.service.returnOrderToSales).toHaveBeenLastCalledWith(fresh, "Falta la medida");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "¿Qué hace falta?" })).not.toBeInTheDocument());
+  });
+
+  it("answers the return of Caja with its note", async () => {
+    mocks.handoffs = { [ORDER_ID]: { id: "h1", cashier_name: "Julia", return_reason: "Cambia el archivo" } };
+    await open(`/designer?orderId=${ORDER_ID}`);
+    await press("Regresar desde el detalle");
+    fireEvent.click(button("Cambié el archivo"));
+    await press("Regresar a Caja");
+    expect(mocks.service.returnOrderToCashier).toHaveBeenCalledWith(mocks.handoffs[ORDER_ID], "Cambié el archivo");
+    expect(screen.getByText("Regresó a Caja")).toBeInTheDocument();
+  });
+
+  it("offers to upload the files of an order that was just created", async () => {
+    await open();
+    await press("Nueva orden");
+    await press("guardar nueva");
+    expect(screen.getByText("Orden creada")).toBeInTheDocument();
+    await press("Subir archivos");
+    expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("files");
+  });
+
+  it("copies the link of the order, and says if it could not", async () => {
+    mocks.copyText.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await open();
+    await fromMenu("Copiar enlace");
+    expect(screen.getByText("Enlace de seguimiento copiado")).toBeInTheDocument();
+    await fromMenu("Copiar enlace");
+    expect(screen.getByText(/No se pudo copiar el enlace/)).toBeInTheDocument();
+  });
+
+  it("says when the list could not be brought up to date", async () => {
+    mocks.list.refresh.mockResolvedValue(false);
+    await open();
+    await press(/Recargar|Actualizar/);
+    expect(screen.getByText(/Revisa tu conexión/)).toBeInTheDocument();
+  });
+});

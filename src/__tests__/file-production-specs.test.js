@@ -66,9 +66,9 @@ describe("production file specifications", () => {
     expect(atomicMigration).toContain("save_order_production_file_specifications");
     expect(atomicSources.join("\n")).not.toContain('rpc("save_order_production_file_specifications"');
     // The Designer drawer autosaves each file through its own guarded RPC instead of a follow-up spec save.
-    const designerFilesSource = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
+    const designerFilesSource = readFileSync("src/services/designerFilesService.js", "utf8");
     expect(designerSource).not.toContain('rpc("save_order_production_file_specifications"');
-    expect(designerFilesSource).toContain('rpc("designer_configure_order_file"');
+    expect(designerFilesSource).toContain('call("designer_configure_order_file"');
   });
 
   it("keeps Designer-to-Caja validation on label, preview and active production area", () => {

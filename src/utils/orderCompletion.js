@@ -31,11 +31,3 @@ export const getOrderCompletionGaps = (order) => {
   };
 };
 
-// "agrega la descripción y el voucher" / "agrega la descripción" / "agrega el voucher".
-export const describeCompletionGaps = (gaps) => {
-  const parts = [];
-  if (gaps?.missingDescription) parts.push("la descripción");
-  if (gaps?.missingVoucher) parts.push("el voucher");
-  if (parts.length === 0) return "";
-  return `agrega ${parts.join(" y ")}`;
-};

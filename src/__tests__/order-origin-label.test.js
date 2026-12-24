@@ -9,12 +9,10 @@ describe("order origin label (F1-11 / F2)", () => {
     expect(getOrderOriginLabel(null)).toBe("Creada por");
   });
 
-  it("is used by the Designer, Caja, Entrega and Production cards and details", () => {
-    const designer = readFileSync("src/pages/page-designer.jsx", "utf8");
+  it("is used by the Caja, Entrega and Production cards and details", () => {
     const quote = readFileSync("src/pages/page-quote.jsx", "utf8");
     const delivery = readFileSync("src/pages/page-delivery.jsx", "utf8");
     const production = readFileSync("src/pages/page-production.jsx", "utf8");
-    expect(designer.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(2);
     expect(quote.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(2);
     expect(delivery.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(2);
     expect(production.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(1);

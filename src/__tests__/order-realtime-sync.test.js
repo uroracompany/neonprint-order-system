@@ -50,7 +50,6 @@ describe("order realtime synchronization", () => {
     const modules = [
       "src/pages/dashboard.jsx",
       "src/pages/pages-seller.jsx",
-      "src/pages/page-designer.jsx",
       "src/pages/page-quote.jsx",
       "src/pages/page-production.jsx",
       "src/pages/page-delivery.jsx",

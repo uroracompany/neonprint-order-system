@@ -55,11 +55,4 @@ describe("Caja usa los componentes compartidos de la bandeja", () => {
     }
     expect(quote.match(/<WorkbenchCardField section="pq"/g)).toHaveLength(8);
   });
-
-  it("Diseño usa el botón de vista compartido", () => {
-    // Sales changes view inside its order board (components/workbench/orderboard/OrderToolbar).
-    const designer = read("src/pages/page-designer.jsx");
-    expect(designer).toContain("<WorkbenchViewToggle mode={viewMode} onChange={setViewMode} />");
-    expect(designer).not.toContain('<div className="pp-workbench-view-toggle"');
-  });
 });

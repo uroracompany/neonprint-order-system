@@ -42,15 +42,6 @@ describe("contrato de UX integrada", () => {
     }
   });
 
-  it("expone el mismo retorno Diseño a Ventas en tabla completa y tarjetas", () => {
-    const designer = read("src/pages/page-designer.jsx");
-    const occurrences = designer.match(/canDesignerReturnInternalOrderToSales\(order, user\?\.id\)/g) || [];
-
-    expect(occurrences).toHaveLength(2);
-    expect(designer).toContain('targetOverride="sales"');
-    expect(designer).toContain("setReturningToSales(order)");
-  });
-
   it("hace explícito el alcance de crédito y no duplica el éxito durable de autorización", () => {
     const quote = read("src/pages/page-quote.jsx");
     const authorization = quote.slice(

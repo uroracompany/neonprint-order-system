@@ -2,7 +2,7 @@
 // keep it. The window of a card and the open order share it.
 import { useCallback, useEffect, useState } from "react";
 import { listActiveDesigners, listActiveSemiAdmins } from "../../services/profilesService";
-import { getFirstName } from "../../utils/sellerOrderView";
+import { getFirstName } from "../../utils/orderPresentation";
 import { toUserMessage } from "../../utils/userFacingError";
 import PersonPicker from "../workbench/PersonPicker";
 

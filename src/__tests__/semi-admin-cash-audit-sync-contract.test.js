@@ -56,18 +56,18 @@ describe("Semi-Admin Caja/audit synchronization contract", () => {
   });
 
   it("shares the Caja return dialog while forcing Semi-admin's internal-designer presentation", () => {
-    expect(quotePage).toContain('from "../components/orders/ReturnToDesignerModal"');
-    expect(quotePage).not.toContain("function ReturnToDesignerModal");
-    expect(sellerPage).toContain('from "../components/orders/ReturnToDesignerModal"');
+    expect(quotePage).toContain('from "../components/orders/ReturnOrderWindow"');
+    expect(quotePage).not.toContain("function ReturnOrderWindow");
+    expect(sellerPage).toContain('from "../components/orders/ReturnOrderWindow"');
     expect(sellerPage).not.toContain('Modal as SharedModal');
-    expect(sellerPage).toContain('targetOverride={semiAdminQuoteReturn?.targetOverride || "designer"}');
-    expect(sellerPage).toContain('onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", targetOverride: "designer" })}');
-    expect(sellerPage).toContain("minReasonLength={10}");
+    expect(sellerPage).toContain('to={semiAdminQuoteReturn.to}');
+    expect(sellerPage).toContain('onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", to: "design" })}');
+    expect(sellerPage).toContain("minLength={SEMI_ADMIN_MIN_REASON_LENGTH}");
 
     const returnCallback = sellerPage.match(/const handleConfirmSemiAdminQuoteReturn = useCallback\(async \(reason\) => \{([\s\S]*?)\n {2}\}, \[handleSemiAdminOperation, semiAdminQuoteReturn\]\);/);
     expect(returnCallback).not.toBeNull();
     expect(returnCallback[1]).toContain('returnContext?.actionKey || "return_quote_to_design"');
-    expect(returnCallback[1]).toContain('reason.trim().length < 10');
+    expect(returnCallback[1]).toContain('reason.trim().length < SEMI_ADMIN_MIN_REASON_LENGTH');
     expect(returnCallback[1]).toContain('handleSemiAdminOperation(actionKey, { reason }, returnOrder)');
 
     const catalogHandler = handler.match(/async function handleSemiAdminCatalogCommand\([\s\S]*?(?=\nasync function )/);

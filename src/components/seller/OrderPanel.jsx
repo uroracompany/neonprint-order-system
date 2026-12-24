@@ -1,7 +1,8 @@
 // The open order of Sales and Semi-Administrador. Mount it to open it; the page runs the actions.
-import { useEffect, useState } from "react";
-import { getProfileName } from "../../services/profilesService";
+import { useState } from "react";
+import { useProfileName } from "../../hooks/useProfileName";
 import { formatPhoneForDisplay } from "../../utils/clients";
+import { getWhatsAppButton } from "../../utils/orderPresentation";
 import { getSellerNextStep, presentSellerOrder } from "../../utils/sellerOrderView";
 import OrderReviewCard from "../orders/OrderReviewCard";
 import CopyBadge from "../workbench/CopyBadge";
@@ -12,23 +13,6 @@ import OrderPanelFrame from "../workbench/orderpanel/OrderPanelFrame";
 import OrderPanelHistory from "../workbench/orderpanel/OrderPanelHistory";
 import OrderPanelSection from "../workbench/orderpanel/OrderPanelSection";
 import "./SemiAdminTools.css";
-
-// The list brings the name with the order; other answers only bring the id.
-function useDesignerName(order) {
-  const [loaded, setLoaded] = useState({ id: null, name: "" });
-  const known = order.designer_profile?.name;
-  const id = order.designer_id;
-  useEffect(() => {
-    if (known) setLoaded({ id, name: known });
-    if (!id || known || loaded.id === id) return undefined;
-    let active = true;
-    getProfileName(id).then(({ data }) => {
-      if (active) setLoaded({ id, name: data?.name || "" });
-    }, () => {});
-    return () => { active = false; };
-  }, [id, known, loaded.id]);
-  return known || (loaded.id === id ? loaded.name : "");
-}
 
 export default function OrderPanel({
   order,
@@ -53,16 +37,12 @@ export default function OrderPanel({
   management = null,
 }) {
   const [isChoosing, setIsChoosing] = useState(false);
-  const designerName = useDesignerName(order);
+  const designerName = useProfileName(order.designer_id, order.designer_profile?.name);
   const view = presentSellerOrder(designerName ? { ...order, designer_profile: { name: designerName } } : order, { actor, operationalActions });
   const nextStep = getSellerNextStep(view, { handoff, isSemiAdmin: actor.isSemiAdmin });
   const { delivery, payment } = view;
 
-  const whatsApp = view.menu.find((action) => action.key === "whatsapp");
-  const quick = [
-    ...view.quick,
-    { key: "whatsapp", label: "WhatsApp", description: "Escribir por WhatsApp", icon: "whatsapp", href: whatsApp?.href, disabled: !whatsApp, reason: whatsApp ? "" : "El cliente no tiene un teléfono válido" },
-  ];
+  const quick = [...view.quick, getWhatsAppButton(order)];
   const menu = view.menu.filter((action) => !["view", "whatsapp"].includes(action.key));
 
   let primary = view.primary.disabled ? null : view.primary;

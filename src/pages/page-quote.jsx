@@ -52,8 +52,8 @@ import "../components/clients/AdminClientsModule.css";
 import OrderReviewCard from "../components/orders/OrderReviewCard";
 import OrderReviewBadge from "../components/orders/OrderReviewBadge";
 import NewOrderBadge from "../components/orders/NewOrderBadge";
-import ReturnToDesignerModal from "../components/orders/ReturnToDesignerModal";
-import { getReturnTargetLabel } from "../components/orders/returnToDesignerPresentation";
+import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
+import { getReturnTarget } from "../utils/orderReturn";
 import { OrderReturnHandoffPanel, ReturnedToCashierBadge } from "../components/orders/OrderReturnHandoff";
 import { loadClients, orderMatchesClientFilter, searchClients, NO_CLIENT_FILTER_VALUE } from "../utils/clients";
 import { compareCreditClientUrgency, formatCreditAge, getCreditAgeDays, getCreditAgingTone, getOldestOpenIssuedAt } from "../utils/creditAging";
@@ -709,7 +709,7 @@ export function QuoteOrderDetailModal({
               {canReturnToDesigner && (
                 <button type="button" className="pq-btn pq-btn-return" onClick={() => onOpenReturnModal?.(order)}>
                   <Icons.ArrowLeft />
-                  {`Devolver al ${getReturnTargetLabel(order)}`}
+                  {getReturnTarget(order) === "sales" ? "Devolver a Ventas" : "Devolver a Diseño"}
                 </button>
               )}
               {canAuthorizeProduction && (
@@ -2214,8 +2214,8 @@ export default function PageQuote() {
         label: "Error al devolver",
         orderTitle: returningOrder.client_name || returningOrder.description || `Orden #${returningOrder.id?.slice(0, 8).toUpperCase()}`,
         message: isExternalDesign
-          ? "No se pudo devolver la orden al vendedor."
-          : "No se pudo devolver la orden al diseñador.",
+          ? "No se pudo devolver la orden a Ventas."
+          : "No se pudo devolver la orden a Diseño.",
       });
       return;
     }
@@ -3290,13 +3290,9 @@ export default function PageQuote() {
         loading={archiveLoading}
       />
 
-      <ReturnToDesignerModal
-        open={!!returningOrder}
-        onClose={() => setReturningOrder(null)}
-        onConfirm={handleConfirmReturn}
-        order={returningOrder}
-        loading={returnLoading}
-      />
+      {returningOrder && (
+        <ReturnOrderWindow order={returningOrder} busy={returnLoading} onClose={() => setReturningOrder(null)} onConfirm={handleConfirmReturn} />
+      )}
 
 
       <RegisteredClientLinkModal

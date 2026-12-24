@@ -36,12 +36,3 @@ export default function OrderWorkbenchCard({
   );
 }
 
-export function WorkbenchCreateTile({ onCreate, title = "Crear orden", subtitle = "Agregar una orden de trabajo" }) {
-  return (
-    <button type="button" className="ps-order-create-tile" onClick={onCreate}>
-      <span className="ps-order-create-tile__icon"><Icons.Plus /></span>
-      <strong>{title}</strong>
-      <span>{subtitle}</span>
-    </button>
-  );
-}

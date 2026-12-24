@@ -21,6 +21,8 @@ export default function BoardWindow({
   footer,
   stage,
   side = false,
+  // Room for two columns or for images.
+  wide = false,
   // Opens over the older side panels of the other sections.
   onTop = false,
   // While something is being saved the window stays open.
@@ -47,7 +49,7 @@ export default function BoardWindow({
 
   return createPortal(
     <div
-      className={`ob-root bw${side ? " bw--side" : ""}${onTop ? " bw--top" : ""}`}
+      className={`ob-root bw${side ? " bw--side" : ""}${wide ? " bw--wide" : ""}${onTop ? " bw--top" : ""}`}
       onPointerDown={(event) => { pressedBackdropRef.current = isBackdrop(event); }}
       onClick={onBackdropClick}
     >

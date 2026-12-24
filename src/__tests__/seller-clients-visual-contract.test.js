@@ -46,39 +46,13 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerCss).toContain("--seller-client-shadow-hover: 0 12px 30px rgba(15, 30, 64, .07);");
   });
 
-  it("matches client-management containers across heading, cards, filters, and panels", () => {
-    const greeting = getCssBlock(sellerCss, ".ps-greeting");
-    const card = getCssBlock(sellerCss, ".ps-card");
-    const panel = getCssBlock(sellerCss, ".ps-panel");
-    const filters = getCssBlock(sellerCss, ".ps-filters");
-    const orderCard = getCssBlock(sellerCss, ".ps-order-card");
-
-    expect(greeting).toContain("border: 1px solid var(--seller-client-border);");
-    expect(greeting).toContain("border-left: 3px solid #091127;");
-    expect(greeting).toContain("border-radius: var(--seller-client-radius);");
-    expect(greeting).toContain("background: #ffffff;");
-    expect(greeting).toContain("box-shadow: var(--seller-client-shadow);");
-
-    for (const block of [card, panel, filters]) {
-      expect(block).toContain("border: 1px solid var(--seller-client-border);");
-      expect(block).toContain("border-radius: var(--seller-client-radius);");
-      expect(block).toContain("box-shadow: var(--seller-client-shadow);");
-    }
-    expect(orderCard).toContain("border: var(--banner-border);");
-    expect(orderCard).toContain("border-radius: var(--banner-radius);");
-    expect(orderCard).toContain("box-shadow: var(--banner-shadow);");
-
-    expect(getCssBlock(sellerCss, ".ps-panel-stripe")).toContain("display: none;");
-    expect(sellerPage).not.toContain("onMouseEnter={e => e.currentTarget.style.borderColor");
-  });
-
   it("uses the header of the order board and its own counters instead of the sidebar and greeting banner", () => {
     expect(sellerPage).not.toContain("<Sidebar");
     expect(sellerPage).not.toContain("<GreetingBanner");
     expect(sellerPage).toContain('<div className="pd-root ps-seller-workbench">');
-    expect(sellerPage).toContain("<BoardHeader");
-    expect(sellerPage).toContain('title={isSemiAdmin ? "Semi-Administrador" : "Ventas"}');
-    expect(sellerPage).toContain("person={sellerDisplayName}");
+    expect(sellerPage).toContain("<BoardPage");
+    expect(sellerPage).toContain('title: isSemiAdmin ? "Semi-Administrador" : "Ventas"');
+    expect(sellerPage).toContain("person: sellerDisplayName");
     expect(sellerPage).toContain('{ label: "Nueva orden", icon: "plus", primary: true, onClick: () => openNewOrder() }');
     expect(sellerPage).toContain('{ label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) }');
     expect(sellerPage).toContain('isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []');
@@ -86,25 +60,6 @@ describe("Seller visual contract with Admin clients", () => {
     for (const label of ["Pendientes", "En diseño", "En caja", "Devueltas"]) {
       expect(sellerOrders).toContain(`label: "${label}"`);
     }
-  });
-
-  it("aligns seller filters and tables with the client-management surface states", () => {
-    const input = getCssBlock(sellerCss, ".ps-input");
-    const inputFocus = getCssBlock(sellerCss, ".ps-input:focus");
-    const filtersCount = getCssBlock(sellerCss, ".ps-filters-count");
-
-    expect(input).toContain("height: 40px;");
-    expect(input).toContain("border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);");
-    expect(input).toContain("border-radius: 10px;");
-    expect(input).toContain("background: var(--surface-alt);");
-    expect(input).toContain("font: 600 12px/1 'Poppins', sans-serif;");
-    expect(inputFocus).toContain("border-color: var(--primary-mid);");
-    expect(inputFocus).toContain("box-shadow: 0 0 0 3px var(--primary-glow);");
-
-    expect(sellerCss).toContain(".ps-table thead tr { background: color-mix(in srgb, var(--surface-alt) 94%, white); }");
-    expect(sellerCss).toContain(".ps-table tr.row-hover:hover td { background: rgba(219, 227, 239, 0.12); }");
-    expect(filtersCount).toContain("color: #1d4ed8;");
-    expect(filtersCount).toContain("font-weight: 600;");
   });
 
   it("uses the client-management action colors for table and card order actions", () => {

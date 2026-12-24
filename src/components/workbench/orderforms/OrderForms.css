@@ -8,12 +8,55 @@
 .ob-root .of-dates .bw-input { flex: 1 1 146px; width: auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--ob-radius-pill); color: var(--ob-text); font-size: var(--ob-size-sm); }
 .ob-root .of-dates .bw-input.is-chosen { border-color: var(--ob-ink); color: var(--ob-ink); font-weight: 700; }
 .of-leave { display: flex; flex-direction: column; gap: 12px; }
+.bw--wide .of-leave { flex-direction: row; align-items: center; justify-content: flex-end; gap: 16px; }
+.ob-root.bw--wide .of-leave .bw-button { flex: none; width: auto; }
 .of-choose { display: flex; flex-direction: column; gap: 18px; }
+
+.ob-root .of-drop { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 18px; border: 2px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-soft); font-size: var(--ob-size-sm); font-weight: 700; text-align: left; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.ob-root :is(.of-drop:hover:enabled, .is-drag-over > .of-drop, .is-scope-drag-over > .of-drop) { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+.of-drop svg { flex: none; color: var(--ob-blue); }
+.of-drop small { display: block; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 500; }
+.ob-root .file-upload-zone--plain .file-upload-zone__error { color: var(--ob-red); font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
+
+/* The images of a form: the Voucher in a row and the references in a line */
+.of-picture { display: grid; place-items: center; overflow: hidden; background: var(--ob-control); color: var(--ob-text); font-size: var(--ob-size-2xs); font-weight: 800; }
+.of-picture img { width: 100%; height: 100%; object-fit: cover; }
+.of-chosen-file { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 14px 10px 10px; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); }
+.of-chosen-file .of-picture { flex: none; width: 72px; height: 52px; border: 0; border-radius: var(--ob-radius-sm); }
+.of-chosen-file > span:not(.of-picture) { flex: 1; min-width: 0; }
+.of-chosen-file b { display: block; overflow: hidden; font-size: var(--ob-size-sm); text-overflow: ellipsis; white-space: nowrap; }
+.of-chosen-file small,
+.bw-label > small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+.bw-label > small { margin-left: 4px; }
+.ob-root .of-soft { flex: none; min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-control); font-size: var(--ob-size-sm); font-weight: 700; }
+.ob-root .of-soft:hover:enabled { background: var(--ob-control-hover); }
+.of-pictures { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.of-pictures li { position: relative; }
+.ob-root .of-pictures :is(.of-picture, .of-drop) { width: 72px; height: 72px; border-radius: var(--ob-radius-md); }
+.ob-root .of-pictures .of-picture { min-height: 0; border: 0; aspect-ratio: auto; }
+.ob-root .of-picture img { object-fit: cover; }
+.ob-root .of-pictures .of-drop { min-height: 0; padding: 0; }
+.ob-root .of-pictures li > button { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 2px solid var(--ob-white); border-radius: 50%; background: var(--ob-navy); color: var(--ob-white); }
+.is-drag-over > .of-chosen-file { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+
+/* A long form in two sides, with what it still needs beside its button */
+.of-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; }
+.of-columns > div { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.of-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.of-foot p { color: var(--ob-text-soft); font-size: var(--ob-size-sm); font-weight: 600; }
+.ob-root .of-foot .bw-button { flex: none; width: auto; }
 
 @media (min-width: 641px) and (max-height: 700px) {
   .ob-root .of-dates .bw-input { min-height: 38px; font-size: var(--ob-size-sm); }
 }
 @media (max-width: 640px) {
+  .of-columns { grid-template-columns: minmax(0, 1fr); }
+  .of-foot,
+  .bw--wide .of-leave { flex-direction: column; align-items: stretch; gap: 10px; text-align: center; }
+  .ob-root.bw .of-foot .bw-button,
+  .ob-root.bw--wide .of-leave .bw-buttons { width: 100%; }
+  .ob-root.bw--wide .of-leave .bw-button:not(.bw-button--ghost) { flex: 1; }
+  .ob-root .of-soft { min-height: 44px; }
   .of-dates,
   .of-reasons { gap: 6px; }
 }

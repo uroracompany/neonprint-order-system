@@ -1,0 +1,10 @@
+import { toUserMessage } from "./userFacingError";
+
+export const isOrderStale = (error) => String(error?.message || error?.code || "").includes("ORDER_STALE");
+
+// What to say when an action on an order fails, also when someone else changed it first.
+export const getOrderActionError = (error, fallback, context) => (
+  isOrderStale(error)
+    ? "Alguien cambió esta orden antes que tú. Ya tienes la versión nueva: revísala e inténtalo otra vez."
+    : toUserMessage(error, fallback, { context }).message
+);

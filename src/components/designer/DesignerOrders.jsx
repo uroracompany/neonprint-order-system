@@ -1,0 +1,179 @@
+// Orders screen of Diseño: searches and filters the designer's orders and shows them on the shared order board. The page
+// owns the orders and runs the actions.
+import { useDeferredValue, useMemo, useState } from "react";
+import { ORDER_STATUS } from "../../utils/constants";
+import {
+  DESIGNER_FILTER_DEFAULTS,
+  DESIGNER_STAGES,
+  DESIGNER_STAT_FILTERS,
+  filterDesignerOrders,
+  getDesignerActiveStat,
+  getDesignerPageOptions,
+  getOrderClients,
+  hasDesignerFilters,
+  summarizeDesignerOrders,
+} from "../../utils/designerOrderFilters";
+import { presentDesignerOrder } from "../../utils/designerOrderView";
+import { getOrderStage } from "../../utils/orderStage";
+import { getPageWindow } from "../../utils/pageWindow";
+import { prefetchSecureImage } from "../../hooks/useSecureFileUrl";
+import { useBoardLayout } from "../../hooks/useBoardLayout";
+import NewOrderBadge from "../orders/NewOrderBadge";
+import OrderReviewBadge from "../orders/OrderReviewBadge";
+import { getBoardMessage } from "../workbench/orderboard/boardMessages";
+import OrderBoard from "../workbench/orderboard/OrderBoard";
+import OrderToolbar from "../workbench/orderboard/OrderToolbar";
+import StatFilters from "../workbench/orderboard/StatFilters";
+
+const ALL = { value: "all", label: "Todas" };
+const STAGE_OPTIONS = [
+  ALL,
+  { value: DESIGNER_STAGES.DESIGN, label: "En diseño" },
+  { value: DESIGNER_STAGES.QUOTE, label: "En caja" },
+  { value: DESIGNER_STAGES.TO_PRODUCE, label: "Por producir" },
+  ...[
+    ORDER_STATUS.IN_PRODUCTION,
+    ORDER_STATUS.IN_TERMINATION,
+    ORDER_STATUS.IN_COMPLETED,
+    ORDER_STATUS.IN_DELIVERED,
+    ORDER_STATUS.CANCELLED,
+  ].map((status) => ({ value: status, label: getOrderStage(status).title })),
+];
+const WORK_OPTIONS = [ALL, { value: "incomplete", label: "Por completar" }, { value: "ready", label: "Listas para Caja" }];
+const PRIORITY_OPTIONS = [ALL, { value: "normal", label: "Normal" }, { value: "urgent", label: "911" }];
+const DELIVERY_OPTIONS = [
+  ALL,
+  { value: "today", label: "Hoy" },
+  { value: "overdue", label: "Atrasadas" },
+  { value: "unset", label: "Por definir" },
+];
+const TABLE_COLUMNS = ["client", "stage", "next", "files", "delivery", "actions"];
+
+// A counter with nothing in it is good news, not a filter that failed.
+const SETTLED = {
+  design: { title: "No tienes órdenes por diseñar", text: "Las nuevas aparecen aquí cuando Ventas te las envía." },
+  quote: { title: "Ninguna orden espera a Caja", text: "Aquí verás las que envíes mientras Caja las cobra." },
+  toProduce: { title: "No tienes órdenes por producir", text: "Aparecen aquí cuando Caja autoriza Producción." },
+  returned: { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." },
+};
+const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Llegan cuando Ventas te las envía o cuando creas una." };
+
+export default function DesignerOrders({ orders, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState(DESIGNER_FILTER_DEFAULTS);
+  const appliedSearch = useDeferredValue(search).trim();
+  const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout(
+    "designer-orders",
+    userId,
+    (layout) => getDesignerPageOptions({ ...layout, search: appliedSearch, filters })
+  );
+
+  const summary = useMemo(() => summarizeDesignerOrders(orders), [orders]);
+  const clients = useMemo(() => getOrderClients(orders), [orders]);
+  const matching = useMemo(() => filterDesignerOrders(orders, { search: appliedSearch, filters }), [appliedSearch, filters, orders]);
+  const shown = getPageWindow({ ...pageOptions, page, total: matching.length });
+  const { offset, limit } = shown;
+  // Only the visible page is prepared.
+  const views = useMemo(
+    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId })),
+    [limit, matching, offset, userId]
+  );
+
+  // Searching or filtering always starts again from page 1.
+  const changeSearch = (value) => {
+    setSearch(value);
+    setPage(1);
+  };
+  const changeFilters = (patch) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setPage(1);
+  };
+  const clear = () => {
+    changeSearch("");
+    changeFilters(DESIGNER_FILTER_DEFAULTS);
+  };
+  const activeStat = appliedSearch ? undefined : getDesignerActiveStat(filters);
+  const count = (value) => (loading || error ? "—" : value);
+
+  return (
+    <div className="ob-root">
+      <StatFilters
+        busy={loading}
+        active={activeStat}
+        onToggle={(id) => {
+          changeSearch("");
+          changeFilters({ ...DESIGNER_FILTER_DEFAULTS, ...(activeStat === id ? {} : DESIGNER_STAT_FILTERS[id]) });
+        }}
+        stats={[
+          { id: "design", label: "En diseño", hint: "En tus manos", value: count(summary.design), icon: "pencil", tone: "design" },
+          { id: "quote", label: "En caja", hint: "Esperan a Caja", value: count(summary.quote), icon: "cash", tone: "quote" },
+          { id: "toProduce", label: "Por producir", hint: "Ya puedes enviarlas", value: count(summary.toProduce), icon: "box", tone: "production" },
+          { id: "returned", label: "Devueltas", hint: "Requieren corrección", value: count(summary.returned), icon: "back", tone: "returned" },
+        ]}
+      />
+      <OrderToolbar
+        search={search}
+        onSearchChange={changeSearch}
+        searchPlaceholder="Buscar cliente, teléfono o número de orden"
+        viewMode={viewMode}
+        onViewModeChange={changeViewMode}
+        activeCategory={filters.archive}
+        onCategoryChange={(archive) => changeFilters({ archive })}
+        categories={[
+          { id: "all", label: "Todas", count: count(summary.total) },
+          { id: "active", label: "Activas", count: count(summary.active) },
+          { id: "returned", label: "Devueltas", count: count(summary.returned) },
+          { id: "archived", label: "Archivadas", count: count(summary.archived) },
+        ]}
+        groups={[
+          { id: "stage", title: "Etapa", options: STAGE_OPTIONS },
+          { id: "work", title: "Trabajo", options: WORK_OPTIONS },
+          { id: "priority", title: "Prioridad", options: PRIORITY_OPTIONS },
+          { id: "delivery", title: "Entrega", options: DELIVERY_OPTIONS },
+          {
+            id: "client",
+            title: "Cliente",
+            searchable: true,
+            options: [{ value: "all", label: "Todos" }, ...clients.map((client) => ({ value: client.id, label: client.name }))],
+          },
+        ].map((group) => ({ ...group, value: filters[group.id], defaultValue: DESIGNER_FILTER_DEFAULTS[group.id] }))}
+        onFilter={(id, value) => changeFilters({ [id]: value })}
+        onClear={clear}
+        resultCount={loading || error ? null : matching.length}
+      />
+      <OrderBoard
+        views={views}
+        viewMode={viewMode}
+        columns={TABLE_COLUMNS}
+        loading={loading}
+        skeletonCount={pageOptions.pageSize}
+        message={error || (!loading && matching.length === 0) ? getBoardMessage({
+          error,
+          search: appliedSearch,
+          filtered: hasDesignerFilters(filters),
+          settled: SETTLED[activeStat],
+          empty: FIRST_ORDER,
+          onRetry,
+          onCreate,
+          onClear: clear,
+          onClearSearch: () => changeSearch(""),
+        }) : null}
+        onCreate={pageOptions.showCreate && shown.page === 1 ? onCreate : undefined}
+        createHint="Elige el cliente y prepara el trabajo."
+        onAction={onAction}
+        onIntent={(order) => prefetchSecureImage(order.preview_image)}
+        busy={busy}
+        onCardColumnsChange={changeCardColumns}
+        getBadge={(order) => (
+          <>
+            {newOrders[order.id] && <NewOrderBadge />}
+            {reviews[order.id]
+              ? <OrderReviewBadge review={reviews[order.id]} />
+              : edited[order.id] && <OrderReviewBadge review={{ label: "Editada" }} />}
+          </>
+        )}
+        pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: offset + 1, to: offset + views.length, onPageChange: setPage }}
+      />
+    </div>
+  );
+}

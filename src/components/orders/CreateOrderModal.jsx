@@ -13,7 +13,7 @@ import { buildStorageSafeFileName, formatFileSize, uploadOrderAsset } from "../.
 import { canDecodeAsImage, compressImage, REF_IMAGE_CONFIG, validateReferenceImages } from "../../utils/imageValidation";
 import { formatPhone, getSelectedClientOrderFields } from "../../utils/clients";
 import { isServerSideError, isTechnicalMessage, toUserMessage } from "../../utils/userFacingError";
-import { getMinimumDeliveryDate, isDeliveryDateInPast, isDeliveryDateBeforeBusinessDate, isValidDateKey } from "../../utils/deliveryDate";
+import { getMinimumDeliveryDate, isDeliveryDateInPast } from "../../utils/deliveryDate";
 import OrderFormFields, { Field, PHONE_PLACEHOLDER } from "./OrderFormFields";
 import useModalLayer from "../../hooks/useModalLayer";
 import "../../css-components/designer-order-creation.css";
@@ -41,13 +41,6 @@ const EMPTY_FORM = {
   design_preview: null,
   reference_images: [],
 };
-
-const getInitialForm = (creationMode = "seller") => ({
-  ...EMPTY_FORM,
-  invoice_assignment_mode: creationMode === "designer" ? "cashier" : "seller",
-  design_type: creationMode === "designer" ? "INTERNAL_DESING" : "",
-  order_type: creationMode === "designer" ? "orden normal" : "",
-});
 
 const ORDER_DRAFT_STORAGE_PREFIX = "neonprint:create-order-draft:v1";
 const getOrderDraftStorageKey = (userId) => (
@@ -645,23 +638,17 @@ export default function CreateOrderModal({
   clientToSelect = null,
   onClientToSelectConsumed,
   clientFieldDisabled = false,
-  creationMode = "seller",
   catalogError = "",
   onRetryCatalogs,
 }) {
-  const designerVoucherErrorId = useId().replace(/:/g, "");
   const fileInputRef = useRef(null);
   const previewInputRef = useRef(null);
   const refImagesInputRef = useRef(null);
 
-  const [form, setForm] = useState(() => getInitialForm(creationMode));
+  const [form, setForm] = useState(EMPTY_FORM);
   const [clientLookupVisible, setClientLookupVisible] = useState(false);
-  const [designerVoucherUrl, setDesignerVoucherUrl] = useState("");
-  const [loadedDesignerVoucherFile, setLoadedDesignerVoucherFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [designerBusinessDateKey, setDesignerBusinessDateKey] = useState("");
-  const [designerBusinessDateLoading, setDesignerBusinessDateLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const fieldErrorsRef = useRef(fieldErrors);
   fieldErrorsRef.current = fieldErrors;
@@ -669,94 +656,24 @@ export default function CreateOrderModal({
   const [missingAreaIndices, setMissingAreaIndices] = useState([]);
   const [pendingDetailsIndices, setPendingDetailsIndices] = useState([]);
   const [detailsFileIndex, setDetailsFileIndex] = useState(null);
-  const isDesignerCreate = creationMode === "designer";
-  const designerVoucherFile = open && isDesignerCreate ? form.design_preview : null;
-  const designerVoucherImageLoaded = Boolean(designerVoucherFile && loadedDesignerVoucherFile === designerVoucherFile);
-  const designerMissingRequirements = [];
-
-  if (isDesignerCreate) {
-    if (!form.client_id || !form.client_name.trim() || !form.client_phone.trim()) {
-      designerMissingRequirements.push("cliente");
-    }
-    if (!form.description.trim()) designerMissingRequirements.push("descripción");
-    if (!form.order_type) designerMissingRequirements.push("tipo de orden");
-
-    const deliveryDateReady = Boolean(form.indefinido) || (
-      Boolean(designerBusinessDateKey)
-      && Boolean(form.delivery_date)
-      && isValidDateKey(form.delivery_date)
-      && !isDeliveryDateBeforeBusinessDate(form.delivery_date, designerBusinessDateKey)
-    );
-    if (!deliveryDateReady) designerMissingRequirements.push("fecha de entrega o Por definir");
-    if (!form.design_preview) designerMissingRequirements.push("Voucher");
-  }
-  const designerRequirementsReady = designerMissingRequirements.length === 0
-    && !designerBusinessDateLoading
-    && Boolean(designerBusinessDateKey);
-
-  useEffect(() => {
-    setLoadedDesignerVoucherFile(null);
-    if (!designerVoucherFile) {
-      setDesignerVoucherUrl("");
-      return undefined;
-    }
-    const url = URL.createObjectURL(designerVoucherFile);
-    setDesignerVoucherUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [designerVoucherFile]);
   // A retry after an uncertain network response must address the same command.
   const createRequestIdRef = useRef(null);
-  const businessDateRequestRef = useRef(0);
-
-  const loadDesignerBusinessDate = useCallback(async () => {
-    const requestId = ++businessDateRequestRef.current;
-    setDesignerBusinessDateLoading(true);
-    setDesignerBusinessDateKey("");
-    try {
-      const { data, error: dateError } = await supabase.rpc("designer_get_business_date");
-      if (dateError || !isValidDateKey(data)) throw new Error("BUSINESS_DATE_UNAVAILABLE");
-      if (requestId === businessDateRequestRef.current) {
-        setDesignerBusinessDateKey(data);
-        setError("");
-      }
-      return data;
-    } catch {
-      if (requestId === businessDateRequestRef.current) {
-        setDesignerBusinessDateKey("");
-        setError("No se pudo consultar la fecha de entrega. Revisa la conexión e inténtalo de nuevo.");
-      }
-      return null;
-    } finally {
-      if (requestId === businessDateRequestRef.current) setDesignerBusinessDateLoading(false);
-    }
-  }, []);
 
   const resetForm = useCallback(() => {
     clearOrderDraft(userId);
     createRequestIdRef.current = null;
-    setForm(getInitialForm(creationMode));
+    setForm(EMPTY_FORM);
     setError("");
     setFieldErrors({});
     setMissingLabelIndices([]);
     setMissingAreaIndices([]);
     setPendingDetailsIndices([]);
     setDetailsFileIndex(null);
-  }, [creationMode, userId]);
+  }, [userId]);
 
   useEffect(() => {
     if (!open) resetForm();
   }, [open, resetForm]);
-
-  useEffect(() => {
-    if (!open || !isDesignerCreate) {
-      businessDateRequestRef.current += 1;
-      setDesignerBusinessDateKey("");
-      setDesignerBusinessDateLoading(false);
-      return;
-    }
-    loadDesignerBusinessDate();
-    return () => { businessDateRequestRef.current += 1; };
-  }, [isDesignerCreate, loadDesignerBusinessDate, open]);
 
   const set = (key, value) => {
     setForm(previous => ({ ...previous, [key]: value }));
@@ -769,19 +686,6 @@ export default function CreateOrderModal({
       });
       setError("");
     }
-  };
-
-  const handleDesignerClientQueryChange = (query) => {
-    setForm(previous => ({ ...previous, client_id: null, client_name: query, client_phone: "" }));
-    const hadClientError = Boolean(fieldErrors.client_id || fieldErrors.client_name || fieldErrors.client_phone);
-    setFieldErrors(previous => {
-      const next = { ...previous };
-      delete next.client_id;
-      delete next.client_name;
-      delete next.client_phone;
-      return next;
-    });
-    if (hadClientError) setError("");
   };
 
   const applySelectedClient = useCallback((client) => {
@@ -815,7 +719,7 @@ export default function CreateOrderModal({
     onClientToSelectConsumed?.();
   }, [applySelectedClient, clientToSelect, onClientToSelectConsumed, open]);
 
-  const validateForm = (businessDateKey) => {
+  const validateForm = () => {
     const errors = {};
     if (!form.client_id) {
       errors.client_id = "Debes seleccionar un cliente registrado.";
@@ -841,12 +745,7 @@ export default function CreateOrderModal({
     if (!form.indefinido && !form.delivery_date) {
       errors.delivery_date = "Selecciona una fecha de entrega o marca 'Por definir'.";
     }
-    if (isDesignerCreate && !form.indefinido && form.delivery_date && !isValidDateKey(form.delivery_date)) {
-      errors.delivery_date = "La fecha de entrega no es válida. Selecciona otra fecha o marca 'Por definir'.";
-    }
-    if (!form.indefinido && (isDesignerCreate
-      ? isDeliveryDateBeforeBusinessDate(form.delivery_date, businessDateKey)
-      : isDeliveryDateInPast(form.delivery_date))) {
+    if (!form.indefinido && isDeliveryDateInPast(form.delivery_date)) {
       errors.delivery_date = "La fecha de entrega no puede ser anterior a hoy.";
     }
     if (form.design_type === "EXTERNAL_DESING" && form.design_files.length === 0) {
@@ -873,35 +772,24 @@ export default function CreateOrderModal({
       setMissingAreaIndices([]);
       setMissingLabelIndices([]);
     }
-    if ((isDesignerCreate || form.design_type === "EXTERNAL_DESING") && !form.design_preview) {
-      errors.design_preview = isDesignerCreate
-        ? "Debes adjuntar el Voucher de la orden."
-        : "Debe agregar una imagen de orden de trabajo.";
+    if (form.design_type === "EXTERNAL_DESING" && !form.design_preview) {
+      errors.design_preview = "Debe agregar una imagen de orden de trabajo.";
     }
 
     return errors;
   };
 
   const handleSubmit = async () => {
-    let businessDateKey = designerBusinessDateKey;
-    if (isDesignerCreate) {
-      businessDateKey = await loadDesignerBusinessDate();
-      if (!businessDateKey) return;
-    }
-    const errors = validateForm(businessDateKey);
+    const errors = validateForm();
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setError(isDesignerCreate
-        ? "Revisa los campos marcados en rojo e inténtalo de nuevo."
-        : "Por favor, corrige los errores en el formulario.");
+      setError("Por favor, corrige los errores en el formulario.");
       requestAnimationFrame(() => {
-        const el = document.querySelector(isDesignerCreate
-          ? ".pd-create-order-modal .ps-field-error"
-          : ".ps-field-error");
+        const el = document.querySelector(".ps-field-error");
         el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
         if (errors.client_id || errors.client_name || errors.client_phone) {
-          document.querySelector(isDesignerCreate ? '[aria-label="Cliente"]' : '[aria-label="Cliente registrado"]')?.focus();
+          document.querySelector('[aria-label="Cliente registrado"]')?.focus();
         } else {
           el?.querySelector('input:not([type="file"]), textarea, [role="radio"], [role="button"]')?.focus();
         }
@@ -928,7 +816,7 @@ export default function CreateOrderModal({
         const uploadedUrls = [];
         const leaveUploadedUrlsForReconciliation = () => Promise.resolve();
 
-        if (form.design_preview || (!isDesignerCreate && (form.design_files.length > 0 || form.reference_images.length > 0))) {
+        if (form.design_preview || form.design_files.length > 0 || form.reference_images.length > 0) {
           // Design files, preview and reference images are independent, so they
           // upload at the same time instead of one after another.
           const uploadDesignFiles = async () => {
@@ -1003,9 +891,7 @@ export default function CreateOrderModal({
               if (/size|grande|large/i.test(message)) {
                 throw new Error("La imagen de previsualización es demasiado grande. Máximo 10MB.");
               }
-              throw new Error(isDesignerCreate
-                ? "No se pudo subir el Voucher. Verifica el formato y el tamaño e inténtalo nuevamente."
-                : "Error al subir la imagen de previsualización. Verifica el formato y el tamaño.");
+              throw new Error("Error al subir la imagen de previsualización. Verifica el formato y el tamaño.");
             }
           };
 
@@ -1053,24 +939,19 @@ export default function CreateOrderModal({
           client_name: form.client_name.trim(),
           client_contact: form.client_phone.trim() || null,
           invoice_number: form.invoice_number.trim(),
-          invoice_assignment_mode: creationMode === "designer"
-            ? "cashier"
-            : (form.invoice_assignment_mode === "cashier" ? "cashier" : "seller"),
+          invoice_assignment_mode: form.invoice_assignment_mode === "cashier" ? "cashier" : "seller",
           description: form.description.trim(),
           material: "",
           termination_type: null,
           order_type: form.order_type,
           order_design_type: form.design_type,
           delivery_date: nextIndefinido ? null : (form.delivery_date || null),
-          status: creationMode === "designer" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING,
+          status: ORDER_STATUS.PENDING,
           payment_status: "Pending_Payment",
-          seller_id: creationMode === "designer" ? null : userId,
+          seller_id: userId,
           created_by: userId,
         };
 
-        if (isDesignerCreate && !previewUrl) {
-          throw new Error("No se pudo preparar el Voucher. Intenta subirlo nuevamente.");
-        }
         if (previewUrl) payload.preview_image = previewUrl;
         if (refImageUrls.length > 0) payload.reference_images = serializeReferenceImages(refImageUrls);
 
@@ -1088,10 +969,7 @@ export default function CreateOrderModal({
           userId,
         });
         payload.order_file_url = fileUrls.length > 0 ? JSON.stringify(fileUrls.filter(Boolean)) : null;
-        const createCommand = creationMode === "designer"
-          ? "designer_create_order_with_voucher"
-          : "create_seller_order_with_file_specifications";
-        const { data: createdOrder, error: createError } = await supabase.rpc(createCommand, {
+        const { data: createdOrder, error: createError } = await supabase.rpc("create_seller_order_with_file_specifications", {
           p_idempotency_key: orderId,
           p_order: payload,
           p_production_files: productionRows,
@@ -1325,47 +1203,23 @@ export default function CreateOrderModal({
       open={open}
       onClose={handleClose}
       title="Nueva Orden"
-      wide={isDesignerCreate}
       stickyHeader
       hideStripe
-      className={`ps-create-order-modal ps-modal-form-visual${isDesignerCreate ? " pd-create-order-modal" : ""}`}
+      className="ps-create-order-modal ps-modal-form-visual"
       bodyClassName={`client-focus-body${clientLookupVisible ? " is-client-focus-active" : ""}`}
       bodyOverlay={<div className="client-focus-overlay" aria-hidden="true" />}
       footerClassName={clientLookupVisible ? "is-client-focus-active" : ""}
       footer={(
-        isDesignerCreate ? (
-          <div className="pd-create-order-footer">
-            <p className="pd-create-order-readiness" role="status" aria-live="polite">
-              {designerMissingRequirements.length > 0
-                ? `Falta: ${designerMissingRequirements.join(", ")}`
-                : designerBusinessDateKey
-                  ? "Todo listo para crear la orden."
-                  : "Verificando la fecha de entrega…"}
-            </p>
-            <div className="ps-form-actions">
-              <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
-              <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading || !designerRequirementsReady}>
-                {loading ? (
-                  <><span className="ps-btn-spinner" /> Guardando...</>
-                ) : (
-                  <><Icons.Plus aria-hidden="true" /> Crear orden</>
-                )}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="ps-form-actions">
-            <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
-            <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
-              {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
-            </button>
-          </div>
-        )
+        <div className="ps-form-actions">
+          <button className="ps-btn-cancel" onClick={handleClose}>Cancelar</button>
+          <button className="ps-btn-submit" onClick={handleSubmit} disabled={loading}>
+            {loading ? (<><span className="ps-btn-spinner" /> Guardando...</>) : "Crear Orden"}
+          </button>
+        </div>
       )}
     >
       {error && <div className="ps-form-error" role="alert">
         <span>{error}</span>
-        {isDesignerCreate && !designerBusinessDateKey && <button type="button" className="ps-btn-cancel" onClick={loadDesignerBusinessDate} disabled={designerBusinessDateLoading}>Reintentar fecha</button>}
       </div>}
       {catalogError && (
         <div className="ps-form-error" role="alert">
@@ -1375,91 +1229,18 @@ export default function CreateOrderModal({
       )}
       <OrderFormFields
         mode="create"
-        creationMode={creationMode}
         values={form}
-        minDeliveryDate={isDesignerCreate ? designerBusinessDateKey : getMinimumDeliveryDate()}
-        deliveryDateDisabled={isDesignerCreate && !designerBusinessDateKey}
-        deliveryDateLoading={isDesignerCreate && designerBusinessDateLoading}
+        minDeliveryDate={getMinimumDeliveryDate()}
         onChange={set}
         onSelectClient={applySelectedClient}
         onClientLookupVisibilityChange={setClientLookupVisible}
-        onClientQueryChange={handleDesignerClientQueryChange}
         clients={clients}
         clientsLoading={clientsLoading}
         onClientSearch={onClientSearch}
         onAddNewClient={onAddNewClient}
         clientFieldDisabled={clientFieldDisabled}
         fieldErrors={fieldErrors}
-        showClientDetails={!isDesignerCreate}
-        showInvoiceNumber={!isDesignerCreate}
-        showDesignType={!isDesignerCreate}
-        showDesignFilesPreview={!isDesignerCreate && form.design_type === "EXTERNAL_DESING"}
-        showReferenceImages={!isDesignerCreate}
-        designerVoucher={isDesignerCreate ? (
-          <Field
-            label="Voucher"
-            required
-            error={fieldErrors.design_preview}
-            errorId={designerVoucherErrorId}
-          >
-            <FileUploadZone
-              mode="image"
-              replaceMode
-              doubleClickToSelect
-              inputRef={previewInputRef}
-              className={[
-                "file-upload-zone--designer-voucher",
-                designerVoucherFile ? "file-upload-zone--hidden-picker" : "",
-              ].filter(Boolean).join(" ")}
-              buttonLabel="Pega o arrastra tu voucher aquí"
-              required={!designerVoucherFile}
-              ariaInvalid={Boolean(fieldErrors.design_preview)}
-              aria-describedby={fieldErrors.design_preview ? designerVoucherErrorId : undefined}
-              aria-label="Voucher de la orden. Pega (Ctrl+V) o arrastra una imagen aquí. Doble clic para elegir un archivo. Formatos JPG, PNG, WebP, GIF, HEIC o HEIF; máximo 10 MB."
-              onFilesAccepted={([file]) => {
-                if (!file) return;
-                setFieldErrors(previous => ({ ...previous, design_preview: "" }));
-                if (fieldErrors.design_preview) setError("");
-                set("design_preview", file);
-              }}
-            >
-              <img src="/images/designer-voucher-upload.png" alt="" draggable="false" className="pd-voucher-upload-illustration" />
-              <span className="pd-voucher-upload-copy">Pega (Ctrl+V) o arrastra tu voucher aquí</span>
-              <span className="pd-voucher-upload-details">Imágenes JPG, PNG, WebP, GIF, HEIC o HEIF · máx. 10 MB · doble clic para elegir</span>
-            </FileUploadZone>
-            {designerVoucherFile && (
-              <div className="ps-preview-card">
-                <div className="pd-voucher-preview-stage" aria-busy={!designerVoucherImageLoaded}>
-                  {!designerVoucherImageLoaded && (
-                    <div className="pd-voucher-preview-skeleton" aria-hidden="true">
-                      <span className="pd-voucher-skeleton-paper" />
-                    </div>
-                  )}
-                  {designerVoucherUrl && (
-                    <img
-                      src={designerVoucherUrl}
-                      alt="Voucher de la orden"
-                      className={`ps-preview-img-main${designerVoucherImageLoaded ? " is-loaded" : ""}`}
-                      onLoad={() => setLoadedDesignerVoucherFile(designerVoucherFile)}
-                      onError={() => setLoadedDesignerVoucherFile(designerVoucherFile)}
-                    />
-                  )}
-                </div>
-                <div className="ps-preview-card-overlay">
-                  <div className="ps-preview-card-actions">
-                    <button type="button" className="ps-preview-change-btn" onClick={() => previewInputRef.current?.click()}>
-                      <Icons.Refresh aria-hidden="true" />
-                      Cambiar voucher
-                    </button>
-                    <button type="button" className="ps-preview-del-btn" aria-label="Eliminar Voucher" onClick={() => set("design_preview", null)}>
-                      <Icons.Trash aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </Field>
-        ) : null}
+        showDesignFilesPreview={form.design_type === "EXTERNAL_DESING"}
         designFilesPreview={designFilesPreview}
         referenceImages={referenceImages}
       />

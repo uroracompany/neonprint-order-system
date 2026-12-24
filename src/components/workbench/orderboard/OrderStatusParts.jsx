@@ -17,8 +17,12 @@ export function OrderNotice({ tone, children }) {
 
 const PAYMENT_TONES = { partial: "info", paid: "delivery", credit: "design" };
 
+export function StatusPill({ tone, children }) {
+  return <span className="ob-status" data-tone={tone}>{children}</span>;
+}
+
 export function PaymentPill({ tone, children }) {
-  return <span className="ob-payment" data-tone={PAYMENT_TONES[tone] || "cancelled"}>{children}</span>;
+  return <StatusPill tone={PAYMENT_TONES[tone] || "cancelled"}>{children}</StatusPill>;
 }
 
 export function DeliveryDate({ delivery }) {

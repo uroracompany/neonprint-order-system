@@ -40,7 +40,6 @@ describe("global overdue order filters contract", () => {
 
   it("adds a conjunctive overdue filter and page reset to every non-admin local list", () => {
     [
-      "src/pages/page-designer.jsx",
       "src/pages/page-quote.jsx",
       "src/pages/page-production.jsx",
       "src/pages/page-delivery.jsx",
@@ -55,7 +54,6 @@ describe("global overdue order filters contract", () => {
     expect(delivery).toContain("[search, filterStatus, filterClient, filterArchive, filterOverdue]");
 
     [
-      "src/pages/page-designer.jsx",
       "src/pages/page-quote.jsx",
       "src/pages/page-production.jsx",
     ].forEach((file) => {

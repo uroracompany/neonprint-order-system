@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it  } from "vitest";
 import process from "node:process";
 import {
   getMinimumDeliveryDate,
-  isDeliveryDateBeforeBusinessDate,
   isDeliveryDateInPast,
   isPastDeliveryDateChange,
 } from "../utils/deliveryDate";
@@ -43,26 +42,5 @@ describe("delivery date validation", () => {
   it("allows an existing overdue order to keep its date but rejects a new past value", () => {
     expect(isPastDeliveryDateChange("2026-08-20", "2026-08-20", NOW)).toBe(false);
     expect(isPastDeliveryDateChange("2026-08-24", "2026-08-20", NOW)).toBe(true);
-  });
-
-  it("compares Designer dates against the explicit server business date", () => {
-    expect(isDeliveryDateBeforeBusinessDate("2026-12-10", "2026-12-10")).toBe(false);
-    expect(isDeliveryDateBeforeBusinessDate("2026-12-09", "2026-12-10")).toBe(true);
-  });
-
-  it("does not use the computer clock when comparing a server business date", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2030-01-02T12:00:00.000Z"));
-
-    expect(isDeliveryDateBeforeBusinessDate("2026-12-10", "2026-12-10")).toBe(false);
-    expect(isDeliveryDateBeforeBusinessDate("2026-12-10", "2026-12-11")).toBe(true);
-
-    vi.useRealTimers();
-  });
-
-  it("treats malformed date keys as non-past without reading the local clock", () => {
-    expect(isDeliveryDateBeforeBusinessDate("10/12/2026", "2026-12-10")).toBe(false);
-    expect(isDeliveryDateBeforeBusinessDate("2026-12-10", "10/12/2026")).toBe(false);
-    expect(isDeliveryDateBeforeBusinessDate("", "2026-12-10")).toBe(false);
   });
 });

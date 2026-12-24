@@ -234,9 +234,7 @@ describe("browser push delivery contract", () => {
 
   it("opens a notification order target from the protected designer page", () => {
     const designerPage = read("src/pages/page-designer.jsx");
-    expect(designerPage).toContain("useSearchParams");
-    expect(designerPage).toContain('searchParams.get("orderId")');
-    expect(designerPage).toContain("setSearchParams");
-    expect(designerPage).toContain("handleViewOrder");
+    // What it does with the address is tested in use-order-deep-link and page-designer.
+    expect(designerPage).toContain("useOrderDeepLink({ orders, ready: loaded, openOrder: viewOrder");
   });
 });

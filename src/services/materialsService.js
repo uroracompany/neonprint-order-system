@@ -36,3 +36,6 @@ export const updateMaterial = (id, { name, production_area_code }) =>
     .eq("id", id);
 
 export const deleteMaterial = (id) => supabase.from(TABLE).delete().eq("id", id);
+
+/** Areas de produccion que pueden tener materiales. */
+export const listMaterialAreas = () => supabase.from("production_areas").select("code,label").eq("is_active", true).order("label");

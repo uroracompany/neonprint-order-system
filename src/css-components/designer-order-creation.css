@@ -20,223 +20,6 @@
   gap: 0;
 }
 
-.pd-order-create-voucher {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-}
-
-.pd-order-create-voucher .ps-field {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  margin-bottom: 0;
-}
-
-.pd-order-create-voucher .ps-field-input-wrapper {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-.pd-order-create-voucher .file-upload-zone {
-  min-height: 240px;
-  flex: 1;
-  justify-content: center;
-}
-
-.pd-order-create-voucher .file-upload-zone--hidden-picker {
-  min-height: 0;
-  flex: 0 0 auto;
-}
-
-.pd-order-create-voucher .ps-preview-card {
-  display: flex;
-  flex: 1;
-  min-height: 240px;
-  margin-top: 12px;
-  border: 1px solid #dbe3ef;
-  background: linear-gradient(160deg, #f8fafc 0%, #edf2f7 100%);
-  transition: none;
-}
-
-.pd-order-create-voucher .ps-preview-card:hover {
-  border-color: #dbe3ef;
-  box-shadow: none;
-  transform: none;
-}
-
-.pd-order-create-voucher .pd-voucher-preview-stage {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: linear-gradient(160deg, #f8fafc 0%, #edf2f7 100%);
-}
-
-.pd-order-create-voucher .pd-voucher-preview-skeleton {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: linear-gradient(160deg, #f8fafc 0%, #edf2f7 100%);
-}
-
-.pd-order-create-voucher .pd-voucher-skeleton-paper {
-  width: min(54%, 220px);
-  height: min(68%, 280px);
-  min-height: 150px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background:
-    linear-gradient(#e2e8f0, #e2e8f0) 18% 17% / 64% 8px,
-    linear-gradient(#e2e8f0, #e2e8f0) 18% 25% / 46% 6px,
-    linear-gradient(#e2e8f0, #e2e8f0) 18% 43% / 64% 38px,
-    linear-gradient(#e2e8f0, #e2e8f0) 18% 62% / 64% 8px,
-    linear-gradient(#e2e8f0, #e2e8f0) 18% 70% / 52% 8px,
-    #fff;
-  background-repeat: no-repeat;
-  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.04);
-}
-
-.pd-order-create-voucher .pd-voucher-preview-skeleton::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.62) 48%, transparent 70%);
-  content: "";
-  transform: translateX(-100%);
-  animation: pd-voucher-skeleton-shimmer 1.35s ease-in-out infinite;
-}
-
-.pd-order-create-voucher .pd-voucher-preview-error {
-  max-width: 34ch;
-  padding: 16px;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.pd-order-create-voucher .ps-preview-img-main {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  object-fit: contain;
-  object-position: top center;
-  background: transparent;
-  opacity: 0;
-  transition: opacity 0.18s ease;
-}
-
-.pd-order-create-voucher .ps-preview-img-main.is-loaded {
-  opacity: 1;
-}
-
-.pd-order-create-voucher .ps-preview-card:hover .ps-preview-img-main {
-  transform: none;
-}
-
-.pd-order-create-voucher .ps-preview-card:hover .ps-preview-img-main.is-loaded {
-  transform: none;
-}
-
-.pd-order-create-fields .pd-order-type-option .ps-order-type-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pd-order-create-fields .pd-order-type-icon {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  color: #2457e6;
-}
-
-.pd-order-create-fields .pd-order-type-option.urgent .pd-order-type-icon {
-  color: #f43f5e;
-}
-
-@keyframes pd-voucher-skeleton-shimmer {
-  to { transform: translateX(100%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pd-order-create-voucher .pd-voucher-preview-skeleton::after {
-    animation: none;
-  }
-}
-
-.pd-order-create-voucher .ps-preview-card-overlay {
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.pd-order-create-voucher .ps-preview-card-actions {
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.pd-order-create-voucher .ps-preview-change-btn {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border: 1px solid #2457e6;
-  border-radius: 8px;
-  background: #2457e6;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.pd-create-order-modal .pd-order-create-voucher .ps-preview-change-btn:hover:not(:disabled) {
-  border-color: #1d4ed8;
-  background: #1d4ed8;
-}
-
-.pd-order-create-voucher .ps-preview-change-btn:focus-visible,
-.pd-order-create-voucher .ps-preview-del-btn:focus-visible {
-  outline: 3px solid rgba(36, 87, 230, 0.28);
-  outline-offset: 2px;
-}
-
-.pd-order-create-voucher .ps-preview-change-btn svg {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 auto;
-}
-
-.pd-order-create-voucher .ps-preview-del-btn {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border: 1px solid #e11d48;
-  border-radius: 8px;
-  background: #e11d48;
-  color: #fff;
-}
-
-.pd-order-create-voucher .ps-preview-del-btn:hover:not(:disabled) {
-  border-color: #be123c;
-  background: #be123c;
-}
-
-.pd-order-create-voucher .ps-preview-del-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.pd-order-create-voucher .file-upload-zone--designer-voucher,
 .pd-order-create-uploads .file-upload-zone--designer-voucher {
   border: 1.5px dashed #2457e6;
   border-radius: 10px;
@@ -245,13 +28,10 @@
   cursor: pointer;
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher:hover:not(.is-disabled),
 .pd-order-create-uploads .file-upload-zone--designer-voucher:hover:not(.is-disabled) {
   border-color: #1d4ed8;
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher:focus-visible,
-.pd-order-create-voucher .file-upload-zone--designer-voucher.is-focused,
 .pd-order-create-uploads .file-upload-zone--designer-voucher:focus-visible,
 .pd-order-create-uploads .file-upload-zone--designer-voucher.is-focused {
   border: 1.5px dashed #2457e6;
@@ -260,190 +40,17 @@
   outline-offset: 2px;
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher.is-drag-over,
 .pd-order-create-uploads .file-upload-zone--designer-voucher.is-drag-over {
   border: 1.5px solid #2457e6;
   background: #eef4ff;
   box-shadow: 0 0 0 5px rgba(36, 87, 230, 0.14);
 }
 
-.pd-order-create-voucher .file-upload-zone--designer-voucher.is-error,
 .pd-order-create-uploads .file-upload-zone--designer-voucher.is-error {
   border-color: #dc2626;
 }
 
-.pd-voucher-upload-illustration {
-  display: block;
-  width: min(188px, 58%);
-  max-height: 150px;
-  object-fit: contain;
-  pointer-events: none;
-}
-
-.pd-voucher-upload-copy {
-  color: #2457e6;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.45;
-  text-align: center;
-  pointer-events: none;
-}
-
-.pd-voucher-upload-details {
-  max-width: 34ch;
-  color: #64748b;
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.5;
-  text-align: center;
-  pointer-events: none;
-}
-
-.pd-create-order-modal .ps-field-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 7px;
-}
-
-.pd-create-order-modal .ps-field-label-row .ps-label {
-  margin: 0;
-}
-
 .pd-create-order-modal .ps-indefinido-check {
-  flex: 0 0 auto;
-}
-
-.pd-create-order-modal .pd-date-row {
-  align-items: stretch;
-  gap: 10px;
-}
-
-.pd-create-order-modal .pd-date-row .ps-input-icon-wrap {
-  min-width: 0;
-}
-
-.pd-create-order-modal .pd-date-row .ps-indefinido-check {
-  min-height: 46px;
-  padding: 0 12px;
-  border: 1px solid #dde3ef;
-  border-radius: 10px;
-  background: #fff;
-  color: #4a5e80;
-}
-
-.pd-create-order-modal .pd-date-row .ps-indefinido-check:focus-within {
-  border-color: #2457e6;
-  outline: 3px solid rgba(36, 87, 230, 0.14);
-}
-
-.pd-order-create-fields .client-name-autocomplete .ps-form-input {
-  width: 100%;
-}
-
-.pd-order-create-fields .client-name-menu {
-  z-index: 110;
-  max-height: 280px;
-}
-
-.pd-order-create-fields .client-name-menu .client-lookup-add-new {
-  border-top: 1px solid #edf2f8;
-}
-
-.pd-order-create-fields .pd-order-type-group {
-  gap: 10px;
-}
-
-.pd-order-create-fields .pd-order-type-option {
-  position: relative;
-  display: flex;
-  min-height: 52px;
-  align-items: center;
-  padding: 10px 34px 10px 13px;
-  border: 1px solid #dde3ef;
-  border-radius: 10px;
-  background: #fff;
-}
-
-.pd-order-create-fields .pd-order-type-option:hover {
-  border-color: #b8c3da;
-  background: #fff;
-}
-
-.pd-order-create-fields .pd-order-type-option.selected {
-  border-color: #2457e6;
-  background: #eef4ff;
-}
-
-.pd-order-create-fields .pd-order-type-option:focus-within {
-  outline: 3px solid rgba(36, 87, 230, 0.14);
-  outline-offset: 2px;
-}
-
-.pd-order-create-fields .pd-order-type-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  clip-path: inset(50%);
-}
-
-.pd-order-create-fields .pd-order-type-option::after {
-  position: absolute;
-  right: 13px;
-  color: #2457e6;
-  content: "";
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.pd-order-create-fields .pd-order-type-option.selected::after {
-  content: "✓";
-}
-
-.pd-order-create-fields .pd-order-type-option.urgent {
-  border-color: #dde3ef;
-  background: #fff;
-}
-
-.pd-order-create-fields .pd-order-type-option.urgent.selected {
-  border-color: #f43f5e;
-  background: #fff1f2;
-}
-
-.pd-order-create-fields .pd-order-type-option.urgent:hover:not(.selected) {
-  border-color: #b8c3da;
-  background: #fff;
-}
-
-.pd-order-create-fields .pd-order-type-option.urgent::after {
-  color: #f43f5e;
-}
-
-.pd-order-create-fields .pd-order-type-option.urgent .ps-order-type-label {
-  color: #000000;
-}
-
-.pd-create-order-footer {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.pd-create-order-readiness {
-  margin: 0;
-  color: #4a5e80;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.pd-create-order-footer .ps-form-actions {
   flex: 0 0 auto;
 }
 
@@ -469,16 +76,6 @@
   border-color: #e11d48;
   outline-color: rgba(225, 29, 72, 0.18);
   box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
-}
-
-.pd-order-create-fields .ps-field.ps-field-error .pd-order-type-option {
-  border-color: #e11d48;
-}
-
-.pd-order-create-voucher .ps-field.ps-field-error .file-upload-zone--designer-voucher {
-  border-color: #e11d48;
-  background: #fffafb;
-  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.1);
 }
 
 .pd-create-order-modal .ps-field-error-message {
@@ -570,12 +167,6 @@
   }
 }
 
-@media (max-width: 450px) {
-  .pd-order-create-layout--uploads .pd-order-type-group {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 700px) {
   .pd-order-create-layout {
     flex-direction: column;
@@ -583,62 +174,9 @@
     gap: 16px;
   }
 
-  .pd-order-create-voucher .file-upload-zone {
-    min-height: 176px;
-    flex: 0 0 auto;
-  }
-
-  .pd-order-create-voucher .ps-preview-card {
-    min-height: 176px;
-  }
-
-  .pd-voucher-upload-illustration {
-    width: min(150px, 48%);
-    max-height: 112px;
-  }
-
-  .pd-create-order-modal .ps-field-label-row {
-    flex-wrap: wrap;
-  }
-
   .pd-create-order-modal .ps-indefinido-check {
     margin-left: auto;
-  }
-
-  .pd-create-order-footer {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .pd-create-order-readiness {
-    text-align: left;
   }
 }
 
 /* Plan 20261216-ventas-crea-diseno-completa: a Sales order the designer still has to complete. */
-.pd-create-order-modal .pd-order-completion-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border: 1px solid #fcd34d;
-  border-radius: 12px;
-  background: #fffbeb;
-  color: #92400e;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.pd-create-order-modal .pd-order-completion-banner svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.pd-create-order-modal .pd-order-ref-list {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}

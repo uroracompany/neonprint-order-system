@@ -18,7 +18,7 @@ describe("invoice assignment mode contract", () => {
     expect(migration).toContain("check (invoice_assignment_mode in ('seller', 'cashier'))");
     expect(migration).toContain("set invoice_assignment_mode = 'seller'");
     expect(createOrder).toContain('invoice_assignment_mode: "seller"');
-    expect(createOrder).toContain('invoice_assignment_mode: creationMode === "designer" ? "cashier" : "seller"');
+    expect(createOrder).toContain('form.invoice_assignment_mode === "cashier" ? "cashier" : "seller"');
     expect(createOrder).toContain("<OrderFormFields");
     expect(orderFormFields).toContain('checked={values.invoice_assignment_mode === "cashier"}');
     expect(orderFormFields).toContain('event.target.checked ? "cashier" : "seller"');

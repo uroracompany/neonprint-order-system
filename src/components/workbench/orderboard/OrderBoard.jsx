@@ -3,6 +3,7 @@
 // - onIntent(order): the pointer rests on an order, or the keyboard reaches it; the module can prepare its detail.
 // - message: props of BoardMessage; it replaces the list when there is nothing to show.
 // - pagination: props of BoardPagination.
+// - createHint: what "create order" says under its title, when it is not what Ventas says.
 // - onCardColumnsChange(count): how many cards fit side by side, first measured before the board is painted.
 import { useEffect, useRef } from "react";
 import { useGridColumns } from "../../../hooks/useGridColumns";
@@ -14,7 +15,7 @@ import OrderCard from "./OrderCard";
 import OrderTable from "./OrderTable";
 import "./OrderBoard.css";
 
-export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, onAction, onIntent, getBadge, busy = false, pagination, onCardColumnsChange }) {
+export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, createHint, onAction, onIntent, getBadge, busy = false, pagination, onCardColumnsChange }) {
   const rootRef = useRef(null);
   const rulerRef = useRef(null);
   const shownPageRef = useRef(pagination.page);
@@ -43,7 +44,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
         onAction={onAction}
         getBadge={getBadge}
         busy={busy}
-        firstRow={!loading && onCreate ? <CreateOrder variant="row" onCreate={onCreate} /> : null}
+        firstRow={!loading && onCreate ? <CreateOrder variant="row" onCreate={onCreate} hint={createHint} /> : null}
         skeletonRows={loading ? skeletonCount : 0}
         footer={pages}
       />
@@ -52,7 +53,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
     content = (
       <>
         <section className="ob-cards" aria-label="Órdenes en cartas" aria-busy={loading}>
-          {onCreate && !loading && <CreateOrder onCreate={onCreate} />}
+          {onCreate && !loading && <CreateOrder onCreate={onCreate} hint={createHint} />}
           {loading
             ? Array.from({ length: skeletonCount }, (_, index) => (
               <div key={index} className="ob-card ob-card--skeleton" aria-hidden="true">

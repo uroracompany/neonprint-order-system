@@ -533,8 +533,8 @@ describe("NotificationCenter", () => {
     });
   });
 
-  it("wires every operational module's bell to open orders, and Caja's to browser push", () => {
-    for (const page of ["page-designer", "page-quote", "page-production", "page-delivery"]) {
+  it("wires the bell of Caja, Producción and Entrega to open orders, and Caja's to browser push", () => {
+    for (const page of ["page-quote", "page-production", "page-delivery"]) {
       const source = readFileSync(`src/pages/${page}.jsx`, "utf8");
       const bell = source.slice(source.indexOf("<NotificationCenter"));
       const props = bell.slice(0, bell.indexOf("/>"));

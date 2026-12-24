@@ -2,7 +2,7 @@
 // wide, medium and narrow board (null hides it there). On phones each row becomes a compact block.
 import { getAvatarInitials } from "../../../utils/avatar-initials";
 import { OrderMenu, PrimaryAction, QuickActions } from "./OrderActions";
-import { DeliveryDate, OrderNotice, PaymentPill, StageBar } from "./OrderStatusParts";
+import { DeliveryDate, OrderNotice, PaymentPill, StageBar, StatusPill } from "./OrderStatusParts";
 import "./OrderBoard.css";
 
 const COLUMNS = {
@@ -46,6 +46,11 @@ const COLUMNS = {
     widths: ["minmax(104px, 0.3fr)", "104px", null],
     render: ({ view }) => <PaymentPill tone={view.payment.tone}>{view.payment.label}</PaymentPill>,
   },
+  files: {
+    label: "Archivos",
+    widths: ["minmax(124px, 0.4fr)", "124px", null],
+    render: ({ view }) => <StatusPill tone={view.files.tone}>{view.files.label}</StatusPill>,
+  },
   delivery: {
     label: "Entrega",
     widths: ["minmax(92px, 0.3fr)", "92px", "88px"],
@@ -64,7 +69,7 @@ const COLUMNS = {
   },
 };
 
-export const ORDER_TABLE_COLUMNS = Object.keys(COLUMNS);
+const ORDER_TABLE_COLUMNS = ["client", "stage", "next", "payment", "delivery", "actions"];
 
 const getTemplates = (columns) => Object.fromEntries(["wide", "medium", "narrow"].map((size, index) => (
   [`--ob-columns-${size}`, columns.map((key) => COLUMNS[key].widths[index]).filter(Boolean).join(" ")]
