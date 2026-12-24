@@ -17,39 +17,27 @@ const paidCashOrder = {
 };
 
 describe("AdminOrderActions", () => {
-  it("keeps administration out of payment operations while delegating operational handlers", () => {
-    const handlers = {
-      onAdvanced: vi.fn(),
-      onPayment: vi.fn(),
-      onEdit: vi.fn(),
-      onCancel: vi.fn(),
-    };
+  it("offers edit and manage on an open order; payment and cancellation live in the detail", () => {
+    const handlers = { onManage: vi.fn(), onEdit: vi.fn() };
+    render(<AdminOrderActions order={cashOrder} {...handlers} />);
 
-    render(<AdminOrderActions order={cashOrder} variant="modal" {...handlers} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Configuración avanzada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gestionar orden" }));
     fireEvent.click(screen.getByRole("button", { name: "Editar orden" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar orden" }));
 
-    expect(handlers.onAdvanced).toHaveBeenCalledWith(cashOrder);
-    expect(screen.queryByRole("button", { name: "Pago" })).not.toBeInTheDocument();
-    expect(handlers.onPayment).not.toHaveBeenCalled();
+    expect(handlers.onManage).toHaveBeenCalledWith(cashOrder);
     expect(handlers.onEdit).toHaveBeenCalledWith(cashOrder);
-    expect(handlers.onCancel).toHaveBeenCalledWith(cashOrder);
+    expect(screen.queryByRole("button", { name: /Pago|Cancelar/ })).not.toBeInTheDocument();
   });
 
-  it("preserves the row visibility rules for cancelled orders", () => {
-    render(
-      <AdminOrderActions
-        order={{ ...activeOrder, status: ORDER_STATUS.CANCELLED }}
-        variant="modal"
-      />
-    );
+  it.each([
+    ["cancelled", { ...activeOrder, status: ORDER_STATUS.CANCELLED }],
+    ["delivered", { ...activeOrder, status: ORDER_STATUS.IN_DELIVERED }],
+    ["blocked", { ...cashOrder, operational_status: "blocked" }],
+  ])("leaves only the detail shortcut on a %s order", (_label, order) => {
+    render(<AdminOrderActions order={order} onManage={vi.fn()} onEdit={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: "Editar orden" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Configuración avanzada" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pago" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancelar orden" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gestionar orden" })).toBeInTheDocument();
   });
 
   it("shows direct production routing only for a paid order when the handler is provided", () => {
@@ -75,28 +63,13 @@ describe("AdminOrderActions", () => {
     expect(screen.queryAllByRole("button", { name: "Enviar a producción" })).toHaveLength(0);
   });
 
-  it("delegates the production action from the detail-modal variant", () => {
-    const onProduction = vi.fn();
-    render(
-      <AdminOrderActions
-        order={paidCashOrder}
-        onProduction={onProduction}
-        variant="modal"
-      />
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Enviar a producción" }));
-    expect(onProduction).toHaveBeenCalledWith(paidCashOrder);
-  });
-
   it("disables production actions while authorization or assignment is busy", () => {
     const onAuthorizeProduction = vi.fn();
     const { rerender } = render(
       <AdminOrderActions
         order={{ ...paidCashOrder, production_authorized_at: null, production_authorized_by: null }}
         onAuthorizeProduction={onAuthorizeProduction}
-        loadingAction
-        variant="modal"
+        authorizing
       />
     );
 
@@ -110,8 +83,7 @@ describe("AdminOrderActions", () => {
       <AdminOrderActions
         order={paidCashOrder}
         onProduction={vi.fn()}
-        operationalBusy
-        variant="modal"
+        busy
       />
     );
 
@@ -136,7 +108,6 @@ describe("AdminOrderActions", () => {
           order={{ ...paidCashOrder, [archiveField]: true }}
           onAuthorizeProduction={vi.fn()}
           onProduction={vi.fn()}
-          variant="modal"
         />
       );
 
@@ -144,57 +115,5 @@ describe("AdminOrderActions", () => {
       expect(screen.queryByRole("button", { name: "Enviar a producción" })).not.toBeInTheDocument();
       unmount();
     }
-  });
-
-  it("hides direct edit, payment, and cancellation for delivered orders", () => {
-    render(
-      <AdminOrderActions
-        order={{ ...activeOrder, status: ORDER_STATUS.IN_DELIVERED }}
-        variant="modal"
-      />
-    );
-
-    expect(screen.queryByRole("button", { name: "Editar orden" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pago" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancelar orden" })).not.toBeInTheDocument();
-  });
-
-  it("hides advanced settings for unsupported design types", () => {
-    render(
-      <AdminOrderActions
-        order={{ ...activeOrder, order_design_type: "LEGACY" }}
-        variant="modal"
-      />
-    );
-
-    expect(screen.queryByRole("button", { name: "Configuración avanzada" })).not.toBeInTheDocument();
-  });
-
-  it("leaves only the safe advanced route while an order is blocked", () => {
-    render(
-      <AdminOrderActions
-        order={{ ...cashOrder, operational_status: "blocked" }}
-        variant="modal"
-      />
-    );
-
-    expect(screen.queryByRole("button", { name: "Editar orden" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Configuración avanzada" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pago" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancelar orden" })).not.toBeInTheDocument();
-  });
-
-  it("uses the supplied command catalogue for commercial and lifecycle availability", () => {
-    render(
-      <AdminOrderActions
-        order={cashOrder}
-        variant="modal"
-        commandCatalog={{ actions: [{ key: "return_to_quote" }] }}
-      />
-    );
-
-    expect(screen.getByRole("button", { name: "Configuración avanzada" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pago" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancelar orden" })).not.toBeInTheDocument();
   });
 });

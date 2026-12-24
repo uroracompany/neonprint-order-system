@@ -35,8 +35,8 @@ function getSellerNextAction(order, { designerName, returned, canAssign, canSend
   return null;
 }
 
-export default function SellerOrderDetail({ order, children, files, history, flow = null, fileCount, management, onRunPrimary, ...context }) {
-  const [activeTab, setActiveTab] = useState("info");
+export default function SellerOrderDetail({ order, children, files, history, flow = null, fileCount, management, initialTab = "info", getNextAction = getSellerNextAction, onRunPrimary, ...context }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const idPrefix = useId();
   const panel = { activeTab, idPrefix };
   const tabs = typeof fileCount === "number"
@@ -50,7 +50,7 @@ export default function SellerOrderDetail({ order, children, files, history, flo
         <WorkbenchDetailTabs {...panel} tabs={management ? [...tabs, ["management", "Gestión"]] : tabs} onChange={setActiveTab} />
         <WorkbenchTabPanel {...panel} tab="info" keepMounted>
           {flow}
-          <WorkbenchNextActionBanner action={getSellerNextAction(order, context)} onRun={onRunPrimary} />
+          <WorkbenchNextActionBanner action={getNextAction(order, context)} onRun={onRunPrimary} />
           {children}
         </WorkbenchTabPanel>
         <WorkbenchTabPanel {...panel} tab="files">{files}</WorkbenchTabPanel>
@@ -68,7 +68,7 @@ export default function SellerOrderDetail({ order, children, files, history, flo
 
   return (
     <>
-      <WorkbenchNextActionBanner action={getSellerNextAction(order, context)} onRun={onRunPrimary} />
+      <WorkbenchNextActionBanner action={getNextAction(order, context)} onRun={onRunPrimary} />
       <div>
         <WorkbenchDetailTabs {...panel} tabs={TABS} onChange={setActiveTab} />
         <WorkbenchTabPanel {...panel} tab="info" keepMounted>{children}</WorkbenchTabPanel>

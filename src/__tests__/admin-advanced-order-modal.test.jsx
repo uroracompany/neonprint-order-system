@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import AdminAdvancedSettings from "../components/orders/AdminAdvancedSettings";
 import AdminManageFilesModal from "../components/orders/AdminManageFilesModal";
 
 const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
@@ -24,14 +23,6 @@ const sampleOrder = {
 
 const productionOrder = { ...sampleOrder, status: "in_Production" };
 const editableExternalDesignOrder = { ...sampleOrder, status: "Pending" };
-
-const defaultProps = {
-  order: null,
-  profiles: [],
-  onClose: vi.fn(),
-  onRunAction: vi.fn(),
-  onRefreshOrder: vi.fn(),
-};
 
 const mockDataSources = ({ files = [], areas = [], materials = [], terminations = [], productionUsers = [] } = {}) => {
   from.mockImplementation((table) => {
@@ -68,92 +59,12 @@ const mockDataSources = ({ files = [], areas = [], materials = [], terminations 
   });
 };
 
-describe("AdminAdvancedSettings", () => {
+describe("AdminManageFilesModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDataSources();
+    rpc.mockResolvedValue({ data: null, error: null });
     uploadOrderAsset.mockResolvedValue("https://assets.example.test/new-file.pdf");
-    rpc.mockResolvedValue({ data: { design_type: "EXTERNAL_DESING", actions: [] }, error: null });
-  });
-
-  it("does not crash when order is null", () => {
-    expect(() => render(<AdminAdvancedSettings {...defaultProps} />)).not.toThrow();
-  });
-
-  it("renders order details when order is valid", async () => {
-    render(<AdminAdvancedSettings {...defaultProps} order={sampleOrder} />);
-    expect(await screen.findByText("Configuración avanzada")).toBeInTheDocument();
-    expect(screen.getByText(/ORD-001/)).toBeInTheDocument();
-  });
-
-  it("renders production actions", async () => {
-    rpc.mockResolvedValue({
-      data: { design_type: "EXTERNAL_DESING", actions: [
-        { key: "return_to_quote", label: "Regresar a Caja" },
-        { key: "reassign_production", label: "Reasignar Produccion" },
-      ] },
-      error: null,
-    });
-    render(<AdminAdvancedSettings {...defaultProps} order={productionOrder} />);
-    expect(await screen.findByText("Regresar a Caja")).toBeInTheDocument();
-    expect(screen.getByText("Reasignar Producción")).toBeInTheDocument();
-  });
-
-  it("uses back navigation semantics instead of modal close controls", async () => {
-    render(<AdminAdvancedSettings {...defaultProps} order={sampleOrder} />);
-
-    expect(await screen.findByRole("button", { name: "Volver a órdenes" })).toBeInTheDocument();
-    expect(screen.getByText("Volver a órdenes")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cerrar configuración" })).not.toBeInTheDocument();
-  });
-
-  it("keeps the settings view mounted and refreshes actions after a successful modal action", async () => {
-    rpc.mockResolvedValue({
-      data: { design_type: "EXTERNAL_DESING", expected_updated_at: sampleOrder.updated_at, actions: [
-        { key: "return_to_quote", label: "Regresar a Caja" },
-      ] },
-      error: null,
-    });
-    const onRunAction = vi.fn().mockResolvedValue({ ...sampleOrder, status: "Pending" });
-    const user = userEvent.setup();
-    render(<AdminAdvancedSettings {...defaultProps} order={sampleOrder} onRunAction={onRunAction} />);
-
-    await user.click(await screen.findByRole("button", { name: /Regresar a Caja/i }));
-    await user.type(screen.getByRole("textbox"), "Corrección operativa de prueba");
-    await user.click(screen.getByRole("button", { name: "Confirmar cambio" }));
-
-    await waitFor(() => expect(onRunAction).toHaveBeenCalledOnce());
-    expect(screen.getByText("Configuración avanzada")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(rpc.mock.calls.filter(([name]) => name === "admin_get_order_command_catalog").length).toBeGreaterThan(1);
-  });
-
-  it("keeps an action modal open when the action fails", async () => {
-    rpc.mockResolvedValue({
-      data: { design_type: "EXTERNAL_DESING", expected_updated_at: sampleOrder.updated_at, actions: [
-        { key: "return_to_quote", label: "Regresar a Caja" },
-      ] },
-      error: null,
-    });
-    const onRunAction = vi.fn().mockRejectedValue(new Error("La orden cambió mientras la editabas."));
-    const user = userEvent.setup();
-    render(<AdminAdvancedSettings {...defaultProps} order={sampleOrder} onRunAction={onRunAction} />);
-
-    await user.click(await screen.findByRole("button", { name: /Regresar a Caja/i }));
-    await user.type(screen.getByRole("textbox"), "Corrección operativa de prueba");
-    await user.click(screen.getByRole("button", { name: "Confirmar cambio" }));
-
-    expect(await screen.findByText("La orden cambió mientras la editabas.")).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-  });
-
-  it("reloads available actions when the order timestamp changes", async () => {
-    const { rerender } = render(<AdminAdvancedSettings {...defaultProps} order={sampleOrder} />);
-    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
-
-    rerender(<AdminAdvancedSettings {...defaultProps} order={{ ...sampleOrder, updated_at: "order-server-2" }} />);
-
-    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
   });
 
   it("guides administration to the valid stage instead of offering asset edits in production", async () => {
@@ -164,14 +75,6 @@ describe("AdminAdvancedSettings", () => {
     expect(await screen.findByText(/devuelve la orden a Caja y luego a Ventas/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Anadir archivo/i })).not.toBeInTheDocument();
     expect(screen.queryByTitle("Eliminar archivo")).not.toBeInTheDocument();
-  });
-});
-
-describe("AdminManageFilesModal", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockDataSources();
-    rpc.mockResolvedValue({ data: null, error: null });
   });
 
   it("does not render manage_files reasons or confirm button", async () => {
@@ -215,7 +118,7 @@ describe("AdminManageFilesModal", () => {
       p_delivery_id: "delivery-1",
       p_expected_updated_at: "file-server-1",
       p_reason_category: "workflow_correction",
-      p_reason_detail: "Cambio de estado por administrador desde Configuracion avanzada.",
+      p_reason_detail: "Cambio de estado por administrador desde el detalle de la orden.",
     })));
 
     await user.selectOptions(screen.getByLabelText("Cambiar estado"), "in_termination");
@@ -224,7 +127,7 @@ describe("AdminManageFilesModal", () => {
       p_next_status: "in_termination",
       p_expected_updated_at: "file-server-2",
       p_reason_category: "workflow_correction",
-      p_reason_detail: "Cambio de estado por administrador desde Configuracion avanzada.",
+      p_reason_detail: "Cambio de estado por administrador desde el detalle de la orden.",
     })));
   }, 15000);
 

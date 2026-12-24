@@ -128,8 +128,8 @@ export default function AdminManageFilesModal({
   const canReassignProductionFileArea = supportsCapability("reassign_production_file_area")
     && [ORDER_STATUS.PENDING, ORDER_STATUS.IN_DESIGN, ORDER_STATUS.IN_QUOTE, ORDER_STATUS.IN_PRODUCTION, ORDER_STATUS.IN_TERMINATION].includes(order?.status);
   const assetWorkflowMessage = orderDesignType === "INTERNAL_DESING"
-    ? "Para modificar archivos, devuelve la orden a Caja y luego a Diseño desde Configuración avanzada."
-    : "Para modificar archivos, devuelve la orden a Caja y luego a Ventas desde Configuración avanzada.";
+    ? "Para modificar archivos, devuelve la orden a Caja y luego a Diseño desde Gestión, en el detalle de la orden."
+    : "Para modificar archivos, devuelve la orden a Caja y luego a Ventas desde Gestión, en el detalle de la orden.";
   const existingRefUrls = useMemo(
     () => getReferenceImages({ reference_images: assetMetadata.reference_images }),
     [assetMetadata.reference_images],
@@ -177,7 +177,7 @@ export default function AdminManageFilesModal({
         p_file_id: fileId,
         p_next_status: newStatus,
         p_reason_category: "workflow_correction",
-        p_reason_detail: "Cambio de estado por administrador desde Configuracion avanzada.",
+        p_reason_detail: "Cambio de estado por administrador desde el detalle de la orden.",
         p_expected_updated_at: file.updated_at,
         p_delivery_id: fileDeliveryIds[fileId] || null,
       });

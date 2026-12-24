@@ -7,7 +7,7 @@ const orderId = "c2eb9744-c24b-4772-a865-1e2c82b116e6";
 const gateway = readFileSync(resolve("server/storage-gateway.js"), "utf8");
 const quotePage = readFileSync(resolve("src/pages/page-quote.jsx"), "utf8");
 const dashboard = readFileSync(resolve("src/pages/dashboard.jsx"), "utf8");
-const advancedSettings = readFileSync(resolve("src/components/orders/AdminAdvancedSettings.jsx"), "utf8");
+const actionModal = readFileSync(resolve("src/components/orders/AdminAdvancedActionModal.jsx"), "utf8");
 
 describe("payment receipt upload path", () => {
   it("builds the order-scoped key required by the secure upload gateway", () => {
@@ -38,7 +38,6 @@ describe("payment receipt upload path", () => {
     expect(quotePage).toContain("buildPaymentReceiptPath(order.id, receiptFile.name)");
     expect(dashboard).not.toContain("buildPaymentReceiptPath(currentOrder.id, receiptFile.name)");
     expect(dashboard).not.toContain('action: "register_payment"');
-    expect(advancedSettings).not.toContain("buildPaymentReceiptPath(order.id, receiptFile.name)");
-    expect(advancedSettings).not.toContain("onPayment");
+    expect(actionModal).not.toContain("buildPaymentReceiptPath");
   });
 });

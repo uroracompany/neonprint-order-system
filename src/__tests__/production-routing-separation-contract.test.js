@@ -77,11 +77,8 @@ describe("separación de Caja y Producción", () => {
     expect(designer).toContain("canDesignerRouteInternalOrderToProduction");
     expect(designer).toContain('className="table-action-btn production"');
     expect(designer).toContain("handleOpenProductionAssignment(order)");
-    expect(adminActions).toContain("canRouteToProduction");
-    expect(adminActions).toContain("canAuthorizeProduction");
-    expect(adminActions).toContain('label: loadingAction ? "Autorizando Producción..." : "Autorizar Producción"');
-    expect(adminActions).toContain("disabled: isOperationalBusy");
-    expect(adminActions).toContain("aria-busy={disabled ? true : undefined}");
+    expect(adminActions).toContain("onProduction && isReadyForProduction && isAuthorized");
+    expect(adminActions).toContain("onAuthorizeProduction && isReadyForProduction && !order.production_authorized_at");
     expect(adminActions).toContain('label: "Enviar a producción"');
   });
 
