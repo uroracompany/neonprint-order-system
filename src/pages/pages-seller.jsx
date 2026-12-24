@@ -18,6 +18,7 @@ import {
   isPaymentProductionEligible,
 } from "../utils/constants";
 import { useAuth } from "../hooks/useAuth";
+import { useSavedViewMode } from "../hooks/useSavedViewMode";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
@@ -100,7 +101,7 @@ export default function PageSeller() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filters, setFilters] = useState(SELLER_FILTER_DEFAULTS);
   const [page, setPage] = useState(1);
-  const [viewMode, setViewMode] = useState("cards");
+  const [viewMode, setViewMode] = useSavedViewMode("seller-orders", authUser?.id);
   // Cards side by side on this screen; null until the board measures it.
   const [cardColumns, setCardColumns] = useState(null);
   const listPlaceRef = useRef({ page: 1, offset: 0 });
@@ -180,6 +181,7 @@ export default function PageSeller() {
     return result;
   }, []);
 
+  const { pageSize, reserveFirstSlot } = getSellerPageOptions({ viewMode, columns: cardColumns, search: debouncedSearch, filters });
   const fetchOrders = useCallback(async ({
     nextPage = page,
     silent = false,
@@ -208,7 +210,6 @@ export default function PageSeller() {
     }
 
     try {
-      const { pageSize, reserveFirstSlot } = getSellerPageOptions({ viewMode, columns: cardColumns, search: debouncedSearch, filters });
       const isReturnedFilter = filters.archive === "returned";
       const result = await runSellerOrderAction("list", {
         page: nextPage,
@@ -270,13 +271,13 @@ export default function PageSeller() {
     }
   }, [
     authUser?.id,
-    cardColumns,
     isSemiAdmin,
     debouncedSearch,
     filters,
     page,
+    pageSize,
+    reserveFirstSlot,
     runSellerOrderAction,
-    viewMode,
   ]);
 
   const openOrderDetail = useCallback((order) => {
