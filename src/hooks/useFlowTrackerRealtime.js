@@ -5,7 +5,7 @@ const COALESCE_MS = 100;
 
 // Public tracking is anonymous, so the tracking token scopes the channel. The
 // channel carries only a change signal; the existing server endpoint remains
-// the source of truth for the data rendered by FlowTrackClient.
+// the source of truth for the data shown on the tracking page.
 export default function useFlowTrackerRealtime({ token, onChange }) {
   const onChangeRef = useRef(onChange);
 

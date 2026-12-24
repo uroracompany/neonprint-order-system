@@ -1,0 +1,137 @@
+/* The order itself. The frame around it is in TrackingShell.css. */
+/* Timeline */
+.ctrk-timeline ol { margin-top: 20px; }
+
+.ctrk-step { position: relative; display: flex; gap: 14px; padding-bottom: 24px; }
+.ctrk-step:last-child { padding-bottom: 0; }
+.ctrk-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  left: 21px;
+  width: 2px;
+  background: var(--ctrk-line);
+}
+.ctrk-step.is-done:not(:last-child)::before { background: var(--ctrk-blue); }
+
+.ctrk-step__dot {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  height: 44px;
+  border-radius: 50%;
+  background: #f1f2f7;
+  color: #6b7183;
+}
+.is-done > .ctrk-step__dot { background: var(--ctrk-blue); color: #fff; }
+.is-current > .ctrk-step__dot { background: var(--ctrk-blue-soft); color: var(--ctrk-blue); box-shadow: inset 0 0 0 3px var(--ctrk-blue); }
+
+.ctrk-step__body { flex: 1; min-width: 0; padding-top: 8px; }
+.ctrk-step__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.ctrk-step h3 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.ctrk-step time { margin-left: auto; color: var(--ctrk-muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ctrk-step p { color: var(--ctrk-muted); font-size: 15px; }
+.ctrk-step.is-upcoming h3 { color: var(--ctrk-muted); }
+.is-current > .ctrk-step__body { padding: 16px 18px; border-radius: 20px; background: var(--ctrk-blue-soft); }
+
+.ctrk-step__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; color: #1559b0; font-size: 14px; font-weight: 600; }
+.ctrk-step .ctrk-step__meta time { margin-left: 0; color: inherit; }
+.ctrk-parts-bar { flex: 0 0 100%; height: 8px; margin: 4px 0; overflow: hidden; border-radius: 4px; background: #d3e4fb; }
+.ctrk-parts-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ctrk-blue); transition: width .6s var(--ctrk-ease); }
+
+.ctrk-now { margin-left: auto; padding: 2px 12px; border-radius: 14px; background: var(--ctrk-blue); color: #fff; font-size: 14px; font-weight: 700; }
+
+/* Details and parts */
+.ctrk-details { margin-top: 10px; }
+.ctrk-details > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ctrk-line); }
+.ctrk-details > div:last-child { border-bottom: 0; }
+.ctrk-details dt { color: var(--ctrk-muted); }
+.ctrk-details dd { font-weight: 700; letter-spacing: -.02em; text-align: right; }
+
+.ctrk-parts-title { margin-top: 12px; font-size: 16px; font-weight: 700; }
+.ctrk-parts { display: grid; gap: 8px; margin-top: 10px; }
+.ctrk-parts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #f6f7fb; }
+.ctrk-parts li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ctrk-parts strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.ctrk-parts small { color: var(--ctrk-muted); font-size: 14px; }
+
+.ctrk-tag { flex: none; padding: 3px 10px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.ctrk-tag.is-neutral { background: #e6e8f0; color: #4b5163; }
+.ctrk-tag.is-info { background: #dceaff; color: #13509f; }
+.ctrk-tag.is-success { background: #d8f5e3; color: #14603a; }
+
+/* Next step, help and messages */
+.ctrk-next { display: flex; gap: 14px; padding: 22px 24px; border-radius: 28px; background: #fff2d1; color: #4a3500; }
+.ctrk-next h2 { font-size: 18px; font-weight: 700; letter-spacing: -.025em; }
+.ctrk-next__icon { display: grid; flex: 0 0 44px; place-items: center; height: 44px; border-radius: 50%; background: #fff; }
+
+.ctrk-help { scroll-margin-top: 16px; }
+.ctrk-help p { margin-top: 4px; color: var(--ctrk-muted); }
+
+.ctrk-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-top: 14px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--ctrk-ink);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ctrk-button.is-secondary { margin-top: 10px; background: #f2f3f8; color: var(--ctrk-ink); }
+
+.ctrk-message { display: grid; justify-items: center; gap: 10px; padding: 48px 24px; text-align: center; }
+.ctrk-message h1 { font-size: 24px; font-weight: 700; line-height: 1.25; }
+.ctrk-message p { max-width: 46ch; color: var(--ctrk-muted); }
+
+.ctrk-spin { animation: ctrk-spin 1s linear infinite; }
+@keyframes ctrk-spin { to { transform: rotate(360deg); } }
+
+/* Opening sequence: the order's path draws itself once, stage by stage. Polls keep
+   the same elements, so it only plays again for a stage that really changed. */
+@keyframes ctrk-appear { from { opacity: 0; } }
+@keyframes ctrk-fill-x { from { transform: scaleX(0); } }
+@keyframes ctrk-fill-y { from { transform: scaleY(0); } }
+@keyframes ctrk-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes ctrk-ring { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+
+.ctrk-message { animation: ctrk-appear .3s ease-out both; }
+.ctrk-progress__bar span::after,
+.ctrk-parts-bar > span { transform-origin: left; animation: ctrk-fill-x .5s var(--ctrk-ease) both; }
+.ctrk-progress__bar span::after { animation-delay: calc(var(--ctrk-i) * 110ms + 150ms); }
+.ctrk-parts-bar > span { animation-duration: .9s; animation-delay: .9s; }
+.ctrk-step.is-done::before { transform-origin: top; animation: ctrk-fill-y .4s var(--ctrk-ease) calc(var(--ctrk-i) * 110ms + 300ms) both; }
+.ctrk-step:not(.is-upcoming) > .ctrk-step__dot { position: relative; animation: ctrk-pop .5s var(--ctrk-ease) calc(var(--ctrk-i) * 110ms + 150ms) both; }
+.is-current > .ctrk-step__dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--ctrk-blue);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ctrk-ring 1.6s ease-out 1.1s 3;
+}
+
+/* Answers to the customer's touch or pointer. */
+.ctrk-pill, .ctrk-refresh, .ctrk-button { transition: background-color .2s ease, transform .2s var(--ctrk-ease); }
+.ctrk-pill:active, .ctrk-refresh:active:enabled, .ctrk-button:active { transform: scale(.97); }
+@media (hover: hover) {
+  .ctrk-pill:hover, .ctrk-button.is-secondary:hover { background: #e6e8f1; }
+  .ctrk-refresh:hover:enabled { background: #30365a; }
+  .ctrk-button:not(.is-secondary):hover { background: #2a3044; }
+}
+
+@media (min-width: 900px) {
+  .ctrk-timeline { padding: 28px 32px; }
+  /* Beside the timeline there is room to read the order first. */
+  .ctrk-columns:not(.is-single) .ctrk-next { order: 1; }
+  .ctrk-columns:not(.is-single) .ctrk-help { order: 2; }
+}

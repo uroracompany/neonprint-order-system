@@ -15,7 +15,7 @@ const cleanupTimer = setInterval(() => {
 // Do not keep a Node process alive solely for housekeeping in local/test runs.
 cleanupTimer.unref?.();
 
-export function rateLimit(req, { maxRequests = DEFAULT_MAX_REQUESTS, windowMs = DEFAULT_WINDOW_MS, scope = "default" } = {}) {
+export function rateLimit(req, { maxRequests = DEFAULT_MAX_REQUESTS, windowMs = DEFAULT_WINDOW_MS, scope = "default", perAction = true } = {}) {
   const safeMaxRequests = Math.max(1, Number(maxRequests) || DEFAULT_MAX_REQUESTS);
   const safeWindowMs = Math.max(1000, Number(windowMs) || DEFAULT_WINDOW_MS);
   const ip =
@@ -24,8 +24,10 @@ export function rateLimit(req, { maxRequests = DEFAULT_MAX_REQUESTS, windowMs = 
     req.socket?.remoteAddress ||
     "unknown";
 
+  // The URL and the body come from the caller. A public endpoint must count by
+  // address only (perAction: false), or changing either one resets its limit.
   const action = req.body?.action || "unknown";
-  const key = `${scope}:${ip}:${req.url || req.method}:${action}`;
+  const key = perAction ? `${scope}:${ip}:${req.url || req.method}:${action}` : `${scope}:${ip}`;
 
   const now = Date.now();
   const entry = hits.get(key);

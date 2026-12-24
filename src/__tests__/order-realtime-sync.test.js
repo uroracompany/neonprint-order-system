@@ -73,7 +73,7 @@ describe("order realtime synchronization", () => {
     expect(quote).toContain("preserveOpenOrderState: false");
     expect(quote).toContain("remoteOrderMissing={paymentModalOrderRemoteMissing || Boolean(paymentModalOrder");
     expect(quote).not.toContain("const freshOrder = [...orders, ...creditOrders].find");
-    expect(readProjectFile("src/pages/page-tracking.jsx")).not.toContain("useOrdersRealtimeSync");
+    expect(readProjectFile("src/hooks/usePublicTracking.js")).not.toContain("useOrdersRealtimeSync");
   });
 
   it("updates or closes an open modal from an explicitly authoritative snapshot", () => {
