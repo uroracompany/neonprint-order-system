@@ -34,10 +34,12 @@
 .sp-voucher .ovp-frame { flex: 0 0 auto; width: 88px; height: 60px; min-height: 0; border: 0; border-radius: 12px; }
 /* So its button covers the whole row */
 .sp-voucher .ovp-frame.is-ready { position: static; }
-.sp-voucher .ovp-open { border-radius: 18px; }
+.sp-voucher .ovp-open { border-radius: 18px; cursor: pointer; }
 .sp-voucher .ovp-image { height: 100%; max-height: none; border-radius: inherit; object-fit: cover; }
 .sp-voucher .ovp-actions { order: 2; }
-.sp-voucher .ovp-open-full { min-height: 36px; padding: 0 14px; border: 1.5px solid #cfd5e2; border-radius: 999px; background: #fff; color: #14161f; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.sp-voucher .ovp-open-full { min-height: 36px; padding: 0 15px; border: 0; border-radius: 999px; background: #1d4ed8; color: #fff; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.sp-voucher .ovp-open-full:hover,
+.sp-voucher:has(.ovp-open:hover) .ovp-open-full { background: #1a43bd; }
 .sp-voucher .ovp-empty { order: 2; }
 
 .sp-section { padding: 0 16px; }
