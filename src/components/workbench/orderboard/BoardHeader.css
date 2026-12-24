@@ -1,8 +1,9 @@
 @import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
-/* Header of the order board (docs/architecture.md): a card like the others, which scrolls with the page. It sits above the
-   board so that the notifications open over it. */
-.ob-header { position: relative; z-index: 15; display: flex; flex: 0 0 auto; align-items: center; gap: 12px; box-sizing: border-box; min-height: 70px; margin-top: 16px; padding: 0 14px 0 18px; border-radius: 28px; background: #091127; color: #fff; font: 500 14px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; box-shadow: 0 0 0 1.5px #34406a, 0 18px 34px -18px rgb(9 17 39 / 0.7); }
+/* Header of the order board (docs/architecture.md): a bar at the top, from side to side, which scrolls with the page. The
+   screen gives --ob-header-side so that its content lines up with the board. It sits above the board so that the
+   notifications open over it. */
+.ob-header { position: relative; z-index: 15; display: flex; flex: 0 0 auto; align-items: center; gap: 12px; box-sizing: border-box; min-height: 72px; padding: 0 var(--ob-header-side, 32px); background: #091127; color: #fff; font: 500 14px/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; }
 .ob-header *,
 .ob-header *::before,
 .ob-header *::after { box-sizing: border-box; }
@@ -31,7 +32,7 @@
 
 /* Laptops and small monitors: as compact as the board (OrderBoard.css). */
 @media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
-  .ob-header { min-height: 56px; margin-top: 12px; padding: 0 9px 0 14px; border-radius: 22px; font-size: 13px; }
+  .ob-header { min-height: 60px; font-size: 13px; }
   .ob-header__logo { width: 38px; height: 38px; }
   .ob-header__brand h1 { font-size: 18px; }
   .ob-header__brand p { font-size: 12px; }
@@ -49,7 +50,7 @@
 }
 /* Phones and small tablets: brand and tools above, the buttons with their text below */
 @media (max-width: 760px) {
-  .ob-header { flex-wrap: wrap; gap: 12px 10px; margin-top: 10px; padding: 12px 12px 14px; }
+  .ob-header { flex-wrap: wrap; gap: 12px 10px; padding-block: 12px 14px; }
   .ob-header__date { display: none; }
   .ob-header__tools { order: 1; }
   .ob-header__actions { order: 2; flex: 1 0 100%; flex-wrap: wrap; }
