@@ -87,6 +87,11 @@ const SELLER_LIST_COLUMNS = [
   "is_archived_admin",
   "return_reason",
   "updated_at",
+  // What the detail shows first, so that it opens with it instead of waiting for its own request.
+  "description",
+  "material",
+  "termination_type",
+  "preview_image",
 ].join(",");
 // The list also says who is designing each order.
 const SELLER_LIST_SELECT = `${SELLER_LIST_COLUMNS},designer_profile:profiles!orders_designer_id_fkey(name)`;
@@ -681,57 +686,46 @@ async function assertAssigneeRole(supabaseAdmin, userId, allowedRoles, label, en
 }
 
 async function handleDetail(payload, auth, env) {
-  const loaded = await loadOwnedOrder(auth.supabaseAdmin, getOrderId(payload), auth.profile, env);
+  const orderId = getOrderId(payload);
+  const isSemiAdmin = isSemiAdminProfile(auth.profile);
+  const readActiveProfiles = (roles) => auth.supabaseAdmin
+    .from("profiles")
+    .select("id,name,role")
+    .in("role", roles)
+    .eq("employment_status", true)
+    .is("deleted_at", null)
+    .order("name", { ascending: true });
+
+  // Everything is read at once. Nothing is returned unless loadOwnedOrder confirms that this person may see the order.
+  const [loaded, filesResult, operatorsResult, deliveryResult, stageUsersResult, operationalEventsResult] = await Promise.all([
+    loadOwnedOrder(auth.supabaseAdmin, orderId, auth.profile, env),
+    auth.supabaseAdmin
+      .from("order_production_files")
+      .select("id,order_id,url,filename,public_label,design_asset_role,production_area_code,material_names,termination_name,status,assigned_to,updated_at")
+      .eq("order_id", orderId)
+      .order("created_at", { ascending: true }),
+    ...(isSemiAdmin ? [
+      readActiveProfiles(["digital_producer", "dtf_producer", "ploteo_producer"]),
+      readActiveProfiles(["delivery", "semi_admin"]),
+      readActiveProfiles(["designer", "quote", "semi_admin"]),
+      auth.supabaseAdmin
+        .from("order_events")
+        .select("id,actor_id,event_type,old_status,new_status,old_payment_status,new_payment_status,changes,created_at")
+        .eq("order_id", orderId)
+        .in("event_type", ["semi_admin_payment_updated", "semi_admin_stage_responsibility_changed", "semi_admin_return_quote_to_design", "semi_admin_return_quote_to_previous_stage"])
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ] : []),
+  ]);
   if (loaded.response) return loaded.response;
 
-  if (!isSemiAdminProfile(auth.profile)) {
-    const { data: files, error: filesError } = await auth.supabaseAdmin
-      .from("order_production_files")
-      .select("id,order_id,url,filename,public_label,production_area_code,material_names,termination_name,status,assigned_to,updated_at")
-      .eq("order_id", loaded.order.id)
-      .order("created_at", { ascending: true });
-    if (filesError) {
-      debugSellerOrderAction("seller-detail-files-error", { orderId: loaded.order.id, error: filesError.message }, env);
+  if (!isSemiAdmin) {
+    if (filesResult.error) {
+      debugSellerOrderAction("seller-detail-files-error", { orderId, error: filesResult.error.message }, env);
       return jsonResponse(500, { error: "No se pudieron cargar los archivos de producción." });
     }
-    return jsonResponse(200, { order: { ...loaded.order, order_production_files: files || [] } });
+    return jsonResponse(200, { order: { ...loaded.order, order_production_files: filesResult.data || [] } });
   }
-
-  const [filesResult, operatorsResult, deliveryResult, stageUsersResult, operationalEventsResult] = await Promise.all([
-    auth.supabaseAdmin
-      .from("order_production_files")
-      .select("id,url,filename,public_label,design_asset_role,production_area_code,material_names,termination_name,status,assigned_to,updated_at")
-      .eq("order_id", loaded.order.id)
-      .order("created_at", { ascending: true }),
-    auth.supabaseAdmin
-      .from("profiles")
-      .select("id,name,role")
-      .in("role", ["digital_producer", "dtf_producer", "ploteo_producer"])
-      .eq("employment_status", true)
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    auth.supabaseAdmin
-      .from("profiles")
-      .select("id,name,role")
-      .in("role", ["delivery", "semi_admin"])
-      .eq("employment_status", true)
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    auth.supabaseAdmin
-      .from("profiles")
-      .select("id,name,role")
-      .in("role", ["designer", "quote", "semi_admin"])
-      .eq("employment_status", true)
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    auth.supabaseAdmin
-      .from("order_events")
-      .select("id,actor_id,event_type,old_status,new_status,old_payment_status,new_payment_status,changes,created_at")
-      .eq("order_id", loaded.order.id)
-      .in("event_type", ["semi_admin_payment_updated", "semi_admin_stage_responsibility_changed", "semi_admin_return_quote_to_design", "semi_admin_return_quote_to_previous_stage"])
-      .order("created_at", { ascending: false })
-      .limit(20),
-  ]);
 
   if (filesResult.error || operatorsResult.error || deliveryResult.error || stageUsersResult.error || operationalEventsResult.error) {
     debugSellerOrderAction("semi-admin-detail-operational-data-error", {

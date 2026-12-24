@@ -2,6 +2,7 @@
 // The page owns the data and runs the actions.
 import { useMemo } from "react";
 import { ORDER_STATUS, PAYMENT_STATUS } from "../../utils/constants";
+import { prefetchSecureImage } from "../../hooks/useSecureFileUrl";
 import { getOrderStage } from "../../utils/orderStage";
 import { getPageWindow } from "../../utils/pageWindow";
 import { presentSellerOrder } from "../../utils/sellerOrderView";
@@ -187,6 +188,7 @@ export default function SellerOrders({
         message={error || isEmpty ? getMessage({ error, search: appliedSearch, filters, onRetry, onCreate, onSearchChange, onClear }) : null}
         onCreate={pageOptions.showCreate && page === 1 ? onCreate : undefined}
         onAction={onAction}
+        onIntent={(order) => prefetchSecureImage(order.preview_image)}
         busy={busy}
         onCardColumnsChange={onCardColumnsChange}
         getBadge={(order) => (reviews[order.id] ? <OrderReviewBadge review={reviews[order.id]} /> : null)}

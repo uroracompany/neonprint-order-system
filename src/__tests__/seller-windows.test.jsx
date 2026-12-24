@@ -420,8 +420,16 @@ describe("open order of Sales", () => {
     expect(events.map((event) => event.textContent)).toEqual([expect.stringContaining("Falta el monto"), expect.stringContaining("Orden creada")]);
   });
 
+  it("shows at once the work and the Voucher of the list; the files arrive after", () => {
+    const listed = { ...order, description: "Letrero para la entrada", preview_image: "https://files.test/voucher.png", order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf" }] };
+    setup({ order: listed, loading: true });
+    expect(screen.getByText("Letrero para la entrada")).toBeInTheDocument();
+    expect(screen.getByAltText("Voucher")).toHaveAttribute("src", listed.preview_image);
+    expect(screen.queryByRole("button", { name: /^Descargar/ })).not.toBeInTheDocument();
+  });
+
   it("waits for the work before saying that there is none", () => {
-    setup({ loading: true });
+    setup({ order: { ...order, description: undefined }, loading: true });
     expect(screen.getByText("Cargando el trabajo…")).toBeInTheDocument();
     expect(screen.queryByText(/Diseño agrega/)).not.toBeInTheDocument();
   });

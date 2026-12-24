@@ -64,8 +64,8 @@ function FileRow({ file }) {
 }
 
 export function OrderPanelWork({ order, loading = false }) {
-  if (loading) return <p className="bw-muted" role="status">Cargando el trabajo…</p>;
-  // Only the list's data arrived.
+  // The list brings it; other answers only bring the order's status.
+  if (order.description === undefined && loading) return <p className="bw-muted" role="status">Cargando el trabajo…</p>;
   if (order.description === undefined) return <p className="bw-muted">No se pudo cargar el trabajo. Cierra la orden y ábrela otra vez.</p>;
   const description = String(order.description || "").trim();
   const details = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
@@ -78,11 +78,12 @@ export function OrderPanelWork({ order, loading = false }) {
   );
 }
 
-export default function OrderPanelFiles({ order, withAllFiles = false }) {
+// The Voucher does not wait for the rest of the files.
+export default function OrderPanelFiles({ order, loading = false, withAllFiles = false }) {
   return (
     <>
       {order.preview_image && <OrderVoucherPreview order={order} title="Voucher" headingLevel="h3" className="sp-voucher" />}
-      {listFiles(order, withAllFiles).map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
+      {!loading && listFiles(order, withAllFiles).map((file, index) => <FileRow key={`${file.url}-${index}`} file={file} />)}
     </>
   );
 }

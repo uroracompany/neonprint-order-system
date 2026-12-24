@@ -83,7 +83,7 @@ export default function OrderTable({ views, columns = ORDER_TABLE_COLUMNS, onAct
         </div>
         {firstRow && <div role="row"><div role="cell" aria-colspan={columns.length}>{firstRow}</div></div>}
         {views.map((view) => (
-          <div key={view.id} role="row" className={`ob-row${view.returned ? " is-returned" : ""}`} data-stage={view.stage}>
+          <div key={view.id} role="row" className={`ob-row${view.returned ? " is-returned" : ""}`} data-stage={view.stage} data-item-id={view.id}>
             {columns.map((key) => (
               <div
                 key={key}
