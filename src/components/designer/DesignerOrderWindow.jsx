@@ -25,16 +25,12 @@ const NEW = {
   title: "Nueva orden",
   save: "Crear orden",
   saving: "Creando…",
-  leave: "¿Salir sin crear la orden?",
-  stay: "Seguir creando",
   failure: "No se pudo crear la orden. Inténtalo de nuevo en unos minutos.",
 };
 const EDIT = {
   title: "Editar orden",
   save: "Guardar cambios",
   saving: "Guardando…",
-  leave: "¿Salir sin guardar los cambios?",
-  stay: "Seguir editando",
   failure: "No se pudieron guardar los cambios. Inténtalo de nuevo en unos minutos.",
 };
 
@@ -70,6 +66,7 @@ export default function DesignerOrderWindow({
   const values = { ...getOrderFormValues(order), ...edits };
   const changes = getOrderFormChanges(order, values);
   const isTouched = Boolean(Object.keys(changes).length || voucher || references.length);
+  const wouldLose = isTouched || hasDraft;
   const gaps = describeOrderFormGaps(values, { order, hasVoucher: Boolean(voucher) });
   const savedReferences = getReferenceImages(order);
 
@@ -121,8 +118,9 @@ export default function DesignerOrderWindow({
       setSaving(false);
     }
   };
+  // A new order closes at once. Only leaving an edit half-done asks first.
   const requestClose = () => {
-    if ((isTouched || hasDraft) && !isLeaving) setIsLeaving(true);
+    if (order && wouldLose && !isLeaving) setIsLeaving(true);
     else onClose();
   };
 
@@ -134,9 +132,11 @@ export default function DesignerOrderWindow({
       stage="design"
       onClose={requestClose}
       busy={saving}
+      // As a new order closes without asking, a stray click outside must not throw away what was filled in.
+      closeOnBackdrop={Boolean(order) || !wouldLose}
       initialFocusRef={order ? undefined : startRef}
       footer={isLeaving
-        ? <LeaveQuestion question={words.leave} stayLabel={words.stay} onLeave={onClose} onStay={() => setIsLeaving(false)} />
+        ? <LeaveQuestion question="¿Salir sin guardar los cambios?" stayLabel="Seguir editando" onLeave={onClose} onStay={() => setIsLeaving(false)} />
         : (
           <div className="of-foot">
             <p role="status">{gaps || (isTouched ? "Todo listo" : "Sin cambios todavía")}</p>
