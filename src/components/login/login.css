@@ -18,6 +18,9 @@
   font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
 }
 
+/* Takes over from the page spinner: the background is already there, only the content fades in. */
+.login-root > * { animation: login-appear .4s ease-out backwards; }
+
 .login-panel {
   position: relative;
   flex: 0 0 60%;
@@ -255,6 +258,8 @@
   font-size: 14px;
 }
 
+@keyframes login-appear { from { opacity: 0; } }
+
 @keyframes login-spin {
   to { transform: rotate(360deg); }
 }
@@ -323,6 +328,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .login-root > * { animation: none; }
   .login-spinner { animation-duration: 3s; }
   .login-submit .login-icon { transition: none; }
 }
