@@ -149,7 +149,7 @@ export default function DesignerOrderPage({
           ]}
         />
       )}
-      history={<OrderHistoryCard orderId={order.id} returns={returns} />}
+      history={<OrderHistoryCard order={order} returns={returns} />}
     >
       <DesignerOrderWork order={order} editable={canEdit} draft={draft} onDraft={setDraft} onSave={saveWork} partRef={workRef} />
       <DesignerOrderVoucher order={order} editable={canEdit} onSave={saveVoucher} partRef={voucherRef} />

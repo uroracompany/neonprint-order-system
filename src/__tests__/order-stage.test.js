@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isAfterDelivery,
   getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderReturnTitle, getOrderStage, isOrderReturned,
 } from "../utils/orderStage";
 import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
@@ -8,6 +9,16 @@ import { getSellerPageOptions, SELLER_FILTER_DEFAULTS } from "../utils/sellerOrd
 
 // 11 p. m. in Santo Domingo; already the 25th in UTC.
 const now = new Date("2026-12-25T03:00:00.000Z");
+
+describe("isAfterDelivery", () => {
+  it("compares with the whole delivery day of Santo Domingo", () => {
+    const order = { status: "in_Delivered", delivery_date: "2026-12-23" };
+    expect(isAfterDelivery(order, "2026-12-24T03:59:00Z")).toBe(false);
+    expect(isAfterDelivery(order, "2026-12-24T04:01:00Z")).toBe(true);
+    expect(isAfterDelivery({ delivery_date: null }, "2026-12-24T04:01:00Z")).toBe(false);
+    expect(isAfterDelivery(order, null)).toBe(false);
+  });
+});
 
 describe("order stage", () => {
   it.each([

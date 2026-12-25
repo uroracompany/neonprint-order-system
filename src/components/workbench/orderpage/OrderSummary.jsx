@@ -27,7 +27,7 @@ export default function OrderSummary({ summary, checks = [], onCheck, delivery, 
       )}
       <div className="op-tile">
         <small>Entrega</small>
-        <b className={delivery.late ? "is-late" : undefined}>{delivery.longLabel}</b>
+        <b className={delivery.late ? "op-tag is-alert" : undefined}>{delivery.longLabel}</b>
       </div>
       {primary && (
         <div className="op-main">

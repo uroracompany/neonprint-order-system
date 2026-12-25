@@ -1,5 +1,4 @@
-// A value that is copied when it is pressed, such as a phone. It says so in the same place, without moving anything. `plain`:
-// as part of the text around it, without colour.
+// A value that is copied when it is pressed, such as a phone. It says so in the same place, without moving anything.
 import { useEffect, useRef, useState } from "react";
 import { copyText } from "../../utils/copyText";
 import BoardIcon from "./orderboard/BoardIcon";
@@ -7,7 +6,7 @@ import "./CopyBadge.css";
 
 const MESSAGES = { copied: "Copiado", failed: "No se copió" };
 
-export default function CopyBadge({ value, label, plain = false }) {
+export default function CopyBadge({ value, label }) {
   const [result, setResult] = useState("");
   const timerRef = useRef(null);
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
@@ -20,7 +19,7 @@ export default function CopyBadge({ value, label, plain = false }) {
   };
 
   return (
-    <button type="button" className={`cb${plain ? " cb--plain" : ""}`} data-result={result || undefined} title="Copiar" aria-label={`Copiar ${label} ${value}`} onClick={copy}>
+    <button type="button" className="cb" data-result={result || undefined} title="Copiar" aria-label={`Copiar ${label} ${value}`} onClick={copy}>
       <span className="cb__text">
         <span className="cb__value">{value}</span>
         <span className="cb__message" role="status">{MESSAGES[result]}</span>

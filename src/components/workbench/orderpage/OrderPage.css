@@ -1,24 +1,22 @@
-/* The page of one order (OrderPage.jsx): white cards, one dark card and one blue. Fields, buttons of the windows and notices
+/* The page of one order (OrderPage.jsx): white cards and one dark card. Fields, buttons of the windows and notices
    are in BoardForm.css. The sizes follow the board: a laptop first, and more room on a large monitor. */
 .ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-box: 186px; font-size: var(--ob-size-sm); }
 /* More air at the sides than the list, which needs the width for its cards. The header follows it. */
 .ob-page:has(> .ob-page__main > .op) { --ob-page-side: clamp(40px, calc(72px + (100vw - 1270px) * 0.2), 480px); }
-.ob-page__main:has(> .op) { padding-top: 14px; }
+.ob-page__main:has(> .op) { padding-top: 20px; }
 
-.op-top { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 14px; }
-.op-top > div:first-child { flex: 1; min-width: 0; }
-.ob-root .op-back { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-left: -3px; padding: 0; border: 0; background: none; color: var(--ob-text-soft); font-size: var(--ob-size-sm); font-weight: 600; }
-.ob-root .op-back:hover { color: var(--ob-ink); }
-.op-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.op-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.op-name { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .op-name h2 { min-width: 0; font-size: var(--ob-size-5xl); font-weight: 800; line-height: 1.15; letter-spacing: -0.04em; overflow-wrap: anywhere; outline: none; }
-.op-tag { padding: 3px 12px; border-radius: var(--ob-radius-pill); background: var(--ob-control-hover); color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
-.op-tag.is-alert { background: var(--ob-red-soft); color: var(--ob-red-text); font-weight: 700; }
+.op-tag { padding: 3px 12px; border: 1px solid var(--ob-blue); border-radius: var(--ob-radius-pill); background: var(--ob-blue-tint); color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; white-space: nowrap; }
+.op-tag.is-alert { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
 .op-actions { display: flex; gap: 8px; }
-.ob-root .op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ob-root .op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1.5px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
 .ob-root .op-button:hover { background: var(--ob-soft); }
-.ob-root .op-button.is-soft { background: var(--ob-control); }
-.ob-root .op-button.is-soft:hover { background: var(--ob-control-hover); }
-.ob-root .op-actions .ob-more__button { width: 42px; height: 42px; background: var(--ob-white); }
+.ob-root .op-button.is-main { border-color: transparent; background: var(--ob-blue); color: var(--ob-white); }
+.ob-root .op-button.is-main:hover { background: var(--ob-blue-hover); }
+.ob-root .op-actions .ob-quick__button { min-height: 42px; }
+.ob-root .op-actions .ob-more__button { width: 42px; height: 42px; border: 1.5px solid var(--ob-border-strong); background: var(--ob-white); }
 .ob-root .op-link { min-height: 28px; padding: 0; border: 0; background: none; color: var(--ob-blue); font-size: var(--ob-size-sm); font-weight: 700; }
 .ob-root .op-link:hover { text-decoration: underline; }
 
@@ -34,11 +32,13 @@
 .op-steps li { display: flex; align-items: center; gap: 8px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
 .op-steps li:not(:last-child) { flex: 1 0 auto; }
 .op-steps li:not(:last-child)::after { content: ""; flex: 1; min-width: 8px; height: 2px; border-radius: var(--ob-radius-pill); background: var(--ob-border); }
-.op-steps i { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ob-control); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; }
-.op-steps .is-done i { background: var(--ob-blue); color: var(--ob-white); }
-.op-steps .is-done:not(:last-child)::after { background: var(--ob-blue); }
-.op-steps .is-current { color: var(--ob-ink); font-weight: 800; }
-.op-steps .is-current i { background: var(--ob-white); color: var(--ob-blue); box-shadow: 0 0 0 2.5px var(--ob-blue); }
+.op-steps i { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 26px; height: 26px; border: 2px solid var(--ob-stage); border-radius: 50%; background: var(--ob-white); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; }
+.op-steps :is(.is-done, .is-current) { color: var(--ob-ink); }
+.op-steps :is(.is-done, .is-current) i { background: var(--ob-stage); color: var(--ob-white); }
+.op-steps :is(.is-done, .is-current):is([data-stage="sales"], [data-stage="production"]) i { color: var(--ob-ink); }
+.op-steps .is-done:not(:last-child)::after { background: var(--ob-stage); }
+.op-steps .is-current { font-weight: 800; }
+.op-steps .is-current i { box-shadow: 0 0 0 2.5px var(--ob-white), 0 0 0 4.5px var(--ob-stage); }
 
 /* The work on the left; the summary and the client on the right, always in sight */
 .op-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
@@ -63,7 +63,7 @@
 .op-summary p.op-tile { margin-top: 12px; color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 500; }
 .op-tile small { display: block; }
 .op-tile b { font-weight: 700; }
-.op-tile .is-late { color: var(--ob-red-border); }
+.op-tile .op-tag { display: inline-block; margin-top: 4px; }
 .op-main { margin-top: 14px; }
 .ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
 .ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
@@ -84,7 +84,8 @@
 .op-history .sp-events li::before { top: 6px; left: 2px; background: var(--ob-border-strong); }
 .op-history .sp-events li:first-child::before { background: var(--ob-blue); }
 .op-history .sp-events li:not(:last-child)::after { content: ""; position: absolute; top: 19px; bottom: -3px; left: 5.25px; width: 1.5px; background: var(--ob-line); }
-.op-history .sp-events :is(small, time) { color: var(--ob-text-soft); font-weight: 500; }
+.op-history .sp-events time { color: var(--ob-blue); font-weight: 600; }
+.op-history .sp-events time.is-late { color: var(--ob-red); }
 
 /* The Voucher, large; pressing it opens it whole */
 .op-voucher.ovp-card { display: flex; flex: 1; flex-direction: column; padding: 0; border: 0; border-radius: var(--ob-radius-lg); background: none; }
@@ -118,11 +119,11 @@
   .op-card h3 { font-size: var(--ob-size-xl); }
   .op-steps { padding-block: 16px; }
   .op-steps li { font-size: var(--ob-size-md); }
-  .op-steps i { width: 30px; height: 30px; font-size: var(--ob-size-sm); }
+  .op-steps i { width: 32px; height: 32px; font-size: var(--ob-size-sm); }
   .op-grid { grid-template-columns: minmax(0, 1fr) 430px; }
   .op-summary { padding: 28px; }
   .op-summary h3 { font-size: var(--ob-size-5xl); }
-  .ob-root :is(.op-button, .op-summary li button) { font-size: var(--ob-size-md); }
+  .ob-root :is(.op-button, .op-actions .ob-quick__button, .op-summary li button) { font-size: var(--ob-size-md); }
 }
 /* The names of the steps to come do not fit beside their circles */
 @media (min-width: 941px) and (max-width: 1130px) {
@@ -141,15 +142,16 @@
   .op-steps li:not(:last-child)::after,
   .op-steps li > i > svg { display: none; }
   .op-steps li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .op-steps li i { width: 100%; height: 7px; border-radius: var(--ob-radius-pill); overflow: hidden; background: var(--ob-border); color: transparent; }
-  .op-steps li:is(.is-done, .is-current) i { background: var(--ob-blue); box-shadow: none; color: transparent; }
+  .op-steps li i { width: 100%; height: 7px; border: 0; border-radius: var(--ob-radius-pill); overflow: hidden; background: var(--ob-border); color: transparent; }
+  .op-steps li:is(.is-done, .is-current) i { background: var(--ob-stage); box-shadow: none; color: transparent; }
 }
 @media (max-width: 640px) {
   .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
   .ob-root.op { --op-gap: 12px; --op-box: 130px; padding-bottom: 76px; }
   .op-top { flex-direction: column; align-items: stretch; gap: 12px; }
-  .op-actions > .op-button { flex: 1; }
-  .ob-root .op-button { min-height: 46px; }
+  .op-actions { gap: 6px; }
+  .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
+  .ob-root :is(.op-button, .op-actions .ob-quick__button) { min-height: 46px; }
   .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
   .op-work { grid-template-columns: minmax(0, 1fr); }
   .ob-root .op-text { font-size: var(--ob-size-lg); }
