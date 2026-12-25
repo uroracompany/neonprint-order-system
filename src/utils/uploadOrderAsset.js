@@ -373,8 +373,3 @@ export const createSignedOrderAssetUrlFromStoredUrl = async ({ bucket, url, expi
   });
   return response.ok ? result?.url || null : null;
 };
-
-
-export const buildPaymentReceiptPath = (orderId, fileName) => {
-  return `orders/${orderId}/${buildStorageSafeFileName({ name: fileName }, "payment-")}`;
-};

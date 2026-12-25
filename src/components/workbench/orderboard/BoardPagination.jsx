@@ -1,4 +1,4 @@
-// "Mostrando 1 a 10 de 38 órdenes" and the page buttons; nothing when everything fits in one page.
+// "Mostrando 1 a 10 de 38 órdenes" (or whatever `items` are) and the page buttons; nothing when everything fits in one page.
 import BoardIcon from "./BoardIcon";
 import "./OrderBoard.css";
 
@@ -11,11 +11,11 @@ const getPages = (page, totalPages) => {
   return pages;
 };
 
-export default function BoardPagination({ page, totalPages, from, to, total, onPageChange }) {
+export default function BoardPagination({ page, totalPages, from, to, total, items = "órdenes", onPageChange }) {
   if (totalPages <= 1) return null;
   return (
-    <nav className="ob-pagination" aria-label="Páginas de órdenes">
-      <p>Mostrando {from} a {to} de {total} órdenes</p>
+    <nav className="ob-pagination" aria-label={`Páginas de ${items}`}>
+      <p>Mostrando {from} a {to} de {total} {items}</p>
       <div>
         <button type="button" disabled={page === 1} onClick={() => onPageChange(page - 1)} aria-label="Página anterior">
           <BoardIcon name="previous" size={16} strokeWidth={2.6} /><span className="ob-pagination__text">Anterior</span>

@@ -1,11 +1,3 @@
-export function ReturnedToCashierBadge({ compact = false }) {
-  return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`} style={{ borderColor: "#BFDBFE", background: "#EFF6FF", color: "#1D4ED8" }}>
-      Regresada
-    </span>
-  );
-}
-
 export function OrderReturnHandoffPanel({ incomingHandoff, acknowledgementHandoff, history = [], onAcknowledge, acknowledging = false, hideIncomingReason = false }) {
   if (!incomingHandoff && !acknowledgementHandoff && !history.length) return null;
 

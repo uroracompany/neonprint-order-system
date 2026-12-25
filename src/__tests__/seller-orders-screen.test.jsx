@@ -177,7 +177,7 @@ describe("counters, filters and messages of Sales", () => {
 
   it("switches between cards and table", () => {
     const { onViewModeChange } = setup();
-    const views = screen.getByRole("group", { name: "Forma de ver las órdenes" });
+    const views = screen.getByRole("group", { name: "Forma de ver la lista" });
     expect(within(views).getByRole("button", { name: "Ver en cartas" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(views).getByRole("button", { name: "Ver en tabla" }));
     expect(onViewModeChange).toHaveBeenCalledWith("table");

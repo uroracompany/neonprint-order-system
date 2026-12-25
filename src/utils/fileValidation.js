@@ -1,7 +1,6 @@
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "heic", "heif"]);
-export const PAYMENT_RECEIPT_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
-export const PAYMENT_RECEIPT_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"]);
-export const PAYMENT_RECEIPT_ACCEPT = ".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif";
+const PAYMENT_RECEIPT_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
+const PAYMENT_RECEIPT_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"]);
 const IMAGE_MIME_TYPES = new Set([
   "image/png",
   "image/jpeg",

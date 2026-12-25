@@ -1,5 +1,5 @@
 // Resolves the single "next action" banner shown at the top of the Production order detail modal.
-// Pure on purpose, like designerNextAction.js / quoteNextAction.js: the modal passes in values it already computes
+// Pure on purpose, like designerNextAction.js: the modal passes in values it already computes
 // (own files summary, team progress, review/transfer/rework state), so the banner can never disagree with the files list.
 // Priority is top-to-bottom: the first matching rule wins.
 //

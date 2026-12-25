@@ -87,12 +87,3 @@ export function WorkbenchOrderCardsSkeleton({ count = 10, prefix = "pd", footerD
 export function WorkbenchOrdersLoadError({ onRetry, message = "No se pudieron cargar las órdenes." }) {
   return <div className="pd-orders-load-error" role="alert"><span>{message}</span><button type="button" onClick={onRetry}>Reintentar</button></div>;
 }
-
-export function WorkbenchReturnedBadge({ compact = false, title = "Orden devuelta por caja" }) {
-  return (
-    <span className={`ps-returned-badge${compact ? " compact" : ""}`} title={title || undefined}>
-      Devuelta
-    </span>
-  );
-}
-

@@ -174,15 +174,4 @@ describe("registered client order enforcement", () => {
     expect(admin).not.toContain("getManualClientEditFields");
     expect(clients).not.toContain("getManualClientEditFields");
   });
-
-  it("quote links legacy orders to an existing registered client instead of promoting manual creation", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-
-    expect(quote).toContain("function RegisteredClientLinkModal");
-    expect(quote).toContain("Vincular cliente registrado");
-    expect(quote).toContain("client_id: clientLinkSelection.id");
-    expect(quote).not.toContain('Registrar Cliente {order.client_name || "sin nombre"}');
-    expect(quote).not.toContain("setClientInitialValues");
-    expect(quote).not.toContain("creditPendingOrder");
-  });
 });

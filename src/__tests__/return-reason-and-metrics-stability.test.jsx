@@ -21,18 +21,6 @@ describe("return reason shown once in Designer (F2-02)", () => {
   });
 });
 
-describe("Caja metric cards are not rebuilt on every keystroke (F2-06)", () => {
-  it("declares MetricCard and its accents at module scope, outside PageQuote", () => {
-    const quote = read("src/pages/page-quote.jsx");
-    const pageStart = quote.indexOf("export default function PageQuote()");
-    // ADR 0008: the card is the shared WorkbenchMetricCard (imported, so module scope); Caja's accents stay at module scope.
-    expect(quote).toContain('from "../components/workbench/WorkbenchPrimitives"');
-    expect(quote.indexOf("\nconst QUOTE_METRIC_ACCENTS = [")).toBeGreaterThan(-1);
-    expect(quote.indexOf("\nconst QUOTE_METRIC_ACCENTS = [")).toBeLessThan(pageStart);
-    expect(quote.slice(pageStart)).not.toMatch(/\n\s+function \w*MetricCard\(/);
-  });
-});
-
 describe("files API cold start (F1-05)", () => {
   it("loads sharp only when an image is processed", () => {
     for (const path of ["server/storage-gateway.js", "server/order-asset-preview.js"]) {

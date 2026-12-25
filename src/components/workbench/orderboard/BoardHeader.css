@@ -15,6 +15,7 @@
 .ob-header__actions { display: flex; flex: 0 0 auto; gap: 8px; }
 .ob-header__action { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px; border: 1.5px solid var(--ob-on-navy-border); border-radius: var(--ob-radius-pill); background: var(--ob-on-navy-button); color: var(--ob-white); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease; }
 .ob-header__action:hover { border-color: var(--ob-on-navy-border); background: var(--ob-on-navy-hover); }
+.ob-header__action[aria-pressed="true"] { border-color: var(--ob-white); background: var(--ob-white); color: var(--ob-navy); }
 .ob-header__action.is-primary { padding-left: 8px; border-color: transparent; background: var(--ob-blue); }
 .ob-header__action.is-primary:hover { background: var(--ob-blue-light); }
 .ob-header__icon { display: grid; place-items: center; }

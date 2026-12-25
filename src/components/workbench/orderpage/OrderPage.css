@@ -58,7 +58,7 @@
 .op-wide { grid-column: 1 / -1; }
 .op-side { display: grid; grid-area: 1 / 2 / 3 / 3; gap: var(--op-gap); min-width: 0; }
 .op-history { grid-column: 1; }
-.op > .order-review-card { margin-bottom: var(--op-gap); }
+.op > :is(.order-review-card, .bw-note) { margin-bottom: var(--op-gap); }
 
 .op-summary { padding: 22px; border-radius: var(--ob-radius-xl); background: var(--ob-navy); color: var(--ob-white); }
 .op-summary :is(p, small) { color: var(--ob-on-navy); font-size: var(--ob-size-xs); font-weight: 600; }
@@ -127,6 +127,13 @@
 
 @media (min-width: 941px) {
   .op-side { position: sticky; top: 16px; }
+  /* Few cards, all in the same three columns: the ones of a row end together */
+  .op-grid--rows { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; align-items: stretch; }
+  .op-grid--rows > :is(.op-work, .op-side) { display: contents; }
+  .op-grid--rows .op-summary { display: flex; order: 1; flex-direction: column; }
+  .op-grid--rows .op-main { margin-top: auto; padding-top: 14px; }
+  .op-grid--rows .op-card.is-note { order: 2; grid-column: span 2; }
+  .op-grid--rows .op-client { order: 3; }
 }
 @media (min-width: 1700px) {
   .ob-root.op { --op-gap: 22px; --op-pad: 26px 28px; --op-frame: 178px; font-size: var(--ob-size-md); }

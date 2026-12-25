@@ -92,20 +92,22 @@ Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja:
 
 1. Abre la orden desde la campana ("Nueva orden en Caja") o desde la lista.
 2. Revisa la descripción del trabajo, la fecha de entrega y el voucher.
-3. Pulsa **Gestionar pagos**, escribe el **código de facturación** tal como aparece en la factura y elige el estado:
+3. En **Cobro**, escribe el **código de facturación** tal como aparece en la factura y elige el estado:
    - **Pagado:** el cliente pagó todo.
-   - **Pago parcial:** pagó una parte. La orden puede producirse, pero no se entrega hasta completar el pago.
-   - **Pago a crédito:** se entrega y se cobra después (sección **Créditos**).
-4. Pulsa **Guardar cambios**.
-5. Pulsa **Autorizar para Producción**. El diseñador recibe el aviso para enviarla a Producción.
+   - **Parcial:** pagó una parte. La orden puede producirse, pero no se entrega hasta completar el pago.
+   - **Crédito:** se entrega y se cobra después (sección **Créditos**). El cliente debe estar registrado; si no lo está, pulsa **Elegir cliente**.
+4. Pulsa **Guardar pago**.
+5. Pulsa **Autorizar Producción**. El diseñador recibe el aviso para enviarla a Producción.
+
+También puedes cobrar sin abrir la orden: en la lista, cada una trae su botón **Registrar pago**, **Autorizar Producción** o **Completar pago**.
 
 ### Devolver una orden a Diseño
 
-Si falta algo (voucher equivocado, datos incompletos), pulsa **Devolver al Diseñador** y escribe el motivo. Cuando la corrijan, vuelve a ti.
+Si falta algo (voucher equivocado, datos incompletos), abre el menú de los tres puntos, pulsa **Devolver a Diseño** y escribe el motivo. Cuando la corrijan, vuelve a ti.
 
 ### Créditos
 
-En **Créditos** ves lo que cada cliente debe. Cuando pague, registra el cobro ahí.
+En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **Ver facturas**, deja marcadas las que pagó y pulsa **Saldar**. Con **Recordatorio** el sistema te avisa el día que toca llamarlo.
 
 ---
 

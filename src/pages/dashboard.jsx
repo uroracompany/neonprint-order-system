@@ -17,7 +17,7 @@ import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamMo
 import AdminTeamModule from "../components/employees/AdminTeamModule";
 import AdminCreditsModule from "../components/admin-credits/AdminCreditsModule";
 import AdminMaterialsModule from "../components/admin-materials/AdminMaterialsModule";
-import "../css-components/page-quote.css";
+import "../css-components/admin-workbench.css";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import CreateClientModal from "../components/ui/CreateClientModal";
 import { queryKeys } from "../utils/queryKeys";
@@ -30,10 +30,10 @@ import { Icons } from "../utils/icons";
 import { StatusBadge, PaymentBadge } from "../components/ui/Badge";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import ConfirmWindow from "../components/workbench/ConfirmWindow";
-import {
-  CreditCustomReminderDueModal,
-  CreditReminderCreateModal,
-} from "../components/ui/CreditReminderModals";
+import DueRemindersWindow from "../components/credits/DueRemindersWindow";
+import PendingCreditsWindow from "../components/credits/PendingCreditsWindow";
+import ReminderWindow from "../components/credits/ReminderWindow";
+import { getCreditReminderServerNow, getMonotonicNow, zonedDatetimeLocalToUtcMs } from "../utils/creditReminderTime";
 import { Pagination } from "../components/ui/Pagination";
 import AdminOrdersModule from "../components/admin-orders/AdminOrdersModule";
 import useAdminOrderFilters from "../hooks/useAdminOrderFilters";
@@ -105,7 +105,6 @@ const getCreditAlertPeriodKey = (date = new Date()) => {
 const CREDIT_REMINDER_FALLBACK_CHECK_MS = 30000;
 const CREDIT_REMINDER_SERVER_TIME_RESYNC_MS = 300000;
 const CREDIT_REMINDER_MAX_TIMEOUT_MS = 2147483000;
-const CREDIT_REMINDER_TIME_ZONE = "America/Santo_Domingo";
 const CREDIT_REMINDER_VISIBILITY = {
   CREATOR: "creator",
   ADMIN_QUOTE: "admin_quote",
@@ -133,82 +132,6 @@ const creditReminderVisibilityIncludesQuote = (scope) => (
   scope === CREDIT_REMINDER_VISIBILITY.ADMIN_QUOTE
   || scope === CREDIT_REMINDER_VISIBILITY.QUOTE
 );
-const getMonotonicNow = () => (
-  typeof performance !== "undefined" && typeof performance.now === "function"
-    ? performance.now()
-    : 0
-);
-const getCreditReminderServerNow = (clock) => {
-  if (!clock) return null;
-  return clock.serverNowMs + (getMonotonicNow() - clock.clientMonotonicMs);
-};
-const getTimeZoneDateParts = (date, timeZone = CREDIT_REMINDER_TIME_ZONE) => {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-
-  return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)]));
-};
-const formatDatetimeLocalParts = ({ year, month, day, hour = 0, minute = 0 }) => (
-  `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
-);
-const getTimeZoneOffsetMs = (date, timeZone = CREDIT_REMINDER_TIME_ZONE) => {
-  const parts = getTimeZoneDateParts(date, timeZone);
-  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second || 0);
-  return asUtc - date.getTime();
-};
-const parseDatetimeLocalValue = (value) => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value || "");
-  if (!match) return null;
-  const [, year, month, day, hour, minute] = match;
-  return {
-    year: Number(year),
-    month: Number(month),
-    day: Number(day),
-    hour: Number(hour),
-    minute: Number(minute),
-  };
-};
-const zonedDatetimeLocalToUtcMs = (value, timeZone = CREDIT_REMINDER_TIME_ZONE) => {
-  const parts = parseDatetimeLocalValue(value);
-  if (!parts) return NaN;
-
-  const utcGuess = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, 0);
-  const firstOffset = getTimeZoneOffsetMs(new Date(utcGuess), timeZone);
-  const firstInstant = utcGuess - firstOffset;
-  const secondOffset = getTimeZoneOffsetMs(new Date(firstInstant), timeZone);
-  return utcGuess - secondOffset;
-};
-const getDefaultCreditReminderAt = (baseTimeMs) => {
-  const baseDate = Number.isFinite(baseTimeMs) ? new Date(baseTimeMs) : new Date();
-  const countryParts = getTimeZoneDateParts(baseDate, CREDIT_REMINDER_TIME_ZONE);
-  const nextDay = new Date(Date.UTC(countryParts.year, countryParts.month - 1, countryParts.day + 1, 9, 0, 0));
-  return formatDatetimeLocalParts({
-    year: nextDay.getUTCFullYear(),
-    month: nextDay.getUTCMonth() + 1,
-    day: nextDay.getUTCDate(),
-    hour: 9,
-    minute: 0,
-  });
-};
-const getMinimumCreditReminderAt = (baseTimeMs) => {
-  if (!Number.isFinite(baseTimeMs)) return "";
-  const countryParts = getTimeZoneDateParts(new Date(baseTimeMs), CREDIT_REMINDER_TIME_ZONE);
-  return formatDatetimeLocalParts({
-    year: countryParts.year,
-    month: countryParts.month,
-    day: countryParts.day,
-    hour: countryParts.hour,
-    minute: countryParts.minute,
-  });
-};
 const getCreditReceivableStatusLabel = (status) => {
   const labels = {
     open: "Pendiente",
@@ -924,12 +847,6 @@ export default function Dashboard() {
   const [creditCustomReminders, setCreditCustomReminders] = useState([]);
   const [creditCustomReminderLinks, setCreditCustomReminderLinks] = useState([]);
   const [creditReminderTarget, setCreditReminderTarget] = useState(null);
-  const [creditReminderForm, setCreditReminderForm] = useState({
-    remind_at: "",
-    note: "",
-    orderIds: [],
-    visibilityScope: CREDIT_REMINDER_VISIBILITY.CREATOR,
-  });
   const [creditReminderSaving, setCreditReminderSaving] = useState(false);
   const [creditReminderDismissedIds, setCreditReminderDismissedIds] = useState([]);
   const [creditReminderCompletingId, setCreditReminderCompletingId] = useState(null);
@@ -996,7 +913,6 @@ export default function Dashboard() {
   const adminVisibleToasts = useMemo(() => filterVisibleToasts(notif.toasts), [notif.toasts]);
   const adminUnreadCount = useMemo(() => getActiveUnreadCount(adminVisibleNotifications), [adminVisibleNotifications]);
   const creditAlertPeriodKey = useMemo(() => getCreditAlertPeriodKey(), []);
-  const minimumCreditReminderAt = useMemo(() => getMinimumCreditReminderAt(creditReminderNow), [creditReminderNow]);
   const feedbackIdRef = useRef(0);
   const showFeedback = (type, message) => setFeedback({ type, message, id: ++feedbackIdRef.current });
   const showCreditFeedback = useCallback((variant, title, message) => {
@@ -2273,37 +2189,12 @@ export default function Dashboard() {
     }
 
     const openInvoices = invoices.filter(item => isOpenCreditReceivable(item) && item.order_id);
-    const serverNow = getCreditReminderServerNow(creditReminderServerClockRef.current) ?? creditReminderNow;
     setCreditReminderTarget({ client, invoices: openInvoices });
-    setCreditReminderForm({
-      remind_at: getDefaultCreditReminderAt(serverNow),
-      note: "",
-      orderIds: [...new Set(openInvoices.map(item => item.order_id).filter(Boolean))],
-      visibilityScope: CREDIT_REMINDER_VISIBILITY.CREATOR,
-    });
   };
 
-  const closeCreditReminderModal = () => {
-    setCreditReminderTarget(null);
-    setCreditReminderForm({
-      remind_at: "",
-      note: "",
-      orderIds: [],
-      visibilityScope: CREDIT_REMINDER_VISIBILITY.CREATOR,
-    });
-  };
+  const closeCreditReminderModal = () => setCreditReminderTarget(null);
 
-  const toggleCreditReminderOrder = (orderId) => {
-    if (!orderId) return;
-    setCreditReminderForm(prev => {
-      const current = new Set(prev.orderIds || []);
-      if (current.has(orderId)) current.delete(orderId);
-      else current.add(orderId);
-      return { ...prev, orderIds: [...current] };
-    });
-  };
-
-  const handleSaveCreditReminder = async () => {
+  const handleSaveCreditReminder = async (draft) => {
     if (!user?.id) {
       showFeedback("error", "No se pudo identificar el usuario actual.");
       return;
@@ -2313,17 +2204,14 @@ export default function Dashboard() {
       return;
     }
 
-    const validSelectedOrderIds = [...new Set(creditReminderForm.orderIds || [])].filter((orderId) => {
-      const invoice = (creditReminderTarget.invoices || []).find(item => item.order_id === orderId);
-      return invoice?.order_id && isOpenCreditReceivable(invoice);
-    });
+    const validSelectedOrderIds = [...new Set(creditReminderTarget.invoices.filter(isOpenCreditReceivable).map(item => item.order_id))];
     if (validSelectedOrderIds.length === 0) {
       showFeedback("error", "Los recordatorios personalizados solo pueden crearse para ordenes a credito.");
       return;
     }
 
-    const visibilityScope = CREDIT_REMINDER_VISIBILITY_VALUES.has(creditReminderForm.visibilityScope)
-      ? creditReminderForm.visibilityScope
+    const visibilityScope = CREDIT_REMINDER_VISIBILITY_VALUES.has(draft.visibility)
+      ? draft.visibility
       : CREDIT_REMINDER_VISIBILITY.CREATOR;
     if (creditReminderVisibilityIncludesQuote(visibilityScope)) {
       const selectedQuoteIds = validSelectedOrderIds
@@ -2339,19 +2227,7 @@ export default function Dashboard() {
       }
     }
 
-    const reminderNote = (creditReminderForm.note || "").trim();
-    if (!reminderNote) {
-      showFeedback("error", "Describe la razon del recordatorio antes de continuar.");
-      return;
-    }
-
-    const reminderAtValue = (creditReminderForm.remind_at || "").trim();
-    if (!reminderAtValue) {
-      showFeedback("error", "Selecciona una fecha antes de continuar.");
-      return;
-    }
-
-    const remindAtMs = zonedDatetimeLocalToUtcMs(reminderAtValue, CREDIT_REMINDER_TIME_ZONE);
+    const remindAtMs = zonedDatetimeLocalToUtcMs(draft.remindAt);
     if (!Number.isFinite(remindAtMs)) {
       showFeedback("error", "La fecha del recordatorio no es valida.");
       return;
@@ -2374,7 +2250,7 @@ export default function Dashboard() {
       const { error } = await supabase.rpc("create_credit_custom_reminder", {
         p_client_id: creditReminderTarget.client.id,
         p_remind_at: new Date(remindAtMs).toISOString(),
-        p_note: reminderNote,
+        p_note: draft.note,
         p_order_ids: validSelectedOrderIds,
         p_visibility_scope: visibilityScope,
       });
@@ -2498,15 +2374,11 @@ export default function Dashboard() {
     creditRows.filter(item => isOpenCreditReceivable(item)).length
   ), [creditRows]);
 
-  const creditPendingClientCount = useMemo(() => (
-    new Set(creditRows.filter(item => isOpenCreditReceivable(item)).map(item => item.client_id)).size
-  ), [creditRows]);
-
-  const creditPendingClientPreview = useMemo(() => (
+  const creditPendingClients = useMemo(() => (
     allCreditClientGroups
       .filter(group => group.pendingCount > 0)
-      .sort((a, b) => b.pendingCount - a.pendingCount || String(a.client?.name || "").localeCompare(String(b.client?.name || "")))
-      .slice(0, 4)
+      .toSorted((a, b) => b.pendingCount - a.pendingCount || String(a.client?.name || "").localeCompare(String(b.client?.name || "")))
+      .map(group => ({ id: group.client?.id, name: group.client?.name, phone: group.client?.phone, count: group.pendingCount }))
   ), [allCreditClientGroups]);
 
   const shouldShowCreditPendingAlert = creditPendingInvoicesCount > 0 && !creditAlertAcknowledged && !creditAlertLoading;
@@ -2654,7 +2526,6 @@ export default function Dashboard() {
   };
 
   const adminTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-
 
   return (
     // Apartado principal totalmente flexible
@@ -3135,101 +3006,35 @@ export default function Dashboard() {
       />
       <UserFormModal open={userModalOpen} mode={userModalMode} userForm={userForm} setUserForm={setUserForm} onClose={closeUserModal} onSubmit={handleSaveUser} saving={savingUser} submissionError={userModalError} onClearSubmissionError={() => setUserModalError("")} />
       <EmploymentStatusConfirmModal open={employmentStatusConfirmOpen} pendingChange={pendingEmploymentStatusChange} onClose={closeEmploymentStatusConfirm} onConfirm={confirmEmploymentStatusChange} saving={savingEmploymentStatus} />
-      <CreditReminderCreateModal
-        open={!!creditReminderTarget}
-        variant="admin"
-        target={creditReminderTarget}
-        form={creditReminderForm}
-        visibilityOptions={CREDIT_REMINDER_VISIBILITY_OPTIONS}
-        visibilityScope={creditReminderForm.visibilityScope}
-        onFormChange={setCreditReminderForm}
-        onVisibilityScopeChange={(visibilityScope) => setCreditReminderForm(prev => ({ ...prev, visibilityScope }))}
-        onToggleOrder={toggleCreditReminderOrder}
-        onClose={closeCreditReminderModal}
-        onSubmit={handleSaveCreditReminder}
-        saving={creditReminderSaving}
-        minReminderAt={minimumCreditReminderAt}
-        formatCreditDate={formatCreditDate}
-        isOpenCreditReceivable={isOpenCreditReceivable}
-      />
-      <CreditPendingAlertModalPolished
-        open={shouldShowCreditPendingAlert}
-        invoiceCount={creditPendingInvoicesCount}
-        clientCount={creditPendingClientCount}
-        clients={creditPendingClientPreview}
-        saving={creditAlertSaving}
-        onClose={() => acknowledgeCreditPendingAlert()}
-        onReview={() => acknowledgeCreditPendingAlert({ review: true })}
-      />
-      <CreditCustomReminderDueModal
-        open={!shouldShowCreditPendingAlert && dueCreditCustomReminders.length > 0}
-        variant="admin"
-        reminders={dueCreditCustomReminders}
-        completingId={creditReminderCompletingId}
-        onClose={() => dismissDueCreditReminders()}
-        onAcknowledge={handleAcknowledgeCreditReminder}
-        onReview={handleReviewCreditReminder}
-        formatCreditDate={formatCreditDate}
-      />
+      {creditReminderTarget && (
+        <ReminderWindow
+          client={creditReminderTarget.client}
+          now={creditReminderNow ?? undefined}
+          visibilityOptions={CREDIT_REMINDER_VISIBILITY_OPTIONS}
+          saving={creditReminderSaving}
+          onClose={closeCreditReminderModal}
+          onSave={handleSaveCreditReminder}
+        />
+      )}
+      {shouldShowCreditPendingAlert && (
+        <PendingCreditsWindow
+          clients={creditPendingClients}
+          again="Este aviso vuelve cada mes mientras queden facturas por cobrar."
+          saving={creditAlertSaving}
+          onClose={() => acknowledgeCreditPendingAlert()}
+          onReview={() => acknowledgeCreditPendingAlert({ review: true })}
+        />
+      )}
+      {!shouldShowCreditPendingAlert && dueCreditCustomReminders.length > 0 && !creditReminderTarget && (
+        <DueRemindersWindow
+          reminders={dueCreditCustomReminders}
+          savingId={creditReminderCompletingId}
+          onClose={() => dismissDueCreditReminders()}
+          onAttend={(reminder) => handleAcknowledgeCreditReminder(reminder.id)}
+          onReview={handleReviewCreditReminder}
+        />
+      )}
     </div>
-  );
-}
-
-function CreditPendingAlertModalPolished({ open, invoiceCount, clientCount, clients, saving, onClose, onReview }) {
-  return (
-    <ModalShell open={open} onClose={onClose} title="Créditos pendientes" size="compact" className="pa-modal--no-gradient">
-      <div className="pa-credit-alert-modal polished">
-        <div className="pa-credit-alert-hero polished">
-          <span className="pa-credit-alert-hero-icon"><Icons.Receipt /></span>
-          <div className="pa-credit-alert-hero-copy">
-            <span className="pa-credit-alert-kicker">Seguimiento administrativo</span>
-            <strong>{invoiceCount} crédito{invoiceCount === 1 ? "" : "s"} pendiente{invoiceCount === 1 ? "" : "s"}</strong>
-            <p>{clientCount} cliente{clientCount === 1 ? "" : "s"} requiere{clientCount === 1 ? "" : "n"} seguimiento administrativo.</p>
-          </div>
-        </div>
-
-        <div className="pa-credit-alert-stats" aria-label="Resumen de créditos pendientes">
-          <div>
-            <span>Pendientes</span>
-            <strong>{invoiceCount}</strong>
-          </div>
-          <div>
-            <span>Clientes</span>
-            <strong>{clientCount}</strong>
-          </div>
-        </div>
-
-        {clients.length > 0 && (
-          <div className="pa-credit-alert-section">
-            <span className="pa-credit-alert-section-title">Clientes por revisar</span>
-            <div className="pa-credit-alert-client-list">
-              {clients.map((group) => (
-                <div key={group.client?.id || group.client?.name} className="pa-credit-alert-client polished">
-                  <div>
-                    <strong>{group.client?.name || "Cliente sin nombre"}</strong>
-                    <span>{group.client?.phone || "Sin telefono"}</span>
-                  </div>
-                  <span className="pa-credit-alert-client-count">{group.pendingCount} pendiente{group.pendingCount === 1 ? "" : "s"}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <p className="pa-credit-alert-note polished">
-          Este aviso se mostrará una vez al mes mientras existan créditos pendientes.
-        </p>
-
-        <div className="pa-modal-actions pa-credit-alert-actions">
-          <button className="pa-btn secondary" onClick={onClose} disabled={saving}>
-            {saving ? "Guardando..." : "Entendido"}
-          </button>
-          <button className="pa-btn primary" onClick={onReview} disabled={saving}>
-            Revisar pendientes
-          </button>
-        </div>
-      </div>
-    </ModalShell>
   );
 }
 

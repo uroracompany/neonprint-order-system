@@ -1,0 +1,9 @@
+/* The payment of an order (PaymentFields.jsx), in its window and in its page. */
+.pf-value { align-self: flex-start; padding: 5px 14px; border: 1px solid var(--ob-blue); border-radius: var(--ob-radius-pill); background: var(--ob-blue-tint); color: var(--ob-blue); font-size: var(--ob-size-md); font-weight: 700; overflow-wrap: anywhere; }
+.ob-root .pf-states { align-self: stretch; }
+.ob-root .pf-states button { flex: 1; padding: 0 10px; }
+.pf-form { display: flex; flex: 1; flex-direction: column; gap: 16px; }
+.pf-facts { display: grid; gap: 16px; }
+.pf-card .op-foot-row { padding-top: 2px; }
+.ob-root .pf-card .bw-input { min-height: 44px; font-size: var(--ob-size-md); }
+.ob-root .pf-card .pf-states button { min-height: 42px; font-size: var(--ob-size-sm); }

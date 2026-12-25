@@ -4,8 +4,9 @@
 // - message: props of BoardMessage; it replaces the list when there is nothing to show.
 // - pagination: props of BoardPagination.
 // - createHint: what "create order" says under its title, when it is not what Ventas says.
+// - renderCard(props), columns, items: how each one is drawn and what they are called, when the list is not of orders.
 // - onCardColumnsChange(count): how many cards fit side by side, first measured before the board is painted.
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useGridColumns } from "../../../hooks/useGridColumns";
 import { useItemIntent } from "../../../hooks/useItemIntent";
 import BoardMessage from "./BoardMessage";
@@ -15,7 +16,9 @@ import OrderCard from "./OrderCard";
 import OrderTable from "./OrderTable";
 import "./OrderBoard.css";
 
-export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, createHint, onAction, onIntent, getBadge, busy = false, pagination, onCardColumnsChange }) {
+const renderOrder = (props) => <OrderCard {...props} />;
+
+export default function OrderBoard({ views, viewMode, columns, loading = false, skeletonCount = 10, message = null, onCreate, createHint, onAction, onIntent, getBadge, busy = false, pagination, onCardColumnsChange, renderCard = renderOrder, items = "órdenes" }) {
   const rootRef = useRef(null);
   const rulerRef = useRef(null);
   const shownPageRef = useRef(pagination.page);
@@ -32,13 +35,14 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
     if (rootRef.current?.getBoundingClientRect().top < 0) rootRef.current.scrollIntoView({ block: "start" });
   }, [pagination.page]);
 
-  const pages = !loading && !message ? <BoardPagination {...pagination} /> : null;
+  const pages = !loading && !message ? <BoardPagination items={items} {...pagination} /> : null;
   let content;
   if (!loading && message) {
     content = <BoardMessage {...message} />;
   } else if (viewMode === "table") {
     content = (
       <OrderTable
+        label={`Tabla de ${items}`}
         views={loading ? [] : views}
         columns={columns}
         onAction={onAction}
@@ -52,7 +56,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
   } else {
     content = (
       <>
-        <section className="ob-cards" aria-label="Órdenes en cartas" aria-busy={loading}>
+        <section className="ob-cards" aria-label={`Cartas de ${items}`} aria-busy={loading}>
           {onCreate && !loading && <CreateOrder onCreate={onCreate} hint={createHint} />}
           {loading
             ? Array.from({ length: skeletonCount }, (_, index) => (
@@ -60,7 +64,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
                 <span className="ob-skeleton" /><span className="ob-skeleton" /><span className="ob-skeleton" /><span className="ob-skeleton" /><span className="ob-skeleton" />
               </div>
             ))
-            : views.map((view) => <OrderCard key={view.id} view={view} onAction={onAction} badge={getBadge?.(view.order)} busy={busy} />)}
+            : views.map((view) => <Fragment key={view.id}>{renderCard({ view, onAction, badge: getBadge?.(view.order), busy })}</Fragment>)}
         </section>
         {pages}
       </>
@@ -70,7 +74,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
   return (
     <div className="ob-board" ref={rootRef} {...intentHandlers}>
       <div className="ob-cards ob-cards--ruler" ref={rulerRef} aria-hidden="true" />
-      {loading && <span className="ob-sr-only" role="status">Cargando órdenes...</span>}
+      {loading && <span className="ob-sr-only" role="status">Cargando {items}...</span>}
       {content}
     </div>
   );

@@ -23,3 +23,6 @@ export function getBoardPageOptions({ viewMode, columns, search, filters, defaul
   const showCreate = !search && !hasBoardFilters({ ...filters, archive: filters.archive === "active" ? "all" : filters.archive }, defaults);
   return { pageSize: isCards ? getCardPageSize(columns) : TABLE_PAGE_SIZE, reserveFirstSlot: isCards && showCreate, showCreate };
 }
+
+// The same sizes for a list without a "create" card nor filters that change it.
+export const getPlainPageOptions = ({ viewMode, columns }) => ({ pageSize: viewMode === "cards" ? getCardPageSize(columns) : TABLE_PAGE_SIZE });

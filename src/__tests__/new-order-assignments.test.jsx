@@ -46,7 +46,7 @@ describe("new order assignments", () => {
   });
 
   it("connects the operational pages to the persistent assignment queue", () => {
-    ["page-quote.jsx", "page-production.jsx", "page-delivery.jsx"].forEach((page) => {
+    ["page-production.jsx", "page-delivery.jsx"].forEach((page) => {
       const content = readProjectFile(`src/pages/${page}`);
       expect(content).toContain("useNewOrderAssignments");
       expect(content).toContain("NewOrderBadge");

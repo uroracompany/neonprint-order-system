@@ -15,7 +15,7 @@ import BoardPage from "../components/workbench/orderboard/BoardPage";
 import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading";
 import { useAuth } from "../hooks/useAuth";
-import { useDesignerClients } from "../hooks/useDesignerClients";
+import { useClients } from "../hooks/useClients";
 import { useDesignerOrders } from "../hooks/useDesignerOrders";
 import { forgetKeptState } from "../hooks/useKeptState";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
@@ -51,7 +51,7 @@ export default function PageDesigner() {
   const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
   const [toast, showToast] = useToast();
-  const { clients, clientsLoading, addClient, search: searchClients } = useDesignerClients(userId);
+  const { clients, clientsLoading, addClient, search: searchClients } = useClients(userId);
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
   const sellerName = useProfileName(dialog?.key === "return_to_sales" ? dialog.order.seller_id : null);
   const notif = useNotifications(userId);

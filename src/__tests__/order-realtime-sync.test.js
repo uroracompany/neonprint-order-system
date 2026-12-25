@@ -50,7 +50,6 @@ describe("order realtime synchronization", () => {
     const modules = [
       "src/pages/dashboard.jsx",
       "src/pages/pages-seller.jsx",
-      "src/pages/page-quote.jsx",
       "src/pages/page-production.jsx",
       "src/pages/page-delivery.jsx",
     ];
@@ -63,15 +62,9 @@ describe("order realtime synchronization", () => {
       expect(source).not.toContain("{ event: '*', schema: 'public', table: 'orders' }");
     });
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const quote = readProjectFile("src/pages/page-quote.jsx");
     expect(dashboard).toContain("preserveMissingOpenOrders: silent");
     expect(dashboard).not.toContain("openOrderSetters: [setSettingsOrder, setPaymentModalOrder]");
     expect(dashboard).not.toContain("const freshOrder = ordersById[selectedOrder.id]");
-    expect(quote).toContain("openOrderSetters: [setPaymentModalOrder]");
-    expect(quote).toContain("preserveMissingOpenOrders: true");
-    expect(quote).toContain("preserveOpenOrderState: false");
-    expect(quote).toContain("remoteOrderMissing={paymentModalOrderRemoteMissing || Boolean(paymentModalOrder");
-    expect(quote).not.toContain("const freshOrder = [...orders, ...creditOrders].find");
     expect(readProjectFile("src/hooks/usePublicTracking.js")).not.toContain("useOrdersRealtimeSync");
   });
 

@@ -41,6 +41,9 @@ function getPayment(paymentStatus) {
   return { tone: "pending", label: "Pendiente", longLabel: "Pago pendiente" };
 }
 
+export const getPaymentLabel = (paymentStatus) => getPayment(paymentStatus).label;
+export const getPaymentTone = (paymentStatus) => getPayment(paymentStatus).tone;
+
 // Why nothing else can be done with the order; empty while it is still open. `archived` is for the sections that keep
 // their own archive.
 export function getClosedReason(order, archived = order.is_archived) {
