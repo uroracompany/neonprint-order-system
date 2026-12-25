@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -63,9 +63,10 @@ describe("page of an order of Diseño", () => {
     expect(screen.getByText("Creó la orden")).toBeInTheDocument();
     expect(screen.queryByText("Referencias")).not.toBeInTheDocument();
     expect(button("Copiar el teléfono 809-555-0112")).toBeInTheDocument();
-    // Each step has the colour of its stage.
-    const steps = screen.getAllByRole("listitem").filter((item) => item.dataset.stage);
-    expect(steps.map((item) => item.dataset.stage)).toEqual(["sales", "design", "quote", "production", "production", "delivery", "delivery"]);
+    // The seven steps are in one blue, without the colours of the stages.
+    const steps = within(screen.getByRole("list", { name: "Seguimiento de la orden" })).getAllByRole("listitem");
+    expect(steps).toHaveLength(7);
+    expect(steps.some((item) => item.dataset.stage)).toBe(false);
     fireEvent.click(button("Regresar a las órdenes"));
     expect(onBack).toHaveBeenCalledOnce();
   });
