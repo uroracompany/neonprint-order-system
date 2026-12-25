@@ -13,13 +13,12 @@
 .of-choose { display: flex; flex-direction: column; gap: 18px; }
 
 /* Where files are put (DropField.jsx). The button that covers the box is what is clicked; the box shows what is going on. */
-.of-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 12px; box-sizing: border-box; min-height: 172px; padding: 14px 16px; border: 1.5px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-soft); text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+.of-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 12px; box-sizing: border-box; min-height: 172px; padding: 14px 16px; border: 1.5px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
 .ob-root .of-drop__area { position: absolute; z-index: 1; inset: -1.5px; width: auto; min-height: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; outline: none; }
 .ob-root .of-drop__area:disabled { cursor: not-allowed; }
 .of-drop:has(.of-drop__area:hover:enabled) { border-color: var(--ob-blue); }
 .of-drop.is-ready,
 .of-drop.is-dragging { border: 1.5px solid var(--ob-blue); box-shadow: 0 0 0 4px var(--ob-blue-strong); }
-.of-drop.is-ready { background: var(--ob-white); }
 .of-drop.is-dragging { background: var(--ob-blue-soft); }
 .of-drop__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--ob-blue-soft); color: var(--ob-blue); transition: transform 0.2s ease; }
 .is-dragging .of-drop__icon { background: var(--ob-white); transform: translateY(-4px) scale(1.15); }
