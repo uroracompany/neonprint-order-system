@@ -1,6 +1,8 @@
 /* The page of one order (OrderPage.jsx): white cards, one dark card and one blue. Fields, buttons of the windows and notices
    are in BoardForm.css. The sizes follow the board: a laptop first, and more room on a large monitor. */
 .ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-box: 186px; font-size: var(--ob-size-sm); }
+/* More air at the sides than the list, which needs the width for its cards. The header follows it. */
+.ob-page:has(> .ob-page__main > .op) { --ob-page-side: clamp(40px, calc(72px + (100vw - 1270px) * 0.2), 480px); }
 .ob-page__main:has(> .op) { padding-top: 14px; }
 
 .op-top { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 14px; }
@@ -143,6 +145,7 @@
   .op-steps li:is(.is-done, .is-current) i { background: var(--ob-blue); box-shadow: none; color: transparent; }
 }
 @media (max-width: 640px) {
+  .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
   .ob-root.op { --op-gap: 12px; --op-box: 130px; padding-bottom: 76px; }
   .op-top { flex-direction: column; align-items: stretch; gap: 12px; }
   .op-actions > .op-button { flex: 1; }
