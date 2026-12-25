@@ -4,5 +4,5 @@ import BoardIcon from "./orderboard/BoardIcon";
 import "./EmptyArt.css";
 
 export default function EmptyArt({ icon, small = false }) {
-  return <span className={`ea${small ? " ea--small" : ""}`}><i><BoardIcon name={icon} size={small ? 20 : 23} /></i></span>;
+  return <span className={`ea${small ? " ea--small" : ""}`}><i><BoardIcon name={icon} /></i></span>;
 }

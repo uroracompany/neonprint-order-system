@@ -40,6 +40,10 @@ describe("shared base of the order boards", () => {
     expect(css).not.toContain("scrollbar-gutter");
   });
 
+  it("lets a click on the drawing of a file box reach the button under it", () => {
+    expect(readFileSync(`${WORKBENCH}/EmptyArt.css`, "utf8")).toMatch(/\.ea \{[^}]*pointer-events: none/);
+  });
+
   it("stays a short list", () => {
     const names = [...tokens.slice(tokens.indexOf(":root"), tokens.indexOf("}")).matchAll(/--ob-([\w-]+):/g)].map((match) => match[1]);
     expect(names.filter((name) => name.startsWith("size-")).length).toBeLessThanOrEqual(10);
