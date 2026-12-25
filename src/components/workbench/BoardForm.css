@@ -36,7 +36,7 @@
 .ob-root .bw-note button { flex: 0 0 auto; min-height: 38px; padding: 0 15px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 700; }
 .bw-hint { padding: 12px 14px; border-radius: var(--ob-radius-md); background: var(--ob-soft); color: var(--ob-text); font-size: var(--ob-size-xs); }
 /* The client, person or order that is already chosen */
-.bw-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border-radius: var(--ob-radius-lg); background: var(--ob-blue-tint); }
+.bw-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border: 1.5px solid var(--ob-focus); border-radius: var(--ob-radius-lg); background: var(--ob-blue-tint); }
 
 /* Two answers joined as one switch: the chosen one is filled */
 .bw-segments { display: flex; align-self: flex-start; outline: none; }

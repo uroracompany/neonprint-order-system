@@ -23,7 +23,7 @@
 .of-drop__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ob-blue-soft); color: var(--ob-blue); transition: transform 0.2s ease; }
 .is-dragging .of-drop__icon { background: var(--ob-white); transform: translateY(-4px) scale(1.15); }
 /* The sheets open a little when something is about to come */
-.of-drop .ea { margin-bottom: 4px; transition: transform 0.2s ease; }
+.of-drop .ea { --ea-size: 62px; margin-bottom: 4px; transition: transform 0.2s ease; }
 .of-drop:is(:has(.of-drop__area:hover:enabled), .is-ready, .is-dragging) .ea { --ea-tilt: 17; }
 .is-dragging .ea { transform: translateY(-4px) scale(1.15); }
 .of-drop__text { display: grid; justify-items: inherit; gap: 3px; min-width: 0; }
@@ -66,6 +66,8 @@
 .of-voucher,
 .of-voucher > .file-upload-zone,
 .of-voucher > .file-upload-zone > div { display: flex; flex: 1; flex-direction: column; }
+/* In a window the box has the height of its side: the drawing is the first thing seen */
+.of-voucher .of-drop .ea { --ea-size: 104px; margin-bottom: 12px; }
 .of-voucher .of-drop,
 .of-voucher__chosen { flex: 1; }
 .of-voucher__chosen { display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); }
@@ -105,6 +107,7 @@
 }
 @media (max-width: 640px) {
   .of-drop:not(.of-drop--low) { min-height: 150px; }
+  .of-voucher .of-drop .ea { --ea-size: 72px; margin-bottom: 4px; }
   .ob-root .of-drop__button { min-height: 44px; }
   .of-upload { flex-wrap: wrap; }
   .of-upload__buttons { flex: 1 1 100%; }
