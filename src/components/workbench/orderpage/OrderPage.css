@@ -22,7 +22,7 @@
 .ob-root .op-link:hover { text-decoration: underline; }
 
 .op-card { padding: var(--op-pad); border-radius: var(--ob-radius-xl); background: var(--ob-white); scroll-margin: 16px; }
-.op-card.is-note { background: var(--ob-note); color: var(--ob-note-text); }
+.op-card.is-note { background: var(--ob-amber-soft); color: var(--ob-amber-ink); }
 .op-card.is-note :is(header small, p) { color: inherit; }
 .op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
@@ -107,7 +107,7 @@
 .op-work .file-upload-zone:not(.op-wide *) > div > :not(.of-drop) { display: flex; flex: 1; flex-direction: column; }
 .op-work .of-drop:not(.of-drop--low) { flex: 1; gap: 8px; min-height: 0; padding-block: 8px; }
 .op-work .of-drop__icon { width: 44px; height: 44px; }
-.ob-root .op-text { flex: 1; min-height: 0; padding: 11px 15px; border-color: var(--ob-note-border); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
+.ob-root .op-text { flex: 1; min-height: 0; padding: 11px 15px; border-color: var(--ob-amber-strong); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
 .op-read { color: var(--ob-text); font-size: var(--ob-size-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* While it loads */

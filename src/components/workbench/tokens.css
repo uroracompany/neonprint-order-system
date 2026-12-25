@@ -38,12 +38,9 @@
   --ob-green-strong: #d3f0dc;
   --ob-amber: #f5a50b;
   --ob-amber-text: #8a5000;
-  --ob-amber-soft: #fff4dc;
+  --ob-amber-ink: #4a3500;
+  --ob-amber-soft: #fff2d1;
   --ob-amber-strong: #ffe9bc;
-  /* A note: the same yellow as "¿Qué sigue?" on the page of the client */
-  --ob-note: #fff2d1;
-  --ob-note-border: #ecd9a6;
-  --ob-note-text: #4a3500;
   --ob-red: #c42b2b;
   --ob-red-text: #97182a;
   --ob-red-border: #f0a0a8;
