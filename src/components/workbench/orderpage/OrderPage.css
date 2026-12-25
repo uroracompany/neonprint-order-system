@@ -35,13 +35,12 @@
 .op-steps li { display: flex; align-items: center; gap: 8px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
 .op-steps li:not(:last-child) { flex: 1 0 auto; }
 .op-steps li:not(:last-child)::after { content: ""; flex: 1; min-width: 8px; height: 2px; border-radius: var(--ob-radius-pill); background: var(--ob-border); }
-.op-steps i { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 26px; height: 26px; border: 2px solid var(--ob-stage); border-radius: 50%; background: var(--ob-white); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; }
+.op-steps i { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 26px; height: 26px; border: 2px solid var(--ob-border-strong); border-radius: 50%; background: var(--ob-white); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; }
 .op-steps :is(.is-done, .is-current) { color: var(--ob-ink); }
-.op-steps :is(.is-done, .is-current) i { background: var(--ob-stage); color: var(--ob-white); }
-.op-steps :is(.is-done, .is-current):is([data-stage="sales"], [data-stage="production"]) i { color: var(--ob-ink); }
-.op-steps .is-done:not(:last-child)::after { background: var(--ob-stage); }
+.op-steps :is(.is-done, .is-current) i { border-color: var(--ob-blue); background: var(--ob-blue); color: var(--ob-white); }
+.op-steps .is-done:not(:last-child)::after { background: var(--ob-blue); }
 .op-steps .is-current { font-weight: 800; }
-.op-steps .is-current i { box-shadow: 0 0 0 2.5px var(--ob-white), 0 0 0 4.5px var(--ob-stage); }
+.op-steps .is-current i { box-shadow: 0 0 0 2.5px var(--ob-white), 0 0 0 4.5px var(--ob-blue); }
 
 /* The work on the left; the summary and the client on the right, always in sight. The work, the Voucher and the client are
    the same size: three equal columns, and the height of the rows of the client */
@@ -149,7 +148,7 @@
   .op-steps li > i > svg { display: none; }
   .op-steps li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .op-steps li i { width: 100%; height: 7px; border: 0; border-radius: var(--ob-radius-pill); overflow: hidden; background: var(--ob-border); color: transparent; }
-  .op-steps li:is(.is-done, .is-current)[data-stage] i { background: var(--ob-stage); box-shadow: none; color: transparent; }
+  .op-steps li:is(.is-done, .is-current) i { background: var(--ob-blue); box-shadow: none; color: transparent; }
 }
 @media (max-width: 640px) {
   .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
