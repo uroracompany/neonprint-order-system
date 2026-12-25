@@ -298,7 +298,7 @@ describe("voucher of the order", () => {
     expect(mocks.updateDesignerOrder).toHaveBeenCalledOnce();
   });
 
-  it("is changed from its title", async () => {
+  it("is replaced with its button", async () => {
     await setup();
     const open = vi.spyOn(voucherZone().querySelector("input"), "click").mockImplementation(() => {});
     fireEvent.click(button("Reemplazar voucher"));

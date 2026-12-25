@@ -29,8 +29,6 @@
 .op-card.is-note :is(header small, p) { color: inherit; }
 .op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
-/* A button beside the title is taller than the line, but does not push what is under it */
-.ob-root .op-card > header .op-button { min-height: 36px; margin-block: -4px; padding: 0 16px; font-size: var(--ob-size-sm); }
 .op-card > header small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 
 /* The steps */
@@ -49,10 +47,11 @@
 
 /* The work on the left; the summary and the client on the right, always in sight. The work, the Voucher and the client are
    the same size: three equal columns, and the height of the rows of the client */
-.op-grid { --op-rows: 2; --op-size: calc(var(--op-frame) + var(--op-rows) * 42px); display: grid; grid-template-columns: minmax(0, 1fr) calc((100% - 2 * var(--op-gap)) / 3); grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
+.op-grid { --op-rows: 2; --op-more: 0px; --op-size: calc(var(--op-frame) + var(--op-rows) * 42px + var(--op-more)); display: grid; grid-template-columns: minmax(0, 1fr) calc((100% - 2 * var(--op-gap)) / 3); grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
 .op-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--op-gap); }
 .op-grid:has(.op-client dl > div:nth-child(3)) { --op-rows: 3; }
 .op-grid:has(.op-client dl > div:nth-child(4)) { --op-rows: 4; }
+.op-grid:has(.op-work .op-foot) { --op-more: 36px; }
 .op-work > .op-card:not(.op-wide),
 .op-client { box-sizing: border-box; min-height: var(--op-size); }
 .op-work > .op-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -81,11 +80,13 @@
 .ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
 .ob-root .op-main button:disabled { background: var(--ob-on-navy-hover); color: var(--ob-on-navy); cursor: not-allowed; }
 
-.op-client dl { margin-top: 6px; }
+/* The button of a card, at its bottom */
+.ob-root .op-foot { width: 100%; margin-top: auto; }
+.op-client { display: flex; flex-direction: column; }
+.op-client dl { margin: 6px 0 14px; }
 .op-client dl > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; border-bottom: 1px solid var(--ob-line); }
 .op-client dt { color: var(--ob-text-soft); }
 .op-client dd { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
-.ob-root .op-client .op-button { width: 100%; margin-top: 14px; }
 .op-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .op-gallery .designer-file-thumbnail { width: 100%; height: min(58vh, 520px); border-radius: var(--ob-radius-md); }
 
@@ -163,7 +164,6 @@
   .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
   .ob-root :is(.op-button, .op-actions .ob-quick__button) { min-height: 46px; }
   .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
-  .ob-root .op-card > header .op-button { min-height: 42px; margin-block: -7px; }
   .op-work { grid-template-columns: minmax(0, 1fr); }
   .ob-root .op-text { font-size: var(--ob-size-lg); }
   /* Without a mouse the files need only their button */

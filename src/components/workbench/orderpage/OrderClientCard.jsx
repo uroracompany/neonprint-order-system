@@ -18,7 +18,7 @@ export default function OrderClientCard({ order, facts = [] }) {
         <OrderReferences order={order} />
       </dl>
       {whatsApp && (
-        <a className="op-button is-main" href={whatsApp.href} target="_blank" rel="noopener noreferrer">
+        <a className="op-button op-foot is-main" href={whatsApp.href} target="_blank" rel="noopener noreferrer">
           <BoardIcon name="whatsapp" size={17} />{whatsApp.label}
         </a>
       )}

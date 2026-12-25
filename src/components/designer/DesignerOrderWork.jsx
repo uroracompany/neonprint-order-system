@@ -13,12 +13,7 @@ export default function DesignerOrderWork({ order, editable, work, partRef }) {
   else if (work.justSaved) label = <><BoardIcon name="check" size={15} strokeWidth={3} />Guardado</>;
 
   return (
-    <OrderPageCard
-      ref={partRef}
-      note
-      title="Trabajo"
-      aside={editable && <button type="button" className="op-button is-main" disabled={!work.canSave} onClick={work.save}>{label}</button>}
-    >
+    <OrderPageCard ref={partRef} note title="Trabajo">
       {editable ? (
         <textarea
           className="bw-input bw-textarea op-text"
@@ -31,6 +26,7 @@ export default function DesignerOrderWork({ order, editable, work, partRef }) {
       ) : <p className={work.text ? "op-read" : "bw-muted"}>{work.text || "Sin descripción."}</p>}
       {details && <p className="bw-muted">{details}</p>}
       {work.error && <BoardNote>{work.error}</BoardNote>}
+      {editable && <button type="button" className="op-button op-foot is-main" disabled={!work.canSave} onClick={work.save}>{label}</button>}
     </OrderPageCard>
   );
 }
