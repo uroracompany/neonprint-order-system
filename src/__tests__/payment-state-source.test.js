@@ -27,50 +27,11 @@ describe("payment state integration source guards", () => {
     expect(renderOrderCardSource).not.toContain("labelOverride");
   });
 
-  it("does not expose payment mutation to Admin while Caja keeps the shared payment modal contract", () => {
+  it("does not expose payment mutation to Admin", () => {
     const dashboard = readSource("src/pages/dashboard.jsx");
-    const source = readSource("src/components/ui/PaymentFormModal.jsx");
 
-    expect(dashboard).not.toContain("<PaymentFormModal");
+    expect(dashboard).not.toContain("<PaymentWindow");
     expect(dashboard).not.toContain("mark_order_as_credit");
     expect(dashboard).not.toContain("settle_credit_orders");
-    expect(source).not.toContain("isPaymentPartial(order.payment_status) ? PAYMENT_STATUS.PAID");
-    expect(source).not.toContain("isCompletingPartialPayment");
-    expect(source).toContain('id="pfm-payment-status"');
-    expect(source).toContain("value={paymentStatus}");
-    expect(source).toContain("{options.map((option) => <option");
-    expect(source).toContain("const options = correctionMode");
-    expect(source).toContain('{ value: "", label: "Selecciona el estado" }');
-    expect(source).toContain('{ value: PAYMENT_STATUS.PENDING, label: "Pendiente" }');
-    expect(source).toContain('{ value: PAYMENT_STATUS.PARTIAL, label: "Pago parcial" }');
-    expect(source).toContain('{ value: PAYMENT_STATUS.CREDIT, label: "Pago a crédito" }');
-    expect(source).toContain('{ value: PAYMENT_STATUS.PAID, label: "Pagado" }');
-    expect(source).toContain("isPaymentCorrection: correctionMode");
-    expect(source).toContain("Guardar corrección");
-  });
-
-  it("muestra comprobante de pago condicional en PAID con preview y boton estilo caja", () => {
-    const source = readSource("src/components/ui/PaymentFormModal.jsx");
-
-    expect(source).toContain("existingReceiptUrl");
-    expect(source).toContain("receiptPreviewUrl");
-    expect(source).toContain("receiptPreviewAvailable");
-    expect(source).toContain("receiptError");
-    expect(source).toContain("receiptErrorKey");
-    expect(source).toContain("handleReceiptAccepted");
-    expect(source).toContain("handleRemoveReceipt");
-    expect(source).toContain("Comprobante de pago");
-    expect(source).toContain("PAYMENT_RECEIPT_HINT");
-    expect(source).toContain("className=\"pfm-receipt-picker-input\"");
-    expect(source).toContain("> Cambiar");
-    expect(source).toContain("Seleccionar desde el ordenador");
-    expect(source).toContain("URL.createObjectURL(receiptFile)");
-    expect(source).toContain("URL.revokeObjectURL");
-    expect(source).toContain("const hasPaymentEvidence = Boolean(receiptFile || hasVerifiedPaymentReceipt);");
-    expect(source).toContain("validateReceiptFile");
-    expect(source).toContain("{showReceipt && paymentStatus === PAYMENT_STATUS.PAID && !correctionMode && !productionPartialResolutionMode && (");
-    expect(source).not.toContain("No existe un comprobante de pago");
-    expect(source).not.toContain("Imagen de Recibo/Factura");
-    expect(source).not.toContain("variant=\"compact\"");
   });
 });

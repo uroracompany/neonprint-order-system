@@ -1,7 +1,7 @@
 // Proyección compartida para colas operativas. Las vistas de lista necesitan
 // estos campos para filtros, tarjetas, acciones y el detalle existente; los
 // blobs/arrays legacy se cargan solo cuando el flujo de detalle los requiere.
-export const OPERATIONAL_ORDER_COLUMNS = [
+const OPERATIONAL_ORDER_COLUMNS = [
   "id",
   "client_id",
   "client_name",

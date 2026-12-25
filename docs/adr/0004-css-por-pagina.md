@@ -5,7 +5,7 @@
 ## Contexto
 Cada rol tiene una pantalla con identidad visual propia. El proyecto usa Tailwind 4
 (`src/index.css`) y hojas de estilo por página en `src/css-components/`
-(`page-designer.css`, `page-quote.css`, `page-kpi.css`…).
+(`page-designer.css`, `page-admin.css`, `page-kpi.css`…).
 
 ## Decisión
 - Las pantallas siguen con su CSS propio con prefijo de clase por pantalla

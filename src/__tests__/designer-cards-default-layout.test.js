@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
 const sellerCss = readFileSync(resolve("src/css-components/page-seller.css"), "utf8");
-const quoteCss = readFileSync(resolve("src/css-components/page-quote.css"), "utf8");
 // Stage 1A: the card markup lives in the shared workbench card; the Designer composes it with its fields and actions.
 // ADR 0008 stage 4: OrderWorkbenchCard fills the base WorkbenchCard (markup, fields and actions live there).
 
@@ -16,7 +15,7 @@ function rule(selector, source = css) {
   return match[1];
 }
 
-describe("order cards of the workbench (Caja)", () => {
+describe("order cards of the workbench", () => {
   it("keeps fields divider-free and responsive", () => {
     expect(rule(".pd-dashboard-orders .ps-order-card-field")).not.toMatch(/border-(?:right|bottom)\s*:/);
     const fieldRules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
@@ -118,7 +117,5 @@ describe("order cards of the workbench (Caja)", () => {
     for (const [selector, size] of sizes) expect(rule(selector)).toContain("font-size: " + size + "px");
     expect(rule(".ps-order-card .acm-badge")).toMatch(/font-size:\s*10px/);
     expect(rule(".ps-order-card-field-label", sellerCss)).toMatch(/font-size:\s*10px/);
-    expect(rule(".pq-root .ps-order-card-field-label", quoteCss)).toMatch(/font-size:\s*10px/);
-    expect(rule(".pq-root .ps-order-card .acm-badge", quoteCss)).toMatch(/font-size:\s*10px/);
   });
 });

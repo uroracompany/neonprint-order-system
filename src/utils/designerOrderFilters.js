@@ -1,11 +1,11 @@
 // Counters, search and filters of the Diseño list. The page already has all the designer's orders, so this works on
 // them without asking the server again.
-import { ORDER_STATUS, isUrgentOrder, normalizeOrderStatus } from "./constants";
+import { ORDER_STATUS, normalizeOrderStatus } from "./constants";
 import { getActiveStat, getBoardPageOptions, hasBoardFilters } from "./boardPageOptions";
 import { hasDesignerGaps } from "./designerOrderRules";
 import { isReturnedDesignerOrder } from "./designerOrderEdits";
 import { getOrderDeadlineState } from "./orderDeadline";
-import { getOrderCode } from "./orderStage";
+import { matchesDelivery, matchesOrderText, matchesPriority } from "./orderListFilters";
 
 // Where the order is for the designer. "Por producir" is an order in Caja that Caja already authorised.
 export const DESIGNER_STAGES = {
@@ -45,23 +45,6 @@ const matchesArchive = {
   archived: isDesignerOrderArchived,
   returned: isReturned,
 };
-const matchesDelivery = {
-  all: () => true,
-  today: ({ deliveryDate, today }) => deliveryDate === today,
-  overdue: ({ isOverdue }) => isOverdue,
-  unset: ({ deliveryDate }) => !deliveryDate,
-};
-
-const plain = (value) => String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-const digits = (value) => String(value || "").replace(/\D/g, "");
-
-function matchesSearch(order, search) {
-  const text = plain(search).trim();
-  if (!text) return true;
-  const phone = digits(text);
-  return [order.client_name, order.description, order.material, order.id, getOrderCode(order)].some((value) => plain(value).includes(text))
-    || (phone.length >= 3 && digits(order.client_contact).includes(phone));
-}
 
 export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_FILTER_DEFAULTS, now = new Date() } = {}) {
   return orders.filter((order) => (
@@ -70,10 +53,10 @@ export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_F
     && (filters.work === "all" || (
       normalizeOrderStatus(order.status) === ORDER_STATUS.IN_DESIGN && hasDesignerGaps(order) === (filters.work === "incomplete")
     ))
-    && (filters.priority === "all" || isUrgentOrder(order) === (filters.priority === "urgent"))
+    && matchesPriority(order, filters.priority)
     && matchesDelivery[filters.delivery](getOrderDeadlineState(order, now))
     && (filters.client === "all" || order.client_id === filters.client)
-    && matchesSearch(order, search)
+    && matchesOrderText(order, search)
   ));
 }
 
@@ -92,13 +75,4 @@ export function summarizeDesignerOrders(orders) {
     if (stage === DESIGNER_STAGES.TO_PRODUCE) summary.toProduce += 1;
   });
   return summary;
-}
-
-// The clients of the orders in the list, by name, to filter by one of them.
-export function getOrderClients(orders) {
-  const names = new Map();
-  orders.forEach((order) => {
-    if (order.client_id && !names.has(order.client_id)) names.set(order.client_id, order.client_name || "Sin nombre");
-  });
-  return [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "es"));
 }

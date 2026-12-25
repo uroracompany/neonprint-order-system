@@ -8,7 +8,8 @@ import {
   hasDesignerGaps,
 } from "../utils/designerOrderRules";
 import { getDesignerFileRecords } from "../utils/designerOrderFiles";
-import { filterDesignerOrders, getOrderClients, summarizeDesignerOrders, DESIGNER_FILTER_DEFAULTS, DESIGNER_STAT_FILTERS } from "../utils/designerOrderFilters";
+import { getOrderClients } from "../utils/orderListFilters";
+import { filterDesignerOrders, summarizeDesignerOrders, DESIGNER_FILTER_DEFAULTS, DESIGNER_STAT_FILTERS } from "../utils/designerOrderFilters";
 import { getDesignerPage, presentDesignerOrder } from "../utils/designerOrderView";
 import { ME, makeDesignerOrder, makeFile } from "../test-utils/designer-orders";
 

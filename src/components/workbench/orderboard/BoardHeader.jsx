@@ -1,6 +1,7 @@
 // Header of a screen built with the order board: brand, the section's own buttons and the common tools.
 // - person and dateLabel go under the title; a phone shows only the person.
-// - actions: [{ label, icon, onClick, primary }], icons from BoardIcon.
+// - actions: [{ label, icon, onClick, primary, active }], icons from BoardIcon. `active` is for buttons that change what the
+//   screen shows: it says which one is on.
 // - notifications: the bell, already configured; its window takes the look of the board (BoardNotifications.css).
 // The page gives its width and side margins through `className`, so that it lines up with the board.
 import Logo from "../../../assets/images/logo-neonprint.jpg";
@@ -18,8 +19,8 @@ export default function BoardHeader({ title, person, dateLabel, actions = [], on
       </div>
       {actions.length > 0 && (
         <div className="ob-header__actions">
-          {actions.map(({ label, icon, onClick, primary = false }) => (
-            <button key={label} type="button" className={`ob-header__action${primary ? " is-primary" : ""}`} aria-label={label} title={label} onClick={onClick}>
+          {actions.map(({ label, icon, onClick, primary = false, active }) => (
+            <button key={label} type="button" className={`ob-header__action${primary ? " is-primary" : ""}`} aria-label={label} title={label} aria-pressed={active} onClick={onClick}>
               <span className="ob-header__icon"><BoardIcon name={icon} strokeWidth={primary ? 2.6 : 2} /></span>
               <span className="ob-header__label">{label}</span>
             </button>

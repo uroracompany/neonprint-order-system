@@ -39,10 +39,10 @@ describe("modulo de gestion de creditos", () => {
     const migration = readProjectFile("supabase/migrations/20260620033000_credit_pending_monthly_alerts.sql");
 
     expect(dashboard).toContain("creditPendingInvoicesCount");
-    expect(dashboard).toContain("creditPendingClientCount");
-    expect(dashboard).toContain("CreditPendingAlertModal");
-    expect(dashboard).toContain("CreditReminderCreateModal");
-    expect(dashboard).toContain("CreditCustomReminderDueModal");
+    expect(dashboard).toContain("creditPendingClients");
+    expect(dashboard).toContain("PendingCreditsWindow");
+    expect(dashboard).toContain("ReminderWindow");
+    expect(dashboard).toContain("DueRemindersWindow");
     expect(dashboard).toContain("Crear recordatorio");
     expect(dashboard).not.toMatch(/CREDIT_PENDING_ALERT_FREQUENCY|CREDIT_PENDING_ALERT_TICK_MS|1 minuto|prueba/i);
     expect(dashboard).toContain("credit_pending_alert_acknowledgements");
@@ -89,12 +89,12 @@ describe("modulo de gestion de creditos", () => {
 
   it("keeps credit settlement in Caja and makes the administrative follow-up read-only", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const quote = readProjectFile("src/pages/page-quote.jsx");
+    const credits = readProjectFile("src/services/quoteCreditsService.js");
 
     expect(dashboard).not.toContain('supabase.rpc("settle_credit_orders"');
     expect(dashboard).not.toContain("openCreditSettlementModal");
     expect(dashboard).not.toContain("Marcar todas como saldadas");
-    expect(quote).toContain('supabase.rpc("settle_credit_orders_checked"');
+    expect(credits).toContain('supabase.rpc("settle_credit_orders_checked"');
     expect(dashboard).toContain("toggleCreditOrderSelection");
     expect(dashboard).toContain("toggleAllCreditOrdersForClient");
   });

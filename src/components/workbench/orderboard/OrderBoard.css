@@ -35,13 +35,16 @@
 .ob-root .ob-primary:disabled { background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
 .ob-quick { position: relative; z-index: 1; display: flex; gap: 8px; pointer-events: none; }
 .ob-root .ob-quick__button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1.5px solid; border-radius: var(--ob-radius-pill); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; pointer-events: auto; transition: background-color 0.15s ease; }
-.ob-root :is(.ob-quick__button--link, .ob-quick__button--file) { border-color: var(--ob-blue); background: var(--ob-blue-soft); color: var(--ob-blue); }
-.ob-root :is(.ob-quick__button--link, .ob-quick__button--file):hover:enabled { background: var(--ob-blue-strong); }
-.ob-root .ob-quick__button--edit { border-color: var(--ob-amber); background: var(--ob-amber-soft); color: var(--ob-amber-text); }
-.ob-root .ob-quick__button--edit:hover:enabled { background: var(--ob-amber-strong); }
-.ob-quick__button--edit:enabled svg { color: var(--ob-amber); }
+.ob-root :is(.ob-quick__button--link, .ob-quick__button--file, .ob-quick__button--check) { border-color: var(--ob-blue); background: var(--ob-blue-soft); color: var(--ob-blue); }
+.ob-root :is(.ob-quick__button--link, .ob-quick__button--file, .ob-quick__button--check):hover:enabled { background: var(--ob-blue-strong); }
+.ob-root :is(.ob-quick__button--edit, .ob-quick__button--clock) { border-color: var(--ob-amber); background: var(--ob-amber-soft); color: var(--ob-amber-text); }
+.ob-root :is(.ob-quick__button--edit, .ob-quick__button--clock):hover:enabled { background: var(--ob-amber-strong); }
+.ob-quick__button--edit:enabled svg,
+.ob-quick__button--clock:enabled svg { color: var(--ob-amber); }
 .ob-root .ob-quick__button--whatsapp { border-color: var(--ob-green); background: var(--ob-green-soft); color: var(--ob-green-text); text-decoration: none; }
 .ob-root .ob-quick__button--whatsapp:hover:not(:disabled) { background: var(--ob-green-strong); }
+.ob-root .ob-quick__button--eye { border-color: var(--ob-border-strong); background: var(--ob-white); }
+.ob-root .ob-quick__button--eye:hover:enabled { background: var(--ob-soft); }
 .ob-root .ob-quick__button:disabled { border-color: var(--ob-line); background: var(--ob-soft); color: var(--ob-text-off); cursor: not-allowed; }
 /* Hovering a disabled button says why */
 .ob-quick__button:disabled:hover::after { content: attr(data-reason); position: absolute; bottom: calc(100% + 8px); left: 0; width: max-content; max-width: 210px; padding: 8px 12px; border-radius: var(--ob-radius-sm); background: var(--ob-ink); color: var(--ob-white); font-size: var(--ob-size-xs); font-weight: 600; line-height: 1.35; white-space: normal; pointer-events: none; }
@@ -238,6 +241,7 @@
   .ob-table__head,
   .ob-row { gap: 14px; }
   .ob-cell--payment,
+  .ob-cell--reminder,
   .ob-cell--files { display: none; }
 }
 @container ob (max-width: 836px) {

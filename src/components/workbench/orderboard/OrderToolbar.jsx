@@ -4,6 +4,7 @@
 //   lists (clients), whose select has its own search.
 // - onFilter(id, value) changes a group; with the filters closed the applied ones show as chips that remove them.
 // - resultCount: how many orders match, for the button that closes the filters; null while it is not known.
+// - items: [one, many], what the list is made of. Without `groups` there is no button of filters.
 import { useId, useRef, useState } from "react";
 import { FilterSelect } from "../../ui/FilterSelect";
 import BoardIcon from "./BoardIcon";
@@ -23,10 +24,11 @@ export default function OrderToolbar({
   categories,
   activeCategory,
   onCategoryChange,
-  groups,
+  groups = [],
   onFilter,
   onClear,
   resultCount = null,
+  items: [item, items] = ["orden", "órdenes"],
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
@@ -37,8 +39,8 @@ export default function OrderToolbar({
     setFiltersOpen(false);
     filtersButtonRef.current?.focus({ preventScroll: true });
   };
-  let resultLabel = "Ver órdenes";
-  if (resultCount !== null) resultLabel = `Ver ${resultCount} ${resultCount === 1 ? "orden" : "órdenes"}`;
+  let resultLabel = `Ver ${items}`;
+  if (resultCount !== null) resultLabel = `Ver ${resultCount} ${resultCount === 1 ? item : items}`;
   const otherView = VIEWS.find((view) => view.id !== viewMode);
 
   return (
@@ -46,24 +48,26 @@ export default function OrderToolbar({
       <div className="ob-toolbar__row">
         <label className="ob-search">
           <BoardIcon name="search" size={20} />
-          <input type="search" aria-label="Buscar órdenes" placeholder={searchPlaceholder} value={search} onChange={(event) => onSearchChange(event.target.value)} />
+          <input type="search" aria-label={`Buscar ${items}`} placeholder={searchPlaceholder} value={search} onChange={(event) => onSearchChange(event.target.value)} />
         </label>
-        <button
-          ref={filtersButtonRef}
-          type="button"
-          className="ob-pill ob-pill--filters"
-          aria-label={filtersLabel}
-          aria-expanded={filtersOpen}
-          aria-controls={filtersOpen ? filtersId : undefined}
-          onClick={() => setFiltersOpen((open) => !open)}
-        >
-          <BoardIcon name="filter" />
-          <span>{filtersLabel}</span>
-        </button>
+        {groups.length > 0 && (
+          <button
+            ref={filtersButtonRef}
+            type="button"
+            className="ob-pill ob-pill--filters"
+            aria-label={filtersLabel}
+            aria-expanded={filtersOpen}
+            aria-controls={filtersOpen ? filtersId : undefined}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <BoardIcon name="filter" />
+            <span>{filtersLabel}</span>
+          </button>
+        )}
         <button type="button" className="ob-pill ob-pill--view" aria-label={otherView.label} onClick={() => onViewModeChange(otherView.id)}>
           <BoardIcon name={otherView.icon} />
         </button>
-        <div className="ob-views" role="group" aria-label="Forma de ver las órdenes">
+        <div className="ob-views" role="group" aria-label="Forma de ver la lista">
           {VIEWS.map((view) => (
             <button key={view.id} type="button" aria-label={view.label} title={view.label} aria-pressed={viewMode === view.id} onClick={() => onViewModeChange(view.id)}>
               <BoardIcon name={view.icon} />
@@ -72,7 +76,7 @@ export default function OrderToolbar({
         </div>
       </div>
 
-      <div className="ob-toolbar__row ob-toolbar__categories" role="group" aria-label="Categorías de órdenes">
+      <div className="ob-toolbar__row ob-toolbar__categories" role="group" aria-label={`Categorías de ${items}`}>
         {categories.map((category) => (
           <button key={category.id} type="button" className="ob-pill" aria-pressed={activeCategory === category.id} onClick={() => onCategoryChange(category.id)}>
             {category.label} <span className="ob-pill__count">{category.count}</span>

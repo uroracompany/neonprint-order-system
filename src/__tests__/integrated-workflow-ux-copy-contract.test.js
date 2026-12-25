@@ -42,25 +42,6 @@ describe("contrato de UX integrada", () => {
     }
   });
 
-  it("hace explícito el alcance de crédito y no duplica el éxito durable de autorización", () => {
-    const quote = read("src/pages/page-quote.jsx");
-    const authorization = quote.slice(
-      quote.indexOf("const handleAuthorizeProduction"),
-      quote.indexOf("// Archiva órdenes", quote.indexOf("const handleAuthorizeProduction")),
-    );
-
-    // The labels name the exact scope: how many invoices, in which state and of which client.
-    expect(quote).toContain('aria-label={`${reminder ? "Editar" : "Crear"} recordatorio para ${openInvoices.length} facturas pendientes`}');
-    expect(quote).toContain('const reminderLabel = `${reminder ? "Editar" : "Crear"} recordatorio para ${openInvoices.length} facturas pendientes de ${name}`');
-    expect(quote).toContain("const settleLabel = `Marcar ${eligibleInvoices.length} facturas elegibles de ${name} como saldadas`");
-    expect(quote.match(/aria-label=\{settleLabel\}/g) || []).toHaveLength(2);
-    expect(quote).toContain('Saldar {selectedIds.length} seleccionada{selectedIds.length === 1 ? "" : "s"}');
-    expect(quote).toContain("Saldar todas ({eligibleInvoices.length})");
-    expect(quote).toContain("aria-label={`Ver facturas de ${name}`}");
-    expect(authorization).toContain('rpc("authorize_order_for_production"');
-    expect(authorization).not.toContain('title: "Producción autorizada"');
-  });
-
   it("ejecuta la normalización operativa después de la canónica y conserva variantes de Producción", () => {
     const migration = read("supabase/migrations/20260926212712_normalize_operational_notification_presentation.sql");
 

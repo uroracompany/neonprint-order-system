@@ -1,5 +1,6 @@
 // Buttons of one order: the main step, the two quick actions and the "more" menu. An action is
-// { key, label, icon, disabled, reason }; `onAction(action, order)` runs it.
+// { key, label, icon, disabled, reason }; `onAction(action, order)` runs it. `name`: what the actions belong to, for screen
+// readers.
 import { useEffect, useId, useRef, useState } from "react";
 import BoardIcon from "./BoardIcon";
 import "./OrderBoard.css";
@@ -18,13 +19,13 @@ export function PrimaryAction({ action, order, onAction, busy = false }) {
   );
 }
 
-export function QuickActions({ actions, order, code, onAction }) {
+export function QuickActions({ actions, order, code, name = `la orden ${code}`, onAction }) {
   return (
-    <span className="ob-quick" role="group" aria-label={`Acciones rápidas de la orden ${code}`}>
+    <span className="ob-quick" role="group" aria-label={`Acciones rápidas de ${name}`}>
       {actions.map((action) => {
         const props = {
           className: `ob-quick__button ob-quick__button--${action.icon}`,
-          "aria-label": `${action.description}, orden ${code}${action.reason ? `. ${action.reason}` : ""}`,
+          "aria-label": `${action.description}, ${name.replace(/^la /, "")}${action.reason ? `. ${action.reason}` : ""}`,
         };
         const content = <><BoardIcon name={action.icon} />{action.label}</>;
         return action.href ? (
@@ -49,7 +50,6 @@ export function QuickActions({ actions, order, code, onAction }) {
 const MENU_GAP = 8;
 
 // `quick` actions are repeated here for the widths where their buttons do not fit (the CSS shows them only then).
-// `name`: what the actions belong to, for screen readers.
 export function OrderMenu({ items, quick = [], order, code, name = `la orden ${code}`, onAction, onOpenChange }) {
   const [open, setOpen] = useState(false);
   const [opensUp, setOpensUp] = useState(false);

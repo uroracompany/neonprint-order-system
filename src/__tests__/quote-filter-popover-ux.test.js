@@ -1,57 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DesignerOrderTypeFilter, { DesignerQuickFilter } from "../components/orders/DesignerOrderTypeFilter";
-
-const quoteCss = readFileSync(resolve("src/css-components/page-quote.css"), "utf8");
-const quotePage = readFileSync(resolve("src/pages/page-quote.jsx"), "utf8");
-const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
-const filterComponent = readFileSync(resolve("src/components/orders/DesignerOrderTypeFilter.jsx"), "utf8");
-
-const getBlock = (source, selector) => {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(source)?.[1] || "";
-};
-
-describe("Caja quick-filter popover UX", () => {
-  it("stacks order-type choices and removes inherited tab dividers inside filter popovers", () => {
-    const typeOptions = getBlock(quoteCss, '.pq-root .pq-order-filter-groups .pd-quick-filter-options[aria-label="Tipo de orden"]');
-    const typeOptionFocus = getBlock(quoteCss, '.pq-root .pq-order-filter-groups .pd-quick-filter-options[aria-label="Tipo de orden"] button.pd-quick-filter-option:focus-visible');
-    const optionDivider = getBlock(quoteCss, ".pq-root .pq-order-filter-groups .pd-quick-filter-popover button.pd-quick-filter-option::after");
-
-    expect(typeOptions).toContain("grid-template-columns: minmax(0, 1fr);");
-    expect(typeOptionFocus).toContain("outline: none;");
-    expect(typeOptionFocus).toContain("box-shadow: inset 0 0 0 2px #38bdf8;");
-    expect(optionDivider).toContain("content: none;");
-    expect(optionDivider).toContain("display: none;");
-  });
-
-  it("wraps long option labels instead of clipping them", () => {
-    const option = getBlock(quoteCss, ".pq-root .pq-order-filter-groups.pp-workbench-tabs .pd-quick-filter-popover button.pd-quick-filter-option");
-
-    expect(option).toContain("white-space: normal;");
-    expect(option).toContain("overflow-wrap: anywhere;");
-    expect(option).toContain("overflow: visible;");
-    expect(option).toContain("text-overflow: clip;");
-  });
-
-  it("uses correctly accented Spanish labels for the last 3 and 7 days", () => {
-    expect(quotePage).toContain('{ value: "3days", label: "Últimos 3 días" }');
-    expect(quotePage).toContain('{ value: "7days", label: "Últimos 7 días" }');
-    expect(quotePage).not.toContain("�ltimos");
-    expect(quotePage).not.toContain("d�as");
-  });
-
-  it("opts all seven Caja quick filters into viewport-safe placement while Designer stays at the default", () => {
-    const quoteFilters = quotePage.slice(quotePage.indexOf("<DesignerOrderTypeFilter", quotePage.indexOf("pq-order-filter-groups")));
-    expect(quoteFilters.match(/viewportBounded/g)).toHaveLength(7);
-    expect(designerPage).not.toContain("viewportBounded");
-    expect(filterComponent).toContain("viewportBounded = false");
-  });
-});
 
 describe("viewportBounded quick-filter placement", () => {
   const initialViewport = { width: window.innerWidth, height: window.innerHeight };

@@ -82,7 +82,7 @@ describe("orders of Diseño", () => {
 
   it("remembers the view that was chosen", () => {
     setup();
-    const views = () => within(screen.getByRole("group", { name: "Forma de ver las órdenes" }));
+    const views = () => within(screen.getByRole("group", { name: "Forma de ver la lista" }));
     const table = () => views().getByRole("button", { name: /tabla/i });
     fireEvent.click(table());
     cleanup();

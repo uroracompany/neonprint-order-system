@@ -9,11 +9,11 @@ import {
   filterDesignerOrders,
   getDesignerActiveStat,
   getDesignerPageOptions,
-  getOrderClients,
   hasDesignerFilters,
   summarizeDesignerOrders,
 } from "../../utils/designerOrderFilters";
 import { presentDesignerOrder } from "../../utils/designerOrderView";
+import { ALL_ORDERS, DELIVERY_OPTIONS, PRIORITY_OPTIONS, getOrderClients } from "../../utils/orderListFilters";
 import { getOrderStage } from "../../utils/orderStage";
 import { getPageWindow } from "../../utils/pageWindow";
 import { prefetchSecureImage } from "../../hooks/useSecureFileUrl";
@@ -25,9 +25,8 @@ import OrderBoard from "../workbench/orderboard/OrderBoard";
 import OrderToolbar from "../workbench/orderboard/OrderToolbar";
 import StatFilters from "../workbench/orderboard/StatFilters";
 
-const ALL = { value: "all", label: "Todas" };
 const STAGE_OPTIONS = [
-  ALL,
+  ALL_ORDERS,
   { value: DESIGNER_STAGES.DESIGN, label: "En diseño" },
   { value: DESIGNER_STAGES.QUOTE, label: "En caja" },
   { value: DESIGNER_STAGES.TO_PRODUCE, label: "Por producir" },
@@ -39,14 +38,7 @@ const STAGE_OPTIONS = [
     ORDER_STATUS.CANCELLED,
   ].map((status) => ({ value: status, label: getOrderStage(status).title })),
 ];
-const WORK_OPTIONS = [ALL, { value: "incomplete", label: "Por completar" }, { value: "ready", label: "Listas para Caja" }];
-const PRIORITY_OPTIONS = [ALL, { value: "normal", label: "Normal" }, { value: "urgent", label: "911" }];
-const DELIVERY_OPTIONS = [
-  ALL,
-  { value: "today", label: "Hoy" },
-  { value: "overdue", label: "Atrasadas" },
-  { value: "unset", label: "Por definir" },
-];
+const WORK_OPTIONS = [ALL_ORDERS, { value: "incomplete", label: "Por completar" }, { value: "ready", label: "Listas para Caja" }];
 const TABLE_COLUMNS = ["client", "stage", "next", "files", "delivery", "actions"];
 
 // A counter with nothing in it is good news, not a filter that failed.

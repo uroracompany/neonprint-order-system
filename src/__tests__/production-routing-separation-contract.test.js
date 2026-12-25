@@ -8,7 +8,6 @@ const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 describe("separación de Caja y Producción", () => {
   const migration = read("supabase/migrations/20260925120000_separate_caja_production_routing.sql");
   const metadataMigration = read("supabase/migrations/20261210181337_production_file_metadata_optional.sql");
-  const quote = read("src/pages/page-quote.jsx");
   const seller = read("src/pages/pages-seller.jsx");
   const sellerView = read("src/utils/sellerOrderView.js");
   const handler = read("server/seller-order-actions-handler.js");
@@ -29,16 +28,6 @@ describe("separación de Caja y Producción", () => {
     expect(canSend).toContain("production_areas");
     expect(migration).toContain("-- In particular, quote/Caja is deliberately not authorized here.");
     expect(migration).toContain("Este rol no puede enviar ordenes a produccion.");
-  });
-
-  it("retira el flujo de Producción de Caja y deja confirmación informativa", () => {
-    expect(quote).not.toContain("ProductionAssignmentModal");
-    expect(quote).not.toContain('rpc("send_order_to_production"');
-    expect(quote).not.toContain("Dar paso a producción");
-    // The guidance now lives in the next-action banner helper.
-    const nextAction = read("src/utils/quoteNextAction.js");
-    expect(nextAction).toContain("Falta que el responsable operativo la envíe a Producción.");
-    expect(quote).toContain("Autorizar para Producción");
   });
 
   it("expone Producción para Ventas con diseño externo", () => {

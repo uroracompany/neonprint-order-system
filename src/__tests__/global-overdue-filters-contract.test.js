@@ -38,9 +38,8 @@ describe("global overdue order filters contract", () => {
     expect(handler.indexOf('.order("created_at"')).toBeLessThan(handler.indexOf('.range(from, to)'));
   });
 
-  it("adds a conjunctive overdue filter and page reset to every non-admin local list", () => {
+  it("adds a conjunctive overdue filter and page reset to the lists of Producción and Entrega", () => {
     [
-      "src/pages/page-quote.jsx",
       "src/pages/page-production.jsx",
       "src/pages/page-delivery.jsx",
     ].forEach((file) => {
@@ -54,7 +53,6 @@ describe("global overdue order filters contract", () => {
     expect(delivery).toContain("[search, filterStatus, filterClient, filterArchive, filterOverdue]");
 
     [
-      "src/pages/page-quote.jsx",
       "src/pages/page-production.jsx",
     ].forEach((file) => {
       expect(readProjectFile(file)).toContain("setFilterOverdue(");

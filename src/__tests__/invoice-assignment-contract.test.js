@@ -8,8 +8,7 @@ describe("invoice assignment mode contract", () => {
   const migration = read("supabase/migrations/20260921143000_invoice_assignment_mode_and_cashier_guards.sql");
   const createOrder = read("src/components/orders/CreateOrderModal.jsx");
   const orderFormFields = read("src/components/orders/OrderFormFields.jsx");
-  const paymentModal = read("src/components/ui/PaymentFormModal.jsx");
-  const quotePage = read("src/pages/page-quote.jsx");
+  const quoteService = read("src/services/quoteOrdersService.js");
   const sharedSelect = read("src/utils/orderListSelect.js");
   const strictPaymentMigration = read("supabase/migrations/20260926112516_payment_authorization_production_gate.sql");
 
@@ -39,17 +38,10 @@ describe("invoice assignment mode contract", () => {
   });
 
   it("keeps frontend payment evidence separate from invoice code", () => {
-    expect(paymentModal).toContain("canAssignInvoiceCode");
-    expect(paymentModal).toContain("Código de facturación");
-    expect(paymentModal).toContain("invoiceNumber");
-    expect(paymentModal).not.toContain("receiptNumber");
-    expect(paymentModal).not.toContain("allowReceiptNumber");
-    expect(paymentModal).toContain("validateReceiptFile");
     expect(strictPaymentMigration).toContain("public.order_has_confirmable_payment");
     expect(strictPaymentMigration).toContain("public.quote_has_uploaded_payment_receipt");
     expect(strictPaymentMigration).toContain("código de facturación y adjuntar un comprobante de imagen verificado");
-    expect(quotePage).toContain("handleAssignInvoiceCode");
-    expect(quotePage).toContain('rpc("quote_assign_invoice_code"');
-    expect(quotePage).toContain('rpc("quote_set_order_payment"');
+    expect(quoteService).toContain("quote_assign_invoice_code");
+    expect(quoteService).toContain("quote_set_order_payment");
   });
 });

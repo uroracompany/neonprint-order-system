@@ -1,0 +1,98 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ calls: [], list: null, realtime: null, names: vi.fn(), paid: vi.fn() }));
+vi.mock("../../supabaseClient", () => ({
+  supabase: {
+    from: (table) => {
+      const call = { table, eq: {} };
+      db.calls.push(call);
+      const query = {
+        select: (columns) => { call.columns = columns; return query; },
+        eq: (field, value) => { call.eq[field] = value; return query; },
+        order: (field, options) => { call.order = [field, options]; return db.list(); },
+      };
+      return query;
+    },
+  },
+}));
+vi.mock("../services/profilesService", () => ({ listProfileNames: db.names }));
+vi.mock("../services/quoteOrdersService", () => ({ listPaidOrders: db.paid }));
+vi.mock("../utils/realtimeCoordinator", () => ({ registerRealtimeListener: (listener) => { db.realtime = listener; return () => {}; } }));
+
+import { useQuoteOrders } from "../hooks/useQuoteOrders";
+
+const rows = [
+  { id: "a", seller_id: "carla", designer_id: "monica", payment_status: "pagado" },
+  { id: "b", created_by: "carla", payment_status: "parcial" },
+];
+const setup = async () => {
+  const { result } = renderHook(() => useQuoteOrders("yo"));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {});
+  return result;
+};
+
+beforeEach(() => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  Object.assign(db, { calls: [], list: async () => ({ data: rows, error: null }) });
+  db.names.mockReset().mockResolvedValue({ data: [{ id: "carla", name: "Carla Ruiz" }], error: null });
+  db.paid.mockReset().mockResolvedValue({ data: [{ order_id: "a" }], error: null });
+});
+
+describe("orders of a cashier", () => {
+  it("asks only for the orders assigned to them, newest first", async () => {
+    const result = await setup();
+    expect(result.current.orders).toBe(rows);
+    expect(db.calls[0]).toMatchObject({ table: "orders", eq: { quote_id: "yo" }, order: ["created_at", { ascending: false }] });
+    expect(db.calls[0].columns).toMatch(/order_production_files\(/);
+    expect(db.calls[0].columns).not.toMatch(/amount|balance|\*/);
+  });
+
+  it("asks once for the name of each person", async () => {
+    const result = await setup();
+    expect(result.current.names).toEqual({ carla: "Carla Ruiz", monica: "" });
+    await act(() => db.realtime.onChange({}));
+    expect(db.names).toHaveBeenCalledExactlyOnceWith(["carla", "monica"]);
+  });
+
+  it("reads which ones were paid today", async () => {
+    const result = await setup();
+    const [ids, from, to] = db.paid.mock.calls[0];
+    expect(ids).toEqual(["a"]);
+    expect([from.getHours(), to - from]).toEqual([0, 86_400_000]);
+    expect([...result.current.paidToday]).toEqual(["a"]);
+  });
+
+  it("says that it does not know the paid ones when it cannot read them", async () => {
+    db.paid.mockResolvedValue({ data: null, error: { message: "sin red" } });
+    expect((await setup()).current.paidToday).toBeNull();
+  });
+
+  it("does not read the orders again when only a payment was written down", async () => {
+    await setup();
+    const { length } = db.calls;
+    await act(() => db.realtime.onChange({ tables: new Set(["order_events"]) }));
+    expect(db.calls).toHaveLength(length);
+    expect(db.paid).toHaveBeenCalledTimes(2);
+    await act(() => db.realtime.onChange({ tables: new Set(["orders"]) }));
+    expect(db.calls).toHaveLength(length + 1);
+  });
+
+  it("keeps the orders on screen when they cannot be read again", async () => {
+    const result = await setup();
+    db.list = async () => ({ data: null, error: { message: "sin red" } });
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current).toMatchObject({ orders: rows, error: null });
+  });
+
+  it("does not let an old answer win over a new one", async () => {
+    const result = await setup();
+    const answers = [];
+    db.list = () => new Promise((resolve) => { answers.push(resolve); });
+    await act(async () => { void result.current.refresh(); void result.current.refresh(); });
+    await act(async () => { answers[1]({ data: [{ id: "nueva" }], error: null }); });
+    await act(async () => { answers[0]({ data: [{ id: "vieja" }], error: null }); });
+    expect(result.current.orders).toEqual([{ id: "nueva" }]);
+  });
+});

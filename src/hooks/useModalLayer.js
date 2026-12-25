@@ -68,9 +68,6 @@ export default function useModalLayer({ open, onEscape, dialogRef, initialFocusR
     const layerId = layerIdRef.current;
     const previous = document.activeElement;
     const openedFrom = getWindowOf(previous);
-    const fallback = typeof returnFocusFallback === "string"
-      ? previous?.closest?.(".pq-root")?.querySelector(returnFocusFallback) || null
-      : returnFocusFallback;
     acquireLayer(layerId);
 
     const frame = window.requestAnimationFrame(() => {
@@ -91,7 +88,7 @@ export default function useModalLayer({ open, onEscape, dialogRef, initialFocusR
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKeyDown);
       releaseLayer(layerId);
-      const target = previous?.isConnected ? previous : fallback;
+      const target = previous?.isConnected ? previous : returnFocusFallback;
       if (target?.isConnected) target.focus?.({ preventScroll: true });
     };
   }, [dialogRef, initialFocusRef, open, returnFocusFallback]);

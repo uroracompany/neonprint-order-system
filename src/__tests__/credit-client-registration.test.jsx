@@ -24,49 +24,14 @@ describe("registro de cliente desde credito en cotizacion", () => {
     vi.restoreAllMocks();
   });
 
-  it("bloquea el credito sin cliente registrado explicando el motivo en el modal de pago", () => {
-    const paymentModal = readProjectFile("src/components/ui/PaymentFormModal.jsx");
-
-    expect(paymentModal).toContain("const creditIsEligible = paymentStatus !== PAYMENT_STATUS.CREDIT || Boolean(order.client_id && hasRequiredInvoice);");
-    expect(paymentModal).toContain("Para aprobar crédito, la orden debe tener un cliente registrado.");
-  });
-
-  it("vincula un cliente registrado existente sin aprobar credito automaticamente", () => {
-    const source = readProjectFile("src/pages/page-quote.jsx");
-
-    expect(source).toContain("function RegisteredClientLinkModal");
-    expect(source).toContain("ClientSelect");
-    expect(source).toContain("p_client_id: clientLinkSelection.id");
-    expect(source).toContain("setOrders(prev => prev.map(item => item.id === linkedOrder.id ? linkedOrder : item))");
-    expect(source).toContain("setSelectedOrder(linkedOrder)");
-    expect(source).not.toContain("await applyCreditToOrder(linkedOrder)");
-  });
-
-  it("no contamina notas del cliente ni llama la rpc de credito sin cliente", () => {
-    const source = readProjectFile("src/pages/page-quote.jsx");
-    const applyCreditStart = source.indexOf("const applyCreditToOrder = async (order) => {");
-    const creditRpc = source.indexOf('rpc("mark_order_as_credit"', applyCreditStart);
-    const clientGuard = source.indexOf("if (!order?.client_id)", applyCreditStart);
-
-    expect(source).not.toContain("setClientInitialValues");
-    expect(source).not.toContain("creditPendingOrder");
-    expect(source).not.toContain("notes: order?.description");
-    expect(clientGuard).toBeGreaterThan(applyCreditStart);
-    expect(creditRpc).toBeGreaterThan(clientGuard);
-  });
-
-  it("muestra el modal de cliente por encima del detalle de orden sin tapar toasts globales", () => {
+  it("muestra el modal de cliente sin tapar toasts globales", () => {
     const clientModalCss = readProjectFile("src/components/ui/CreateClientModal.css");
-    const quoteCss = readProjectFile("src/css-components/page-quote.css");
     const notificationsCss = readProjectFile("src/components/NotificationCenter.css");
 
     const clientModalZIndex = getZIndex(clientModalCss, ".crm-overlay");
-    const quoteModalZIndex = getZIndex(quoteCss, ".pq-overlay");
     const toastZIndex = getZIndex(notificationsCss, ".nc-toast-stack");
 
     expect(clientModalZIndex).toBe(1500);
-    expect(quoteModalZIndex).toBe(1200);
-    expect(clientModalZIndex).toBeGreaterThan(quoteModalZIndex);
     expect(clientModalZIndex).toBeLessThan(toastZIndex);
   });
 

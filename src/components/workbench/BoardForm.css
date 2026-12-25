@@ -38,10 +38,11 @@
 /* The client, person or order that is already chosen */
 .bw-chosen { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border: 1.5px solid var(--ob-focus); border-radius: var(--ob-radius-lg); background: var(--ob-blue-tint); }
 
-/* Two answers joined as one switch: the chosen one is filled */
+/* Two or three answers joined as one switch: the chosen one is filled */
 .bw-segments { display: flex; align-self: flex-start; outline: none; }
 .ob-root .bw-segments button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 22px; border: 1.5px solid var(--ob-border-strong); background: var(--ob-white); color: var(--ob-text); font-size: var(--ob-size-md); font-weight: 700; white-space: nowrap; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 .ob-root .bw-segments button:first-child { border-radius: var(--ob-radius-pill) 0 0 var(--ob-radius-pill); }
+.ob-root .bw-segments button:not(:first-child, :last-child) { margin-left: -1.5px; }
 .ob-root .bw-segments button:last-child { margin-left: -1.5px; border-radius: 0 var(--ob-radius-pill) var(--ob-radius-pill) 0; }
 .ob-root .bw-segments button[aria-pressed="false"]:hover:enabled { background: var(--ob-soft); }
 .ob-root .bw-segments button:focus-visible { z-index: 2; }

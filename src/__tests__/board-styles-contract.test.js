@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const WORKBENCH = "src/components/workbench";
 const cssIn = (folder) => readdirSync(folder).filter((file) => file.endsWith(".css")).map((file) => `${folder}/${file}`);
 const files = [
-  ...cssIn("src/components/seller"),
+  ...["seller", "quote", "credits"].flatMap((folder) => cssIn(`src/components/${folder}`)),
   "src/components/designer/DesignerOrderFiles.css",
   ...["orderboard", "orderforms", "orderpage"].flatMap((folder) => cssIn(`${WORKBENCH}/${folder}`)),
   ...["BoardForm", "BoardToast", "BoardWindow", "CopyBadge", "EmptyArt", "PersonOption"].map((name) => `${WORKBENCH}/${name}.css`),
@@ -23,10 +23,9 @@ describe("shared base of the order boards", () => {
     expect(missing).toEqual([]);
   });
 
-  it("opens a window over the detail of Caja, a message over the window and a file over everything", () => {
+  it("opens a message over the windows and a file over everything", () => {
     const layer = (file, selector) => Number(readFileSync(`src/${file}`, "utf8").match(new RegExp(`${selector.replaceAll(".", "\\.")} \\{[^}]*?z-index: (\\d+)`))[1]);
     const layers = [
-      layer("css-components/page-quote.css", ".pq-overlay"),
       layer("components/workbench/BoardWindow.css", ".bw--top"),
       layer("components/workbench/BoardToast.css", ".bt"),
       layer("components/designer/DesignerAssetReviewDrawer.css", ".ps-modal-overlay.designer-asset-review-drawer-overlay"),

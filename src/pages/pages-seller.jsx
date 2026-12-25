@@ -6,7 +6,6 @@ import { useOrderAddress } from "../hooks/useOrderPage";
 import "../components/clients/AdminClientsModule.css";
 import "../css-components/page-seller.css";
 import "../css-components/page-production.css";
-import "../css-components/page-quote.css";
 import { Icons } from "../utils/icons";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import { AssignModal } from "../components/ui/AssignModal";

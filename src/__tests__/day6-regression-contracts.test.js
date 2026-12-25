@@ -17,14 +17,9 @@ describe("Day 6 regression contracts", () => {
     expect(broken).toEqual([]);
   });
 
-  it("shows the job description to Entrega and Caja", () => {
+  it("shows the job description to Entrega", () => {
     const delivery = read("src/pages/page-delivery.jsx");
     expect(delivery).toMatch(/<dt>Descripción del trabajo<\/dt>\s*<dd>\{order\.description\?\.trim\(\) \|\| "Sin descripción del trabajo"\}<\/dd>/);
-
-    const quote = read("src/pages/page-quote.jsx");
-    const panel = quote.slice(quote.indexOf("const QuoteOrderInfoPanel"), quote.indexOf("function QuoteOrderVoucherContent"));
-    expect(panel).toContain("Descripción del trabajo");
-    expect(panel).toContain('{order.delivery_date ? formatDate(order.delivery_date) : "Por definir"}');
   });
 
   it("finishes a first production completion in one window (F1-09)", () => {

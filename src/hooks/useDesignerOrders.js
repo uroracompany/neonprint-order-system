@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "../../supabaseClient";
+import { useCallback, useEffect, useState } from "react";
 import { shouldMarkDesignerOrderEdited } from "../utils/designerOrderEdits";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
+import { useOwnOrders } from "./useOwnOrders";
 
 const DESIGNER_ORDER_SELECT = [
   "id",
@@ -42,7 +42,6 @@ const DESIGNER_ORDER_SELECT = [
 ].join(", ");
 const REALTIME_TABLES = ["orders", "order_files", "order_production_files", "order_production_assignments"];
 const EDITED_STORAGE_KEY = "pd_edited_orders";
-const EMPTY = { orders: [], loaded: false, error: null };
 
 const readEdited = () => {
   try {
@@ -64,62 +63,18 @@ function getEditedOrders(edited, previousOrders, orders, designerId) {
 }
 
 /**
- * The orders assigned to a designer, from the newest to the oldest, kept up to date in real time.
- * `refresh` and `refreshOrder` answer whether they could read them.
+ * The orders assigned to a designer, kept up to date in real time, and which ones someone else changed since they opened
+ * them. The rest is as in useOwnOrders.
  */
 export function useDesignerOrders(userId) {
-  const [state, setState] = useState(EMPTY);
   const [edited, setEdited] = useState(readEdited);
-  const ordersRef = useRef([]);
-  const versionRef = useRef(0);
-
-  const show = useCallback((orders) => {
-    const previous = ordersRef.current;
-    ordersRef.current = orders;
-    setEdited((current) => getEditedOrders(current, previous, orders, userId));
-    setState({ orders, loaded: true, error: null });
-  }, [userId]);
-
-  const refresh = useCallback(async () => {
-    if (!userId) return false;
-    const version = ++versionRef.current;
-    setState((current) => (current.error ? { ...current, error: null } : current));
-    const { data, error } = await supabase
-      .from("orders")
-      .select(DESIGNER_ORDER_SELECT)
-      .eq("designer_id", userId)
-      .order("created_at", { ascending: false });
-    if (version !== versionRef.current) return true;
-    if (error || !data) {
-      console.warn("No se pudieron cargar las órdenes de Diseño:", error?.message || "sin datos");
-      // The orders already on screen stay there.
-      setState((current) => (current.loaded ? current : { ...current, error: error || new Error("Sin datos") }));
-      return false;
-    }
-    show(data);
-    return true;
-  }, [show, userId]);
-
-  const refreshOrder = useCallback(async (orderId) => {
-    const { data, error } = await supabase
-      .from("orders")
-      .select(DESIGNER_ORDER_SELECT)
-      .eq("id", orderId)
-      .eq("designer_id", userId)
-      .maybeSingle();
-    if (error || !data) {
-      if (error) console.warn("No se pudo actualizar la orden:", error.message || error);
-      return null;
-    }
-    show(ordersRef.current.map((order) => (order.id === orderId ? data : order)));
-    return data;
-  }, [show, userId]);
-
-  // What an action just changed, before the server answers with the whole order.
-  const patchOrder = useCallback((orderId, patch) => {
-    ordersRef.current = ordersRef.current.map((order) => (order.id === orderId ? { ...order, ...patch } : order));
-    setState((current) => ({ ...current, orders: ordersRef.current }));
-  }, []);
+  const { refresh, ...own } = useOwnOrders({
+    userId,
+    column: "designer_id",
+    select: DESIGNER_ORDER_SELECT,
+    section: "Diseño",
+    onShow: (previous, orders) => setEdited((current) => getEditedOrders(current, previous, orders, userId)),
+  });
 
   const markSeen = useCallback((orderId) => {
     setEdited((current) => {
@@ -131,13 +86,6 @@ export function useDesignerOrders(userId) {
   }, []);
 
   useEffect(() => {
-    versionRef.current += 1;
-    ordersRef.current = [];
-    setState(EMPTY);
-    void refresh();
-  }, [refresh]);
-
-  useEffect(() => {
     try {
       localStorage.setItem(EDITED_STORAGE_KEY, JSON.stringify(edited));
     } catch {
@@ -147,5 +95,5 @@ export function useDesignerOrders(userId) {
 
   useOrdersRealtimeSync({ userId, scope: "designer", refreshOrders: refresh, tables: REALTIME_TABLES });
 
-  return { ...state, loading: !state.loaded && !state.error, edited, refresh, refreshOrder, patchOrder, markSeen };
+  return { ...own, refresh, edited, markSeen };
 }

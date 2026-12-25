@@ -8,7 +8,7 @@ const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 const notifications = read("src/hooks/useNotifications.js");
 const dashboard = read("src/pages/dashboard.jsx");
 const seller = read("src/pages/pages-seller.jsx");
-const quote = read("src/pages/page-quote.jsx");
+const quote = read("src/hooks/useQuoteOrders.js");
 const production = read("src/pages/page-production.jsx");
 const delivery = read("src/pages/page-delivery.jsx");
 const adminOrders = read("server/admin-list-orders-handler.js");
@@ -38,30 +38,12 @@ describe("performance optimization contracts", () => {
   });
 
   it("uses shared projections and avoids the unbounded quote fallback", () => {
-    expect(sharedOrderSelect).toContain("export const OPERATIONAL_ORDER_COLUMNS");
+    expect(sharedOrderSelect).toContain("const OPERATIONAL_ORDER_COLUMNS");
     expect(sharedOrderSelect).toContain("export const PRODUCTION_ORDER_SELECT");
     expect(sharedOrderSelect).toContain("export const QUOTE_ORDER_SELECT");
     expect(production).toContain(".select(PRODUCTION_PAGE_ORDER_SELECT)");
     expect(delivery).toContain(".select(DELIVERY_ORDER_SELECT)");
-    expect(quote).toContain(".select(QUOTE_ORDER_SELECT)");
-    expect(quote).not.toContain("fallbackData");
-    expect(quote).not.toContain('.select("*, order_production_files(*)")');
-  });
-
-  it("refreshes Caja detail with lightweight fields without delaying the cached order", () => {
-    const detailHandler = quote.slice(
-      quote.indexOf("const handleViewOrder = async (order) =>"),
-      quote.indexOf("const handleOpenPayment = async (order) =>"),
-    );
-
-    expect(quote).toContain("OPERATIONAL_ORDER_COLUMNS");
-    expect(detailHandler).toContain("setSelectedOrder(order)");
-    expect(detailHandler).toContain(".select(OPERATIONAL_ORDER_COLUMNS)");
-    expect(detailHandler).not.toContain(".select(QUOTE_ORDER_SELECT)");
-    expect(detailHandler).toMatch(/setSelectedOrder\(current\s*=>\s*current\?\.id\s*===\s*order\.id/);
-    expect(detailHandler).toContain("...order");
-    expect(detailHandler).toContain("...data");
-    expect(detailHandler).not.toMatch(/await\s+syncSellerDirectory/);
+    expect(quote).toContain("QUOTE_ORDER_SELECT");
   });
 
   it("defines only additive indexes for the measured list query plans", () => {
