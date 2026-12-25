@@ -15,7 +15,10 @@
 .ob-root .op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1.5px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
 .ob-root .op-button:hover { background: var(--ob-soft); }
 .ob-root .op-button.is-main { border-color: transparent; background: var(--ob-blue); color: var(--ob-white); }
-.ob-root .op-button.is-main:hover { background: var(--ob-blue-hover); }
+.ob-root .op-button.is-main:hover:not(:disabled) { background: var(--ob-blue-hover); }
+.ob-root .op-button:disabled { border-color: transparent; background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
+.ob-root .op-button.is-soft { border-color: var(--ob-blue); background: var(--ob-blue-tint); color: var(--ob-blue); }
+.ob-root .op-button.is-soft:hover { background: var(--ob-blue-strong); }
 .ob-root .op-actions .ob-quick__button { min-height: 42px; }
 .ob-root .op-actions .ob-more__button { width: 42px; height: 42px; border: 1.5px solid var(--ob-border-strong); background: var(--ob-white); }
 .ob-root .op-link { min-height: 28px; padding: 0; border: 0; background: none; color: var(--ob-blue); font-size: var(--ob-size-sm); font-weight: 700; }
@@ -26,6 +29,8 @@
 .op-card.is-note :is(header small, p) { color: inherit; }
 .op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
+/* A button beside the title is taller than the line, but does not push what is under it */
+.ob-root .op-card > header .op-button { min-height: 36px; margin-block: -4px; padding: 0 16px; font-size: var(--ob-size-sm); }
 .op-card > header small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 
 /* The steps */
@@ -158,6 +163,7 @@
   .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
   .ob-root :is(.op-button, .op-actions .ob-quick__button) { min-height: 46px; }
   .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
+  .ob-root .op-card > header .op-button { min-height: 42px; margin-block: -7px; }
   .op-work { grid-template-columns: minmax(0, 1fr); }
   .ob-root .op-text { font-size: var(--ob-size-lg); }
   /* Without a mouse the files need only their button */
