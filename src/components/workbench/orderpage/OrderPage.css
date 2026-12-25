@@ -93,19 +93,9 @@
 .op-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .op-gallery .designer-file-thumbnail { width: 100%; height: min(58vh, 520px); border-radius: var(--ob-radius-md); }
 
-.op-history > :not(header) { margin-top: 10px; }
-.op-events { list-style: none; }
-.op-events li { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 0 0 14px 22px; font-size: var(--ob-size-sm); font-weight: 600; }
-.op-events li:last-child { padding-bottom: 0; }
-.op-events li::before { content: ""; position: absolute; top: 6px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--ob-border-strong); }
-.op-events li:first-child::before { background: var(--ob-blue); }
-.op-events li:not(:last-child)::after { content: ""; position: absolute; top: 19px; bottom: -3px; left: 5.25px; width: 1.5px; background: var(--ob-line); }
-.op-events span { min-width: 0; overflow-wrap: anywhere; }
-.op-events small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 500; }
-.op-events span small { display: block; }
-.op-events li > small { flex: 0 0 auto; text-align: right; }
-.op-events time { color: var(--ob-blue); font-weight: 600; }
-.op-events time.is-late { color: var(--ob-red); }
+.op-history { display: flex; flex-direction: column; }
+.op-history > header + * { margin-top: 14px; }
+.op-history .op-foot { margin-top: 18px; }
 
 /* The Voucher, large; pressing it opens it whole */
 .op-voucher.ovp-card { display: flex; flex: 1; flex-direction: column; padding: 0; border: 0; border-radius: var(--ob-radius-lg); background: none; }
@@ -181,8 +171,6 @@
   .op-steps li:is(.is-done, .is-current) i { background: var(--ob-blue); box-shadow: none; color: transparent; }
 }
 @media (max-width: 640px) {
-  .op-events li { flex-direction: column; gap: 0; }
-  .op-events li > small { text-align: left; }
   .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
   .ob-root.op { --op-gap: 12px; --op-frame: 170px; padding-bottom: 76px; }
   .op-top { flex-direction: column; align-items: stretch; gap: 12px; }

@@ -30,6 +30,7 @@ const order = {
   created_at: "2026-12-24T12:00:00.000Z",
   updated_at: "2026-12-24T12:00:00.000Z",
 };
+const getHistory = () => screen.getByRole("heading", { name: "Historial" }).closest("section");
 const button = (name) => screen.getByRole("button", { name });
 const setup = (changes = {}, props = {}) => {
   const spies = { onBack: vi.fn(), onAction: vi.fn(), onRetry: vi.fn() };
@@ -148,9 +149,48 @@ describe("the page of an order of Sales", () => {
   it("shows the latest movement first, with the returns of Caja among them", () => {
     mocks.timeline = [{ action: "Orden creada", user_name: "Carla", timestamp: "2026-12-20T12:00:00Z", metadata: {} }];
     setup({}, { returns: [{ id: "h1", recipient_name: "Carla", cashier_name: "Rosa Gil", returned_at: "2026-12-22T12:00:00Z", return_reason: "Falta el monto" }] });
-    const history = screen.getByRole("heading", { name: "Historial" }).closest("section");
+    const history = getHistory();
     const events = within(history).getAllByRole("listitem");
     expect(events.map((event) => event.textContent)).toEqual([expect.stringContaining("Falta el monto"), expect.stringContaining("Orden creada")]);
     expect(events[0].querySelector("time")).toHaveAttribute("datetime", "2026-12-22T12:00:00Z");
+  });
+
+  it("says each thing of a movement once and marks what came after the delivery date", () => {
+    mocks.timeline = [
+      { action: "Asignado al área: Corte", user_name: "Pedro", timestamp: "2026-12-20T12:00:00Z", metadata: { production_area: "Corte" } },
+      { action: "Archivo agregado: logo.pdf", user_name: "Mónica", timestamp: "2026-12-22T12:00:00Z", metadata: { filename: "logo.pdf", production_area: "Stickers" } },
+    ];
+    setup({ delivery_date: "2026-12-21" });
+    const [file, area] = within(getHistory()).getAllByRole("listitem");
+    expect(within(file).getByText("Archivo agregado")).toBeInTheDocument();
+    expect(within(file).getByText("logo.pdf")).toBeInTheDocument();
+    expect(within(file).getByText("Stickers")).toBeInTheDocument();
+    expect(file.querySelector("time")).toHaveAttribute("title", "Después de la fecha de entrega");
+    expect(within(area).getAllByText(/Corte/)).toHaveLength(1);
+    expect(area.querySelector("time")).not.toHaveAttribute("title");
+  });
+
+  it("shows the latest movements of a long history, and all of them with its button", () => {
+    mocks.timeline = Array.from({ length: 9 }, (_, index) => ({ action: `Paso ${index + 1}`, user_name: "Carla", timestamp: `2026-12-1${index}T12:00:00Z`, metadata: {} }));
+    setup();
+    const history = getHistory();
+    const titles = () => within(history).getAllByRole("listitem").map((event) => within(event).getByText(/^Paso/).textContent);
+    expect(within(history).getByText("9 movimientos")).toBeInTheDocument();
+    expect(titles()).toEqual(["Paso 9", "Paso 8", "Paso 7", "Paso 6", "Paso 5"]);
+    fireEvent.click(within(history).getByRole("button", { name: "Ver los 9 movimientos" }));
+    expect(titles()).toHaveLength(9);
+    fireEvent.click(within(history).getByRole("button", { name: "Ver solo los últimos 5" }));
+    expect(titles()).toHaveLength(5);
+  });
+
+  it("shows a history one movement over the limit whole, and says when there is none", () => {
+    mocks.timeline = Array.from({ length: 6 }, (_, index) => ({ action: `Paso ${index + 1}`, user_name: "Carla", timestamp: `2026-12-1${index}T12:00:00Z`, metadata: {} }));
+    const { unmount } = setup();
+    expect(within(getHistory()).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(getHistory()).queryByRole("button")).not.toBeInTheDocument();
+    unmount();
+    mocks.timeline = [];
+    setup();
+    expect(within(getHistory()).getByText("Sin movimientos todavía")).toBeInTheDocument();
   });
 });
