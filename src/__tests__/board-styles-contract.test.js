@@ -34,6 +34,12 @@ describe("shared base of the order boards", () => {
     expect(layers).toEqual([...new Set(layers)].sort((a, b) => a - b));
   });
 
+  it("leaves no empty strip on the right of a page that does not scroll", () => {
+    const css = readFileSync(`${WORKBENCH}/orderboard/BoardPage.css`, "utf8");
+    expect(css).toContain("overflow: hidden auto");
+    expect(css).not.toContain("scrollbar-gutter");
+  });
+
   it("stays a short list", () => {
     const names = [...tokens.slice(tokens.indexOf(":root"), tokens.indexOf("}")).matchAll(/--ob-([\w-]+):/g)].map((match) => match[1]);
     expect(names.filter((name) => name.startsWith("size-")).length).toBeLessThanOrEqual(10);
