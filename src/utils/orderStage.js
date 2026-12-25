@@ -52,13 +52,14 @@ export const getOrderReturnTitle = (order, byCashier = false) => (
 export const getOrderCode = (order) => `#${String(order?.id || "").slice(0, 8).toUpperCase()}`;
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const NEAR_DAYS = { 0: "hoy", 1: "mañana", [-1]: "ayer" };
 const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 
 // "hoy", "ayer", "mañana", "23 dic", or "23 dic 2025" when it is not this year. `dayKey` is YYYY-MM-DD.
 function formatShortDay(dayKey, now = new Date()) {
   const today = dayKeyFormat.format(now);
-  const near = { 0: "hoy", 1: "mañana", [-1]: "ayer" }[daysBetween(today, dayKey)];
+  const near = NEAR_DAYS[daysBetween(today, dayKey)];
   if (near) return near;
   const [year, month, day] = dayKey.split("-");
   const label = `${Number(day)} ${MONTHS[Number(month) - 1]}`;
@@ -78,7 +79,22 @@ export function getOrderCreatedLabel(order, now = new Date()) {
   return Number.isNaN(date.getTime()) ? "" : formatShortDay(dayKeyFormat.format(date), now);
 }
 
+const longDayFormat = new Intl.DateTimeFormat("es-DO", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+
+// "Martes 29 de diciembre", or "Hoy, 29 de diciembre" when it is near. `dayKey` is YYYY-MM-DD.
+function formatLongDay(dayKey, now) {
+  const part = Object.fromEntries(longDayFormat.formatToParts(new Date(`${dayKey}T00:00:00Z`)).map(({ type, value }) => [type, value]));
+  const near = NEAR_DAYS[daysBetween(dayKeyFormat.format(now), dayKey)];
+  const text = `${near ? `${near},` : part.weekday} ${part.day} de ${part.month}`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// `label` goes in a line of text; `longLabel` stands by itself.
 export function getOrderDelivery(order, now = new Date()) {
   const { deliveryDate, isOverdue } = getOrderDeadlineState(order, now);
-  return { label: deliveryDate ? formatShortDay(deliveryDate, now) : "por definir", late: isOverdue };
+  return {
+    label: deliveryDate ? formatShortDay(deliveryDate, now) : "por definir",
+    longLabel: deliveryDate ? formatLongDay(deliveryDate, now) : "Por definir",
+    late: isOverdue,
+  };
 }

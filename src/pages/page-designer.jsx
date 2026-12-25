@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import DesignerOrderPanel from "../components/designer/DesignerOrderPanel";
+import DesignerOrderPage from "../components/designer/DesignerOrderPage";
 import DesignerOrders from "../components/designer/DesignerOrders";
 import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
 import MaterialWindow from "../components/materials/MaterialWindow";
@@ -13,15 +13,16 @@ import BoardToast from "../components/workbench/BoardToast";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
 import ClientWindow from "../components/workbench/orderforms/ClientWindow";
+import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading";
 import { useAuth } from "../hooks/useAuth";
 import { useDesignerClients } from "../hooks/useDesignerClients";
 import { useDesignerOrders } from "../hooks/useDesignerOrders";
+import { forgetKeptState } from "../hooks/useKeptState";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
-import { useOpenOrder } from "../hooks/useOpenOrder";
 import { useProfileName } from "../hooks/useProfileName";
-import { useOrderDeepLink } from "../hooks/useOrderDeepLink";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
+import { useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useToast } from "../hooks/useToast";
 import {
@@ -39,15 +40,13 @@ import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
-const LOST_ORDER = "No se pudo abrir la orden del aviso. Puede que ya no esté a tu nombre.";
+const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no esté a tu nombre.";
 
 export default function PageDesigner() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const userId = user?.id;
   const { orders, loaded, loading, error, edited, refresh, refreshOrder, patchOrder, markSeen } = useDesignerOrders(userId);
-  const [openOrder, setOpenOrder] = useOpenOrder(orders);
-  const [startAt, setStartAt] = useState(null);
   // The window over the list: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -61,18 +60,19 @@ export default function PageDesigner() {
   const newOrders = useNewOrderAssignments(userId, "design");
 
   const closeDialog = () => setDialog(null);
-  const closeOrder = () => setOpenOrder(null);
 
-  const viewOrder = (order, part = null) => {
-    setStartAt(part);
-    setOpenOrder(order);
-    markSeen(order.id);
-    if (newOrders.pendingByOrder[order.id]) void newOrders.acknowledgeOrder(order.id);
-    void refreshOrder(order.id);
-  };
-
-  // A notification opens its order.
-  useOrderDeepLink({ orders, ready: loaded, openOrder: viewOrder, onMissing: () => showToast(LOST_ORDER, "error") });
+  // An order opens in its own page, over the list, with its own address.
+  const { id: openId, order: openOrder, part, open: viewOrder, close: closeOrder } = useOrderPage({
+    orders,
+    ready: loaded,
+    onOpen: (order) => {
+      markSeen(order.id);
+      if (newOrders.pendingByOrder[order.id]) void newOrders.acknowledgeOrder(order.id);
+      void refreshOrder(order.id);
+    },
+    onMissing: () => showToast(LOST_ORDER, "error"),
+  });
+  const isOverList = Boolean(openOrder) || (Boolean(openId) && loading);
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, patch, done, failure }) => {
@@ -177,31 +177,38 @@ export default function PageDesigner() {
   const handoff = openOrder ? returns.incomingByOrder[openOrder.id] || null : null;
   const review = openOrder ? reviews.pendingByOrder[openOrder.id] || null : null;
 
+  const header = {
+    title: "Diseño",
+    person: user?.user_metadata?.display_name || user?.displayName || user?.email?.split("@")[0] || "Diseñador",
+    dateLabel: new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" }),
+    onLogout: async () => {
+      await signOut();
+      forgetKeptState();
+      navigate("/");
+    },
+  };
+  const bell = (
+    <BoardBell
+      notif={notif}
+      toasts={notif.toasts.filter((item) => !isConfirmedOnPage(item, userId))}
+      orders={orders}
+      onOpenOrder={(order) => viewOrder(order)}
+    />
+  );
+
   return (
     <div className="pd-root">
       <BoardPage
+        covered={isOverList}
         header={{
-          title: "Diseño",
-          person: user?.user_metadata?.display_name || user?.displayName || user?.email?.split("@")[0] || "Diseñador",
-          dateLabel: new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" }),
+          ...header,
           actions: [
             { label: "Nueva orden", icon: "plus", primary: true, onClick: () => createOrder() },
             { label: "Agregar cliente", icon: "user", onClick: () => setDialog({ key: "client" }) },
             { label: "Agregar material", icon: "box", onClick: () => setDialog({ key: "material" }) },
           ],
           onRefresh: reload,
-          onLogout: async () => {
-            await signOut();
-            navigate("/");
-          },
-          notifications: (
-            <BoardBell
-              notif={notif}
-              toasts={notif.toasts.filter((item) => !isConfirmedOnPage(item, userId))}
-              orders={orders}
-              onOpenOrder={(order) => viewOrder(order)}
-            />
-          ),
+          notifications: !isOverList && bell,
         }}
       >
         <DesignerOrders
@@ -218,24 +225,27 @@ export default function PageDesigner() {
           busy={saving}
         />
       </BoardPage>
-      {openOrder && (
-        <DesignerOrderPanel
-          key={openOrder.id}
-          order={openOrder}
-          actorId={userId}
-          startAt={startAt}
-          onClose={closeOrder}
-          onAction={handleAction}
-          onRefresh={refreshOrder}
-          onSaved={showToast}
-          busy={saving}
-          handoff={handoff}
-          returns={returns.historyByOrder[openOrder.id]}
-          review={review}
-          onAcknowledgeReview={() => reviews.acknowledgeOrder(openOrder.id)}
-          acknowledging={reviews.acknowledgingOrderId === openOrder.id}
-          reviewError={reviews.acknowledgeError}
-        />
+      {isOverList && (
+        <BoardPage key={openId} header={{ ...header, notifications: bell }}>
+          {openOrder ? (
+            <DesignerOrderPage
+              order={openOrder}
+              actorId={userId}
+              startAt={part}
+              onBack={closeOrder}
+              onAction={handleAction}
+              onRefresh={refreshOrder}
+              onMessage={showToast}
+              busy={saving}
+              handoff={handoff}
+              returns={returns.historyByOrder[openId]}
+              review={review}
+              onAcknowledgeReview={() => reviews.acknowledgeOrder(openId)}
+              acknowledging={reviews.acknowledgingOrderId === openId}
+              reviewError={reviews.acknowledgeError}
+            />
+          ) : <OrderPageLoading />}
+        </BoardPage>
       )}
       {["create", "edit"].includes(dialog?.key) && (
         <DesignerOrderWindow

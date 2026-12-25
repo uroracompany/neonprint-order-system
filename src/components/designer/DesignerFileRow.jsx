@@ -24,9 +24,9 @@ function getStatus({ file, error, isSaving, isDirty, missing, canEdit }, team, e
   if (isSaving) return { text: "Guardando…" };
   if (!file.productionFile && editable) return { text: "No terminó de agregarse a la orden. Quítalo y súbelo otra vez.", tone: "error" };
   if (team.status !== "ready") return null;
-  if (missing.length) return { text: `${describeMissingSettings(missing)}${isDirty ? " para guardarlo" : ""}` };
+  if (missing.length) return { text: `${describeMissingSettings(missing)}${isDirty ? " para guardarlo" : ""}`, tone: "missing" };
   if (!canEdit) return null;
-  return isDirty ? { text: "Sin guardar" } : { text: "Guardado", tone: "done" };
+  return { text: isDirty ? "Sin guardar" : "Guardado" };
 }
 
 export default function DesignerFileRow({ item, team, assignments, editable, thumbnail, onThumbnail, onView, onChange, onCommit, onDiscard, onReplace, onRemove }) {
@@ -51,6 +51,20 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
     ...(isDirty ? [{ key: "discard", label: "Deshacer lo escrito", icon: "back" }] : []),
     ...(canChange ? [{ key: "remove", label: "Quitar", icon: "cancel", danger: true }] : []),
   ];
+
+  if (!editable) {
+    const who = owner || people.find((person) => person.id === settings.responsible);
+    return (
+      <li className="df-row df-row--closed">
+        <button type="button" className="df-thumb" aria-label={`Ver ${file.name}`} onClick={onView}>
+          <DesignerFileThumb file={file} thumbnail={thumbnail} onGenerated={onThumbnail} />
+        </button>
+        <b>{settings.name || file.name}</b>
+        <small><span>{[settings.area && getProductionAreaLabel(settings.area), who?.name].filter(Boolean).join(" · ") || size}</span></small>
+        <button type="button" className="op-button is-soft" onClick={onView}>Ver</button>
+      </li>
+    );
+  }
 
   return (
     <li className="df-row" aria-busy={isSaving || undefined}>
@@ -94,7 +108,7 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
       />
       <OrderMenu items={menu} name={file.name} onAction={(action) => actions[action.key]()} />
       <small data-tone={status?.tone} role={status?.tone === "error" ? "alert" : undefined}>
-        {status && <span>{status.tone === "done" && <BoardIcon name="check" size={13} strokeWidth={3.4} />}{status.text}</span>}
+        {status && <span>{status.text}</span>}
         <span title={file.name}>{[file.name, size].filter(Boolean).join(" · ")}</span>
       </small>
       {canChange && (

@@ -23,11 +23,12 @@ vi.mock("../hooks/useNotifications", () => ({ default: () => ({ notifications: [
 vi.mock("../hooks/useOrderEventReviews", () => ({ default: () => ({ pendingByOrder: {}, acknowledgeOrder: vi.fn(), acknowledgeError: "" }) }));
 vi.mock("../hooks/useOrderReturnHandoffs", () => ({ default: () => ({ incomingByOrder: mocks.handoffs, historyByOrder: {}, refresh: vi.fn() }) }));
 vi.mock("../components/NotificationCenter", () => ({ default: ({ orders, onOpenOrder }) => <button type="button" onClick={() => onOpenOrder(orders[0])}>campana</button> }));
-vi.mock("../components/designer/DesignerOrderPanel", () => ({
-  default: ({ order, startAt, onAction }) => (
+vi.mock("../components/designer/DesignerOrderPage", () => ({
+  default: ({ order, startAt, onAction, onBack }) => (
     <section aria-label="detalle">
       {order.client_name} {startAt}
       <button type="button" onClick={() => onAction({ key: "return_to_cashier" }, order)}>Regresar desde el detalle</button>
+      <button type="button" onClick={onBack}>Órdenes</button>
     </section>
   ),
 }));
@@ -65,10 +66,10 @@ beforeEach(() => {
 });
 
 describe("page of Diseño", () => {
-  it("opens the order of a notification once, and marks it as seen", async () => {
+  it("opens the order of the address once, and marks it as seen", async () => {
     await open(`/designer?orderId=${ORDER_ID}&vista=1`);
     expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("Café Aurora");
-    expect(screen.getByText("?vista=1")).toBeInTheDocument();
+    expect(screen.getByText(`?orderId=${ORDER_ID}&vista=1`)).toBeInTheDocument();
     expect(mocks.list.markSeen).toHaveBeenCalledExactlyOnceWith(ORDER_ID);
     expect(mocks.acknowledge).toHaveBeenCalledWith(ORDER_ID);
   });
@@ -76,7 +77,27 @@ describe("page of Diseño", () => {
   it("says that it cannot open an order that is not in their list", async () => {
     await open("/designer?orderId=de-otra-persona");
     expect(screen.queryByRole("region", { name: "detalle" })).not.toBeInTheDocument();
-    expect(screen.getByText(/No se pudo abrir la orden del aviso/)).toBeInTheDocument();
+    expect(screen.getByText(/No se pudo abrir la orden/)).toBeInTheDocument();
+  });
+
+  it("shows that the order is on its way while the list loads", async () => {
+    mocks.list = { ...mocks.list, orders: [], loaded: false, loading: true };
+    await open(`/designer?orderId=${ORDER_ID}`);
+    expect(screen.getByRole("status", { name: "Cargando la orden" })).toBeInTheDocument();
+  });
+
+  it("leaves the list as it was, with what was searched, under the order", async () => {
+    await open();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "aurora" } });
+    await press("campana");
+    expect(search.closest(".ob-page")).toHaveAttribute("inert");
+    expect(screen.getAllByRole("button", { name: "campana" })).toHaveLength(1);
+    await press("Órdenes");
+    expect(screen.queryByRole("region", { name: "detalle" })).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toBe(search);
+    expect(search).toHaveValue("aurora");
+    expect(search.closest(".ob-page")).not.toHaveAttribute("inert");
   });
 
   it("opens an order from the bell", async () => {

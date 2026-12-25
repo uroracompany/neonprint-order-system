@@ -204,11 +204,12 @@ export default function FileUploadZone({
     if (!pasteAnywhere || disabled) return undefined;
     const onPaste = (event) => {
       const { target, clipboardData } = event;
-      const frame = zoneRef.current?.closest('[role="dialog"]') || document.body;
+      const frame = zoneRef.current?.closest('[role="dialog"]') || null;
+      const topWindow = [...document.querySelectorAll('[role="dialog"]')].at(-1) || null;
       const isWriting = target instanceof Element && target.closest("input, textarea");
-      // The page itself gets the paste when the button that had the focus is gone: it is for the window on top.
-      const isForThisWindow = frame.contains(target)
-        || (target === document.body && [...document.querySelectorAll('[role="dialog"]')].at(-1) === frame);
+      // The body gets the paste when the button that had the focus is gone: it is for the window on top. A zone of the page
+      // itself takes it only while no window is open.
+      const isForThisWindow = frame ? frame.contains(target) || (target === document.body && topWindow === frame) : !topWindow;
       if (event.defaultPrevented || isWriting || !isForThisWindow || !clipboardData?.files?.length) return;
       event.preventDefault();
       scopeHandlersRef.current.handleFiles(clipboardData.files, "paste");

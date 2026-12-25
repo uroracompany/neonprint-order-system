@@ -15,6 +15,9 @@
   background: var(--ob-page);
   scrollbar-gutter: stable;
 }
+/* Under another page: it keeps its size and its scroll */
+:has(> .ob-page) { position: relative; }
+.ob-page.is-covered { position: absolute; inset: 0; visibility: hidden; }
 .ob-page__main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 34px var(--ob-page-side) 40px; }
 
 @media (max-width: 1462px) and (pointer: fine) {

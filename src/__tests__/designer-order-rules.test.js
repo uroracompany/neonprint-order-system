@@ -9,11 +9,11 @@ import {
 } from "../utils/designerOrderRules";
 import { getDesignerFileRecords } from "../utils/designerOrderFiles";
 import { filterDesignerOrders, getOrderClients, summarizeDesignerOrders, DESIGNER_FILTER_DEFAULTS, DESIGNER_STAT_FILTERS } from "../utils/designerOrderFilters";
-import { getDesignerPanel, presentDesignerOrder } from "../utils/designerOrderView";
+import { getDesignerPage, presentDesignerOrder } from "../utils/designerOrderView";
 import { ME, makeDesignerOrder, makeFile } from "../test-utils/designer-orders";
 
 const view = (order, files) => presentDesignerOrder(makeDesignerOrder(order, files), { actorId: ME });
-const panel = (order, files, options) => getDesignerPanel(view(order, files), { actorId: ME, ...options });
+const page = (order, files, options) => getDesignerPage(view(order, files), { actorId: ME, ...options });
 const AUTHORIZED = { status: "in_Quote", payment_status: "pagado", production_authorized_at: "2026-12-24", production_authorized_by: "caja" };
 
 describe("what a designer can do with an order", () => {
@@ -132,27 +132,45 @@ describe("what the list says of each order", () => {
 
 describe("what the open order says", () => {
   it("lists what Caja needs and blocks the button with the first thing that is missing", () => {
-    const { checks, primary, nextStep } = panel({ preview_image: null }, [makeFile("a.png"), makeFile("b.png", { public_label: "" })]);
-    expect(checks.map(({ label, done }) => [label, done])).toEqual([["Descripción", true], ["Voucher", false], ["Archivos 1 de 2", false]]);
+    const { checks, primary, summary } = page({ preview_image: null }, [makeFile("a.png"), makeFile("b.png", { public_label: "" })]);
+    expect(checks.map(({ label, done, state }) => [label, done, state])).toEqual([["Descripción", true, "Listo"], ["Voucher", false, "Falta"], ["Archivos", false, "1 de 2"]]);
     expect(primary).toMatchObject({ label: "Enviar a Caja", disabled: true, reason: "Falta el voucher" });
-    expect(nextStep.title).toBe("Faltan 2 cosas para enviarla a Caja");
+    expect(summary).toEqual({ eyebrow: "Para enviarla a Caja", title: "Faltan 2 cosas", detail: "" });
+    expect(page({ preview_image: null }).summary.title).toBe("Falta 1 cosa");
   });
 
-  it("asks for the button when everything is ready", () => {
-    expect(panel()).toMatchObject({ primary: { key: "send_to_quote" }, nextStep: { title: "Todo listo para enviarla a Caja", asks: true } });
+  it("gives the button when everything is ready", () => {
+    expect(page()).toMatchObject({ primary: { key: "send_to_quote" }, summary: { title: "Todo está listo" } });
+    expect(page().primary.disabled).toBeUndefined();
   });
 
-  it("gives a return back to Caja, with who asked for it and why", () => {
+  it("gives a return back to Caja, with who asked for it and why; what is missing only if something is", () => {
     const handoff = { cashier_name: "Julia Mota", return_reason: "Cambia el archivo" };
-    expect(panel({}, undefined, { handoff })).toMatchObject({
+    expect(page({}, undefined, { handoff })).toMatchObject({
+      checks: [],
       primary: { key: "return_to_cashier", label: "Regresar a Caja" },
-      nextStep: { tone: "returned", title: "Julia, de Caja, la devolvió", detail: "Cambia el archivo", asks: true },
+      summary: { eyebrow: "Julia, de Caja", title: "Devolvió la orden", detail: "Cambia el archivo" },
     });
+    expect(page({ preview_image: null }, undefined, { handoff }).checks).toHaveLength(3);
   });
 
-  it("says first that the order is blocked, and has no button once it left Caja", () => {
-    expect(panel({ operational_status: "blocked", return_reason: "x", returned_to_designer_at: "2026-12-24" }).nextStep.title).toBe("Orden bloqueada");
-    expect(panel({ status: "in_Production" }).primary).toBeNull();
+  it("says first that the order is blocked or archived", () => {
+    expect(page({ operational_status: "blocked", return_reason: "x", returned_to_designer_at: "2026-12-24" }).summary.title).toBe("Orden bloqueada");
+    expect(page({ is_archived_designer: true }).summary.title).toBe("Orden archivada");
+  });
+
+  it("says where the order is once it left Diseño, with a button only if there is something to do", () => {
+    expect(page({ status: "in_Quote" })).toMatchObject({ checks: [], primary: null, summary: { eyebrow: "Etapa 3 de 7", title: "Está en Caja" } });
+    expect(page(AUTHORIZED)).toMatchObject({ primary: { key: "route_production" }, summary: { eyebrow: "Caja ya autorizó Producción", title: "Envíala a Producción" } });
+    expect(page({ status: "in_Production" })).toMatchObject({ primary: null, summary: { eyebrow: "Etapa 4 de 7", title: "Está en Producción" } });
+    expect(page({ status: "Cancelled", cancellation_reason: "Duplicada" }).summary).toEqual({ eyebrow: "", title: "Orden cancelada", detail: "Duplicada" });
+  });
+
+  it("offers only the buttons that work", () => {
+    const keys = (order) => page(order).actions.map((action) => action.key);
+    expect(keys({})).toEqual(["copy_link", "edit"]);
+    expect(keys({ status: "in_Production" })).toEqual(["copy_link"]);
+    expect(keys({ status: "in_Delivered" })).toEqual([]);
   });
 });
 
