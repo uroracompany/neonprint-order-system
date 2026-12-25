@@ -45,7 +45,7 @@ export default function DesignerOrderWork({ order, editable, draft, onDraft, onS
   const details = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
 
   return (
-    <OrderPageCard ref={partRef} title="Trabajo" aside={<small role="status">{status}</small>}>
+    <OrderPageCard ref={partRef} note title="Trabajo" aside={<small role="status">{status}</small>}>
       {editable ? (
         <textarea
           className="bw-input bw-textarea op-text"

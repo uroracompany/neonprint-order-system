@@ -1,6 +1,7 @@
-/* The page of one order (OrderPage.jsx): white cards and one dark card. Fields, buttons of the windows and notices
+/* The page of one order (OrderPage.jsx): white cards, a yellow one for the work and a dark one for
+   what it needs. Fields, buttons of the windows and notices
    are in BoardForm.css. The sizes follow the board: a laptop first, and more room on a large monitor. */
-.ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-box: 186px; font-size: var(--ob-size-sm); }
+.ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-frame: 130px; font-size: var(--ob-size-sm); }
 /* More air at the sides than the list, which needs the width for its cards. The header follows it. */
 .ob-page:has(> .ob-page__main > .op) { --ob-page-side: clamp(40px, calc(72px + (100vw - 1270px) * 0.2), 480px); }
 .ob-page__main:has(> .op) { padding-top: 20px; }
@@ -21,6 +22,8 @@
 .ob-root .op-link:hover { text-decoration: underline; }
 
 .op-card { padding: var(--op-pad); border-radius: var(--ob-radius-xl); background: var(--ob-white); scroll-margin: 16px; }
+.op-card.is-note { background: var(--ob-note); color: var(--ob-note-text); }
+.op-card.is-note :is(header small, p) { color: inherit; }
 .op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
 .op-card > header small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
@@ -40,9 +43,14 @@
 .op-steps .is-current { font-weight: 800; }
 .op-steps .is-current i { box-shadow: 0 0 0 2.5px var(--ob-white), 0 0 0 4.5px var(--ob-stage); }
 
-/* The work on the left; the summary and the client on the right, always in sight */
-.op-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
+/* The work on the left; the summary and the client on the right, always in sight. The work, the Voucher and the client are
+   the same size: three equal columns, and the height of the rows of the client */
+.op-grid { --op-rows: 2; --op-size: calc(var(--op-frame) + var(--op-rows) * 42px); display: grid; grid-template-columns: minmax(0, 1fr) calc((100% - 2 * var(--op-gap)) / 3); grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
 .op-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--op-gap); }
+.op-grid:has(.op-client dl > div:nth-child(3)) { --op-rows: 3; }
+.op-grid:has(.op-client dl > div:nth-child(4)) { --op-rows: 4; }
+.op-work > .op-card:not(.op-wide),
+.op-client { box-sizing: border-box; min-height: var(--op-size); }
 .op-work > .op-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .op-wide { grid-column: 1 / -1; }
 .op-side { display: grid; grid-area: 1 / 2 / 3 / 3; gap: var(--op-gap); min-width: 0; }
@@ -89,7 +97,7 @@
 
 /* The Voucher, large; pressing it opens it whole */
 .op-voucher.ovp-card { display: flex; flex: 1; flex-direction: column; padding: 0; border: 0; border-radius: var(--ob-radius-lg); background: none; }
-.op-voucher .ovp-frame.ovp-frame { flex: 1; min-height: var(--op-box); border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); background: var(--ob-white); }
+.op-voucher .ovp-frame.ovp-frame { flex: 1; min-height: 0; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); background: var(--ob-white); }
 .op-voucher .ovp-image { position: absolute; inset: 0; height: 100%; max-height: none; }
 .op-voucher .ovp-open { border-radius: inherit; cursor: pointer; }
 .op-voucher .ovp-open:hover { background: rgb(9 17 39 / 0.04); }
@@ -97,12 +105,13 @@
 .op-work .file-upload-zone:not(.op-wide *),
 .op-work .file-upload-zone:not(.op-wide *) > div,
 .op-work .file-upload-zone:not(.op-wide *) > div > :not(.of-drop) { display: flex; flex: 1; flex-direction: column; }
-.op-work .of-drop:not(.of-drop--low) { flex: 1; min-height: var(--op-box); }
-.ob-root .op-text { flex: 1; min-height: var(--op-box); padding: 13px 16px; border-color: var(--ob-line); background: var(--ob-white); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
+.op-work .of-drop:not(.of-drop--low) { flex: 1; gap: 8px; min-height: 0; padding-block: 8px; }
+.op-work .of-drop__icon { width: 44px; height: 44px; }
+.ob-root .op-text { flex: 1; min-height: 0; padding: 11px 15px; border-color: var(--ob-note-border); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
 .op-read { color: var(--ob-text); font-size: var(--ob-size-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* While it loads */
-.op-blank { display: grid; align-content: start; gap: 12px; min-height: var(--op-box); }
+.op-blank { display: grid; align-content: start; gap: 12px; }
 .op-blank .ob-skeleton + .ob-skeleton { width: 45%; }
 .op-top .op-blank__name { width: 280px; height: 36px; }
 
@@ -110,7 +119,7 @@
   .op-side { position: sticky; top: 16px; }
 }
 @media (min-width: 1700px) {
-  .ob-root.op { --op-gap: 22px; --op-pad: 26px 28px; --op-box: 270px; font-size: var(--ob-size-md); }
+  .ob-root.op { --op-gap: 22px; --op-pad: 26px 28px; --op-frame: 142px; font-size: var(--ob-size-md); }
   .ob-page__main:has(> .op) { padding-top: 24px; }
   .op-top { margin-bottom: 20px; }
   .op-name h2 { font-size: calc(var(--ob-size-5xl) * 1.35); }
@@ -118,7 +127,6 @@
   .op-steps { padding-block: 16px; }
   .op-steps li { font-size: var(--ob-size-md); }
   .op-steps i { width: 32px; height: 32px; font-size: var(--ob-size-sm); }
-  .op-grid { grid-template-columns: minmax(0, 1fr) 430px; }
   .op-summary { padding: 28px; }
   .op-summary h3 { font-size: var(--ob-size-5xl); }
   .ob-root :is(.op-button, .op-actions .ob-quick__button, .op-summary li button) { font-size: var(--ob-size-md); }
@@ -141,11 +149,11 @@
   .op-steps li > i > svg { display: none; }
   .op-steps li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .op-steps li i { width: 100%; height: 7px; border: 0; border-radius: var(--ob-radius-pill); overflow: hidden; background: var(--ob-border); color: transparent; }
-  .op-steps li:is(.is-done, .is-current) i { background: var(--ob-stage); box-shadow: none; color: transparent; }
+  .op-steps li:is(.is-done, .is-current)[data-stage] i { background: var(--ob-stage); box-shadow: none; color: transparent; }
 }
 @media (max-width: 640px) {
   .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
-  .ob-root.op { --op-gap: 12px; --op-box: 130px; padding-bottom: 76px; }
+  .ob-root.op { --op-gap: 12px; --op-frame: 134px; padding-bottom: 76px; }
   .op-top { flex-direction: column; align-items: stretch; gap: 12px; }
   .op-actions { gap: 6px; }
   .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
