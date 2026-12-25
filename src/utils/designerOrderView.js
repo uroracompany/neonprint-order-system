@@ -165,7 +165,7 @@ function getStepLabel(order) {
   return current < 0 ? "" : `Etapa ${current + 1} de ${steps.length}`;
 }
 
-// What the first card on the right says: { eyebrow, title, detail }.
+// What the dark card says: { eyebrow, title, detail }.
 function getSummary(view, { handoff, checks, primary }) {
   const { order } = view;
   const status = normalizeOrderStatus(order.status);
@@ -195,7 +195,7 @@ function getSummary(view, { handoff, checks, primary }) {
 }
 
 /**
- * What the page of an order of Diseño shows around its content: the first card on the right, its checks and the buttons.
+ * What the page of an order of Diseño shows around its content: the dark card, its checks and the buttons.
  * - handoff: Caja's open return, if there is one.
  * - gaps: the ones of the view, or the ones the page knows better while things are being prepared.
  */
