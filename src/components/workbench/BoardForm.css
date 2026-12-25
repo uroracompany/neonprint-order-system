@@ -74,9 +74,6 @@
   .bw-search > svg { top: 13px; }
   .ob-root .bw-segments button,
   .ob-root .bw-pill { min-height: 38px; font-size: var(--ob-size-sm); }
-  .bw--side .bw-picker__list { max-height: 30vh; }
-  .bw--side .bw-picker .po { min-height: 42px; }
-  .bw--side .bw-picker .po-avatar { flex-basis: 34px; width: 34px; height: 34px; }
 }
 /* In its own rule because .bw-button fills the row by default */
 @media (min-width: 641px) {

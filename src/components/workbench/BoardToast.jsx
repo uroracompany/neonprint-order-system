@@ -1,4 +1,4 @@
-// Short confirmation with one optional button: top right on a computer, at the bottom on a phone. `aside` keeps it over the buttons of an open side panel on a phone.
+// Short confirmation with one optional button: top right on a computer, at the bottom on a phone. `aside` keeps it over the button of an open order on a phone.
 import BoardIcon from "./orderboard/BoardIcon";
 import "./BoardToast.css";
 

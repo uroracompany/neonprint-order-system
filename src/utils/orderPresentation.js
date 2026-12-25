@@ -2,7 +2,7 @@
 // designerOrderView.js) adds its own notice, buttons and menu.
 import { ORDER_STATUS, isPaymentCredit, isPaymentPaid, isPaymentPartial, isUrgentOrder, normalizeOrderStatus } from "./constants.js";
 import { buildClientWhatsAppUrl } from "./clientWhatsApp.js";
-import { getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage } from "./orderStage.js";
+import { getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage, getOrderStepLabel } from "./orderStage.js";
 
 export const NOTHING_TO_DO = "No tienes que hacer nada por ahora.";
 
@@ -13,6 +13,17 @@ export const STAGE_NOTICES = {
   [ORDER_STATUS.IN_COMPLETED]: "Lista para entregar",
   [ORDER_STATUS.IN_DELIVERED]: "Entregada al cliente",
   [ORDER_STATUS.CANCELLED]: "Esta orden se canceló",
+};
+
+// Where the order is, for its page.
+export const STAGE_PLACES = {
+  [ORDER_STATUS.PENDING]: "Está pendiente",
+  [ORDER_STATUS.IN_DESIGN]: "Está en Diseño",
+  [ORDER_STATUS.IN_QUOTE]: "Está en Caja",
+  [ORDER_STATUS.IN_PRODUCTION]: "Está en Producción",
+  [ORDER_STATUS.IN_TERMINATION]: "Está en Terminación",
+  [ORDER_STATUS.IN_COMPLETED]: "Lista para entregar",
+  [ORDER_STATUS.IN_DELIVERED]: "Entregada al cliente",
 };
 
 export const getQuoteNotice = (order) => (
@@ -53,23 +64,10 @@ export function getWhatsAppAction(order) {
   return href ? { key: "whatsapp", label: "Escribir por WhatsApp", icon: "whatsapp", href } : null;
 }
 
-// The same two actions as buttons, which stay in sight and say why they do not work.
+// The same action as a button, which stays in sight and says why it does not work.
 export function getLinkButton(order) {
   const reason = getLinkReason(order);
   return { key: "copy_link", label: "Enlace", description: "Copiar enlace de seguimiento", icon: "link", disabled: Boolean(reason), reason };
-}
-
-export function getWhatsAppButton(order) {
-  const action = getWhatsAppAction(order);
-  return {
-    key: "whatsapp",
-    label: "WhatsApp",
-    description: "Escribir por WhatsApp",
-    icon: "whatsapp",
-    href: action?.href,
-    disabled: !action,
-    reason: action ? "" : "El cliente no tiene un teléfono válido",
-  };
 }
 
 // The part of the view that does not depend on who is looking.
@@ -92,4 +90,25 @@ export function presentOrder(order, { returned = false, now = new Date() } = {})
     // Before Caja there is nothing to collect yet, so the card only mentions a payment that already exists.
     showPaymentOnCard: !["sales", "design", "cancelled"].includes(stage) || payment.tone !== "pending",
   };
+}
+
+// What the dark card of an open order says when it was stopped, whoever is looking; null when it goes on.
+// - archived: whether it is, for the sections that keep their own archive.
+// - returnedBy: { name, section } and `reason`, when someone sent it back.
+export function getStoppedSummary(view, { archived = view.order.is_archived, returnedBy = null, reason = "" } = {}) {
+  const { order } = view;
+  const eyebrow = getOrderStepLabel(order);
+  if (order.operational_status === "blocked") {
+    return { eyebrow, title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
+  }
+  if (archived) return { eyebrow, title: "Orden archivada", detail: view.notice };
+  if (returnedBy) {
+    const { name, section } = returnedBy;
+    const who = getFirstName(name);
+    return { eyebrow: who && who !== section ? `${who}, de ${section}` : section, title: "Devolvió la orden", detail: reason || view.notice };
+  }
+  if (normalizeOrderStatus(order.status) === ORDER_STATUS.CANCELLED) {
+    return { eyebrow, title: "Orden cancelada", detail: String(order.cancellation_reason || "").trim() };
+  }
+  return null;
 }

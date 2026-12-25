@@ -33,6 +33,11 @@ export function getOrderSteps(order) {
   };
 }
 
+export function getOrderStepLabel(order) {
+  const { steps, current } = getOrderSteps(order);
+  return current < 0 ? "" : `Etapa ${current + 1} de ${steps.length}`;
+}
+
 // Returned to Sales (Pending), or returned by Caja to Design. Sending the order again clears the reason.
 export const isOrderReturned = (order) => {
   if (!String(order?.return_reason || "").trim()) return false;

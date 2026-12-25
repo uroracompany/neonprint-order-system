@@ -12,7 +12,7 @@
 @media (min-width: 769px) {
   .bt { top: 84px; right: 24px; bottom: auto; left: auto; max-width: 480px; transform: none; }
 }
-/* Phones: at the bottom, over the buttons of an open side panel */
+/* Phones: at the bottom, over the button of an open order */
 @media (max-width: 768px) {
   .bt--aside { bottom: 136px; }
 }

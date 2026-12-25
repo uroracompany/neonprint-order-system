@@ -12,15 +12,16 @@ import {
 } from "./designerOrderRules";
 import {
   STAGE_NOTICES,
+  STAGE_PLACES,
   getClosedReason,
-  getFirstName,
   getLinkButton,
   getLinkReason,
   getQuoteNotice,
+  getStoppedSummary,
   getWhatsAppAction,
   presentOrder,
 } from "./orderPresentation";
-import { getOrderSteps } from "./orderStage";
+import { getOrderStepLabel } from "./orderStage";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
@@ -151,37 +152,24 @@ function getPagePrimary(view, { actorId, handoff, checks }) {
 }
 
 const DONE = "Tu parte ya está hecha.";
-// Where the order is once it left Diseño.
-const PLACES = {
-  [ORDER_STATUS.IN_QUOTE]: { title: "Está en Caja", detail: `${DONE} Te avisamos si la devuelven.` },
-  [ORDER_STATUS.IN_PRODUCTION]: { title: "Está en Producción", detail: DONE },
-  [ORDER_STATUS.IN_TERMINATION]: { title: "Está en Terminación", detail: DONE },
-  [ORDER_STATUS.IN_COMPLETED]: { title: "Lista para entregar", detail: DONE },
-  [ORDER_STATUS.IN_DELIVERED]: { title: "Entregada al cliente", detail: "" },
+const PLACE_DETAILS = {
+  [ORDER_STATUS.IN_QUOTE]: `${DONE} Te avisamos si la devuelven.`,
+  [ORDER_STATUS.IN_PRODUCTION]: DONE,
+  [ORDER_STATUS.IN_TERMINATION]: DONE,
+  [ORDER_STATUS.IN_COMPLETED]: DONE,
+  [ORDER_STATUS.IN_DELIVERED]: "",
 };
-
-function getStepLabel(order) {
-  const { steps, current } = getOrderSteps(order);
-  return current < 0 ? "" : `Etapa ${current + 1} de ${steps.length}`;
-}
 
 // What the dark card says: { eyebrow, title, detail }.
 function getSummary(view, { handoff, checks, primary }) {
   const { order } = view;
   const status = normalizeOrderStatus(order.status);
-  const eyebrow = getStepLabel(order);
-  if (order.operational_status === "blocked") {
-    return { eyebrow, title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
-  }
-  if (order.is_archived || order.is_archived_designer) return { eyebrow, title: "Orden archivada", detail: view.notice };
-  if (handoff || view.returned) {
-    const who = getFirstName(handoff?.cashier_name);
-    return {
-      eyebrow: who && who !== "Caja" ? `${who}, de Caja` : "Caja",
-      title: "Devolvió la orden",
-      detail: handoff?.return_reason || view.notice,
-    };
-  }
+  const stopped = getStoppedSummary(view, {
+    archived: order.is_archived || order.is_archived_designer,
+    returnedBy: handoff || view.returned ? { name: handoff?.cashier_name, section: "Caja" } : null,
+    reason: handoff?.return_reason,
+  });
+  if (stopped) return stopped;
   if (checks.length) {
     const pending = checks.filter((check) => !check.done).length;
     if (pending) return { eyebrow: "Para enviarla a Caja", title: pending === 1 ? "Falta 1 cosa" : `Faltan ${pending} cosas`, detail: "" };
@@ -190,8 +178,12 @@ function getSummary(view, { handoff, checks, primary }) {
   if (status === ORDER_STATUS.IN_QUOTE && primary) {
     return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
   }
-  if (status === ORDER_STATUS.CANCELLED) return { eyebrow, title: "Orden cancelada", detail: String(order.cancellation_reason || "").trim() };
-  return { eyebrow, title: view.title, detail: view.notice, ...PLACES[status] };
+  const hasLeft = status in PLACE_DETAILS;
+  return {
+    eyebrow: getOrderStepLabel(order),
+    title: hasLeft ? STAGE_PLACES[status] : view.title,
+    detail: hasLeft ? PLACE_DETAILS[status] : view.notice,
+  };
 }
 
 /**

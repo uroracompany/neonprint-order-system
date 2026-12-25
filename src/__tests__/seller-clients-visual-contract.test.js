@@ -161,7 +161,7 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).toContain('import NewOrderWindow from "../components/seller/NewOrderWindow";');
     expect(sellerPage).not.toContain("function Modal(");
     expect(sellerPage).toContain('import SharedEditOrderModal from "../components/orders/EditOrderModal";');
-    expect(sellerPage).toContain('import OrderPanel from "../components/seller/OrderPanel";');
+    expect(sellerPage).toContain('import SellerOrderPage from "../components/seller/SellerOrderPage";');
   });
 
   it("preserves the full details of the order in the modal", () => {

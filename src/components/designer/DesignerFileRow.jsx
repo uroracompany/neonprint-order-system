@@ -1,12 +1,13 @@
-// One design file, in a card of its own: its preview in a frame, which file it is and how it goes, and below its name, its
-// area and who produces it. DesignerOrderFiles.jsx draws the list.
+// One design file: the shared card, with how it goes and, below, its name, its area and who produces it.
+// DesignerOrderFiles.jsx draws the list.
 import { useRef } from "react";
 import { getProductionAreaLabel } from "../../utils/constants";
 import { getAreaOwner, getAreaProducers, describeMissingSettings } from "../../utils/designerFileSettings";
-import { getAcceptForMode, getFileExtension } from "../../utils/fileValidation";
+import { getAcceptForMode } from "../../utils/fileValidation";
 import { formatFileSize } from "../../utils/uploadOrderAsset";
 import { OrderMenu } from "../workbench/orderboard/OrderActions";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
+import OrderFileCard from "../workbench/orderpage/OrderFileCard";
 import DesignerFileThumb from "./DesignerFileThumb";
 
 function Choice({ label, value, isMissing, disabled, options, onChange }) {
@@ -17,16 +18,6 @@ function Choice({ label, value, isMissing, disabled, options, onChange }) {
       </select>
       <BoardIcon name="chevron" size={16} />
     </span>
-  );
-}
-
-// The look of the file in its frame; pressing it opens the file.
-function Preview({ file, thumbnail, onGenerated, onView }) {
-  return (
-    <button type="button" className="df-preview" aria-label={`Ver ${file.name}`} title="Ver archivo" onClick={onView}>
-      <DesignerFileThumb file={file} thumbnail={thumbnail} onGenerated={onGenerated} />
-      <i><BoardIcon name="eye" size={14} strokeWidth={2.2} /></i>
-    </button>
   );
 }
 
@@ -53,7 +44,6 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
   const isKnownArea = team.areas.some((area) => area.code === settings.area);
   const isMissing = (field) => canEdit && missing.includes(field);
   const status = getStatus(item, team, editable);
-  const type = getFileExtension(file.name).toUpperCase();
   const size = file.orderFile?.size_bytes ? formatFileSize(file.orderFile.size_bytes) : "";
 
   const actions = {
@@ -69,46 +59,43 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
     ...(canChange ? [{ key: "remove", label: "Quitar", icon: "cancel", danger: true }] : []),
   ];
 
-  const preview = <Preview file={file} thumbnail={thumbnail} onGenerated={onThumbnail} onView={onView} />;
+  const card = {
+    fileName: file.name,
+    picture: <DesignerFileThumb file={file} thumbnail={thumbnail} onGenerated={onThumbnail} />,
+    onView,
+  };
 
   if (!editable) {
     const who = owner || people.find((person) => person.id === settings.responsible);
+    const place = [settings.area && getProductionAreaLabel(settings.area), who?.name].filter(Boolean).join(" · ");
     return (
-      <li className="df-file df-file--closed">
-        {preview}
-        <div className="df-head">
-          <div>
-            <b title={file.name}>{settings.name || file.name}</b>
-            <small>
-              {type && <span className="df-type">{type}</span>}
-              <span>{[settings.area && getProductionAreaLabel(settings.area), who?.name].filter(Boolean).join(" · ") || size}</span>
-            </small>
-          </div>
-          <button type="button" className="op-button" onClick={onView}>Ver</button>
-        </div>
-      </li>
+      <OrderFileCard
+        {...card}
+        name={settings.name || file.name}
+        details={<span>{place || size}</span>}
+        aside={<button type="button" className="op-button" onClick={onView}>Ver</button>}
+        hasEye={false}
+      />
     );
   }
 
   return (
-    <li className="df-file" aria-busy={isSaving || undefined}>
-      {preview}
-      <div className="df-head">
-        <div>
-          <b title={file.name}>{file.name}</b>
-          <small>
-            {type && <span className="df-type">{type}</span>}
-            {size && <span>{size}</span>}
-            {status && (
-              <span className="df-status" data-state={status.tone} role={status.tone === "error" ? "alert" : undefined}>
-                <i>{STATUS_ICONS[status.tone]}</i>
-                {status.text}
-              </span>
-            )}
-          </small>
-        </div>
-        <OrderMenu items={menu} name={file.name} onAction={(action) => actions[action.key]()} />
-      </div>
+    <OrderFileCard
+      {...card}
+      busy={isSaving}
+      details={(
+        <>
+          {size && <span>{size}</span>}
+          {status && (
+            <span className="df-status" data-state={status.tone} role={status.tone === "error" ? "alert" : undefined}>
+              <i>{STATUS_ICONS[status.tone]}</i>
+              {status.text}
+            </span>
+          )}
+        </>
+      )}
+      aside={<OrderMenu items={menu} name={file.name} onAction={(action) => actions[action.key]()} />}
+    >
       <div className="df-fields">
         <input
           className={`bw-input df-name${isMissing("name") ? " is-missing" : ""}`}
@@ -160,6 +147,6 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
           }}
         />
       )}
-    </li>
+    </OrderFileCard>
   );
 }

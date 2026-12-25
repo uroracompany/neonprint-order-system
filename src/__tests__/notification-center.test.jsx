@@ -481,6 +481,15 @@ describe("NotificationCenter", () => {
       expect(screen.queryByText("Orden de Cliente Demo lista para Caja.")).not.toBeInTheDocument();
     });
 
+    it("gives the id to a page that reads the order itself, also when it is not in its list", () => {
+      const onOpenOrderId = vi.fn();
+      render(<NotificationCenter {...baseProps} notifications={[orderNotification]} unreadCount={1} onOpenOrderId={onOpenOrderId} />);
+      openBell();
+      fireEvent.click(screen.getByRole("button", { name: /#A4236F4B.*Ver orden$/ }));
+      expect(onOpenOrderId).toHaveBeenCalledWith(orderId);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
     it("says the day the way people do", () => {
       render(<NotificationCenter {...baseProps} notifications={[{ ...orderNotification, created_at: new Date().toISOString() }]} unreadCount={1} />);
       openBell();

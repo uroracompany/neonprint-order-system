@@ -1,7 +1,7 @@
-/* "Gestión" in the open order: the tools of a Semi-Administrador (SemiAdminOperationalPanel) with the look of this panel. Without tools the
-   row does not show. The stage is already in the steps above, and each group says what it is in its title. */
-.sp-section:has(.sa-op-management:empty) { display: none; }
-.sa-op-management .sa-op-workspace { gap: 12px; padding-bottom: 16px; }
+/* "Gestión" in the page of an order: the tools of a Semi-Administrador (SemiAdminOperationalPanel) with the look of the page.
+   Without tools the card does not show. The stage is already in the steps above, and each group says what it is in its title. */
+.op-card:has(> .sa-op-management:empty) { display: none; }
+.sa-op-management .sa-op-workspace { gap: 12px; }
 .ob-root .sa-op-management { margin: 0; font-size: var(--ob-size-sm); }
 .sa-op-management :is(.sa-op-intro, .sa-op-eyebrow, .sa-op-card-kicker) { display: none; }
 .sa-op-management :is(.sa-op-card, .sa-op-production, .sa-op-boundary) { gap: 12px; padding: 14px 16px; border: 0; border-radius: var(--ob-radius-lg); background: var(--ob-soft); }
@@ -32,4 +32,7 @@
 }
 @media (max-width: 640px) {
   .sa-op-management .sa-op-design-return { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 641px) {
+  .sa-op-management .sa-op-button { white-space: nowrap; }
 }

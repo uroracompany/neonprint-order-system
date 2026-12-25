@@ -50,7 +50,7 @@ describe("global order event reviews", () => {
     expect(sellerPage).toContain("reviews={pendingOrderReviews}");
     expect(sellerOrders).toContain("<OrderReviewBadge review={reviews[order.id]} />");
     expect(sellerPage).toContain("review={selectedOrderReview}");
-    expect(readProjectFile("src/components/seller/OrderPanel.jsx")).toContain("<OrderReviewCard pendingReview={review}");
+    expect(readProjectFile("src/components/seller/SellerOrderPage.jsx")).toContain("<OrderReviewCard pendingReview={review}");
     expect(detailModal).toContain("pendingReview = null");
     expect(reviewCard).toContain("Cambios pendientes");
     expect(reviewCard).toContain("Entendido");
