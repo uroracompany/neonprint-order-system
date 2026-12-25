@@ -15,6 +15,14 @@ import OrderWorkCard from "../workbench/orderpage/OrderWorkCard";
 import SellerOrderFiles from "./SellerOrderFiles";
 import "./SemiAdminTools.css";
 
+// What the empty cards say: while Diseño still has to bring it, and after.
+const DESIGN_BRINGS = {
+  work: { title: "Sin descripción todavía", hint: "La escribe Diseño" },
+  voucher: { title: "Sin voucher todavía", hint: "Lo sube Diseño" },
+  files: { title: "Sin archivos todavía", hint: "Los sube Diseño y aquí podrás descargarlos" },
+};
+const MISSING = { work: { title: "Sin descripción" }, voucher: { title: "Sin voucher" }, files: { title: "Sin archivos" } };
+
 export default function SellerOrderPage({
   order,
   // The files are still on their way.
@@ -40,7 +48,7 @@ export default function SellerOrderPage({
   const { summary, primary, actions, menu } = getSellerPage(view, { handoff, isSemiAdmin: actor.isSemiAdmin });
   const { payment } = view;
   // Diseño completes it; an order whose client brought the design never goes there.
-  const isForDesign = !isExternalDesign(order) && ["sales", "design"].includes(view.stage);
+  const missing = !isExternalDesign(order) && ["sales", "design"].includes(view.stage) ? DESIGN_BRINGS : MISSING;
 
   return (
     <OrderPage
@@ -78,17 +86,16 @@ export default function SellerOrderPage({
         order={order}
         readOnly
         value={order.description || ""}
-        placeholder={order.description === undefined && loading ? "Cargando el trabajo…" : "Todavía sin descripción"}
-        message={isExternalDesign(order) ? "" : "La descripción la escribe Diseño"}
+        empty={order.description === undefined && loading ? { title: "Cargando el trabajo…" } : missing.work}
       />
       <OrderPageCard title="Voucher">
-        <OrderVoucher order={order} empty={isForDesign ? "Diseño todavía no lo ha subido" : undefined} />
+        <OrderVoucher order={order} empty={missing.voucher} />
       </OrderPageCard>
       <SellerOrderFiles
         order={order}
         loading={loading}
         withAllFiles={actor.isSemiAdmin}
-        empty={isForDesign ? "Diseño todavía no ha subido archivos." : "Sin archivos."}
+        empty={missing.files}
         onRetry={onRetry}
       />
       {management && !loading && (

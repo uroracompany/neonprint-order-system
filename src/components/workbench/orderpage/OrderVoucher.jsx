@@ -1,8 +1,8 @@
-// The Voucher inside its card: the image, which opens whole when pressed, or its empty frame with `empty`.
+// The Voucher inside its card: the image, which opens whole when pressed, or what `empty` ({ title, hint }) says.
 import OrderVoucherPreview from "../../orders/OrderVoucherPreview";
-import BoardIcon from "../orderboard/BoardIcon";
+import OrderEmpty from "./OrderEmpty";
 
-export default function OrderVoucher({ order, empty = "Sin voucher" }) {
+export default function OrderVoucher({ order, empty = { title: "Sin voucher" } }) {
   if (order.preview_image) return <OrderVoucherPreview order={order} className="op-voucher" bare />;
-  return <div className="op-empty"><BoardIcon name="image" size={26} /><p>{empty}</p></div>;
+  return <OrderEmpty icon="image" {...empty} />;
 }

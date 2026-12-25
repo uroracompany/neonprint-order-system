@@ -113,7 +113,22 @@
 .op-voucher .ovp-image { position: absolute; inset: 0; height: 100%; max-height: none; }
 .op-voucher .ovp-open { border-radius: inherit; cursor: pointer; }
 .op-voucher .ovp-open:hover { background: rgb(9 17 39 / 0.04); }
-.op-empty { display: grid; flex: 1; place-content: center; justify-items: center; gap: 8px; min-height: 130px; border: 1.5px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); color: var(--ob-text-soft); text-align: center; }
+.op-empty { display: grid; flex: 1; place-content: center; justify-items: center; gap: 14px; min-height: 130px; padding: 12px 16px; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: center; cursor: default; }
+/* A sheet with its icon, over two more */
+.op-empty__art { position: relative; width: 48px; height: 52px; }
+.op-empty__art::before,
+.op-empty__art::after { content: ""; position: absolute; inset: 5px 4px; border-radius: var(--ob-radius-sm); background: var(--ob-blue-strong); transform: translateX(-13px) rotate(-13deg); }
+.op-empty__art::after { transform: translateX(13px) rotate(13deg); }
+.op-empty__art i { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; border: 1.5px solid var(--ob-blue-strong); border-radius: var(--ob-radius-sm); background: var(--ob-white); color: var(--ob-blue); }
+.op-empty p { display: grid; gap: 2px; min-width: 0; }
+.op-empty b { color: var(--ob-ink); font-size: var(--ob-size-md); font-weight: 700; }
+.op-empty small { color: var(--ob-text-soft); font-size: var(--ob-size-sm); }
+.op-empty.is-wide { grid-template-columns: auto minmax(0, 1fr); place-content: center stretch; align-items: center; justify-items: start; gap: 30px; min-height: 86px; padding: 14px 30px; text-align: left; }
+.op-empty.is-wide .op-empty__art { width: 42px; height: 46px; }
+.op-card.is-note .op-empty { border-color: var(--ob-amber-strong); }
+.op-card.is-note .op-empty__art i { border-color: var(--ob-amber-strong); color: var(--ob-amber-text); }
+.op-card.is-note .op-empty__art::before,
+.op-card.is-note .op-empty__art::after { background: var(--ob-amber-strong); }
 /* What is inside a card takes the height that is left, so that both cards end together */
 .op-work .file-upload-zone:not(.op-wide *),
 .op-work .file-upload-zone:not(.op-wide *) > div,
@@ -121,7 +136,8 @@
 .op-work .of-drop:not(.of-drop--low) { flex: 1; gap: 8px; min-height: 0; padding-block: 8px; }
 .op-work .of-drop__icon { width: 44px; height: 44px; }
 .ob-root .op-text { flex: 1; min-height: 0; padding: 11px 15px; border-color: var(--ob-amber-strong); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
-.op-text:read-only { cursor: default; }
+/* To read: the same white box, without anything of a field */
+.op-read { flex: 1; min-height: 0; overflow: auto; padding: 11px 15px; border: 1.5px solid var(--ob-amber-strong); border-radius: var(--ob-radius-lg); background: var(--ob-white); font-size: var(--ob-size-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; cursor: default; }
 
 /* While it loads */
 .op-blank { display: grid; align-content: start; gap: 12px; }
@@ -177,7 +193,8 @@
   .op-foot-row .op-foot { flex: 1 0 auto; }
   .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
   .op-work { grid-template-columns: minmax(0, 1fr); }
-  .ob-root .op-text { font-size: var(--ob-size-lg); }
+  .ob-root .op-text,
+  .op-read { font-size: var(--ob-size-lg); }
   /* Without a mouse the files need only their button */
   .op-work .of-drop--low { display: block; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
   .op-work .of-drop--low > :not(button) { display: none; }

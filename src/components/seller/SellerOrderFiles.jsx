@@ -10,6 +10,7 @@ import DesignerAssetReviewDrawer from "../designer/DesignerAssetReviewDrawer";
 import OrderFileThumbnail from "../orders/OrderFileThumbnail";
 import BoardNote from "../workbench/BoardNote";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
+import OrderEmpty from "../workbench/orderpage/OrderEmpty";
 import OrderFileCard from "../workbench/orderpage/OrderFileCard";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 
@@ -72,7 +73,7 @@ function FileCard({ file, onView }) {
   );
 }
 
-// `loading`: they are still on their way. `empty`: what to say when there are none. `onRetry` asks for the order again.
+// `loading`: they are still on their way. `empty`: { title, hint }, what to say when there are none. `onRetry` asks for the order again.
 export default function SellerOrderFiles({ order, loading, withAllFiles = false, empty, onRetry }) {
   const [viewed, setViewed] = useState(null);
   const isKnown = Array.isArray(order.order_production_files);
@@ -87,7 +88,7 @@ export default function SellerOrderFiles({ order, loading, withAllFiles = false,
         ))}
       </ul>
     );
-  } else if (isKnown) content = <p className="bw-muted">{empty}</p>;
+  } else if (isKnown) content = <OrderEmpty icon="file" {...empty} wide />;
   else if (loading) content = <p className="bw-muted" role="status">Cargando los archivos…</p>;
   else content = <BoardNote action={{ label: "Reintentar", onClick: onRetry }}>No se pudieron cargar los archivos.</BoardNote>;
 
