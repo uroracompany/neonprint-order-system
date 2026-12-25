@@ -46,21 +46,21 @@ beforeEach(() => {
 describe("the page of an order of Sales", () => {
   it("shows the order step by step and sends it to Diseño", () => {
     const { onAction, onBack, shown } = setup();
-    expect(screen.getByRole("heading", { level: 1, name: /Hotel Marea/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /Hotel Marea/ })).toBeInTheDocument();
     const steps = within(screen.getByRole("list", { name: "Seguimiento de la orden" })).getAllByRole("listitem");
     expect(steps).toHaveLength(7);
     expect(steps.find((step) => step.getAttribute("aria-current") === "step")).toHaveTextContent("Pendiente");
     expect(screen.getByText("Envíala a Diseño")).toBeInTheDocument();
     fireEvent.click(button("Enviar a Diseño"));
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key: "send_to_designer" }), shown);
-    fireEvent.click(button("Regresar"));
+    fireEvent.click(button("Regresar a las órdenes"));
     expect(onBack).toHaveBeenCalled();
   });
 
   it("shows the work without letting Sales change it", () => {
     setup({ description: "Letrero para la entrada" });
-    expect(screen.getByRole("textbox", { name: "Trabajo" })).toHaveValue("Letrero para la entrada");
-    expect(screen.getByRole("textbox", { name: "Trabajo" })).toHaveAttribute("readonly");
+    expect(screen.getByRole("textbox", { name: "Descripción del trabajo" })).toHaveValue("Letrero para la entrada");
+    expect(screen.getByRole("textbox", { name: "Descripción del trabajo" })).toHaveAttribute("readonly");
     expect(screen.getByText("La descripción la escribe Diseño")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe("the page of an order of Sales", () => {
 
   it("shows at once what the list knows; the files arrive after", () => {
     setup({ description: "Letrero para la entrada", order_production_files: undefined }, { loading: true, management: <p>Herramientas</p> });
-    expect(screen.getByRole("textbox", { name: "Trabajo" })).toHaveValue("Letrero para la entrada");
+    expect(screen.getByRole("textbox", { name: "Descripción del trabajo" })).toHaveValue("Letrero para la entrada");
     expect(screen.getByText("Cargando los archivos…")).toBeInTheDocument();
     expect(screen.queryByText("Herramientas")).not.toBeInTheDocument();
   });
