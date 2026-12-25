@@ -7,13 +7,14 @@
 // - pickerRef: gets the input that opens the files, for a button that is outside.
 import { useRef, useState } from "react";
 import FileUploadZone from "../../ui/FileUploadZone";
+import EmptyArt from "../EmptyArt";
 import BoardIcon from "../orderboard/BoardIcon";
 import "./OrderForms.css";
 
 const KINDS = {
   voucher: {
     mode: "image",
-    icon: "image",
+    icon: "receipt",
     label: "Subir el voucher",
     title: "Arrastra o pega el voucher",
     hint: "o haz doble clic para buscarlo en tu PC",
@@ -35,8 +36,7 @@ const KINDS = {
     button: "Seleccionar archivos",
   },
 };
-const ICON_SIZE = 28;
-const LOW_ICON_SIZE = 22;
+const ICON_SIZE = 22;
 // Without a mouse there is nothing to drag nor a Ctrl key to press.
 const hasNoMouse = () => Boolean(window.matchMedia?.("(hover: none)").matches);
 
@@ -75,7 +75,7 @@ function DropBox({ words, low, isDragging, disabled, onChoose }) {
         onFocus={() => setIsReady(true)}
         onBlur={() => setIsReady(false)}
       />
-      <span className="of-drop__icon"><BoardIcon name={words.icon} size={low ? LOW_ICON_SIZE : ICON_SIZE} strokeWidth={2} /></span>
+      {low ? <span className="of-drop__icon"><BoardIcon name={words.icon} size={ICON_SIZE} strokeWidth={2} /></span> : <EmptyArt icon={words.icon} />}
       <span className="of-drop__text" role="status"><b>{text}</b>{hint && <small>{hint}</small>}</span>
       {words.button && !isDragging && (
         <button type="button" className="of-drop__button" disabled={disabled} onClick={onChoose}>{words.button}</button>
@@ -101,7 +101,7 @@ export default function DropField({ kind, low = false, multiple = false, disable
       return (
         <div className="of-filled" ref={boxRef}>
           {chosen(choose)}
-          {isDragging && <div className="of-over" role="status"><BoardIcon name={words.icon} size={LOW_ICON_SIZE} /><b>{words.change || words.drop}</b></div>}
+          {isDragging && <div className="of-over" role="status"><BoardIcon name={words.icon} size={ICON_SIZE} /><b>{words.change || words.drop}</b></div>}
         </div>
       );
     }

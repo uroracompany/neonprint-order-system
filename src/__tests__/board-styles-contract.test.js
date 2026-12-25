@@ -8,7 +8,7 @@ const files = [
   ...cssIn("src/components/seller"),
   "src/components/designer/DesignerOrderFiles.css",
   ...["orderboard", "orderforms", "orderpage"].flatMap((folder) => cssIn(`${WORKBENCH}/${folder}`)),
-  ...["BoardForm", "BoardToast", "BoardWindow", "CopyBadge", "PersonOption"].map((name) => `${WORKBENCH}/${name}.css`),
+  ...["BoardForm", "BoardToast", "BoardWindow", "CopyBadge", "EmptyArt", "PersonOption"].map((name) => `${WORKBENCH}/${name}.css`),
 ];
 const tokens = readFileSync(`${WORKBENCH}/tokens.css`, "utf8");
 

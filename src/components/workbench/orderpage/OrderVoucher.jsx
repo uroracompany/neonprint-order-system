@@ -4,5 +4,5 @@ import OrderEmpty from "./OrderEmpty";
 
 export default function OrderVoucher({ order, empty = { title: "Sin voucher" } }) {
   if (order.preview_image) return <OrderVoucherPreview order={order} className="op-voucher" bare />;
-  return <OrderEmpty icon="image" {...empty} />;
+  return <OrderEmpty icon="receipt" {...empty} />;
 }

@@ -1,0 +1,11 @@
+/* A sheet with its icon, over two more (EmptyArt.jsx) */
+.ea { --ea-line: var(--ob-blue-strong); --ea-tilt: 13; position: relative; display: block; width: 48px; height: 52px; }
+.ea--small { width: 42px; height: 46px; }
+.ea::before,
+.ea::after { content: ""; position: absolute; inset: 5px 4px; border-radius: var(--ob-radius-sm); background: var(--ea-line); transition: transform 0.2s ease; transform: translateX(calc(var(--ea-tilt) * -1px)) rotate(calc(var(--ea-tilt) * -1deg)); }
+.ea::after { transform: translateX(calc(var(--ea-tilt) * 1px)) rotate(calc(var(--ea-tilt) * 1deg)); }
+.ea i { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; border: 1.5px solid var(--ea-line); border-radius: var(--ob-radius-sm); background: var(--ob-white); color: var(--ob-blue); }
+@media (prefers-reduced-motion: reduce) {
+  .ea::before,
+  .ea::after { transition: none; }
+}
