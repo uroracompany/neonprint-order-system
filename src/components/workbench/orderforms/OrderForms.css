@@ -29,7 +29,7 @@
 .of-drop__text small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
 .of-keys { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; color: var(--ob-text); font-size: var(--ob-size-xs); text-align: left; }
 .of-keys > span { display: contents; }
-.of-keys > span > :first-child { justify-self: end; }
+.of-keys > span > :first-child { justify-self: end; white-space: nowrap; }
 .of-drop kbd { display: inline-block; padding: 0 7px; border: 1.5px solid var(--ob-border-strong); border-bottom-width: 3px; border-radius: calc(var(--ob-radius-sm) / 2); background: var(--ob-white); color: var(--ob-ink); font: inherit; font-weight: 800; }
 .ob-root .of-drop__button { position: relative; z-index: 2; min-height: 38px; margin-top: 4px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; }
 .ob-root .of-drop__button:hover:enabled { background: var(--ob-navy-hover); }
