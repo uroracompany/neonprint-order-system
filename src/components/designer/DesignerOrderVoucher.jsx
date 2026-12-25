@@ -51,17 +51,14 @@ export default function DesignerOrderVoucher({ order, editable, onSave, partRef 
   }
 
   return (
-    <OrderPageCard
-      ref={partRef}
-      title="Voucher"
-      aside={hasVoucher && editable && !sending && (
-        <button type="button" className="op-button is-soft" aria-label="Reemplazar voucher" onClick={() => pickerRef.current.click()}>
-          <BoardIcon name="refresh" size={15} />Reemplazar
-        </button>
-      )}
-    >
+    <OrderPageCard ref={partRef} title="Voucher">
       {content}
       {error && <BoardNote>{error}</BoardNote>}
+      {hasVoucher && editable && !sending && (
+        <button type="button" className="op-button op-foot is-soft" onClick={() => pickerRef.current.click()}>
+          <BoardIcon name="refresh" size={16} />Reemplazar voucher
+        </button>
+      )}
     </OrderPageCard>
   );
 }
