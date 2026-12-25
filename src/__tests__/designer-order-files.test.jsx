@@ -125,6 +125,9 @@ describe("preparing files", () => {
     await setup({ files: [blank], order: { order_production_assignments: [] } });
     await ready(() => field("Nombre", "logo.png"));
     expect(screen.getByText("Falta nombre, área y responsable")).toBeInTheDocument();
+    // The card says which file it is, and its preview opens it.
+    expect(screen.getByRole("listitem")).toHaveTextContent("logo.pngPNG");
+    expect(screen.getByRole("button", { name: "Ver logo.png" })).toBeInTheDocument();
     choose("Nombre", "logo.png", "Logo");
     fireEvent.blur(field("Nombre", "logo.png"));
     choose("Área de producción", "logo.png", "digital");
