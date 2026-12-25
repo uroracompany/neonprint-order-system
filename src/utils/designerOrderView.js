@@ -11,7 +11,6 @@ import {
   getDesignerGaps,
 } from "./designerOrderRules";
 import {
-  NOTHING_TO_DO,
   STAGE_NOTICES,
   getClosedReason,
   getFirstName,
@@ -19,9 +18,9 @@ import {
   getLinkReason,
   getQuoteNotice,
   getWhatsAppAction,
-  getWhatsAppButton,
   presentOrder,
 } from "./orderPresentation";
+import { getOrderSteps } from "./orderStage";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
@@ -45,11 +44,10 @@ function getFilesPill({ total, ready }) {
   return { tone: "delivery", label: plural(total, "archivo", "archivos") };
 }
 
-// What the link of the files says in the open order. `isNeeded`: the order still has to reach Caja with its files.
-export function getDesignerFilesBadge({ total, ready }, { isBusy, isNeeded }) {
-  if (isBusy) return { tone: "info", label: "Guardando…" };
-  if (!total) return isNeeded ? { tone: "sales", label: "Faltan" } : null;
-  return ready < total ? { tone: "sales", label: `${ready} de ${total}` } : { tone: "delivery", label: String(total) };
+// "1 de 2 listos", beside the title of the files of the open order.
+export function describeFilesReady({ total, ready }) {
+  if (!total) return "";
+  return ready < total ? `${ready} de ${total} listos` : plural(total, "listo", "listos");
 }
 
 function getNotice(order, status, { returned, gapsText }) {
@@ -122,10 +120,11 @@ export function presentDesignerOrder(order, { actorId, now = new Date() } = {}) 
 // What Caja needs, one by one: each check leads to its part of the open order.
 function getDesignerChecks({ description, voucher, files }) {
   const { ready, total } = files;
+  const check = (key, label, done, missing = "Falta") => ({ key, label, done, state: done ? "Listo" : missing });
   return [
-    { key: "description", label: "Descripción", done: !description },
-    { key: "voucher", label: "Voucher", done: !voucher },
-    { key: "files", label: total ? `Archivos ${ready} de ${total}` : "Archivos", done: total > 0 && ready === total && !files.unregistered },
+    check("description", "Descripción", !description),
+    check("voucher", "Voucher", !voucher),
+    check("files", "Archivos", total > 0 && ready === total && !files.unregistered, total ? `${ready} de ${total}` : "Faltan"),
   ];
 }
 
@@ -135,10 +134,11 @@ const PENDING_REASONS = {
   files: "Falta preparar los archivos",
 };
 
-function getPanelPrimary(view, { actorId, handoff, checks }) {
+// The button of the open order; null when there is nothing for Diseño to do with it.
+function getPagePrimary(view, { actorId, handoff, checks }) {
   const { order, primary } = view;
   const status = normalizeOrderStatus(order.status);
-  if (status === ORDER_STATUS.IN_QUOTE) return primary;
+  if (status === ORDER_STATUS.IN_QUOTE && !primary.disabled) return primary;
   if (status !== ORDER_STATUS.IN_DESIGN) return null;
   const action = handoff ? { key: "return_to_cashier", label: "Regresar a Caja" } : { key: "send_to_quote", label: "Enviar a Caja" };
   const blocked = (reason) => ({ ...action, disabled: true, reason });
@@ -150,53 +150,66 @@ function getPanelPrimary(view, { actorId, handoff, checks }) {
   return action;
 }
 
-function getNextStep(view, { handoff, checks, primary }) {
+const DONE = "Tu parte ya está hecha.";
+// Where the order is once it left Diseño.
+const PLACES = {
+  [ORDER_STATUS.IN_QUOTE]: { title: "Está en Caja", detail: `${DONE} Te avisamos si la devuelven.` },
+  [ORDER_STATUS.IN_PRODUCTION]: { title: "Está en Producción", detail: DONE },
+  [ORDER_STATUS.IN_TERMINATION]: { title: "Está en Terminación", detail: DONE },
+  [ORDER_STATUS.IN_COMPLETED]: { title: "Lista para entregar", detail: DONE },
+  [ORDER_STATUS.IN_DELIVERED]: { title: "Entregada al cliente", detail: "" },
+};
+
+function getStepLabel(order) {
+  const { steps, current } = getOrderSteps(order);
+  return current < 0 ? "" : `Etapa ${current + 1} de ${steps.length}`;
+}
+
+// What the dark card says: { eyebrow, title, detail }.
+function getSummary(view, { handoff, checks, primary }) {
   const { order } = view;
   const status = normalizeOrderStatus(order.status);
+  const eyebrow = getStepLabel(order);
   if (order.operational_status === "blocked") {
-    return { tone: "returned", title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
+    return { eyebrow, title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
   }
-  if (order.is_archived || order.is_archived_designer) return { tone: "cancelled", title: "Orden archivada", detail: view.notice };
-  const pending = checks.filter((check) => !check.done).length;
+  if (order.is_archived || order.is_archived_designer) return { eyebrow, title: "Orden archivada", detail: view.notice };
   if (handoff || view.returned) {
     const who = getFirstName(handoff?.cashier_name);
     return {
-      tone: "returned",
-      title: who && who !== "Caja" ? `${who}, de Caja, la devolvió` : "Caja la devolvió",
+      eyebrow: who && who !== "Caja" ? `${who}, de Caja` : "Caja",
+      title: "Devolvió la orden",
       detail: handoff?.return_reason || view.notice,
-      asks: !primary.disabled,
     };
   }
-  if (status === ORDER_STATUS.IN_DESIGN) {
-    if (!pending) return { tone: "delivery", title: "Todo listo para enviarla a Caja", detail: primary.reason || "", asks: !primary.disabled };
-    return { tone: view.tone, title: `${pending === 1 ? "Falta una cosa" : `Faltan ${pending} cosas`} para enviarla a Caja` };
+  if (checks.length) {
+    const pending = checks.filter((check) => !check.done).length;
+    if (pending) return { eyebrow: "Para enviarla a Caja", title: pending === 1 ? "Falta 1 cosa" : `Faltan ${pending} cosas`, detail: "" };
+    return { eyebrow: "Para enviarla a Caja", title: "Todo está listo", detail: primary.reason || "" };
   }
-  if (status === ORDER_STATUS.IN_QUOTE && !primary.disabled) {
-    return { tone: view.tone, title: view.notice, detail: "Cada área recibe sus archivos.", asks: true };
+  if (status === ORDER_STATUS.IN_QUOTE && primary) {
+    return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
   }
-  if (status === ORDER_STATUS.CANCELLED) return { tone: view.tone, title: view.notice, detail: String(order.cancellation_reason || "").trim() };
-  return { tone: view.tone, title: view.notice, detail: NOTHING_TO_DO };
+  if (status === ORDER_STATUS.CANCELLED) return { eyebrow, title: "Orden cancelada", detail: String(order.cancellation_reason || "").trim() };
+  return { eyebrow, title: view.title, detail: view.notice, ...PLACES[status] };
 }
 
 /**
- * What the open order of Diseño shows around its content: next step, checks and buttons.
+ * What the page of an order of Diseño shows around its content: the dark card, its checks and the buttons.
  * - handoff: Caja's open return, if there is one.
- * - gaps: the ones of the view, or the ones the panel knows better while files are being prepared.
+ * - gaps: the ones of the view, or the ones the page knows better while things are being prepared.
  */
-export function getDesignerPanel(view, { actorId, handoff = null, gaps = view.gaps }) {
+export function getDesignerPage(view, { actorId, handoff = null, gaps = view.gaps }) {
   const { order } = view;
-  const isWorking = canEditDesignerFullOrder(order, actorId);
-  const checks = isWorking ? getDesignerChecks(gaps) : [];
-  const primary = getPanelPrimary(view, { actorId, handoff, checks });
+  const checks = canEditDesignerFullOrder(order, actorId) ? getDesignerChecks(gaps) : [];
+  const primary = getPagePrimary(view, { actorId, handoff, checks });
+  const isReturned = Boolean(handoff) || view.returned;
   return {
-    checks,
+    // A returned order says why first; the list comes back only if something is missing.
+    checks: isReturned && checks.every((check) => check.done) ? [] : checks,
     primary,
-    nextStep: getNextStep(view, { handoff, checks, primary }),
-    quick: [
-      getLinkButton(order),
-      view.quick.find((action) => action.key === "edit"),
-      getWhatsAppButton(order),
-    ],
+    summary: getSummary(view, { handoff, checks, primary }),
+    actions: [getLinkButton(order), view.quick.find((action) => action.key === "edit")].filter((action) => !action.disabled),
     menu: view.menu.filter((action) => ["return_to_sales", "archive"].includes(action.key)),
   };
 }

@@ -1,8 +1,10 @@
 // Where files are chosen, dropped or pasted, the same in every window: one click leaves the box ready for Ctrl + V, a double
 // click (or one touch, or Enter) opens the files of the computer, and what is dragged over it lights it up.
 // - kind: what it takes, from KINDS. low: in one line, when there are files already.
-// - wholeWindow: what is dropped or pasted anywhere in the window counts too.
+// - wholeWindow: what is dropped or pasted anywhere in the window counts too. On a page, a part marked with data-drop-scope is
+//   the window for what is dropped, and the whole page for what is pasted; `takesPaste` says which field of the page gets it.
 // - chosen: draws what there is already; it gets the function that opens the files. Another file over it takes its place.
+// - pickerRef: gets the input that opens the files, for a button that is outside.
 import { useRef, useState } from "react";
 import FileUploadZone from "../../ui/FileUploadZone";
 import BoardIcon from "../orderboard/BoardIcon";
@@ -85,20 +87,21 @@ function DropBox({ words, low, title, isDragging, disabled, onChoose }) {
       <span className="of-drop__icon"><BoardIcon name={words.icon} size={low ? LOW_ICON_SIZE : words.iconSize} strokeWidth={2} /></span>
       <span className="of-drop__text" role="status"><b>{text}</b>{hint}</span>
       {words.button && !isDragging && (
-        <button type="button" className="of-drop__button" disabled={disabled} onClick={onChoose}>{low ? "Seleccionar" : words.button}</button>
+        <button type="button" className="of-drop__button" disabled={disabled} onClick={onChoose}>{words.button}</button>
       )}
     </div>
   );
 }
 
-export default function DropField({ kind, low = false, title = "", multiple = false, disabled = false, wholeWindow = false, chosen = null, onFiles }) {
+export default function DropField({ kind, low = false, title = "", multiple = false, disabled = false, wholeWindow = false, takesPaste = wholeWindow, chosen = null, pickerRef = null, onFiles }) {
   const words = KINDS[kind];
   const inputRef = useRef(null);
   const windowRef = useRef(null);
   const boxRef = useRef(null);
   const setInput = (input) => {
     inputRef.current = input;
-    windowRef.current = input?.closest('[role="dialog"]') || null;
+    if (pickerRef) pickerRef.current = input;
+    windowRef.current = input?.closest('[data-drop-scope], [role="dialog"]') || null;
   };
   const choose = () => inputRef.current?.click();
 
@@ -125,7 +128,7 @@ export default function DropField({ kind, low = false, title = "", multiple = fa
       dropScopeRef={wholeWindow ? windowRef : undefined}
       // What is dragged over the rest of the window shows where it will go.
       onScopeDragChange={(isOver) => { if (isOver) boxRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }}
-      pasteAnywhere={wholeWindow}
+      pasteAnywhere={takesPaste}
       aria-label={words.label}
       onFilesAccepted={onFiles}
     >

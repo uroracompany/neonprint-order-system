@@ -8,7 +8,7 @@ import "./OrderVoucherPreview.css";
 // Voucher card: the whole image in a normal-size frame; click it (or "Ver completo") to open the same centered
 // viewer the Designer uses. It loads the light 1600px "preview" variant through the shared signed-URL cache and
 // only falls back to the original file if that fails. The viewer reuses the URL already loaded here.
-function OrderVoucherContent({ previewReference, variant, onUseOriginal, title, extraAction }) {
+function OrderVoucherContent({ previewReference, variant, onUseOriginal, title, bare }) {
   const usesGateway = requiresOrderAssetGateway(previewReference);
   const [imageStatus, setImageStatus] = useState("loading");
   const [dimensions, setDimensions] = useState(null);
@@ -25,12 +25,7 @@ function OrderVoucherContent({ previewReference, variant, onUseOriginal, title, 
   const ready = imageStatus === "ready";
 
   if (failed) {
-    return (
-      <>
-        <span className="ovp-empty" role="alert">No se pudo cargar el voucher de la orden.</span>
-        {extraAction && <div className="ovp-actions">{extraAction}</div>}
-      </>
-    );
+    return <span className="ovp-empty" role="alert">No se pudo cargar el voucher de la orden.</span>;
   }
 
   return (
@@ -63,14 +58,11 @@ function OrderVoucherContent({ previewReference, variant, onUseOriginal, title, 
           ? <button type="button" className="ovp-open" aria-label="Ver voucher en grande" onClick={() => setViewerOpen(true)} />
           : <div className="ovp-skeleton" role="status" aria-label="Cargando voucher de la orden..."><span /></div>}
       </div>
-      {(ready || extraAction) && (
+      {ready && !bare && (
         <div className="ovp-actions">
-          {extraAction}
-          {ready && (
-            <button type="button" className="ovp-open-full" onClick={() => setViewerOpen(true)}>
-              <Icons.Eye /> Ver completo
-            </button>
-          )}
+          <button type="button" className="ovp-open-full" onClick={() => setViewerOpen(true)}>
+            <Icons.Eye /> Ver completo
+          </button>
         </div>
       )}
       {viewerOpen && previewUrl && (
@@ -85,8 +77,8 @@ function OrderVoucherContent({ previewReference, variant, onUseOriginal, title, 
   );
 }
 
-// `extraAction`: another button beside "Ver completo".
-export default function OrderVoucherPreview({ order, title = "Voucher de la orden", className = "", headingLevel = "h4", extraAction = null }) {
+// `bare`: only the image, where the title is already in sight; pressing it opens the viewer.
+export default function OrderVoucherPreview({ order, title = "Voucher de la orden", className = "", headingLevel = "h4", bare = false }) {
   const Heading = headingLevel;
   const previewReference = String(order?.preview_image || "").trim();
   // Remember which file fell back to the original, so a different order starts again with the light variant.
@@ -96,9 +88,9 @@ export default function OrderVoucherPreview({ order, title = "Voucher de la orde
 
   return (
     <section className={`ovp-card${className ? ` ${className}` : ""}`} aria-label={title}>
-      <Heading className="ovp-title"><Icons.Eye /> {title}</Heading>
+      {!bare && <Heading className="ovp-title"><Icons.Eye /> {title}</Heading>}
       {previewReference
-        ? <OrderVoucherContent key={`${previewReference}:${variant}`} previewReference={previewReference} variant={variant} onUseOriginal={useOriginal} title={title} extraAction={extraAction} />
+        ? <OrderVoucherContent key={`${previewReference}:${variant}`} previewReference={previewReference} variant={variant} onUseOriginal={useOriginal} title={title} bare={bare} />
         : <span className="ovp-empty">No hay voucher de la orden cargado.</span>}
     </section>
   );

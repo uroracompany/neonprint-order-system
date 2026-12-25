@@ -1,19 +1,20 @@
-// The Voucher of the order: where it is put, or the image with the button that changes it. It is saved as soon as it is chosen.
-import { useEffect, useState } from "react";
+// The Voucher of the order: where it is put, or the image. It is saved as soon as it is chosen, also if the person leaves.
+import { useRef } from "react";
+import { useKeptState } from "../../hooks/useKeptState";
 import { validateImage } from "../../utils/imageValidation";
 import OrderVoucherPreview from "../orders/OrderVoucherPreview";
 import BoardNote from "../workbench/BoardNote";
 import DropField from "../workbench/orderforms/DropField";
 import UploadProgress from "../workbench/orderforms/UploadProgress";
-import OrderPanelPart from "../workbench/orderpanel/OrderPanelPart";
+import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 
-// `onSave(file, onProgress)` answers "" or why it could not be saved. `active`: what is dropped or pasted in the window is for it.
-export default function DesignerOrderVoucher({ order, editable, active, onSave, partRef }) {
+// `onSave(file, onProgress)` answers "" or why it could not be saved.
+export default function DesignerOrderVoucher({ order, editable, onSave, partRef }) {
+  const pickerRef = useRef(null);
   // { url, file, progress } of the image that is on its way
-  const [sending, setSending] = useState(null);
-  const [error, setError] = useState("");
-  const sendingUrl = sending?.url;
-  useEffect(() => (sendingUrl ? () => URL.revokeObjectURL(sendingUrl) : undefined), [sendingUrl]);
+  const [sending, setSending] = useKeptState(`${order.id}/voucher-sending`, null);
+  const [error, setError] = useKeptState(`${order.id}/voucher-error`, "");
+  const hasVoucher = Boolean(order.preview_image);
 
   const choose = async ([file]) => {
     if (!file || sending) return;
@@ -28,21 +29,11 @@ export default function DesignerOrderVoucher({ order, editable, active, onSave, 
     const problem = await onSave(file, (progress) => setSending({ url, file, progress }));
     setSending(null);
     setError(problem);
+    URL.revokeObjectURL(url);
   };
 
-  const renderSaved = (openFiles) => (
-    <div className="sp-box">
-      <OrderVoucherPreview
-        order={order}
-        title="Voucher de la orden"
-        className="sp-voucher"
-        extraAction={openFiles && <button type="button" className="sp-soft" onClick={openFiles}>Cambiar</button>}
-      />
-    </div>
-  );
-  const hasVoucher = Boolean(order.preview_image);
-
-  let content = hasVoucher ? renderSaved(null) : <p className="bw-muted">Sin voucher.</p>;
+  const saved = <OrderVoucherPreview order={order} className="op-voucher" bare />;
+  let content = hasVoucher ? saved : <p className="bw-muted">Sin voucher.</p>;
   if (sending) {
     content = (
       <UploadProgress
@@ -53,13 +44,19 @@ export default function DesignerOrderVoucher({ order, editable, active, onSave, 
       />
     );
   } else if (editable) {
-    content = <DropField kind="voucher" wholeWindow={active} chosen={hasVoucher ? renderSaved : null} onFiles={choose} />;
+    content = (
+      <DropField kind="voucher" wholeWindow takesPaste={!hasVoucher} chosen={hasVoucher ? () => saved : null} pickerRef={pickerRef} onFiles={choose} />
+    );
   }
 
   return (
-    <OrderPanelPart ref={partRef} title="Voucher">
+    <OrderPageCard
+      ref={partRef}
+      title="Voucher"
+      aside={hasVoucher && editable && !sending && <button type="button" className="op-link" onClick={() => pickerRef.current.click()}>Cambiar</button>}
+    >
       {content}
       {error && <BoardNote>{error}</BoardNote>}
-    </OrderPanelPart>
+    </OrderPageCard>
   );
 }

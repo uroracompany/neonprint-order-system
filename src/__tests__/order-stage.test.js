@@ -53,11 +53,12 @@ describe("order stage", () => {
   });
 
   it("marks a delivery as late only while the order is open", () => {
-    expect(getOrderDelivery({ status: "in_Production", delivery_date: "2026-12-23" }, now)).toEqual({ label: "ayer", late: true });
-    expect(getOrderDelivery({ status: "in_Production", delivery_date: "2026-12-24" }, now)).toEqual({ label: "hoy", late: false });
+    expect(getOrderDelivery({ status: "in_Production", delivery_date: "2026-12-23" }, now)).toEqual({ label: "ayer", longLabel: "Ayer, 23 de diciembre", late: true });
+    expect(getOrderDelivery({ status: "in_Production", delivery_date: "2026-12-24" }, now)).toEqual({ label: "hoy", longLabel: "Hoy, 24 de diciembre", late: false });
+    expect(getOrderDelivery({ status: "in_Design", delivery_date: "2026-12-29" }, now).longLabel).toBe("Martes 29 de diciembre");
     expect(getOrderDelivery({ status: "in_Delivered", delivery_date: "2026-12-23" }, now).late).toBe(false);
     expect(getOrderDelivery({ status: "Cancelled", delivery_date: "2026-12-23" }, now).late).toBe(false);
-    expect(getOrderDelivery({ status: "Pending", delivery_date: null }, now)).toEqual({ label: "por definir", late: false });
+    expect(getOrderDelivery({ status: "Pending", delivery_date: null }, now)).toEqual({ label: "por definir", longLabel: "Por definir", late: false });
   });
 
   it("shortens the id to the number people see", () => {

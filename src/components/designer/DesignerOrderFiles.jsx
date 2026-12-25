@@ -1,12 +1,14 @@
 // The design files of the open order: the ones it has, the ones on their way and where to add more. `files` comes from
 // useDesignerFiles, which saves each one as soon as it is complete.
 import { useState } from "react";
+import { describeFilesReady } from "../../utils/designerOrderView";
 import { getFileModeError } from "../../utils/fileValidation";
 import BoardNote from "../workbench/BoardNote";
 import ConfirmWindow from "../workbench/ConfirmWindow";
 import DropField from "../workbench/orderforms/DropField";
 import UploadProgress from "../workbench/orderforms/UploadProgress";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
+import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 import DesignerAssetReviewDrawer from "./DesignerAssetReviewDrawer";
 import DesignerFileRow from "./DesignerFileRow";
 import "./DesignerOrderFiles.css";
@@ -25,8 +27,8 @@ function UploadRow({ upload, onRetry, onDismiss }) {
       >
         {status === "failed" && (
           <span className="of-upload__buttons">
-            <button type="button" className="sp-soft" onClick={onDismiss}>Quitar</button>
-            <button type="button" className="sp-save" onClick={onRetry}>Reintentar</button>
+            <button type="button" className="of-soft" onClick={onDismiss}>Quitar</button>
+            <button type="button" className="of-soft is-main" onClick={onRetry}>Reintentar</button>
           </span>
         )}
       </UploadProgress>
@@ -34,7 +36,8 @@ function UploadRow({ upload, onRetry, onDismiss }) {
   );
 }
 
-export default function DesignerOrderFiles({ files, assignments, editable }) {
+// `readiness`: { total, ready }, for the title. `takesPaste`: what is pasted in the page is for the files.
+export default function DesignerOrderFiles({ files, assignments, editable, readiness, takesPaste = true, partRef }) {
   const { items, team, uploads, suggestion } = files;
   const [viewed, setViewed] = useState(null);
   const [removing, setRemoving] = useState(null);
@@ -50,17 +53,15 @@ export default function DesignerOrderFiles({ files, assignments, editable }) {
     setRemoving(null);
   };
 
-  const hasFiles = items.length + uploads.length > 0;
-
   return (
-    <section className="sp-part" aria-label="Archivos de diseño">
+    <OrderPageCard ref={partRef} title="Archivos" className="op-wide" aside={<small>{describeFilesReady(readiness)}</small>}>
       {editable && (
         <DropField
           kind="files"
-          low={hasFiles}
-          title={hasFiles ? "Arrastra más archivos aquí" : ""}
+          low
           multiple
           wholeWindow
+          takesPaste={takesPaste}
           onFiles={files.add}
         />
       )}
@@ -95,7 +96,7 @@ export default function DesignerOrderFiles({ files, assignments, editable }) {
           ))}
         </ul>
       )}
-      {!hasFiles && !editable && <p className="bw-muted">Sin archivos.</p>}
+      {!items.length && !editable && <p className="bw-muted">Sin archivos.</p>}
       {suggestion && !files.isBusy && (
         <BoardNote tone="info" role="status" action={{ label: suggestion.label, onClick: files.applySuggestion }}>{suggestion.text}</BoardNote>
       )}
@@ -115,6 +116,6 @@ export default function DesignerOrderFiles({ files, assignments, editable }) {
           <p>{removing.settings.name || removing.file.name}</p>
         </ConfirmWindow>
       )}
-    </section>
+    </OrderPageCard>
   );
 }

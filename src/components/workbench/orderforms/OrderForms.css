@@ -81,6 +81,8 @@
 .of-voucher__chosen small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 .ob-root .of-soft { flex: none; min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-control); font-size: var(--ob-size-sm); font-weight: 700; }
 .ob-root .of-soft:hover:enabled { background: var(--ob-control-hover); }
+.ob-root .of-soft.is-main { background: var(--ob-navy); color: var(--ob-white); }
+.ob-root .of-soft.is-main:hover:enabled { background: var(--ob-navy-hover); }
 
 /* A long form in two sides, with what it still needs beside its button */
 .of-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; }

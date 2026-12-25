@@ -12,18 +12,17 @@ vi.mock("../components/designer/DesignerAssetReviewDrawer", () => ({ default: ({
 
 import DesignerOrderFiles from "../components/designer/DesignerOrderFiles";
 import { useDesignerFiles } from "../hooks/useDesignerFiles";
+import { forgetKeptState } from "../hooks/useKeptState";
 import { ORDER_ID, TEAM, makeDesignerOrder, makeFile } from "../test-utils/designer-orders";
 
 const pdf = new File(["x"], "banner-frontal.pdf", { type: "application/pdf" });
 const refresh = vi.fn();
+const onUploadFailed = vi.fn();
 
 function Files({ order, editable }) {
-  const files = useDesignerFiles({ order, editable, refresh });
+  const files = useDesignerFiles({ order, editable, refresh, onUploadFailed });
   return (
-    <div role="dialog" aria-label="orden">
-      <p>descripción</p>
-      <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={editable} />
-    </div>
+    <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={editable} readiness={{ total: 2, ready: 1 }} />
   );
 }
 async function setup({ order = {}, files, editable = true } = {}) {
@@ -45,6 +44,7 @@ const fromMenu = (action, file = "banner.png") => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  forgetKeptState();
   vi.stubGlobal("IntersectionObserver", undefined);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   team.areas.mockResolvedValue(TEAM.areas);
@@ -63,7 +63,7 @@ describe("adding files", () => {
   });
 
   it.each([
-    ["the window", () => screen.getByText("descripción")],
+    ["their card", () => screen.getByText("1 de 2 listos")],
     ["another file", () => field("Nombre", "banner.png")],
     ["its own place", () => screen.getByRole("button", { name: "Subir archivos" })],
   ])("takes once a file dropped on %s", async (_name, target) => {
@@ -76,11 +76,13 @@ describe("adding files", () => {
   it("takes nothing in an order that cannot be changed", async () => {
     const view = await setup({ editable: false });
     expect(picker(view)).toBeNull();
-    drop(screen.getByText("descripción"));
+    drop(screen.getByText("1 de 2 listos"));
     expect(service.uploadDesignFile).not.toHaveBeenCalled();
-    expect(field("Nombre", "banner.png")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Más acciones de banner.png" }));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Ver archivo"]);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Más acciones de banner.png" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/ · Ana Gil$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver" }));
+    expect(screen.getByText("Viendo banner.png en el centro")).toBeInTheDocument();
   });
 
   it("continues a failed upload where it stopped", async () => {
@@ -92,6 +94,19 @@ describe("adding files", () => {
     await waitFor(() => expect(service.attachDesignFile).toHaveBeenCalledTimes(2));
     expect(service.uploadDesignFile).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("goes on uploading if the person leaves the order, and says there what failed", async () => {
+    let fail;
+    service.uploadDesignFile.mockReturnValue(new Promise((resolve, reject) => { fail = reject; }));
+    const view = await setup({ files: [] });
+    fireEvent.change(picker(view), { target: { files: [pdf] } });
+    await waitFor(() => expect(service.uploadDesignFile).toHaveBeenCalled());
+    view.unmount();
+    fail(new Error("Failed to fetch"));
+    await waitFor(() => expect(onUploadFailed).toHaveBeenCalledWith(expect.stringMatching(/^banner-frontal\.pdf: /)));
+    await setup({ files: [] });
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 
   it("lets go of a failed upload", async () => {
@@ -119,6 +134,15 @@ describe("preparing files", () => {
       ORDER_ID, expect.objectContaining({ id: "pf-logo.png", url: blank.productionFile.url }), { name: "Logo", area: "digital", responsible: "luis" }
     ));
     await waitFor(() => expect(refresh).toHaveBeenCalledWith(ORDER_ID));
+  });
+
+  it("keeps what is half written if the person leaves the order", async () => {
+    const view = await setup({ files: [blank] });
+    await ready(() => field("Nombre", "logo.png"));
+    choose("Nombre", "logo.png", "Logo nuevo");
+    view.unmount();
+    await setup({ files: [blank] });
+    expect(field("Nombre", "logo.png")).toHaveValue("Logo nuevo");
   });
 
   it("chooses the only person of an area, and respects who already has it", async () => {

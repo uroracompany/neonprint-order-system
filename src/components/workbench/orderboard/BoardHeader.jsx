@@ -16,14 +16,16 @@ export default function BoardHeader({ title, person, dateLabel, actions = [], on
         <h1>{title}</h1>
         <p>{person}<span className="ob-header__date"> · {dateLabel}</span></p>
       </div>
-      <div className="ob-header__actions">
-        {actions.map(({ label, icon, onClick, primary = false }) => (
-          <button key={label} type="button" className={`ob-header__action${primary ? " is-primary" : ""}`} aria-label={label} title={label} onClick={onClick}>
-            <span className="ob-header__icon"><BoardIcon name={icon} strokeWidth={primary ? 2.6 : 2} /></span>
-            <span className="ob-header__label">{label}</span>
-          </button>
-        ))}
-      </div>
+      {actions.length > 0 && (
+        <div className="ob-header__actions">
+          {actions.map(({ label, icon, onClick, primary = false }) => (
+            <button key={label} type="button" className={`ob-header__action${primary ? " is-primary" : ""}`} aria-label={label} title={label} onClick={onClick}>
+              <span className="ob-header__icon"><BoardIcon name={icon} strokeWidth={primary ? 2.6 : 2} /></span>
+              <span className="ob-header__label">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="ob-header__tools">
         {onRefresh && (
           <button type="button" className="ob-header__tool" aria-label="Recargar" title="Recargar" onClick={onRefresh}>

@@ -1,0 +1,162 @@
+/* The page of one order (OrderPage.jsx): white cards, one dark card and one blue. Fields, buttons of the windows and notices
+   are in BoardForm.css. The sizes follow the board: a laptop first, and more room on a large monitor. */
+.ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-box: 186px; font-size: var(--ob-size-sm); }
+.ob-page__main:has(> .op) { padding-top: 14px; }
+
+.op-top { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 14px; }
+.op-top > div:first-child { flex: 1; min-width: 0; }
+.ob-root .op-back { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-left: -3px; padding: 0; border: 0; background: none; color: var(--ob-text-soft); font-size: var(--ob-size-sm); font-weight: 600; }
+.ob-root .op-back:hover { color: var(--ob-ink); }
+.op-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.op-name h2 { min-width: 0; font-size: var(--ob-size-5xl); font-weight: 800; line-height: 1.15; letter-spacing: -0.04em; overflow-wrap: anywhere; outline: none; }
+.op-tag { padding: 3px 12px; border-radius: var(--ob-radius-pill); background: var(--ob-control-hover); color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
+.op-tag.is-alert { background: var(--ob-red-soft); color: var(--ob-red-text); font-weight: 700; }
+.op-actions { display: flex; gap: 8px; }
+.ob-root .op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ob-root .op-button:hover { background: var(--ob-soft); }
+.ob-root .op-button.is-soft { background: var(--ob-control); }
+.ob-root .op-button.is-soft:hover { background: var(--ob-control-hover); }
+.ob-root .op-actions .ob-more__button { width: 42px; height: 42px; background: var(--ob-white); }
+.ob-root .op-link { min-height: 28px; padding: 0; border: 0; background: none; color: var(--ob-blue); font-size: var(--ob-size-sm); font-weight: 700; }
+.ob-root .op-link:hover { text-decoration: underline; }
+
+.op-card { padding: var(--op-pad); border-radius: var(--ob-radius-xl); background: var(--ob-white); scroll-margin: 16px; }
+.op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
+.op-card > header small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+
+/* The steps */
+.op-steps { margin-bottom: var(--op-gap); padding-block: 11px; }
+.op-steps p { display: none; }
+.op-steps ol { display: flex; align-items: center; gap: 10px; padding: 0; list-style: none; }
+.op-steps li { display: flex; align-items: center; gap: 8px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
+.op-steps li:not(:last-child) { flex: 1 0 auto; }
+.op-steps li:not(:last-child)::after { content: ""; flex: 1; min-width: 8px; height: 2px; border-radius: var(--ob-radius-pill); background: var(--ob-border); }
+.op-steps i { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ob-control); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; }
+.op-steps .is-done i { background: var(--ob-blue); color: var(--ob-white); }
+.op-steps .is-done:not(:last-child)::after { background: var(--ob-blue); }
+.op-steps .is-current { color: var(--ob-ink); font-weight: 800; }
+.op-steps .is-current i { background: var(--ob-white); color: var(--ob-blue); box-shadow: 0 0 0 2.5px var(--ob-blue); }
+
+/* The work on the left; the summary and the client on the right, always in sight */
+.op-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
+.op-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--op-gap); }
+.op-work > .op-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.op-wide { grid-column: 1 / -1; }
+.op-side { display: grid; grid-area: 1 / 2 / 3 / 3; gap: var(--op-gap); min-width: 0; }
+.op-history { grid-column: 1; }
+.op > .order-review-card { margin-bottom: var(--op-gap); }
+
+.op-summary { padding: 22px; border-radius: var(--ob-radius-xl); background: var(--ob-navy); color: var(--ob-white); }
+.op-summary :is(p, small) { color: var(--ob-on-navy); font-size: var(--ob-size-xs); font-weight: 600; }
+.op-summary h3 { margin-top: 1px; font-size: var(--ob-size-3xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.op-summary ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.op-summary li + li { border-top: 1px solid var(--ob-on-navy-button); }
+.ob-root .op-summary li button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: inherit; font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
+.op-summary li span { flex: 1; }
+.op-summary li button:hover span { text-decoration: underline; }
+.op-summary li i { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ob-on-navy-border); border-radius: 50%; }
+.op-summary .is-done i { border-color: var(--ob-white); background: var(--ob-white); color: var(--ob-navy); }
+.op-tile { margin-top: 12px; padding: 11px 15px; border-radius: var(--ob-radius-md); background: var(--ob-on-navy-button); overflow-wrap: anywhere; white-space: pre-line; }
+.op-summary p.op-tile { margin-top: 12px; color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 500; }
+.op-tile small { display: block; }
+.op-tile b { font-weight: 700; }
+.op-tile .is-late { color: var(--ob-red-border); }
+.op-main { margin-top: 14px; }
+.ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
+.ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
+.ob-root .op-main button:disabled { background: var(--ob-on-navy-hover); color: var(--ob-on-navy); cursor: not-allowed; }
+
+.op-client dl { margin-top: 6px; }
+.op-client dl > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; border-bottom: 1px solid var(--ob-line); }
+.op-client dt { color: var(--ob-text-soft); }
+.op-client dd { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.ob-root .op-client .op-button { width: 100%; margin-top: 14px; }
+.op-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.op-gallery .designer-file-thumbnail { width: 100%; height: min(58vh, 520px); border-radius: var(--ob-radius-md); }
+
+.op-history > :not(header) { margin-top: 10px; }
+.op-history .sp-events { padding: 0; }
+.op-history .sp-events li { padding: 0 0 14px 22px; }
+.op-history .sp-events li:last-child { padding-bottom: 0; }
+.op-history .sp-events li::before { top: 6px; left: 2px; background: var(--ob-border-strong); }
+.op-history .sp-events li:first-child::before { background: var(--ob-blue); }
+.op-history .sp-events li:not(:last-child)::after { content: ""; position: absolute; top: 19px; bottom: -3px; left: 5.25px; width: 1.5px; background: var(--ob-line); }
+.op-history .sp-events :is(small, time) { color: var(--ob-text-soft); font-weight: 500; }
+
+/* The Voucher, large; pressing it opens it whole */
+.op-voucher.ovp-card { display: flex; flex: 1; flex-direction: column; padding: 0; border: 0; border-radius: var(--ob-radius-lg); background: none; }
+.op-voucher .ovp-frame.ovp-frame { flex: 1; min-height: var(--op-box); border: 0; border-radius: var(--ob-radius-lg); background: var(--ob-soft); }
+.op-voucher .ovp-image { position: absolute; inset: 0; height: 100%; max-height: none; }
+.op-voucher .ovp-open { border-radius: inherit; cursor: pointer; }
+.op-voucher .ovp-open:hover { background: rgb(9 17 39 / 0.04); }
+/* What is inside a card takes the height that is left, so that both cards end together */
+.op-work .file-upload-zone:not(.op-wide *),
+.op-work .file-upload-zone:not(.op-wide *) > div,
+.op-work .file-upload-zone:not(.op-wide *) > div > :not(.of-drop) { display: flex; flex: 1; flex-direction: column; }
+.op-work .of-drop:not(.of-drop--low) { flex: 1; min-height: var(--op-box); }
+.op-work .of-drop__icon { color: var(--ob-text); }
+.op-work .is-dragging .of-drop__icon { color: var(--ob-blue); }
+.ob-root .op-text { flex: 1; min-height: var(--op-box); padding: 13px 16px; border-color: var(--ob-line); background: var(--ob-white); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
+.op-read { color: var(--ob-text); font-size: var(--ob-size-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* While it loads */
+.op-blank { display: grid; align-content: start; gap: 12px; min-height: var(--op-box); }
+.op-blank .ob-skeleton + .ob-skeleton { width: 45%; }
+.op-top .op-blank__name { width: 280px; height: 36px; }
+
+@media (min-width: 941px) {
+  .op-side { position: sticky; top: 16px; }
+}
+@media (min-width: 1700px) {
+  .ob-root.op { --op-gap: 22px; --op-pad: 26px 28px; --op-box: 270px; font-size: var(--ob-size-md); }
+  .ob-page__main:has(> .op) { padding-top: 24px; }
+  .op-top { margin-bottom: 20px; }
+  .op-name h2 { font-size: calc(var(--ob-size-5xl) * 1.35); }
+  .op-card h3 { font-size: var(--ob-size-xl); }
+  .op-steps { padding-block: 16px; }
+  .op-steps li { font-size: var(--ob-size-md); }
+  .op-steps i { width: 30px; height: 30px; font-size: var(--ob-size-sm); }
+  .op-grid { grid-template-columns: minmax(0, 1fr) 430px; }
+  .op-summary { padding: 28px; }
+  .op-summary h3 { font-size: var(--ob-size-5xl); }
+  .ob-root :is(.op-button, .op-summary li button) { font-size: var(--ob-size-md); }
+}
+/* The names of the steps to come do not fit beside their circles */
+@media (min-width: 941px) and (max-width: 1130px) {
+  .op-steps li:not(.is-current, .is-done) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 940px) {
+  .op-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .op-side { display: contents; }
+  .op-summary { order: -1; }
+  .op-steps { padding: 15px 20px; }
+  .op-steps p { display: block; margin-bottom: 9px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+  .op-steps p b { color: var(--ob-ink); font-size: var(--ob-size-md); font-weight: 800; }
+  .op-steps ol { gap: 5px; }
+  .op-steps li:not(:last-child),
+  .op-steps li { flex: 1; }
+  .op-steps li:not(:last-child)::after,
+  .op-steps li > i > svg { display: none; }
+  .op-steps li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .op-steps li i { width: 100%; height: 7px; border-radius: var(--ob-radius-pill); overflow: hidden; background: var(--ob-border); color: transparent; }
+  .op-steps li:is(.is-done, .is-current) i { background: var(--ob-blue); box-shadow: none; color: transparent; }
+}
+@media (max-width: 640px) {
+  .ob-root.op { --op-gap: 12px; --op-box: 130px; padding-bottom: 76px; }
+  .op-top { flex-direction: column; align-items: stretch; gap: 12px; }
+  .op-actions > .op-button { flex: 1; }
+  .ob-root .op-button { min-height: 46px; }
+  .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
+  .op-work { grid-template-columns: minmax(0, 1fr); }
+  .ob-root .op-text { font-size: var(--ob-size-lg); }
+  /* Without a mouse the files need only their button */
+  .op-work .of-drop--low { display: block; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .op-work .of-drop--low > :not(button) { display: none; }
+  .ob-root .op-work .of-drop__button { width: 100%; min-height: 46px; }
+  .ob-root .op-summary li button { min-height: 44px; }
+  .op-main { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ob-line); background: var(--ob-white); }
+  .ob-root .op-main button { min-height: 50px; background: var(--ob-navy); color: var(--ob-white); }
+  .ob-root .op-main button:hover:enabled { background: var(--ob-navy-hover); }
+  .ob-root .op-main button:disabled { background: var(--ob-off); color: var(--ob-text-off); }
+}

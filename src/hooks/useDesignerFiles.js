@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import {
   attachDesignFile,
   configureDesignFile,
@@ -17,30 +17,36 @@ import {
 } from "../utils/designerFileSettings";
 import { createFileThumbnail } from "../utils/fileThumbnail";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
+import { useKeptState } from "./useKeptState";
 import { useOrderThumbnails } from "./useOrderThumbnails";
 import { useProductionTeam } from "./useProductionTeam";
+
+const NONE = {};
+const NO_UPLOADS = [];
+let uploadCount = 0;
 
 const without = (values, key) => {
   const next = { ...values };
   delete next[key];
-  return next;
+  return Object.keys(next).length ? next : NONE;
 };
 const getMessage = (error, fallback) => getOrderActionError(error, fallback, "designer-files");
 
 /**
  * The files of the open order: what each one still needs, the uploads in progress and what can be done with them. A file
- * is saved by itself as soon as it has its name, area and person responsible. `refresh(orderId)` reads the order again.
+ * is saved by itself as soon as it has its name, area and person responsible. What is half done waits, and the uploads go on,
+ * if the person leaves the order.
+ * - refresh(orderId): reads the order again. onUploadFailed(message): a file could not be uploaded.
  */
-export function useDesignerFiles({ order, editable, refresh }) {
+export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
   const orderId = order.id;
   const assignments = order.order_production_assignments;
   const { team, reload: reloadTeam } = useProductionTeam();
   const { getThumbnail, addThumbnail } = useOrderThumbnails(orderId, { canSave: editable });
-  const [drafts, setDrafts] = useState({});
-  const [saving, setSaving] = useState({});
-  const [errors, setErrors] = useState({});
-  const [uploads, setUploads] = useState([]);
-  const nextUploadRef = useRef(0);
+  const [drafts, setDrafts] = useKeptState(`${orderId}/file-drafts`, NONE);
+  const [saving, setSaving] = useKeptState(`${orderId}/file-saving`, NONE);
+  const [errors, setErrors] = useKeptState(`${orderId}/file-errors`, NONE);
+  const [uploads, setUploads] = useKeptState(`${orderId}/file-uploads`, NO_UPLOADS);
 
   const records = useMemo(() => getDesignerFileRecords(order), [order]);
   const items = records.map((file) => {
@@ -123,14 +129,16 @@ export function useDesignerFiles({ order, editable, refresh }) {
       await refresh(orderId);
       dismiss(key);
     } catch (error) {
-      patchUpload(key, { status: "failed", progress: null, error: getMessage(error, "No se pudo subir el archivo.") });
+      const message = getMessage(error, "No se pudo subir el archivo.");
+      patchUpload(key, { status: "failed", progress: null, error: message });
+      onUploadFailed?.(`${file.name}: ${message}`);
     }
   };
 
   const add = async (files) => {
     const jobs = [...files].map((file) => {
-      nextUploadRef.current += 1;
-      const key = `upload-${nextUploadRef.current}`;
+      uploadCount += 1;
+      const key = `upload-${uploadCount}`;
       // Drawn from the local file, so the row shows it while it uploads.
       const thumbnail = createFileThumbnail(file).catch(() => null);
       void thumbnail.then((preview) => patchUpload(key, { preview }));
