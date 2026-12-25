@@ -1,4 +1,4 @@
-/* The page of one order (OrderPage.jsx): white cards. Fields, buttons of the windows and notices
+/* The page of one order (OrderPage.jsx): white cards and one dark card. Fields, buttons of the windows and notices
    are in BoardForm.css. The sizes follow the board: a laptop first, and more room on a large monitor. */
 .ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-box: 186px; font-size: var(--ob-size-sm); }
 /* More air at the sides than the list, which needs the width for its cards. The header follows it. */
@@ -49,28 +49,30 @@
 .op-history { grid-column: 1; }
 .op > .order-review-card { margin-bottom: var(--op-gap); }
 
-.op-summary p { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+.op-summary { padding: 22px; border-radius: var(--ob-radius-xl); background: var(--ob-navy); color: var(--ob-white); }
+.op-summary :is(p, small) { color: var(--ob-on-navy); font-size: var(--ob-size-xs); font-weight: 600; }
 .op-summary h3 { margin-top: 1px; font-size: var(--ob-size-3xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
-.op-summary p.op-summary__detail { margin-top: 8px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
-.op-summary ul { margin: 10px 0 0; padding: 0; list-style: none; }
-.op-summary li { border-bottom: 1px solid var(--ob-line); }
-.ob-root .op-summary li button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; padding: 0; border: 0; background: none; color: inherit; font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
+.op-summary ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.op-summary li + li { border-top: 1px solid var(--ob-on-navy-button); }
+.ob-root .op-summary li button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: inherit; font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
 .op-summary li span { flex: 1; }
-.op-summary li small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 .op-summary li button:hover span { text-decoration: underline; }
-.op-summary li i { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ob-border-strong); border-radius: 50%; }
-.op-summary .is-done i { border-color: var(--ob-green); background: var(--ob-green); color: var(--ob-white); }
-.op-summary .is-done small { color: var(--ob-green-text); }
-.op-summary .op-facts > div:last-child { border-bottom: 0; }
-.op-main { margin-top: 10px; }
-.ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-md); font-weight: 800; }
-.ob-root .op-main button:hover:enabled { background: var(--ob-navy-hover); }
-.ob-root .op-main button:disabled { background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
+.op-summary li i { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ob-on-navy-border); border-radius: 50%; }
+.op-summary .is-done i { border-color: var(--ob-white); background: var(--ob-white); color: var(--ob-navy); }
+.op-tile { margin-top: 12px; padding: 11px 15px; border-radius: var(--ob-radius-md); background: var(--ob-on-navy-button); overflow-wrap: anywhere; white-space: pre-line; }
+.op-summary p.op-tile { margin-top: 12px; color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 500; }
+.op-tile small { display: block; }
+.op-tile b { font-weight: 700; }
+.op-tile .op-tag { display: inline-block; margin-top: 4px; }
+.op-main { margin-top: 14px; }
+.ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
+.ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
+.ob-root .op-main button:disabled { background: var(--ob-on-navy-hover); color: var(--ob-on-navy); cursor: not-allowed; }
 
-.op-client .op-facts { margin-top: 6px; }
-.op-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; border-bottom: 1px solid var(--ob-line); }
-.op-facts dt { color: var(--ob-text-soft); }
-.op-facts dd { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.op-client dl { margin-top: 6px; }
+.op-client dl > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; border-bottom: 1px solid var(--ob-line); }
+.op-client dt { color: var(--ob-text-soft); }
+.op-client dd { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .ob-root .op-client .op-button { width: 100%; margin-top: 14px; }
 .op-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .op-gallery .designer-file-thumbnail { width: 100%; height: min(58vh, 520px); border-radius: var(--ob-radius-md); }
@@ -117,6 +119,7 @@
   .op-steps li { font-size: var(--ob-size-md); }
   .op-steps i { width: 32px; height: 32px; font-size: var(--ob-size-sm); }
   .op-grid { grid-template-columns: minmax(0, 1fr) 430px; }
+  .op-summary { padding: 28px; }
   .op-summary h3 { font-size: var(--ob-size-5xl); }
   .ob-root :is(.op-button, .op-actions .ob-quick__button, .op-summary li button) { font-size: var(--ob-size-md); }
 }
@@ -156,5 +159,7 @@
   .ob-root .op-work .of-drop__button { width: 100%; min-height: 46px; }
   .ob-root .op-summary li button { min-height: 44px; }
   .op-main { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ob-line); background: var(--ob-white); }
-  .ob-root .op-main button { min-height: 50px; }
+  .ob-root .op-main button { min-height: 50px; background: var(--ob-navy); color: var(--ob-white); }
+  .ob-root .op-main button:hover:enabled { background: var(--ob-navy-hover); }
+  .ob-root .op-main button:disabled { background: var(--ob-off); color: var(--ob-text-off); }
 }
