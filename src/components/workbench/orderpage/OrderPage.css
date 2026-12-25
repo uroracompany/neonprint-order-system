@@ -76,12 +76,12 @@
 .op-tile b { font-weight: 700; }
 .op-tile .op-tag { display: inline-block; margin-top: 4px; }
 .op-main { margin-top: 14px; }
-.ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
-.ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
+.ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-blue); color: var(--ob-white); font-size: var(--ob-size-md); font-weight: 800; }
+.ob-root .op-main button:hover:enabled { background: var(--ob-blue-hover); }
 .ob-root .op-main button:disabled { background: var(--ob-on-navy-hover); color: var(--ob-on-navy); cursor: not-allowed; }
 
-/* The button of a card, at its bottom */
-.ob-root .op-foot { width: 100%; margin-top: auto; }
+/* The button of a card, at its bottom on the right, as wide as its text */
+.ob-root .op-foot { align-self: flex-end; margin-top: auto; }
 .op-client { display: flex; flex-direction: column; }
 .op-client dl { margin: 6px 0 14px; }
 .op-client dl > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; border-bottom: 1px solid var(--ob-line); }
@@ -163,6 +163,7 @@
   .op-actions { gap: 6px; }
   .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
   .ob-root :is(.op-button, .op-actions .ob-quick__button) { min-height: 46px; }
+  .ob-root .op-foot { align-self: stretch; }
   .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
   .op-work { grid-template-columns: minmax(0, 1fr); }
   .ob-root .op-text { font-size: var(--ob-size-lg); }
@@ -172,7 +173,6 @@
   .ob-root .op-work .of-drop__button { width: 100%; min-height: 46px; }
   .ob-root .op-summary li button { min-height: 44px; }
   .op-main { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ob-line); background: var(--ob-white); }
-  .ob-root .op-main button { min-height: 50px; background: var(--ob-navy); color: var(--ob-white); }
-  .ob-root .op-main button:hover:enabled { background: var(--ob-navy-hover); }
+  .ob-root .op-main button { min-height: 50px; }
   .ob-root .op-main button:disabled { background: var(--ob-off); color: var(--ob-text-off); }
 }
