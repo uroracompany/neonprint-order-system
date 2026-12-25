@@ -1,0 +1,40 @@
+/* One file of an order (OrderFileCard.jsx), in a list `op-files` */
+.op-files { display: grid; gap: 12px; margin: 4px 0 0; padding: 0; list-style: none; }
+.op-file { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px 16px; padding: 12px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-lg); background: var(--ob-white); transition: border-color 0.15s ease; }
+.op-file:is(:hover, :focus-within) { border-color: var(--ob-border-strong); }
+
+/* The preview, framed like a picture, with the eye that says it opens */
+.ob-root .op-file__preview { position: relative; display: block; grid-row: 1 / 3; box-sizing: border-box; width: 100%; height: 100%; min-height: 96px; padding: 5px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); background: var(--ob-white); transition: border-color 0.15s ease; }
+.ob-root .op-file__preview:hover { border-color: var(--ob-blue); }
+.op-file__preview .designer-file-thumbnail { position: absolute; inset: 5px; width: auto; height: auto; border: 0; border-radius: var(--ob-radius-sm); background: var(--ob-control); }
+.op-file__preview img { background: none; }
+.op-file__preview .designer-file-type { color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 800; letter-spacing: 0; }
+.op-file__preview > i { position: absolute; right: 9px; bottom: 9px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ob-navy); color: var(--ob-white); transition: background-color 0.15s ease; }
+.op-file__preview:hover > i { background: var(--ob-blue); }
+
+.op-file__head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.op-file__head > div:first-child { flex: 1; min-width: 0; }
+.op-file__head b { display: block; overflow: hidden; font-size: var(--ob-size-md); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.op-file__head small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+.op-file__type { padding: 1px 7px; border: 1px solid var(--ob-border); border-radius: var(--ob-radius-pill); background: var(--ob-soft); color: var(--ob-text); font-size: var(--ob-size-2xs); font-weight: 800; }
+.ob-root .op-file__head .ob-more__button { width: 40px; height: 40px; }
+
+.op-file > .bw-note { grid-column: 1 / -1; }
+
+/* Without fields */
+.op-file--compact { grid-template-columns: 84px minmax(0, 1fr); }
+.ob-root .op-file--compact .op-file__preview { grid-row: auto; min-height: 68px; }
+.op-file--compact .op-button { min-height: 38px; }
+
+/* The rest does not fit beside the preview */
+@media (max-width: 1130px) {
+  .op-file { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
+  .ob-root .op-file__preview { grid-row: auto; align-self: start; height: 76px; min-height: 0; }
+}
+@media (max-width: 640px) {
+  .op-file { grid-template-columns: 76px minmax(0, 1fr); }
+  /* Only its icon: the name of the file needs the room */
+  .ob-root .op-file--compact .op-button:has(svg) { width: 44px; padding: 0; }
+  .op-file--compact .op-button:has(svg) span { display: none; }
+  .ob-root .op-file__head .ob-more__button { width: 44px; height: 44px; }
+}

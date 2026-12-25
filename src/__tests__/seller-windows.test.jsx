@@ -1,15 +1,12 @@
-import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   insert: vi.fn(),
   searchClients: vi.fn(),
-  openOrderAssetUrl: vi.fn(),
   designers: [],
   semiAdmins: [],
-  timeline: [],
 }));
 
 vi.mock("../../supabaseClient", () => ({
@@ -19,21 +16,16 @@ vi.mock("../../supabaseClient", () => ({
   },
 }));
 vi.mock("../utils/clients", async (importOriginal) => ({ ...(await importOriginal()), searchClients: mocks.searchClients }));
-vi.mock("../utils/fileAccess", async (importOriginal) => ({ ...(await importOriginal()), openOrderAssetUrl: mocks.openOrderAssetUrl }));
 vi.mock("../services/profilesService", () => ({
   listActiveDesigners: async () => ({ data: mocks.designers, error: null }),
   listActiveSemiAdmins: async () => ({ data: mocks.semiAdmins, error: null }),
   getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }),
-}));
-vi.mock("../hooks/useOrderParticipation", () => ({
-  useOrderParticipation: () => ({ timeline: mocks.timeline, loading: false, error: null }),
 }));
 
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
-import OrderPanel from "../components/seller/OrderPanel";
 import SendToDesignWindow from "../components/seller/SendToDesignWindow";
 
 const seller = { actorId: "seller-1", isSemiAdmin: false };
@@ -64,7 +56,6 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: order, error: null });
   mocks.designers = [{ id: "d1", name: "Mónica Pérez" }, { id: "d2", name: "Laura Núñez" }];
   mocks.semiAdmins = [];
-  mocks.timeline = [];
 });
 
 describe("new order of Sales", () => {
@@ -304,141 +295,6 @@ describe("choosing who designs", () => {
     expect(screen.getByRole("dialog", { name: "Enviar a Diseño" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Enviar a Laura" }));
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
-  });
-});
-
-describe("open order of Sales", () => {
-  const setup = (props = {}) => {
-    const spies = { onClose: vi.fn(), onAction: vi.fn(), onSendToDesigner: vi.fn().mockResolvedValue(true), onReturnToCashier: vi.fn() };
-    const view = render(<OrderPanel order={order} actor={seller} {...spies} {...props} />);
-    return { ...spies, ...view };
-  };
-  const currentStep = () => within(screen.getByRole("list", { name: "Seguimiento de la orden" })).getAllByRole("listitem").find((step) => step.getAttribute("aria-current") === "step");
-
-  it("follows the order in seven steps and sends it without leaving the panel", async () => {
-    const { onSendToDesigner } = setup();
-    expect(within(screen.getByRole("list", { name: "Seguimiento de la orden" })).getAllByRole("listitem")).toHaveLength(7);
-    expect(currentStep()).toHaveTextContent("Pendiente");
-    expect(screen.getByText("Diseño agrega la descripción, el material y los archivos.")).toBeInTheDocument();
-
-    // The notice that asks for it has the button too, besides the one at the bottom.
-    const notice = screen.getByText("Falta enviarla a Diseño").closest(".sp-next");
-    expect(screen.getAllByRole("button", { name: "Enviar a Diseño" })).toHaveLength(2);
-    fireEvent.click(within(notice).getByRole("button", { name: "Enviar a Diseño" }));
-    expect(within(notice).queryByRole("button")).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Mónica Pérez" }));
-    fireEvent.click(button("Enviar a Mónica"));
-    expect(onSendToDesigner).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
-    await waitFor(() => expect(screen.queryByText("¿Quién la va a diseñar?")).not.toBeInTheDocument());
-  });
-
-  it("says why it came back", () => {
-    setup({ order: { ...order, return_reason: "Falta la medida del letrero." } });
-    expect(currentStep()).toHaveTextContent("Devuelta");
-    expect(screen.getByText("Falta la medida del letrero.")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Enviar otra vez" })).toHaveLength(2);
-  });
-
-  it("has no button in a notice that only informs", () => {
-    setup({ order: { ...order, status: "in_Design" } });
-    const notice = screen.getByText("Diseño la está trabajando").closest(".sp-next");
-    expect(within(notice).queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("answers a return from Caja", () => {
-    const handoff = { id: "h1", cashier_name: "Rosa Gil", return_reason: "El monto no coincide." };
-    const { onReturnToCashier } = setup({ order: { ...order, status: "in_Quote" }, handoff });
-    expect(screen.getByText("Rosa la devolvió")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Regresar a Caja" })[0]);
-    expect(onReturnToCashier).toHaveBeenCalledWith(handoff);
-  });
-
-  it("offers the link, the edit and WhatsApp, and keeps the rest in the menu", () => {
-    const { onAction } = setup();
-    fireEvent.click(button(/Editar/));
-    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key: "edit" }), order);
-    expect(screen.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", expect.stringContaining("wa.me"));
-    fireEvent.click(button(/Más acciones/));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cancelar orden"]);
-  });
-
-  it("copies the phone and says so in the same place", async () => {
-    const writeText = vi.fn().mockResolvedValue();
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    setup();
-    fireEvent.click(button("Copiar el teléfono 809-555-0199"));
-    expect(await screen.findByText("Copiado")).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith("809-555-0199");
-    vi.unstubAllGlobals();
-  });
-
-  it("shows the work, then one list with the Voucher, the files and the history", () => {
-    setup({ order: {
-      ...order,
-      description: "Letrero para la entrada",
-      preview_image: "https://files.test/voucher.png",
-      order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", status: "pending" }],
-    } });
-    const pieces = [screen.getByText("Trabajo"), screen.getByRole("heading", { name: "Voucher" }), button(/^Descargar letrero\.pdf/), button(/^Historial/)];
-    pieces.slice(1).forEach((element, index) => {
-      expect(pieces[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-    expect(screen.queryByText("Archivos")).not.toBeInTheDocument();
-  });
-
-  it("downloads the files; only a Semi-Administrador sees the references and Gestión", async () => {
-    const worked = {
-      ...order,
-      status: "in_Production",
-      designer_id: "d2",
-      description: "Letrero para la entrada",
-      reference_images: ["https://files.test/referencia.png"],
-      order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", public_label: "Letrero", status: "pending" }],
-    };
-    const { unmount } = setup({ order: worked, management: <p>Herramientas</p> });
-    expect(await screen.findByText("Laura Núñez")).toBeInTheDocument();
-    fireEvent.click(button(/^Descargar Letrero/));
-    await waitFor(() => expect(mocks.openOrderAssetUrl).toHaveBeenCalledWith({ url: "https://files.test/letrero.pdf", fileName: "letrero.pdf", download: true }));
-    expect(screen.queryByText("Referencia 1")).not.toBeInTheDocument();
-    unmount();
-
-    setup({ order: worked, actor: semiAdmin, operationalActions: [], management: <p>Herramientas</p> });
-    expect(screen.getByText("Referencia 1")).toBeInTheDocument();
-    expect(screen.getByText("Herramientas")).not.toBeVisible();
-    fireEvent.click(button(/Gestión/));
-    expect(screen.getByText("Herramientas")).toBeVisible();
-  });
-
-  it("shows the latest movement first, with the returns of Caja among them", () => {
-    mocks.timeline = [{ action: "Orden creada", user_name: "Carla", timestamp: "2026-12-20T12:00:00Z", metadata: {} }];
-    setup({ returns: [{ id: "h1", recipient_name: "Carla", cashier_name: "Rosa Gil", returned_at: "2026-12-22T12:00:00Z", return_reason: "Falta el monto" }] });
-    const history = button(/Historial/);
-    expect(history).toHaveTextContent(/^HistorialDevuelta a Carla · 22 dic/);
-    expect(history.querySelector("time")).toHaveAttribute("datetime", "2026-12-22T12:00:00Z");
-    fireEvent.click(history);
-    const events = within(document.getElementById(history.getAttribute("aria-controls"))).getAllByRole("listitem");
-    expect(events.map((event) => event.textContent)).toEqual([expect.stringContaining("Falta el monto"), expect.stringContaining("Orden creada")]);
-  });
-
-  it("shows at once the work and the Voucher of the list; the files arrive after", () => {
-    const listed = { ...order, description: "Letrero para la entrada", preview_image: "https://files.test/voucher.png", order_production_files: [{ id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf" }] };
-    setup({ order: listed, loading: true });
-    expect(screen.getByText("Letrero para la entrada")).toBeInTheDocument();
-    expect(screen.getByAltText("Voucher")).toHaveAttribute("src", listed.preview_image);
-    expect(screen.queryByRole("button", { name: /^Descargar/ })).not.toBeInTheDocument();
-  });
-
-  it("waits for the work before saying that there is none", () => {
-    setup({ order: { ...order, description: undefined }, loading: true });
-    expect(screen.getByText("Cargando el trabajo…")).toBeInTheDocument();
-    expect(screen.queryByText(/Diseño agrega/)).not.toBeInTheDocument();
-  });
-
-  it("is attached to the right edge without rounded corners", () => {
-    setup();
-    expect(screen.getByRole("dialog", { name: "Hotel Marea" }).parentElement).toHaveClass("bw--side");
-    const css = readFileSync("src/components/workbench/BoardWindow.css", "utf8");
-    expect(css.match(/\.bw--side \.bw-window \{[^}]+\}/)[0]).toContain("border-radius: 0;");
   });
 });
 

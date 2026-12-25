@@ -2,12 +2,12 @@
 import { useRef } from "react";
 import { useKeptState } from "../../hooks/useKeptState";
 import { validateImage } from "../../utils/imageValidation";
-import OrderVoucherPreview from "../orders/OrderVoucherPreview";
 import BoardNote from "../workbench/BoardNote";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import DropField from "../workbench/orderforms/DropField";
 import UploadProgress from "../workbench/orderforms/UploadProgress";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
+import OrderVoucher from "../workbench/orderpage/OrderVoucher";
 
 // `onSave(file, onProgress)` answers "" or why it could not be saved.
 export default function DesignerOrderVoucher({ order, editable, onSave, partRef }) {
@@ -33,8 +33,8 @@ export default function DesignerOrderVoucher({ order, editable, onSave, partRef 
     URL.revokeObjectURL(url);
   };
 
-  const saved = <OrderVoucherPreview order={order} className="op-voucher" bare />;
-  let content = hasVoucher ? saved : <p className="bw-muted">Sin voucher.</p>;
+  const saved = <OrderVoucher order={order} />;
+  let content = saved;
   if (sending) {
     content = (
       <UploadProgress

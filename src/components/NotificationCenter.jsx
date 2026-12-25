@@ -180,6 +180,7 @@ export default function NotificationCenter({
   onDisablePush,
   orders,
   onOpenOrder,
+  onOpenOrderId,
   onOpenCredit,
 }) {
   const [open, setOpen] = useState(false);
@@ -236,12 +237,19 @@ export default function NotificationCenter({
   };
   // F5-02: a notification about an order opens that order. The page passes its own list (what this user may see) and
   // its usual "view order" handler; an order no longer in that list explains why instead of doing nothing.
-  const canOpenOrders = typeof onOpenOrder === "function";
+  // A page whose list comes in pages takes the id instead (`onOpenOrderId`), and reads the order itself.
+  const canOpenOrders = typeof onOpenOrder === "function" || typeof onOpenOrderId === "function";
   const handleOpenNotificationOrder = (notification) => {
     if (!notification.is_read) {
       Promise.resolve()
         .then(() => onMarkAsRead?.(notification.id))
         .catch(() => {});
+    }
+    if (onOpenOrderId) {
+      setActionError("");
+      setOpen(false);
+      onOpenOrderId(notification.order_id);
+      return;
     }
     const order = findNotificationOrder(notification, orders);
     if (!order) {

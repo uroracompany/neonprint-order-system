@@ -1,5 +1,5 @@
-// Window of the order boards: a card in the centre, or with `side` a panel attached to the right edge. `stage` gives its
-// clip the colour of a stage. On a phone the card rises from the bottom and the panel takes the whole screen.
+// Window of the order boards: a card in the centre, which on a phone rises from the bottom. `stage` gives its clip the
+// colour of a stage.
 import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import useModalLayer from "../../hooks/useModalLayer";
@@ -16,11 +16,8 @@ export default function BoardWindow({
   // What the window is for, read out when it opens.
   description,
   lead,
-  headerActions,
-  top,
   footer,
   stage,
-  side = false,
   // Room for two columns or for images.
   wide = false,
   // Opens over the older side panels of the other sections.
@@ -49,7 +46,7 @@ export default function BoardWindow({
 
   return createPortal(
     <div
-      className={`ob-root bw${side ? " bw--side" : ""}${wide ? " bw--wide" : ""}${onTop ? " bw--top" : ""}`}
+      className={`ob-root bw${wide ? " bw--wide" : ""}${onTop ? " bw--top" : ""}`}
       onPointerDown={(event) => { pressedBackdropRef.current = isBackdrop(event); }}
       onClick={onBackdropClick}
     >
@@ -71,12 +68,10 @@ export default function BoardWindow({
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          {headerActions}
           <button type="button" className="bw-close" aria-label="Cerrar" disabled={busy} onClick={close}>
             <BoardIcon name="close" strokeWidth={2.4} />
           </button>
         </div>
-        {top}
         {(description || children) && (
           <div className="bw-body">
             {description && <p id={descriptionId} className="bw-muted">{description}</p>}

@@ -3,7 +3,7 @@ import {
   canCancelOrder, canSellerArchiveOrder, canSellerEditOrder, canSellerRouteExternalOrderToProduction,
   canSellerSendExternalOrderToQuote, canSellerSendInternalOrderToDesign,
 } from "../utils/sellerOrderRules";
-import { presentSellerOrder } from "../utils/sellerOrderView";
+import { getSellerPage, presentSellerOrder } from "../utils/sellerOrderView";
 
 const now = new Date("2026-12-24T15:00:00.000Z");
 const seller = { actorId: "seller-1", isSemiAdmin: false };
@@ -157,5 +157,42 @@ describe("an order as the Semi-Administrador sees it", () => {
     const completed = { ...own, status: "in_Completed", payment_status: "pagado" };
     expect(present(completed, { actor: semiAdmin })).toMatchObject({ title: "Lista para entregar", notice: "Falta entregarla al cliente" });
     expect(present(completed).title).toBe("Completada");
+  });
+});
+
+describe("the dark card and the buttons of the open order", () => {
+  const page = (order, { handoff, ...options } = {}) => getSellerPage(present(order, options), { handoff, isSemiAdmin: options.actor?.isSemiAdmin });
+  const files = { preview_image: "https://files.test/v.png", order_file_url: '["https://files.test/a.pdf"]' };
+
+  it.each([
+    ["a new one", internal, { eyebrow: "Te toca a ti", title: "Envíala a Diseño" }, "send_to_designer"],
+    ["one with the design of the client", { ...external, ...files }, { eyebrow: "Te toca a ti", title: "Envíala a Caja" }, "send_to_quote"],
+    ["one that Caja authorized", { ...authorized, ...files }, { title: "Envíala a Producción" }, "route_production"],
+    ["one in Diseño", { ...internal, status: "in_Design" }, { eyebrow: "Etapa 2 de 7", title: "Está en Diseño" }],
+    ["one in Producción", { ...internal, status: "in_Production" }, { eyebrow: "Etapa 4 de 7", title: "Está en Producción", detail: "No tienes que hacer nada por ahora." }],
+    ["a delivered one", { ...internal, status: "in_Delivered" }, { title: "Entregada al cliente", detail: "" }],
+    ["a cancelled one", { ...internal, status: "cancelled", cancellation_reason: "Cambió de idea" }, { title: "Orden cancelada", detail: "Cambió de idea" }],
+    ["a blocked one", { ...internal, operational_status: "blocked" }, { title: "Orden bloqueada" }],
+  ])("says what is next with %s", (_name, order, summary, action) => {
+    const shown = page(order);
+    expect(shown.summary).toMatchObject(summary);
+    expect(shown.primary?.key).toBe(action);
+  });
+
+  it("says what is missing before Caja, with nothing to press", () => {
+    expect(page(external)).toMatchObject({ summary: { title: "Faltan adjuntos" } });
+  });
+
+  it("says who sent it back and why", () => {
+    const back = { ...internal, return_reason: "Falta la medida", designer_profile: { name: "Mónica Pérez" } };
+    expect(page(back)).toMatchObject({ summary: { eyebrow: "Mónica, de Diseño", title: "Devolvió la orden", detail: "Falta la medida" }, primary: { key: "send_to_designer" } });
+    expect(page({ ...back, designer_profile: null }).summary.eyebrow).toBe("Diseño");
+    expect(page({ ...external, return_reason: "Falta el monto" }).summary.eyebrow).toBe("Caja");
+    const handoff = { cashier_name: "Rosa Gil", return_reason: "El monto no coincide" };
+    expect(page({ ...internal, status: "in_Quote" }, { handoff })).toMatchObject({ summary: { eyebrow: "Rosa, de Caja", detail: "El monto no coincide" }, primary: { key: "return_to_cashier" } });
+  });
+
+  it("points a Semi-Administrador to Gestión", () => {
+    expect(page({ ...internal, status: "in_Design" }, { actor: semiAdmin }).summary.detail).toBe("Lo que puedes hacer está en Gestión.");
   });
 });

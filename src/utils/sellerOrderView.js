@@ -5,15 +5,17 @@ import { getOrderFiles, getPreviewImage } from "./orderAssets.js";
 import {
   NOTHING_TO_DO,
   STAGE_NOTICES,
+  STAGE_PLACES,
   getClosedReason,
   getFirstName,
   getLinkButton,
   getQuoteNotice,
+  getStoppedSummary,
   getWhatsAppAction,
   isExternalDesign,
   presentOrder,
 } from "./orderPresentation.js";
-import { isOrderReturned } from "./orderStage.js";
+import { getOrderStepLabel, isOrderReturned } from "./orderStage.js";
 import {
   canCancelOrder,
   canSellerArchiveOrder,
@@ -102,40 +104,50 @@ export function presentSellerOrder(order, { actor = {}, operationalActions = [],
   };
 }
 
-// What the open order needs now: a short title and what to do about it. `asks`: it calls for the main button, so the
-// notice shows it too. `handoff` is Caja's open return, if there is one.
-export function getSellerNextStep(view, { handoff = null, isSemiAdmin = false } = {}) {
+const YOUR_TURN = "Te toca a ti";
+
+// What the dark card of the open order says: { eyebrow, title, detail }.
+function getSummary(view, { handoff, isSemiAdmin }) {
   const { order, primary } = view;
   const status = normalizeOrderStatus(order.status);
+  const byDesign = !handoff && status === ORDER_STATUS.PENDING && !isExternalDesign(order);
+  const stopped = getStoppedSummary(view, {
+    returnedBy: handoff || view.returned
+      ? { name: byDesign ? order.designer_profile?.name : handoff?.cashier_name, section: byDesign ? "Diseño" : "Caja" }
+      : null,
+    reason: handoff?.return_reason,
+  });
+  if (stopped) return stopped;
+
+  const place = (detail) => ({ eyebrow: getOrderStepLabel(order), title: STAGE_PLACES[status] || view.title, detail });
   const wait = isSemiAdmin ? "Lo que puedes hacer está en Gestión." : NOTHING_TO_DO;
-  if (order.operational_status === "blocked") {
-    return { tone: "returned", title: "Orden bloqueada", detail: "Consulta con Administración antes de continuar." };
-  }
-  if (order.is_archived) return { tone: "cancelled", title: "Orden archivada", detail: view.notice };
-  if (handoff) {
-    return { tone: "returned", title: `${getFirstName(handoff.cashier_name) || "Caja"} la devolvió`, detail: handoff.return_reason, asks: true };
-  }
-  if (view.returned) {
-    const byDesign = status === ORDER_STATUS.PENDING && !isExternalDesign(order);
-    const who = byDesign ? getFirstName(order.designer_profile?.name) || "Diseño" : "Caja";
-    return { tone: "returned", title: `${who} la devolvió`, detail: view.notice, asks: true };
-  }
-  const next = (detail) => ({ tone: view.tone, title: view.notice, detail });
-  const ask = (detail) => ({ ...next(detail), asks: true });
   if (status === ORDER_STATUS.PENDING) {
-    if (primary.disabled) return next(primary.reason);
-    if (!isExternalDesign(order)) return ask("Elige quién la va a diseñar.");
+    if (primary.disabled) return place(primary.reason);
+    if (!isExternalDesign(order)) return { eyebrow: YOUR_TURN, title: "Envíala a Diseño", detail: "Elige quién la va a diseñar." };
     if (!getOrderFiles(order).length || !getPreviewImage(order)) {
       const missing = isSemiAdmin ? "Agrégalos en Gestión." : "Pide a Administración que los agregue.";
-      return { ...next(`Falta el archivo de diseño o la imagen de la orden de trabajo. ${missing}`), title: "Faltan adjuntos" };
+      return { ...place(`Falta el archivo de diseño o la imagen de la orden de trabajo. ${missing}`), title: "Faltan adjuntos" };
     }
-    return ask("Revisa los archivos antes de enviarla.");
+    return { eyebrow: YOUR_TURN, title: "Envíala a Caja", detail: "Revisa los archivos antes de enviarla." };
   }
-  if (primary.key === "route_production") return ask("Ya puedes repartir el trabajo.");
-  if (primary.key === "send_design_to_quote") return ask("Cuando esté lista, envíala a Caja.");
-  if (status === ORDER_STATUS.IN_DESIGN) return next(isSemiAdmin ? wait : "Cuando termine, pasa a Caja.");
-  if (status === ORDER_STATUS.IN_QUOTE) return next(wait);
-  if (status === ORDER_STATUS.IN_DELIVERED) return next("No queda nada pendiente.");
-  if (status === ORDER_STATUS.CANCELLED) return next(String(order.cancellation_reason || "").trim());
-  return next(status === ORDER_STATUS.IN_COMPLETED ? wait : NOTHING_TO_DO);
+  if (primary.key === "route_production") return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
+  if (primary.key === "send_design_to_quote") return place("Cuando esté lista, envíala a Caja.");
+  if (status === ORDER_STATUS.IN_DESIGN) return place(isSemiAdmin ? wait : `${view.notice}.`);
+  if (status === ORDER_STATUS.IN_QUOTE) return place(isSemiAdmin ? wait : `${view.notice}.`);
+  if (status === ORDER_STATUS.IN_DELIVERED) return place("");
+  return place(status === ORDER_STATUS.IN_COMPLETED ? wait : NOTHING_TO_DO);
+}
+
+// What the page of an order of Sales shows around its content: the dark card and the buttons. `handoff` is Caja's open
+// return, if there is one.
+export function getSellerPage(view, { handoff = null, isSemiAdmin = false } = {}) {
+  let primary = view.primary.disabled ? null : view.primary;
+  if (handoff) primary = { key: "return_to_cashier", label: "Regresar a Caja" };
+  return {
+    primary,
+    summary: getSummary(view, { handoff, isSemiAdmin }),
+    actions: view.quick.filter((action) => !action.disabled),
+    // The client's card has WhatsApp.
+    menu: view.menu.filter((action) => !["view", "whatsapp"].includes(action.key)),
+  };
 }

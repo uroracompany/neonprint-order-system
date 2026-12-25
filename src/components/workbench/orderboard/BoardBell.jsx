@@ -9,6 +9,7 @@ export default function BoardBell({
   unreadCount = notif.unreadCount,
   orders,
   onOpenOrder,
+  onOpenOrderId,
 }) {
   return (
     <NotificationCenter
@@ -29,6 +30,7 @@ export default function BoardBell({
       onDisablePush={notif.disablePush}
       orders={orders}
       onOpenOrder={onOpenOrder}
+      onOpenOrderId={onOpenOrderId}
     />
   );
 }

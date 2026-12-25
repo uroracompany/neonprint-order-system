@@ -2,7 +2,7 @@
 import { useOrderEvents } from "../../../hooks/useOrderEvents";
 import { isAfterDelivery } from "../../../utils/orderStage";
 import BoardNote from "../BoardNote";
-import OrderEvents from "../orderpanel/OrderEvents";
+import OrderEvents from "./OrderEvents";
 import OrderPageCard from "./OrderPageCard";
 
 export default function OrderHistoryCard({ order, returns }) {

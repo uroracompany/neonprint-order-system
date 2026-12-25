@@ -76,7 +76,7 @@ export default function DesignerOrderFiles({ files, assignments, editable, readi
         </ul>
       )}
       {items.length > 0 && (
-        <ul className="df-list">
+        <ul className="op-files">
           {items.map((item) => (
             <DesignerFileRow
               key={item.key}
