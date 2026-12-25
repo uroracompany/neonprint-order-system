@@ -73,10 +73,16 @@ function formatShortDay(dayKey, now = new Date()) {
 
 const timeFormat = new Intl.DateTimeFormat("es-DO", { timeZone: BUSINESS_TIME_ZONE, hour: "numeric", minute: "2-digit" });
 
+// { day: "hoy", time: "10:05 a. m." }, or both empty without a date
+export function getMoment(value, now = new Date()) {
+  const date = new Date(value || Number.NaN);
+  return Number.isNaN(date.getTime()) ? { day: "", time: "" } : { day: formatShortDay(dayKeyFormat.format(date), now), time: timeFormat.format(date) };
+}
+
 // "hoy, 10:05 a. m."
 export function formatMoment(value, now = new Date()) {
-  const date = new Date(value || Number.NaN);
-  return Number.isNaN(date.getTime()) ? "" : `${formatShortDay(dayKeyFormat.format(date), now)}, ${timeFormat.format(date)}`;
+  const { day, time } = getMoment(value, now);
+  return day && `${day}, ${time}`;
 }
 
 export function getOrderCreatedLabel(order, now = new Date()) {
