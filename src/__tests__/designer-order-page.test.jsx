@@ -27,6 +27,7 @@ const button = (name) => screen.getByRole("button", { name });
 const voucherZone = () => screen.getByRole("group", { name: "Subir el voucher" });
 const chooseVoucher = () => act(async () => { fireEvent.change(voucherZone().querySelector("input"), { target: { files: [image] } }); });
 const work = () => screen.getByRole("textbox", { name: "Descripción del trabajo" });
+const noField = () => screen.queryByRole("textbox", { name: "Descripción del trabajo" }) === null;
 const write = async (text) => { fireEvent.change(work(), { target: { value: text } }); };
 const press = (name) => act(async () => { fireEvent.click(button(name)); });
 
@@ -128,9 +129,9 @@ describe("page of an order of Diseño", () => {
   it("only shows the work and the voucher after Caja has the order, but not the files", async () => {
     await setup({ status: "in_Quote" });
     expect(screen.getByText("Está en Caja")).toBeInTheDocument();
-    // The work looks the same, but blocked, and says so.
-    expect(work()).toHaveAttribute("readonly");
-    expect(work()).toHaveAccessibleDescription("La descripción no se puede editar ahora");
+    // The work looks the same, but it is only text, and says so.
+    expect(noField()).toBe(true);
+    expect(screen.getByText("La descripción no se puede editar ahora")).toBeInTheDocument();
     expect(button("Guardar cambios")).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Reemplazar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Enviar/ })).not.toBeInTheDocument();
@@ -140,7 +141,7 @@ describe("page of an order of Diseño", () => {
 
   it("only shows an order that belongs to someone else", async () => {
     await setup({ designer_id: "otra" });
-    expect(work()).toHaveAttribute("readonly");
+    expect(noField()).toBe(true);
     expect(button("Guardar cambios")).toBeDisabled();
     expect(screen.queryByText("Todo está listo")).not.toBeInTheDocument();
     expect(screen.getByText("archivos cerrados")).toBeInTheDocument();
@@ -159,7 +160,7 @@ describe("work of the order", () => {
   it("is saved with its button", async () => {
     const { onRefresh, onMessage, order } = await setup({ description: null });
     expect(button("Guardar cambios")).toBeDisabled();
-    expect(work()).not.toHaveAttribute("readonly");
+    expect(noField()).toBe(false);
     expect(screen.queryByText("La descripción no se puede editar ahora")).not.toBeInTheDocument();
     await write(" Letrero de 60 x 90 ");
     expect(button(/^Descripción ?Listo/)).toBeInTheDocument();

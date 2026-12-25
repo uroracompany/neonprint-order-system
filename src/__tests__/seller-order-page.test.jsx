@@ -57,11 +57,10 @@ describe("the page of an order of Sales", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it("shows the work without letting Sales change it", () => {
-    setup({ description: "Letrero para la entrada" });
-    expect(screen.getByRole("textbox", { name: "Descripción del trabajo" })).toHaveValue("Letrero para la entrada");
-    expect(screen.getByRole("textbox", { name: "Descripción del trabajo" })).toHaveAttribute("readonly");
-    expect(screen.getByText("La descripción la escribe Diseño")).toBeInTheDocument();
+  it("shows the work as text, with nothing where Sales could write", () => {
+    const { container } = setup({ description: "Letrero para la entrada" });
+    expect(screen.getByText("Letrero para la entrada")).toBeInTheDocument();
+    expect(container.querySelector("textarea, input")).toBeNull();
     expect(screen.queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
   });
 
@@ -124,7 +123,7 @@ describe("the page of an order of Sales", () => {
 
   it("shows at once what the list knows; the files arrive after", () => {
     setup({ description: "Letrero para la entrada", order_production_files: undefined }, { loading: true, management: <p>Herramientas</p> });
-    expect(screen.getByRole("textbox", { name: "Descripción del trabajo" })).toHaveValue("Letrero para la entrada");
+    expect(screen.getByText("Letrero para la entrada")).toBeInTheDocument();
     expect(screen.getByText("Cargando los archivos…")).toBeInTheDocument();
     expect(screen.queryByText("Herramientas")).not.toBeInTheDocument();
   });
@@ -135,14 +134,15 @@ describe("the page of an order of Sales", () => {
     expect(onRetry).toHaveBeenCalled();
   });
 
-  it("says who still has to add the Voucher and the files", () => {
+  it("says who still has to bring the work, the Voucher and the files", () => {
     const { unmount } = setup({ status: "in_Design" });
-    expect(screen.getByText("Diseño todavía no lo ha subido")).toBeInTheDocument();
-    expect(screen.getByText("Diseño todavía no ha subido archivos.")).toBeInTheDocument();
+    expect(screen.getByText("La escribe Diseño")).toBeInTheDocument();
+    expect(screen.getByText("Lo sube Diseño")).toBeInTheDocument();
+    expect(screen.getByText(/^Los sube Diseño/)).toBeInTheDocument();
     unmount();
     setup({ order_design_type: "EXTERNAL_DESING" });
     expect(screen.getByText("Sin voucher")).toBeInTheDocument();
-    expect(screen.queryByText("La descripción la escribe Diseño")).not.toBeInTheDocument();
+    expect(screen.queryByText("La escribe Diseño")).not.toBeInTheDocument();
   });
 
   it("shows the latest movement first, with the returns of Caja among them", () => {

@@ -15,7 +15,8 @@ export default function DesignerOrderWork({ order, editable, work, partRef }) {
     <OrderWorkCard
       order={order}
       partRef={partRef}
-      placeholder={editable ? "Qué se va a hacer, medidas y material" : "Sin descripción"}
+      placeholder="Qué se va a hacer, medidas y material"
+      empty={{ title: "Sin descripción" }}
       maxLength={MAX_LENGTH}
       readOnly={!editable}
       value={work.text}

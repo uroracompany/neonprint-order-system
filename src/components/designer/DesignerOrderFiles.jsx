@@ -8,6 +8,7 @@ import ConfirmWindow from "../workbench/ConfirmWindow";
 import DropField from "../workbench/orderforms/DropField";
 import UploadProgress from "../workbench/orderforms/UploadProgress";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
+import OrderEmpty from "../workbench/orderpage/OrderEmpty";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 import DesignerAssetReviewDrawer from "./DesignerAssetReviewDrawer";
 import DesignerFileRow from "./DesignerFileRow";
@@ -96,7 +97,7 @@ export default function DesignerOrderFiles({ files, assignments, editable, readi
           ))}
         </ul>
       )}
-      {!items.length && !editable && <p className="bw-muted">Sin archivos.</p>}
+      {!items.length && !editable && <OrderEmpty icon="file" title="Sin archivos" wide />}
       {suggestion && !files.isBusy && (
         <BoardNote tone="info" role="status" action={{ label: suggestion.label, onClick: files.applySuggestion }}>{suggestion.text}</BoardNote>
       )}
