@@ -98,8 +98,6 @@
 .op-work .file-upload-zone:not(.op-wide *) > div,
 .op-work .file-upload-zone:not(.op-wide *) > div > :not(.of-drop) { display: flex; flex: 1; flex-direction: column; }
 .op-work .of-drop:not(.of-drop--low) { flex: 1; min-height: var(--op-box); }
-.op-work .of-drop__icon { color: var(--ob-text); }
-.op-work .is-dragging .of-drop__icon { color: var(--ob-blue); }
 .ob-root .op-text { flex: 1; min-height: var(--op-box); padding: 13px 16px; border-color: var(--ob-line); background: var(--ob-white); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
 .op-read { color: var(--ob-text); font-size: var(--ob-size-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
 

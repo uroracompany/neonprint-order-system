@@ -18,15 +18,15 @@ afterEach(() => vi.unstubAllGlobals());
 describe("where files are put", () => {
   it("gets ready to paste with one click and opens the files with two", () => {
     const { box, openFiles } = setup();
-    expect(screen.getByText("Doble clic")).toBeInTheDocument();
+    expect(screen.getByText("o haz doble clic para buscarlo en tu PC")).toBeInTheDocument();
     fireEvent.click(box, { detail: 1 });
     expect(box).toHaveFocus();
-    expect(screen.getByText("Lista para pegar")).toBeInTheDocument();
+    expect(screen.getByText("Ahora pulsa Ctrl + V")).toBeInTheDocument();
     expect(openFiles).not.toHaveBeenCalled();
     fireEvent.doubleClick(box);
     expect(openFiles).toHaveBeenCalledOnce();
     fireEvent.blur(box);
-    expect(screen.getByText("Arrastra el voucher aquí")).toBeInTheDocument();
+    expect(screen.getByText("Arrastra o pega el voucher")).toBeInTheDocument();
   });
 
   it("opens the files with the keyboard and with one touch", () => {
@@ -60,7 +60,7 @@ describe("where files are put", () => {
     expect(screen.getByText("Suelta para subir el voucher")).toBeInTheDocument();
     fireEvent.drop(screen.getByText("descripción"), dragged);
     expect(onFiles).toHaveBeenCalledOnce();
-    expect(screen.getByText("Arrastra el voucher aquí")).toBeInTheDocument();
+    expect(screen.getByText("Arrastra o pega el voucher")).toBeInTheDocument();
   });
 
   it("changes what there is already", () => {
