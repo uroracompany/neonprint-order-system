@@ -4,6 +4,7 @@ import { useKeptState } from "../../hooks/useKeptState";
 import { validateImage } from "../../utils/imageValidation";
 import OrderVoucherPreview from "../orders/OrderVoucherPreview";
 import BoardNote from "../workbench/BoardNote";
+import BoardIcon from "../workbench/orderboard/BoardIcon";
 import DropField from "../workbench/orderforms/DropField";
 import UploadProgress from "../workbench/orderforms/UploadProgress";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
@@ -53,7 +54,11 @@ export default function DesignerOrderVoucher({ order, editable, onSave, partRef 
     <OrderPageCard
       ref={partRef}
       title="Voucher"
-      aside={hasVoucher && editable && !sending && <button type="button" className="op-link" onClick={() => pickerRef.current.click()}>Cambiar</button>}
+      aside={hasVoucher && editable && !sending && (
+        <button type="button" className="op-button is-soft" aria-label="Reemplazar voucher" onClick={() => pickerRef.current.click()}>
+          <BoardIcon name="refresh" size={15} />Reemplazar
+        </button>
+      )}
     >
       {content}
       {error && <BoardNote>{error}</BoardNote>}

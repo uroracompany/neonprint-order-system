@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,11 +27,8 @@ const button = (name) => screen.getByRole("button", { name });
 const voucherZone = () => screen.getByRole("group", { name: "Subir el voucher" });
 const chooseVoucher = () => act(async () => { fireEvent.change(voucherZone().querySelector("input"), { target: { files: [image] } }); });
 const work = () => screen.getByRole("textbox", { name: "Descripción del trabajo" });
-const write = async (text) => {
-  fireEvent.focus(work());
-  fireEvent.change(work(), { target: { value: text } });
-};
-const leaveField = () => act(async () => { fireEvent.blur(work()); });
+const write = async (text) => { fireEvent.change(work(), { target: { value: text } }); };
+const press = (name) => act(async () => { fireEvent.click(button(name)); });
 
 async function setup(order = {}, props = {}) {
   const spies = { onBack: vi.fn(), onAction: vi.fn(), onRefresh: vi.fn(async () => null), onMessage: vi.fn(), onAcknowledgeReview: vi.fn() };
@@ -132,7 +129,7 @@ describe("page of an order of Diseño", () => {
     await setup({ status: "in_Quote" });
     expect(screen.getByText("Está en Caja")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Guardar|Reemplazar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Enviar/ })).not.toBeInTheDocument();
     expect(screen.getByText("Pago pendiente")).toBeInTheDocument();
     expect(screen.getByText("archivos")).toBeInTheDocument();
@@ -155,43 +152,62 @@ describe("page of an order of Diseño", () => {
 });
 
 describe("work of the order", () => {
-  it("is saved by itself when the person leaves the field", async () => {
-    const { onRefresh, order } = await setup({ description: null });
+  it("is saved with its button", async () => {
+    const { onRefresh, onMessage, order } = await setup({ description: null });
+    expect(button("Guardar cambios")).toBeDisabled();
     await write(" Letrero de 60 x 90 ");
     expect(button(/^Descripción ?Listo/)).toBeInTheDocument();
+    fireEvent.blur(work());
     expect(mocks.updateDesignerOrder).not.toHaveBeenCalled();
-    await leaveField();
+    await press("Guardar cambios");
     expect(mocks.updateDesignerOrder).toHaveBeenCalledExactlyOnceWith(order, { description: "Letrero de 60 x 90" }, onRefresh);
     expect(onRefresh).toHaveBeenCalledWith(ORDER_ID);
-    expect(screen.getByText("Guardado")).toBeInTheDocument();
+    expect(onMessage).toHaveBeenCalledWith("Cambios guardados");
   });
 
   it("does not save the same text nor an empty one", async () => {
     await setup();
     await write("Letrero para la entrada ");
-    await leaveField();
+    expect(button("Guardar cambios")).toBeDisabled();
     await write("  ");
-    await leaveField();
-    expect(mocks.updateDesignerOrder).not.toHaveBeenCalled();
-    expect(screen.getByText("Sin guardar")).toBeInTheDocument();
+    expect(button("Guardar cambios")).toBeDisabled();
     expect(button("Enviar a Caja")).toBeDisabled();
   });
 
-  it("keeps what was written when someone changed the order first, and tries again when asked", async () => {
+  it("is saved before an action of the order, which gets the order as it is now", async () => {
+    const { onAction, onRefresh, order } = await setup();
+    const current = { ...order, description: "Otro texto" };
+    onRefresh.mockResolvedValue(current);
+    await write("Otro texto");
+    await press("Enviar a Caja");
+    expect(mocks.updateDesignerOrder).toHaveBeenCalledOnce();
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: "send_to_quote" }), current);
+  });
+
+  it("stops the action if it could not be saved", async () => {
+    mocks.updateDesignerOrder.mockResolvedValueOnce({ data: null, error: new Error("Failed to fetch") });
+    const { onAction } = await setup();
+    await write("Otro texto");
+    await press("Enviar a Caja");
+    expect(onAction).not.toHaveBeenCalled();
+    expect(work()).toHaveFocus();
+    expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+  });
+
+  it("keeps what was written when someone changed the order first, and is saved when asked again", async () => {
     mocks.updateDesignerOrder.mockResolvedValueOnce({ data: null, error: { message: "ORDER_STALE" } });
     const { onMessage } = await setup();
     await write("Otro texto");
-    await leaveField();
+    await press("Guardar cambios");
     expect(screen.getByText(/Alguien cambió esta orden antes que tú/)).toBeInTheDocument();
     expect(work()).toHaveValue("Otro texto");
     expect(onMessage).not.toHaveBeenCalled();
-    expect(mocks.updateDesignerOrder).toHaveBeenCalledOnce();
-    await act(async () => { fireEvent.click(button("Reintentar")); });
+    await press("Guardar cambios");
     expect(mocks.updateDesignerOrder).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/Alguien cambió/)).not.toBeInTheDocument();
   });
 
-  it("is saved also when the page is left without leaving the field", async () => {
+  it("is saved also when the page is left without pressing the button", async () => {
     const { unmount } = await setup();
     await write("Otro texto");
     await act(async () => unmount());
@@ -211,15 +227,16 @@ describe("work of the order", () => {
     expect(screen.queryByText("Guardando…")).not.toBeInTheDocument();
   });
 
-  it("says that it failed to whoever already left, and tries again when they come back", async () => {
+  it("says that it failed to whoever already left, and waits for them with what they wrote", async () => {
     mocks.updateDesignerOrder.mockResolvedValueOnce({ data: null, error: new Error("Failed to fetch") });
     const { unmount, onMessage } = await setup();
     await write("Otro texto");
     await act(async () => unmount());
     expect(onMessage).toHaveBeenCalledWith(expect.stringMatching(/^Café Aurora\. /), "error");
     await setup();
-    await waitFor(() => expect(mocks.updateDesignerOrder).toHaveBeenCalledTimes(2));
-    expect(mocks.updateDesignerOrder).toHaveBeenLastCalledWith(expect.anything(), { description: "Otro texto" }, expect.any(Function));
+    expect(work()).toHaveValue("Otro texto");
+    expect(button("Guardar cambios")).toBeEnabled();
+    expect(mocks.updateDesignerOrder).toHaveBeenCalledOnce();
   });
 });
 
@@ -284,7 +301,7 @@ describe("voucher of the order", () => {
   it("is changed from its title", async () => {
     await setup();
     const open = vi.spyOn(voucherZone().querySelector("input"), "click").mockImplementation(() => {});
-    fireEvent.click(button("Cambiar"));
+    fireEvent.click(button("Reemplazar voucher"));
     expect(open).toHaveBeenCalledOnce();
   });
 

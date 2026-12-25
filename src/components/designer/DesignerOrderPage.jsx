@@ -1,10 +1,10 @@
-// The page of an order of Diseño: what it still needs for Caja and, beside it, where each thing is completed. Everything is
-// saved by itself, and what is half done waits if the person leaves. Mount it with the order's id as key, inside BoardPage;
+// The page of an order of Diseño: what it still needs for Caja and, beside it, where each thing is completed. The files
+// and the Voucher are saved by themselves, the work with its button; what is half done waits if the person leaves. Mount it with the order's id as key, inside BoardPage;
 // the page of Diseño runs the actions.
 import { useCallback, useEffect, useRef } from "react";
 import { useBeforeUnload } from "react-router-dom";
 import { useDesignerFiles } from "../../hooks/useDesignerFiles";
-import { useKeptState } from "../../hooks/useKeptState";
+import { useOrderDescription } from "../../hooks/useOrderDescription";
 import { useProfileName } from "../../hooks/useProfileName";
 import { updateDesignerOrder, uploadVoucher } from "../../services/designerOrdersService";
 import { canChangeDesignerFiles } from "../../utils/designerOrderRules";
@@ -46,7 +46,6 @@ export default function DesignerOrderPage({
   acknowledging = false,
   reviewError = "",
 }) {
-  const [draft, setDraft] = useKeptState(`${order.id}/description`, null);
   const canEdit = canEditDesignerFullOrder(order, actorId);
   const canChangeFiles = canChangeDesignerFiles(order, actorId);
   const creator = useCreator(order, actorId);
@@ -66,58 +65,71 @@ export default function DesignerOrderPage({
 
   const files = useDesignerFiles({ order, editable: canChangeFiles, refresh: onRefresh, onUploadFailed: warnIfAway });
 
-  const hasDraft = draft !== null && draft.trim() !== String(order.description || "").trim();
-  const hasUnsaved = hasDraft || files.hasUnsaved || files.isUploading;
+  // Answers { problem, order }: "" or why it could not be saved, and the order as it is now.
+  const save = async (changes, failure, done) => {
+    const { error } = await updateDesignerOrder(order, changes, onRefresh);
+    // Also after an error: if someone changed the order first, the person sees the new version.
+    const current = await onRefresh(order.id);
+    const problem = error ? getOrderActionError(error, failure, "designer-order-page") : "";
+    if (problem) warnIfAway(problem);
+    else onMessage(done);
+    return { problem, order: current || order };
+  };
+  const work = useOrderDescription({
+    order,
+    editable: canEdit,
+    onSave: (description) => save({ description }, "No se pudo guardar la descripción.", "Cambios guardados"),
+  });
+  const saveVoucher = async (file, onProgress) => {
+    const failure = "No se pudo guardar el voucher.";
+    let image;
+    try {
+      image = await uploadVoucher(order.id, file, onProgress);
+    } catch (error) {
+      const problem = getOrderActionError(error, failure, "designer-order-voucher");
+      warnIfAway(problem);
+      return problem;
+    }
+    return (await save({ preview_image: image }, failure, "Voucher guardado")).problem;
+  };
+
+  const hasUnsaved = work.hasChanges || files.hasUnsaved || files.isUploading;
   useBeforeUnload(useCallback((event) => { if (hasUnsaved) event.preventDefault(); }, [hasUnsaved]));
 
   const view = presentDesignerOrder(order, { actorId });
   // The page knows more than the list: what is being written, and a person who no longer works in an area.
   const gaps = {
     ...view.gaps,
-    description: draft === null ? view.gaps.description : !draft.trim(),
+    description: work.hasChanges ? !work.text.trim() : view.gaps.description,
     files: files.team.status === "ready" && files.items.length
       ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length).length }
       : view.gaps.files,
   };
   const { checks, summary, primary, actions, menu } = getDesignerPage(view, { actorId, handoff, gaps });
-  const waits = files.isBusy && primary && !primary.disabled;
-  const mainAction = waits ? { ...primary, disabled: true, reason: "Espera a que terminen de guardarse los archivos" } : primary;
+  const waits = (files.isBusy || work.saving) && primary && !primary.disabled;
+  const mainAction = waits ? { ...primary, disabled: true, reason: `Espera a que ${files.isBusy ? "terminen de guardarse los archivos" : "se guarden los cambios"}` } : primary;
+  // An action works on what is saved, so what was written in the work goes first.
+  const runAction = async (action, current) => {
+    if (action.key === "copy_link" || !work.canSave) {
+      onAction(action, current);
+      return;
+    }
+    const latest = await work.save();
+    if (!isHereRef.current) return;
+    if (latest) onAction(action, latest);
+    else goTo("description");
+  };
 
   // Takes the person to a part and leaves the cursor on what it needs.
   const goTo = (key) => {
     const part = { description: workRef, voucher: voucherRef, files: filesRef }[key].current;
     part?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-    const target = part?.querySelector(".is-missing") || part?.querySelector("textarea, .of-drop__area, button");
+    const target = part?.querySelector(".is-missing") || part?.querySelector("textarea, .of-drop__area") || part?.querySelector("button");
     target?.focus({ preventScroll: true });
   };
   useEffect(() => {
     if (startAt === "files") filesRef.current?.scrollIntoView?.({ block: "start" });
   }, [startAt]);
-
-  // Answers "" or why it could not be saved.
-  const save = async (changes, failure) => {
-    const { error } = await updateDesignerOrder(order, changes, onRefresh);
-    // Also after an error: if someone changed the order first, the person sees the new version.
-    await onRefresh(order.id);
-    return error ? getOrderActionError(error, failure, "designer-order-page") : "";
-  };
-  const saveWork = async (description) => {
-    const problem = await save({ description }, "No se pudo guardar la descripción.");
-    warnIfAway(problem);
-    return problem;
-  };
-  const saveVoucher = async (file, onProgress) => {
-    const failure = "No se pudo guardar el voucher.";
-    let problem;
-    try {
-      problem = await save({ preview_image: await uploadVoucher(order.id, file, onProgress) }, failure);
-    } catch (error) {
-      problem = getOrderActionError(error, failure, "designer-order-voucher");
-    }
-    warnIfAway(problem);
-    if (!problem) onMessage("Voucher guardado");
-    return problem;
-  };
 
   return (
     <OrderPage
@@ -125,7 +137,7 @@ export default function DesignerOrderPage({
       returned={view.returned || Boolean(handoff)}
       actions={actions}
       menu={menu}
-      onAction={onAction}
+      onAction={runAction}
       onBack={onBack}
       notice={<OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />}
       summary={(
@@ -135,7 +147,7 @@ export default function DesignerOrderPage({
           onCheck={goTo}
           delivery={view.delivery}
           primary={mainAction}
-          onPrimary={(action) => onAction(action, order)}
+          onPrimary={(action) => runAction(action, order)}
           busy={busy}
         />
       )}
@@ -151,7 +163,7 @@ export default function DesignerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
-      <DesignerOrderWork order={order} editable={canEdit} draft={draft} onDraft={setDraft} onSave={saveWork} partRef={workRef} />
+      <DesignerOrderWork order={order} editable={canEdit} work={work} partRef={workRef} />
       <DesignerOrderVoucher order={order} editable={canEdit} onSave={saveVoucher} partRef={voucherRef} />
       <DesignerOrderFiles
         files={files}
