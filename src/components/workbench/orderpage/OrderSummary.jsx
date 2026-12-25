@@ -1,16 +1,17 @@
-// The one dark card of the page: what the order needs now and the button that takes it to the next step. On a phone the
+// The first card on the right: what the order needs now and the button that takes it to the next step. On a phone the
 // button stays at the bottom of the screen.
 // - summary: { eyebrow, title, detail }, from the presenter of the section.
 // - checks: [{ key, label, done, state }], what is needed one by one; `onCheck(key)` leads to its part.
 import BoardIcon from "../orderboard/BoardIcon";
+import OrderFacts from "./OrderFacts";
 
 export default function OrderSummary({ summary, checks = [], onCheck, delivery, primary = null, onPrimary, busy = false }) {
   return (
-    <section className="op-summary" aria-label="Siguiente paso">
+    <section className="op-card op-summary" aria-label="Siguiente paso">
       <div role="status">
         {summary.eyebrow && <p>{summary.eyebrow}</p>}
         <h3>{summary.title}</h3>
-        {summary.detail && <p className="op-tile">{summary.detail}</p>}
+        {summary.detail && <p className="op-summary__detail">{summary.detail}</p>}
       </div>
       {checks.length > 0 && (
         <ul>
@@ -25,10 +26,7 @@ export default function OrderSummary({ summary, checks = [], onCheck, delivery, 
           ))}
         </ul>
       )}
-      <div className="op-tile">
-        <small>Entrega</small>
-        <b className={delivery.late ? "op-tag is-alert" : undefined}>{delivery.longLabel}</b>
-      </div>
+      <OrderFacts facts={[["Entrega", delivery.late ? <span className="op-tag is-alert">{delivery.longLabel}</span> : delivery.longLabel]]} />
       {primary && (
         <div className="op-main">
           <button type="button" disabled={busy || primary.disabled} title={primary.reason || undefined} onClick={() => onPrimary(primary)}>{primary.label}</button>

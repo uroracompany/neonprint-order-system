@@ -1,6 +1,6 @@
-// The page of one order, for any section: where it is, its work on the left, and on the right the one dark card that says
-// what it needs now. Goes inside BoardPage. The steps and the buttons have the same colours as in
-// the lists; the rest is white, with red only for what is wrong. The section brings its words and its actions:
+// The page of one order, for any section: where it is, its work on the left, and on the right what it needs
+// now. Goes inside BoardPage. The steps and the buttons have the same colours as in the lists; the rest is white, with
+// red only for what is wrong. The section brings its words and its actions:
 // - view: the order prepared by its presenter. actions: its buttons at the top; menu: the rest. `onAction(action, order)`.
 // - summary: OrderSummary. notice: over the columns. side: the cards under the summary. history: the last card.
 import { useEffect, useRef } from "react";
