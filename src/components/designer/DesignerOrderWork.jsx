@@ -1,4 +1,5 @@
-// The work of the order: the field, always open, and the button that saves it.
+// The work of the order: the field and the button that saves it. When it cannot be edited it looks the same, with the
+// button blocked and a short message that says so.
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import BoardNote from "../workbench/BoardNote";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
@@ -10,23 +11,26 @@ export default function DesignerOrderWork({ order, editable, work, partRef }) {
   const details = [order.material, order.termination_type].map((value) => String(value || "").trim()).filter(Boolean).join(" · ");
   let label = "Guardar cambios";
   if (work.saving) label = "Guardando…";
-  else if (work.justSaved) label = <><BoardIcon name="check" size={15} strokeWidth={3} />Guardado</>;
+  else if (editable && work.justSaved) label = <><BoardIcon name="check" size={15} strokeWidth={3} />Guardado</>;
 
   return (
     <OrderPageCard ref={partRef} note title="Trabajo">
-      {editable ? (
-        <textarea
-          className="bw-input bw-textarea op-text"
-          aria-label="Descripción del trabajo"
-          placeholder="Qué se va a hacer, medidas y material"
-          maxLength={MAX_LENGTH}
-          value={work.text}
-          onChange={(event) => work.write(event.target.value)}
-        />
-      ) : <p className={work.text ? "op-read" : "bw-muted"}>{work.text || "Sin descripción."}</p>}
+      <textarea
+        className="bw-input bw-textarea op-text"
+        aria-label="Descripción del trabajo"
+        aria-describedby={editable ? undefined : "op-work-locked"}
+        placeholder={editable ? "Qué se va a hacer, medidas y material" : "Sin descripción"}
+        maxLength={MAX_LENGTH}
+        readOnly={!editable}
+        value={work.text}
+        onChange={(event) => work.write(event.target.value)}
+      />
       {details && <p className="bw-muted">{details}</p>}
       {work.error && <BoardNote>{work.error}</BoardNote>}
-      {editable && <button type="button" className="op-button op-foot is-main" disabled={!work.canSave} onClick={work.save}>{label}</button>}
+      <div className="op-foot-row">
+        {!editable && <p id="op-work-locked">La descripción no se puede editar ahora</p>}
+        <button type="button" className="op-button op-foot is-main" disabled={!work.canSave} onClick={work.save}>{label}</button>
+      </div>
     </OrderPageCard>
   );
 }
