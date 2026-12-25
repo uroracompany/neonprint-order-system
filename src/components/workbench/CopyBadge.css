@@ -2,8 +2,6 @@
 .ob-root .cb { position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 30px; padding: 2px 11px; border: 1.5px solid var(--ob-green); border-radius: var(--ob-radius-pill); background: var(--ob-green-soft); color: var(--ob-green-text); font-size: var(--ob-size-sm); font-weight: 700; transition: background-color 0.15s ease; }
 .ob-root .cb:hover { background: var(--ob-green-strong); }
 .ob-root .cb[data-result="copied"] { background: var(--ob-green-text); border-color: var(--ob-green-text); color: var(--ob-white); }
-.ob-root .cb--plain { padding: 2px 0; border-color: transparent; background: none; color: inherit; font-size: inherit; }
-.ob-root .cb--plain:is(:hover, [data-result="copied"]) { border-color: transparent; background: none; color: var(--ob-blue); }
 .cb__text { display: grid; min-width: 0; }
 .cb__text > * { grid-area: 1 / 1; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .cb[data-result] .cb__value { visibility: hidden; }

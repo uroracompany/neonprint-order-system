@@ -61,7 +61,7 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
         </button>
         <b>{settings.name || file.name}</b>
         <small><span>{[settings.area && getProductionAreaLabel(settings.area), who?.name].filter(Boolean).join(" · ") || size}</span></small>
-        <button type="button" className="op-button is-soft" onClick={onView}>Ver</button>
+        <button type="button" className="op-button" onClick={onView}>Ver</button>
       </li>
     );
   }

@@ -62,8 +62,22 @@ describe("page of an order of Diseño", () => {
     expect(await screen.findByText("Laura Núñez, de Ventas")).toBeInTheDocument();
     expect(screen.getByText("Creó la orden")).toBeInTheDocument();
     expect(screen.queryByText("Referencias")).not.toBeInTheDocument();
-    fireEvent.click(button("Órdenes"));
+    expect(button("Copiar el teléfono 809-555-0112")).toBeInTheDocument();
+    // Each step has the colour of its stage.
+    const steps = screen.getAllByRole("listitem").filter((item) => item.dataset.stage);
+    expect(steps.map((item) => item.dataset.stage)).toEqual(["sales", "design", "quote", "production", "production", "delivery", "delivery"]);
+    fireEvent.click(button("Regresar a las órdenes"));
     expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("marks in red what happened after the delivery date", async () => {
+    const { unmount } = await setup({ delivery_date: "2026-12-23" });
+    const moment = () => document.querySelector(".op-history time");
+    expect(moment()).not.toHaveClass("is-late");
+    unmount();
+    await setup({ delivery_date: "2026-12-22" });
+    expect(moment()).toHaveClass("is-late");
+    expect(moment()).toHaveAttribute("title", "Después de la fecha de entrega");
   });
 
   it("sends a complete order from its only main button", async () => {

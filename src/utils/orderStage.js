@@ -98,3 +98,10 @@ export function getOrderDelivery(order, now = new Date()) {
     late: isOverdue,
   };
 }
+
+// If something of the order happened after the day it had to be delivered.
+export function isAfterDelivery(order, at) {
+  const { deliveryDate } = getOrderDeadlineState(order);
+  const date = new Date(at || Number.NaN);
+  return Boolean(deliveryDate) && !Number.isNaN(date.getTime()) && dayKeyFormat.format(date) > deliveryDate;
+}

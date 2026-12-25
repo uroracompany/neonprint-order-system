@@ -1,6 +1,6 @@
 // The page of one order, for any section: where it is, its work on the left, and on the right the one dark card that says
-// what it needs now. Goes inside BoardPage. The colours of the stages stay in the lists: here there is one blue, and red only
-// for what is wrong. The section brings its words and its actions, as in the lists:
+// what it needs now. Goes inside BoardPage. The steps and the buttons have the same colours as in
+// the lists; the rest is white, with red only for what is wrong. The section brings its words and its actions:
 // - view: the order prepared by its presenter. actions: its buttons at the top; menu: the rest. `onAction(action, order)`.
 // - summary: OrderSummary. notice: over the columns. side: the cards under the summary. history: the last card.
 import { useEffect, useRef } from "react";
@@ -35,18 +35,16 @@ export default function OrderPage({ view, returned = view.returned, actions = []
   return (
     <article className="ob-root op" onDragOver={ignoreDrop} onDrop={ignoreDrop}>
       <header className="op-top">
-        <div>
-          <button type="button" className="op-back" onClick={onBack}><BoardIcon name="previous" size={16} strokeWidth={2.4} />Órdenes</button>
-          <div className="op-name">
-            <h2 ref={titleRef} tabIndex={-1}>{client}</h2>
-            <span className="op-tag">Orden {code}</span>
-            {view.urgent && <span className="op-tag is-alert">911 · Urgente</span>}
-            {returned && <span className="op-tag is-alert">Devuelta</span>}
-          </div>
+        <div className="op-name">
+          <h2 ref={titleRef} tabIndex={-1}>{client}</h2>
+          <span className="op-tag">Orden {code}</span>
+          {view.urgent && <span className="op-tag is-alert">911 · Urgente</span>}
+          {returned && <span className="op-tag is-alert">Devuelta</span>}
         </div>
         <div className="op-actions">
+          <button type="button" className="op-button" aria-label="Regresar a las órdenes" onClick={onBack}><BoardIcon name="previous" size={17} strokeWidth={2.4} />Regresar</button>
           {actions.map((action) => (
-            <button key={action.key} type="button" className="op-button" aria-label={action.description} onClick={() => onAction(action, order)}>
+            <button key={action.key} type="button" className={`ob-quick__button ob-quick__button--${action.icon}`} aria-label={action.description} onClick={() => onAction(action, order)}>
               <BoardIcon name={action.icon} size={17} />{action.label}
             </button>
           ))}

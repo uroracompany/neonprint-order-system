@@ -10,7 +10,7 @@ import OrderReferences from "./OrderReferences";
 export default function OrderClientCard({ order, facts = [] }) {
   const phone = formatPhoneForDisplay(order.client_contact);
   const whatsApp = getWhatsAppAction(order);
-  const rows = [["Teléfono", phone && <CopyBadge value={phone} label="el teléfono" plain />], ...facts].filter(([, value]) => value);
+  const rows = [["Teléfono", phone && <CopyBadge value={phone} label="el teléfono" />], ...facts].filter(([, value]) => value);
   return (
     <OrderPageCard title="Cliente" className="op-client">
       <dl>
@@ -18,7 +18,7 @@ export default function OrderClientCard({ order, facts = [] }) {
         <OrderReferences order={order} />
       </dl>
       {whatsApp && (
-        <a className="op-button is-soft" href={whatsApp.href} target="_blank" rel="noopener noreferrer">
+        <a className="op-button is-main" href={whatsApp.href} target="_blank" rel="noopener noreferrer">
           <BoardIcon name="whatsapp" size={17} />{whatsApp.label}
         </a>
       )}
