@@ -46,7 +46,8 @@ describe("new order of Diseño", () => {
     expect(screen.queryByRole("textbox", { name: "Trabajo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Crear orden" })).not.toBeInTheDocument();
     fireEvent.click(button(/Café Aurora/));
-    expect(button("Normal")).toHaveFocus();
+    expect(screen.getByRole("group", { name: "Prioridad" })).toHaveFocus();
+    expect(button("Normal")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Falta el trabajo y el voucher")).toBeInTheDocument();
     expect(button("Crear orden")).toBeDisabled();
     fireEvent.change(work(), { target: { value: "Letrero" } });

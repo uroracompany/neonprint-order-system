@@ -28,6 +28,7 @@ const PATHS = {
   file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
   text: "M5 6h14M5 12h14M5 18h8",
   upload: "M12 16V5M7 9l5-5 5 5M5 20h14",
+  receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5",
   image: "M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3 5 5M15.5 9.5v.1",
   download: "M12 4v11M7 11l5 5 5-5M5 20h14",
   chevron: "M6 9l6 6 6-6",
