@@ -14,9 +14,9 @@ const KINDS = {
   voucher: {
     mode: "image",
     icon: "image",
-    iconSize: 52,
     label: "Subir el voucher",
-    title: "Arrastra el voucher aquí",
+    title: "Arrastra o pega el voucher",
+    hint: "o haz doble clic para buscarlo en tu PC",
     drop: "Suelta para subir el voucher",
     change: "Suelta para cambiar el voucher",
     touchTitle: "Agrega el voucher",
@@ -25,43 +25,34 @@ const KINDS = {
   files: {
     mode: "attachment",
     icon: "upload",
-    iconSize: 36,
     label: "Subir archivos",
     title: "Arrastra los archivos aquí",
+    // On a page, what is pasted without a click may be for another field.
+    hint: "o haz clic y pega con Ctrl + V",
     drop: "Suelta para subirlos",
     touchTitle: "Agrega los archivos",
     touchHint: "Toca para elegirlos",
     button: "Seleccionar archivos",
   },
 };
-const LOW_ICON_SIZE = 30;
+const ICON_SIZE = 28;
+const LOW_ICON_SIZE = 22;
 // Without a mouse there is nothing to drag nor a Ctrl key to press.
 const hasNoMouse = () => Boolean(window.matchMedia?.("(hover: none)").matches);
 
-const Paste = () => <><kbd>Ctrl</kbd> + <kbd>V</kbd></>;
-
-function Shortcuts({ low }) {
-  return (
-    <span className="of-keys">
-      <span><span><kbd>1 clic</kbd> y <Paste /></span><span>para pegar</span></span>
-      <span><span><kbd>Doble clic</kbd></span><span>{low ? "para buscar" : "para buscar en tu PC"}</span></span>
-    </span>
-  );
-}
-
-function DropBox({ words, low, title, isDragging, disabled, onChoose }) {
+function DropBox({ words, low, isDragging, disabled, onChoose }) {
   const [isReady, setIsReady] = useState(false);
   const [isTouch] = useState(hasNoMouse);
   const pressRef = useRef("");
 
-  let text = isTouch ? words.touchTitle : title || words.title;
-  let hint = isTouch ? <small>{words.touchHint}</small> : <Shortcuts low={low} />;
+  let text = isTouch ? words.touchTitle : words.title;
+  let hint = isTouch ? words.touchHint : words.hint;
   if (isDragging) {
     text = words.drop;
-    hint = null;
+    hint = "";
   } else if (isReady && !isTouch) {
-    text = "Lista para pegar";
-    hint = <small>Ahora pulsa <Paste /></small>;
+    text = "Ahora pulsa Ctrl + V";
+    hint = "o haz doble clic para buscar en tu PC";
   }
 
   const onClick = (event) => {
@@ -84,8 +75,8 @@ function DropBox({ words, low, title, isDragging, disabled, onChoose }) {
         onFocus={() => setIsReady(true)}
         onBlur={() => setIsReady(false)}
       />
-      <span className="of-drop__icon"><BoardIcon name={words.icon} size={low ? LOW_ICON_SIZE : words.iconSize} strokeWidth={2} /></span>
-      <span className="of-drop__text" role="status"><b>{text}</b>{hint}</span>
+      <span className="of-drop__icon"><BoardIcon name={words.icon} size={low ? LOW_ICON_SIZE : ICON_SIZE} strokeWidth={2} /></span>
+      <span className="of-drop__text" role="status"><b>{text}</b>{hint && <small>{hint}</small>}</span>
       {words.button && !isDragging && (
         <button type="button" className="of-drop__button" disabled={disabled} onClick={onChoose}>{words.button}</button>
       )}
@@ -93,7 +84,7 @@ function DropBox({ words, low, title, isDragging, disabled, onChoose }) {
   );
 }
 
-export default function DropField({ kind, low = false, title = "", multiple = false, disabled = false, wholeWindow = false, takesPaste = wholeWindow, chosen = null, pickerRef = null, onFiles }) {
+export default function DropField({ kind, low = false, multiple = false, disabled = false, wholeWindow = false, takesPaste = wholeWindow, chosen = null, pickerRef = null, onFiles }) {
   const words = KINDS[kind];
   const inputRef = useRef(null);
   const windowRef = useRef(null);
@@ -114,7 +105,7 @@ export default function DropField({ kind, low = false, title = "", multiple = fa
         </div>
       );
     }
-    return <div ref={boxRef}><DropBox words={words} low={low} title={title} isDragging={isDragging} disabled={disabled} onChoose={choose} /></div>;
+    return <div ref={boxRef}><DropBox words={words} low={low} isDragging={isDragging} disabled={disabled} onChoose={choose} /></div>;
   };
 
   return (

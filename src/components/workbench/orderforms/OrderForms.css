@@ -13,31 +13,26 @@
 .of-choose { display: flex; flex-direction: column; gap: 18px; }
 
 /* Where files are put (DropField.jsx). The button that covers the box is what is clicked; the box shows what is going on. */
-.of-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; box-sizing: border-box; min-height: 172px; padding: 14px 16px; border: 2px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-soft); text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
-.ob-root .of-drop__area { position: absolute; z-index: 1; inset: -2px; width: auto; min-height: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; outline: none; }
+.of-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 12px; box-sizing: border-box; min-height: 172px; padding: 14px 16px; border: 1.5px dashed var(--ob-border-strong); border-radius: var(--ob-radius-lg); background: var(--ob-soft); text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+.ob-root .of-drop__area { position: absolute; z-index: 1; inset: -1.5px; width: auto; min-height: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; outline: none; }
 .ob-root .of-drop__area:disabled { cursor: not-allowed; }
 .of-drop:has(.of-drop__area:hover:enabled) { border-color: var(--ob-blue); }
 .of-drop.is-ready,
-.of-drop.is-dragging { border: 2px solid var(--ob-blue); box-shadow: 0 0 0 5px var(--ob-blue-strong); }
+.of-drop.is-dragging { border: 1.5px solid var(--ob-blue); box-shadow: 0 0 0 4px var(--ob-blue-strong); }
 .of-drop.is-ready { background: var(--ob-white); }
 .of-drop.is-dragging { background: var(--ob-blue-soft); }
-.of-drop__icon { display: grid; color: var(--ob-blue); transition: transform 0.2s ease; }
-.is-dragging .of-drop__icon { transform: translateY(-4px) scale(1.25); }
-.of-drop__text { display: grid; justify-items: inherit; gap: 7px; min-width: 0; }
+.of-drop__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--ob-blue-soft); color: var(--ob-blue); transition: transform 0.2s ease; }
+.is-dragging .of-drop__icon { background: var(--ob-white); transform: translateY(-4px) scale(1.15); }
+.of-drop__text { display: grid; justify-items: inherit; gap: 3px; min-width: 0; }
 .of-drop__text b { font-size: var(--ob-size-md); font-weight: 800; }
 .of-drop.is-dragging b { color: var(--ob-blue); font-size: var(--ob-size-xl); }
-.of-drop__text small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
-.of-keys { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; color: var(--ob-blue); font-size: var(--ob-size-xs); text-align: left; }
-.of-keys > span { display: contents; }
-.of-keys > span > :first-child { justify-self: end; white-space: nowrap; }
-.of-drop kbd { display: inline-block; padding: 0 7px; border: 1.5px solid var(--ob-border-strong); border-bottom-width: 3px; border-radius: calc(var(--ob-radius-sm) / 2); background: var(--ob-white); color: inherit; font: inherit; font-weight: 800; }
+.of-drop__text small { color: var(--ob-blue); font-size: var(--ob-size-sm); font-weight: 500; }
 .ob-root .of-drop__button { position: relative; z-index: 2; min-height: 38px; margin-top: 4px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; }
 .ob-root .of-drop__button:hover:enabled { background: var(--ob-navy-hover); }
 .ob-root .of-drop__button:disabled { background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
 /* With files already there: low, in one line */
-.of-drop--low { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 16px; min-height: 84px; padding: 12px 16px 12px 20px; text-align: left; }
-.of-drop--low .of-keys { display: flex; flex-wrap: wrap; gap: 5px 14px; }
-.of-drop--low .of-keys > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.of-drop--low { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 16px; min-height: 76px; padding: 12px 16px; text-align: left; }
+.of-drop--low .of-drop__icon { width: 44px; height: 44px; }
 .of-drop--low .of-drop__button { margin: 0; }
 /* Over what there is already, while another file is dragged */
 .of-filled { position: relative; }
