@@ -3,6 +3,7 @@
 import { FLOW_STEPS, FLOW_STEPS_EXTERNAL, ORDER_STATUS, normalizeOrderStatus } from "./constants.js";
 import { BUSINESS_TIME_ZONE } from "./businessTimeZone.js";
 import { getOrderDeadlineState } from "./orderDeadline.js";
+import { getNow } from "./serverTime.js";
 
 export const ORDER_STAGES = ["sales", "design", "quote", "production", "delivery"];
 
@@ -62,7 +63,7 @@ const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 
 // "hoy", "ayer", "mañana", "23 dic", or "23 dic 2025" when it is not this year. `dayKey` is YYYY-MM-DD.
-function formatShortDay(dayKey, now = new Date()) {
+function formatShortDay(dayKey, now = getNow()) {
   const today = dayKeyFormat.format(now);
   const near = NEAR_DAYS[daysBetween(today, dayKey)];
   if (near) return near;
@@ -74,13 +75,13 @@ function formatShortDay(dayKey, now = new Date()) {
 const timeFormat = new Intl.DateTimeFormat("es-DO", { timeZone: BUSINESS_TIME_ZONE, hour: "numeric", minute: "2-digit" });
 
 // { day: "hoy", time: "10:05 a. m." }, or both empty without a date
-export function getMoment(value, now = new Date()) {
+export function getMoment(value, now = getNow()) {
   const date = new Date(value || Number.NaN);
   return Number.isNaN(date.getTime()) ? { day: "", time: "" } : { day: formatShortDay(dayKeyFormat.format(date), now), time: timeFormat.format(date) };
 }
 
 // "hoy, 10:05 a. m."
-export function formatMoment(value, now = new Date()) {
+export function formatMoment(value, now = getNow()) {
   const { day, time } = getMoment(value, now);
   return day && `${day}, ${time}`;
 }
@@ -93,7 +94,7 @@ export function formatPaperDate(value) {
   return Number.isNaN(date.getTime()) ? "" : paperFormat.format(date);
 }
 
-export function getOrderCreatedLabel(order, now = new Date()) {
+export function getOrderCreatedLabel(order, now = getNow()) {
   const date = new Date(order?.created_at || Number.NaN);
   return Number.isNaN(date.getTime()) ? "" : formatShortDay(dayKeyFormat.format(date), now);
 }
@@ -109,7 +110,7 @@ function formatLongDay(dayKey, now) {
 }
 
 // `label` goes in a line of text; `longLabel` stands by itself.
-export function getOrderDelivery(order, now = new Date()) {
+export function getOrderDelivery(order, now = getNow()) {
   const { deliveryDate, isOverdue } = getOrderDeadlineState(order, now);
   return {
     label: deliveryDate ? formatShortDay(deliveryDate, now) : "por definir",

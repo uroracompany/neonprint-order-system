@@ -60,7 +60,8 @@ describe("orders of a cashier", () => {
     const result = await setup();
     const [ids, from, to] = db.paid.mock.calls[0];
     expect(ids).toEqual(["a"]);
-    expect([from.getHours(), to - from]).toEqual([0, 86_400_000]);
+    // Midnight in Santo Domingo.
+    expect([from.toISOString().slice(11), to - from]).toEqual(["04:00:00.000Z", 86_400_000]);
     expect([...result.current.paidToday]).toEqual(["a"]);
   });
 

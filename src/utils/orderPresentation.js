@@ -3,6 +3,7 @@
 import { ORDER_STATUS, isPaymentCredit, isPaymentPaid, isPaymentPartial, isUrgentOrder, normalizeOrderStatus } from "./constants.js";
 import { buildClientWhatsAppUrl } from "./clientWhatsApp.js";
 import { getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage, getOrderStepLabel } from "./orderStage.js";
+import { getNow } from "./serverTime.js";
 
 export const NOTHING_TO_DO = "No tienes que hacer nada por ahora.";
 
@@ -74,7 +75,7 @@ export function getLinkButton(order) {
 }
 
 // The part of the view that does not depend on who is looking.
-export function presentOrder(order, { returned = false, now = new Date() } = {}) {
+export function presentOrder(order, { returned = false, now = getNow() } = {}) {
   const { stage, title } = getOrderStage(order.status);
   const payment = getPayment(order.payment_status);
   return {

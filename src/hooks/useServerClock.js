@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "../../supabaseClient";
-import { getCreditReminderServerNow, getMonotonicNow } from "../utils/creditReminderTime";
+import { useCallback, useEffect, useState } from "react";
+import { syncServerTime } from "../services/serverTimeService";
+import { getServerNow } from "../utils/serverTime";
 
 const TICK_MS = 30_000;
 const SYNC_MS = 300_000;
@@ -12,36 +12,26 @@ const SYNC_MS = 300_000;
  */
 export function useServerClock(enabled) {
   const [{ now, known }, setTime] = useState(() => ({ now: Date.now(), known: false }));
-  const clockRef = useRef(null);
-  const read = useCallback(() => getCreditReminderServerNow(clockRef.current), []);
-
   const sync = useCallback(async () => {
-    const { data, error } = await supabase.rpc("get_server_time");
-    const serverNowMs = error ? NaN : new Date(Array.isArray(data) ? data[0] : data).getTime();
-    if (!Number.isFinite(serverNowMs)) {
-      console.warn("No se pudo leer la hora del servidor:", error?.message || data);
-      return null;
-    }
-    clockRef.current = { serverNowMs, clientMonotonicMs: getMonotonicNow() };
-    setTime({ now: serverNowMs, known: true });
-    return serverNowMs;
+    const time = await syncServerTime();
+    if (time !== null) setTime({ now: time, known: true });
+    return time;
   }, []);
 
   useEffect(() => {
     if (!enabled) return undefined;
     void sync();
     const tick = setInterval(() => {
-      const time = read();
+      const time = getServerNow();
       if (time !== null) setTime({ now: time, known: true });
     }, TICK_MS);
     const resync = setInterval(sync, SYNC_MS);
     return () => {
       clearInterval(tick);
       clearInterval(resync);
-      clockRef.current = null;
       setTime((current) => ({ ...current, known: false }));
     };
-  }, [enabled, read, sync]);
+  }, [enabled, sync]);
 
-  return { now, known, read, sync };
+  return { now, known, read: getServerNow, sync };
 }

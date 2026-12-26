@@ -1,10 +1,12 @@
 // Plan 20261221-caja-credit-usability: how old a client's debt is, and the urgency order of the client list.
+import { getNow } from "./serverTime";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const CREDIT_AGING_WARN_DAYS = 16;
 export const CREDIT_AGING_DANGER_DAYS = 31;
 
-export function getCreditAgeDays(issuedAt, now = Date.now()) {
+export function getCreditAgeDays(issuedAt, now = getNow().getTime()) {
   if (!issuedAt) return null;
   const issued = new Date(issuedAt).getTime();
   if (Number.isNaN(issued)) return null;

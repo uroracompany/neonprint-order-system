@@ -10,13 +10,14 @@ import {
 } from "./constants";
 import { getOrderFiles } from "./orderAssets";
 import { getOrderDeadlineState } from "./orderDeadline";
+import { getNow } from "./serverTime";
 
 // Same short code Caja and Entrega show, so everyone names the order the same way.
 export const getProductionOrderCode = (order) => `#${String(order?.id || "").slice(0, 8).toUpperCase() || "---"}`;
 
 // Delivery date for Production cards and table: date-only value, overdue and
 // due-today states from the shared deadline rule.
-export const getProductionDeliveryInfo = (order, now = new Date()) => {
+export const getProductionDeliveryInfo = (order, now = getNow()) => {
   const { deliveryDate, today, daysOverdue } = getOrderDeadlineState(order, now);
   if (!deliveryDate) return { label: "Sin fecha de entrega", tone: "none", note: "" };
 

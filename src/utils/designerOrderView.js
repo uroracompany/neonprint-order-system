@@ -30,6 +30,7 @@ import {
   presentOrder,
 } from "./orderPresentation";
 import { getOrderStepLabel } from "./orderStage";
+import { getNow } from "./serverTime";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
@@ -107,7 +108,7 @@ function getEditReason(order, status, actorId) {
  * One order for its card, its row and its page. `invoice`: the one of the order, or null; `invoicesOn`: new orders go to Caja
  * with one (ADR 0009).
  */
-export function presentDesignerOrder(order, { actorId, now = new Date(), invoice = null, invoicesOn = false } = {}) {
+export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = isReturnedDesignerOrder(order);
   const gaps = getDesignerGaps(order);

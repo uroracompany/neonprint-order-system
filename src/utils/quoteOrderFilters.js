@@ -6,6 +6,7 @@ import { ORDER_STATUS, PAYMENT_STATUS, isOrderStatus, isPaymentPartial, normaliz
 import { getOrderDeadlineState } from "./orderDeadline";
 import { matchesDelivery, matchesOrderText, matchesPriority } from "./orderListFilters";
 import { getPaymentMode, getSellerId, isReturnedByQuote, isToAuthorize } from "./quoteOrderRules";
+import { getNow } from "./serverTime";
 
 export const QUOTE_FILTER_DEFAULTS = {
   archive: "all", step: "all", status: "all", payment: "all", priority: "all", delivery: "all", created: "all", client: "all", seller: "all",
@@ -60,7 +61,7 @@ function getCreatedRange(created, now) {
 }
 
 // `names`: { [profileId]: name }, to find the orders of a salesperson.
-export function filterQuoteOrders(orders, { search = "", filters = QUOTE_FILTER_DEFAULTS, names = {}, paidToday = new Set(), now = new Date() } = {}) {
+export function filterQuoteOrders(orders, { search = "", filters = QUOTE_FILTER_DEFAULTS, names = {}, paidToday = new Set(), now = getNow() } = {}) {
   const [from, to] = getCreatedRange(filters.created, now);
   return orders.filter((order) => {
     const createdAt = new Date(order.created_at);

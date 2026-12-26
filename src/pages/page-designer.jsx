@@ -40,6 +40,7 @@ import { ARCHIVE_MODULES, ORDER_STATUS } from "../utils/constants";
 import { copyText } from "../utils/copyText";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
+import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
@@ -187,7 +188,7 @@ export default function PageDesigner() {
   const header = {
     title: "Diseño",
     person: user?.user_metadata?.display_name || user?.displayName || user?.email?.split("@")[0] || "Diseñador",
-    dateLabel: new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" }),
+    dateLabel: formatToday(),
     onLogout: async () => {
       await signOut();
       forgetKeptState();

@@ -6,6 +6,7 @@ import { QUOTE_ORDER_SELECT } from "../utils/orderListSelect";
 import { getSellerId } from "../utils/quoteOrderRules";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { useOwnOrders } from "./useOwnOrders";
+import { getStartOfToday } from "../utils/deliveryDate";
 
 const REALTIME_TABLES = ["orders", "order_production_files", "order_events"];
 const NOBODY = {};
@@ -40,9 +41,8 @@ function usePaidToday(orders) {
       return undefined;
     }
     let current = true;
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const today = getStartOfToday();
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
     listPaidOrders(paidIds.split(","), today, tomorrow).then(({ data, error }) => {
       if (current) setPaidToday(error ? null : new Set(data.map((event) => event.order_id)));
     }, () => {

@@ -6,6 +6,7 @@ import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
 import { getMoment, getOrderCode, getOrderStage } from "./orderStage";
 import { canSettleCredit, isOpenCreditReceivable } from "./quoteCreditWorkspace";
+import { getNow } from "./serverTime";
 
 const NO_BALANCES = {};
 export const countInvoices = (count) => `${count} ${count === 1 ? "factura" : "facturas"}`;
@@ -20,7 +21,7 @@ export const isReminderDue = (reminder, now) => Boolean(reminder)
  * ones that must be called today and then the oldest debts.
  * - reminders: the ones not attended yet; the client has the one that all of Caja shares. now: the time, in milliseconds.
  */
-export function groupCreditClients(rows, reminders, now = Date.now()) {
+export function groupCreditClients(rows, reminders, now = getNow().getTime()) {
   const shared = new Map(reminders.filter((item) => item.visibility_scope === "cashier_shared").map((item) => [item.client_id, item]));
   const byClient = new Map();
   rows.forEach((item) => {
@@ -83,7 +84,7 @@ function getReminderDay(reminder, now) {
 }
 
 // What the reminder of the client says: { tone, text }.
-function getReminderNotice({ open, isDue, reminder }, now = Date.now()) {
+function getReminderNotice({ open, isDue, reminder }, now = getNow().getTime()) {
   if (!open.length) return { tone: "delivery", text: "Está al día" };
   if (!reminder) return { tone: "cancelled", text: "Sin recordatorio" };
   const day = getReminderDay(reminder, now);
@@ -117,7 +118,7 @@ const getBlockedReasons = (open) => [...new Set(open.filter((item) => !canSettle
  * One client for its card, its row and its page. `order` is what the actions receive: the client with its invoices.
  * - ready: the invoices on screen are the latest ones. remindersReady: so are the reminders. balances: as in getDebt.
  */
-export function presentCreditClient(group, { ready = true, remindersReady = true, now = Date.now(), balances = NO_BALANCES } = {}) {
+export function presentCreditClient(group, { ready = true, remindersReady = true, now = getNow().getTime(), balances = NO_BALANCES } = {}) {
   const { client, open, settleable, reminder } = group;
   const name = client.name || "Cliente sin nombre";
   const loading = ready ? "" : "Espera a que se actualicen las facturas";
@@ -159,7 +160,7 @@ function getClosing(item, names) {
 }
 
 // One invoice in the page of its client.
-export function presentCreditInvoice(item, { names = {}, now = Date.now(), balances = NO_BALANCES } = {}) {
+export function presentCreditInvoice(item, { names = {}, now = getNow().getTime(), balances = NO_BALANCES } = {}) {
   const isOpen = isOpenCreditReceivable(item);
   const canSettle = canSettleCredit(item);
   const closing = isOpen ? null : getClosing(item, names);
