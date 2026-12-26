@@ -112,9 +112,11 @@ export function presentDesignerOrder(order, { actorId, now = new Date(), invoice
   const returned = isReturnedDesignerOrder(order);
   const gaps = getDesignerGaps(order);
   const gapsText = describeDesignerGaps(gaps);
+  const canWrite = canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId });
   const invoicing = {
-    invoice,
-    canWrite: canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId }),
+    // A draft that nobody can finish, because the switch is off, is kept but does not get in the way.
+    invoice: invoice && (canWrite || invoice.status !== INVOICE_STATUS.DRAFT) ? invoice : null,
+    canWrite,
     ruling: getRulingInvoice(invoice),
     isCompleting: canCompleteInvoicedOrder(order, invoice, actorId),
   };

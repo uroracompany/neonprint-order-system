@@ -185,8 +185,10 @@ begin
   i := public.return_order_invoice(i.id, i.version, 'Volvemos al flujo anterior');
   perform pg_temp.be(seller);
   ord := public.seller_send_order_to_quote(o, caja, (select updated_at from public.orders where id = o));
+  perform pg_temp.ok('the returned invoice no longer counts', (select status from public.order_invoices where id = i.id) = 'void'
+    and (select invoice_number from public.orders where id = o) is distinct from i.code);
   perform pg_temp.be(caja);
-  ord := public.quote_save_cashier_payment(o, ord.invoice_number, 'pagado', ord.updated_at);
+  ord := public.quote_save_cashier_payment(o, 'A-77', 'pagado', ord.updated_at);
   perform pg_temp.ok('the current flow collects it', ord.payment_status = 'pagado' and ord.status = 'in_Quote');
 
   -- Cancelled

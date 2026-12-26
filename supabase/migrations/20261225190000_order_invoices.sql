@@ -814,6 +814,18 @@ declare
   v_invoice public.order_invoices%rowtype;
 begin
   if current_setting('app.neonprint_invoice_command', true) = 'on' then return new; end if;
+
+  -- Sent to Caja as always, without its invoice: the one that Caja had returned no longer counts.
+  if new.status = 'in_Quote' and old.status is distinct from new.status then
+    update public.order_invoices set status = 'void', voided_by = auth.uid(), voided_at = now(),
+      void_reason = 'La orden se envió a Caja sin factura', version = version + 1, updated_at = now()
+    where order_id = new.id and status = 'returned' returning * into v_invoice;
+    if found and new.invoice_number = v_invoice.code then
+      update public.orders set invoice_number = v_invoice.previous_order_code where id = new.id;
+    end if;
+    return new;
+  end if;
+
   select * into v_invoice from public.order_invoices i
   where i.order_id = new.id and i.status in ('sent', 'partial', 'paid', 'credit') for update;
   if not found then return new; end if;

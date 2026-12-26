@@ -55,6 +55,9 @@
   .ob-header__actions { order: 2; flex: 1 0 100%; flex-wrap: wrap; }
   .ob-header__action { flex: 1 1 auto; padding: 0 12px; }
   .ob-header:has(.ob-header__action:nth-child(3)) h1 { font-size: var(--ob-size-xl); }
+  /* Three sections, such as the ones of Caja: a row of their own has room for the three names */
+  .ob-header__actions:not(:has(> .is-primary)) > :nth-child(n) > .ob-header__label { display: inline; }
+  .ob-header__actions:not(:has(> .is-primary)) > :nth-child(n) { padding: 0 6px; gap: 6px; }
 }
 @media (max-width: 360px) {
   .ob-header { column-gap: 8px; }

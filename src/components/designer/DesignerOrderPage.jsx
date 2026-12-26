@@ -169,10 +169,10 @@ export default function DesignerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
-      {(invoice || view.invoicing.canWrite) && (
+      {(view.invoicing.invoice || view.invoicing.canWrite) && (
         <OrderInvoiceCard
           partRef={invoiceRef}
-          invoice={invoice}
+          invoice={view.invoicing.invoice}
           canWrite={view.invoicing.canWrite}
           onOpen={() => void runAction({ key: "invoice" }, order)}
         />

@@ -4,14 +4,14 @@ import Logo from "../../assets/images/logo-neonprint.jpg";
 import { formatPhoneForDisplay } from "../../utils/clients";
 import { getInvoiceStatus, getMethodLabel } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
-import { formatMoment, getOrderCode } from "../../utils/orderStage";
+import { formatPaperDate, getOrderCode } from "../../utils/orderStage";
 import { STORE_PHONE_DISPLAY } from "../../utils/storeContact";
 import InvoiceTable from "./InvoiceTable";
 
 export default function InvoiceSheet({ invoice }) {
   const phone = formatPhoneForDisplay(invoice.client_phone);
   const facts = [
-    ["Fecha", formatMoment(invoice.sent_at || invoice.created_at)],
+    ["Fecha", formatPaperDate(invoice.sent_at || invoice.created_at)],
     ["Orden", invoice.order_id && getOrderCode({ id: invoice.order_id })],
     ["Comprobante fiscal", invoice.fiscal_number],
     ["Estado", getInvoiceStatus(invoice).label],
@@ -30,7 +30,7 @@ export default function InvoiceSheet({ invoice }) {
       <InvoiceTable invoice={invoice} />
       <footer>
         {invoice.payments.map((payment) => (
-          <p key={payment.id}><span>Pago, {formatMoment(payment.received_at)}, {getMethodLabel(payment.method).toLowerCase()}</span><b>{formatMoney(payment.amount)}</b></p>
+          <p key={payment.id}><span>Pago, {formatPaperDate(payment.received_at)}, {getMethodLabel(payment.method).toLowerCase()}</span><b>{formatMoney(payment.amount)}</b></p>
         ))}
         <p className="iv-sheet__left"><span>Queda por pagar</span><b>{formatMoney(invoice.balance)}</b></p>
         {!invoice.fiscal_number && <small>Documento interno, sin valor fiscal.</small>}

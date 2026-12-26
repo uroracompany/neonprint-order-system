@@ -33,7 +33,7 @@ function InvoiceRow({ invoice, checked, disabled, isOwn, onCheck, onView }) {
       <div className="cr-invoices__more">
         {closing
           ? <><b>{closing.text}</b><small>{closing.note || `Emitida ${invoice.date}`}</small></>
-          : <><b className={invoice.isOld ? "is-old" : undefined}>{invoice.age}</b><small>{invoice.date}</small></>}
+          : <><b className={invoice.isOld ? "is-old" : undefined}>{invoice.age}</b>{invoice.date !== "hoy" && <small>{invoice.date}</small>}</>}
       </div>
       <button type="button" className="op-button" aria-label={`${view} ${invoice.invoice}`} onClick={onView}>
         <BoardIcon name="eye" size={16} /><span>{label}</span>
@@ -77,7 +77,7 @@ export default function CreditClientPage({ group, balances, ready, problem, remi
   const oldest = open.length ? presentCreditInvoice(open.find((item) => item.creditIssuedAt === group.oldestOpenIssuedAt) || open.at(-1), { now }) : null;
   const facts = open.length ? [
     ...(view.debt ? [{ label: "Debe", value: view.debt }] : []),
-    { label: open.length === 1 ? "Emitida" : "La más antigua", value: `${capitalize(oldest.date)}, ${oldest.age.toLowerCase()}` },
+    { label: open.length === 1 ? "Emitida" : "La más antigua", value: oldest.date === "hoy" ? "Hoy" : `${capitalize(oldest.date)}, ${oldest.age.toLowerCase()}` },
     { label: "Recordatorio", value: reminder ? `${isDue ? "Venció" : "Para"} ${isDue ? "" : "el "}${reminderAt.day}`.replace(/el (hoy|mañana)/, "$1") : "Sin recordatorio", late: isDue },
   ] : [];
 
