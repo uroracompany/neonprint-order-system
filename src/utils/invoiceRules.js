@@ -72,15 +72,19 @@ export const newInvoiceLine = (line = {}) => {
   return { key: `line-${lineCount}`, description: "", quantity: "1", price: "", ...line };
 };
 
-/** What the form starts with. `invoice`: the saved one, with its items; null for a new one. */
-export function getInvoiceDraft(invoice) {
+// The work of the order in one line, as long as the database takes it.
+export const MAX_LINE_TEXT = 300;
+const getWorkLine = (order) => String(order?.description || "").split("\n").map((text) => text.trim()).filter(Boolean).join(", ").slice(0, MAX_LINE_TEXT);
+
+/** What the form starts with. `invoice`: the saved one, with its items; null for a new one, which starts with the work of `order`. */
+export function getInvoiceDraft(invoice, order) {
   const items = invoice?.items?.length ? invoice.items : [null];
   return {
     lines: items.map((item) => newInvoiceLine(item ? {
       description: item.description,
       quantity: formatAmount(Number(item.quantity)),
       price: Number(item.unit_price) ? formatAmount(Number(item.unit_price)) : "",
-    } : {})),
+    } : { description: getWorkLine(order) })),
     discount: Number(invoice?.discount) ? formatAmount(Number(invoice.discount)) : "",
     plan: invoice?.payment_plan || "full",
     amount: Number(invoice?.planned_amount) ? formatAmount(Number(invoice.planned_amount)) : "",

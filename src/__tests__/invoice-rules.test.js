@@ -57,6 +57,14 @@ describe("the invoice while it is written", () => {
   const draftOf = (more) => ({ ...getInvoiceDraft(null), lines: [newInvoiceLine({ description: "Lona", quantity: "2", price: "1,250.50" })], ...more });
   const check = (more, hasClient = true) => checkInvoiceDraft(draftOf(more), { hasClient });
 
+  it("starts with the work of the order, and a saved one with its own lines", () => {
+    const [line, ...rest] = getInvoiceDraft(null, { description: " Banner 3 x 2 \n\nCon ojales " }).lines;
+    expect(rest).toEqual([]);
+    expect(line).toMatchObject({ description: "Banner 3 x 2, Con ojales", quantity: "1", price: "" });
+    expect(getInvoiceDraft(null, { description: "x".repeat(900) }).lines[0].description).toHaveLength(300);
+    expect(getInvoiceDraft({ items: [{ description: "Lona", quantity: 1, unit_price: 5 }] }, { description: "Otra" }).lines[0].description).toBe("Lona");
+  });
+
   it("adds up its lines, its discount and what stays pending", () => {
     expect(check({ discount: "101", plan: "partial", amount: "1000" })).toMatchObject({ subtotal: 2501, total: 2400, now: 1000, left: 1400, problem: "" });
     expect(check()).toMatchObject({ total: 2501, now: 2501, left: 0 });

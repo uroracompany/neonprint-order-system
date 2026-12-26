@@ -1,6 +1,6 @@
 // The lines of an invoice while it is written. Enter goes to the next line, and makes one after the last.
 import { useEffect, useRef } from "react";
-import { getLineAmount, newInvoiceLine } from "../../utils/invoiceRules";
+import { MAX_LINE_TEXT, getLineAmount, newInvoiceLine } from "../../utils/invoiceRules";
 import { formatMoney, parseMoney } from "../../utils/money";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 
@@ -48,7 +48,7 @@ export default function InvoiceLines({ lines, disabled = false, onChange }) {
           const amount = getLineAmount(line);
           return (
             <div key={line.key} className="iv-line" role="row" data-line={line.key} onKeyDown={(event) => onKeyDown(event, index)}>
-              <span role="cell"><input className="bw-input" aria-label={`Descripción, ${place}`} placeholder="Ej. Letrero de 2 x 1 m" maxLength={300} value={line.description} disabled={disabled} onChange={(event) => change(line.key, { description: event.target.value })} /></span>
+              <span role="cell"><input className="bw-input" aria-label={`Descripción, ${place}`} placeholder="Ej. Letrero de 2 x 1 m" maxLength={MAX_LINE_TEXT} value={line.description} disabled={disabled} onChange={(event) => change(line.key, { description: event.target.value })} /></span>
               <span role="cell"><input className="bw-input" aria-label={`Cantidad, ${place}`} inputMode="decimal" autoComplete="off" value={line.quantity} aria-invalid={isWrong(line.quantity) || undefined} disabled={disabled} onChange={(event) => change(line.key, { quantity: event.target.value })} /></span>
               <span role="cell"><input className="bw-input" aria-label={`Precio, ${place}`} inputMode="decimal" autoComplete="off" placeholder="0" value={line.price} aria-invalid={isWrong(line.price) || undefined} disabled={disabled} onChange={(event) => change(line.key, { price: event.target.value })} /></span>
               <b role="cell">{amount === null ? "—" : formatMoney(amount)}</b>
