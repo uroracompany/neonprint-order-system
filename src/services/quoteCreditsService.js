@@ -37,7 +37,7 @@ export async function listCreditReminders() {
 
 /**
  * Marks the invoices as paid. It is saved only if they are still as they were seen: `items`, rows of listCredits. `method`: how
- * the client paid, for the ones that have amounts.
+ * the client paid, for the ones that carry the invoice of their order.
  */
 export async function settleCredits(items, { notes, method }) {
   const orderIds = items.map((item) => item.order_id);
