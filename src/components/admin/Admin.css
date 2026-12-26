@@ -70,7 +70,7 @@ a.bw-button { box-sizing: border-box; text-decoration: none; }
 .ad-person__fact small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
 .ad-person__fact strong { font-size: var(--ob-size-2xl); font-weight: 800; letter-spacing: -0.03em; }
 
-/* Who leads the area with printers */
+/* The department that is shown and who leads it */
 .ad-lead { display: flex; align-items: center; gap: 13px; margin-bottom: 16px; padding: 14px 20px; border-radius: var(--ob-radius-xl); background: var(--ob-white); }
 .ad-lead p { display: flex; flex: 1; align-items: center; gap: 13px; min-width: 0; }
 
@@ -101,6 +101,11 @@ a.bw-button { box-sizing: border-box; text-decoration: none; }
   .ad-bar .bw-segments { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
   .ob-root .ad-bar .bw-segments button { flex: 1 0 auto; padding: 0 13px; }
   .ob-root .ad-bar .ob-primary { flex: 1 1 100%; }
+  .ad-lead { flex-wrap: wrap; }
+  .ad-lead > .bw-segments { flex: 1 1 100%; }
+  .ad-lead > .bw-segments button { flex: 1; }
+  .ad-lead > p { flex-basis: 100%; }
+  .ob-root .ad-lead > .op-button { flex: 1; }
   .ad-tiles { grid-template-columns: minmax(0, 1fr); }
   .ad-look { align-items: flex-start; gap: 13px; }
   .ad-look .dl-strip .pw-art { flex-basis: 76px; height: 76px; }

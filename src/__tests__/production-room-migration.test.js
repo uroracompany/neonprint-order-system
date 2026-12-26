@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { PRINT_TYPES } from "../utils/constants";
 
 const NAME = "20261226130000_production_types_printers_leader.sql";
+const DTF_NAME = "20261226190000_dtf_printers.sql";
 const migration = readFileSync(resolve("supabase/migrations", NAME), "utf8");
 const reverse = readFileSync(resolve("supabase/rollback", NAME), "utf8");
 const namesOf = (sql, pattern) => [...new Set([...sql.matchAll(pattern)].map((match) => match[1]))];
@@ -12,7 +13,10 @@ const COMMANDS = ["start_production_file", "assign_production_printer", "set_pro
 
 describe("migration of the types, the printers and the leader", () => {
   it("knows the same types as the screens", () => {
-    PRINT_TYPES.forEach((type) => expect(migration).toContain(`'${type.code}'`));
+    const latest = readFileSync(resolve("supabase/migrations", DTF_NAME), "utf8");
+    const [table, files] = [...latest.matchAll(/check \(print_type in \(([^)]+)\)\)/g)].map((match) => match[1].replaceAll("'", "").split(", "));
+    expect(table).toEqual(PRINT_TYPES.map((type) => type.code));
+    expect(files).toEqual(table);
   });
 
   it("does not lose anything that is saved", () => {

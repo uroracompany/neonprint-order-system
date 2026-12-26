@@ -49,8 +49,11 @@ export default function ProductionPage() {
   const reviews = useOrderEventReviews(userId);
   const notif = useNotifications(userId);
   const [chosenView, setView] = useState(null);
-  const [type, setType] = useState("all");
-  const [printer, setPrinter] = useSavedPrinter(area?.printers || NO_PRINTERS);
+  // What this computer is for: a printer of the room or, in an area without a leader, a type of its work.
+  const stations = area?.isRoom
+    ? area.printers.map(({ id, name, print_type: icon }) => ({ id, label: name, icon, has: (item) => item.printer?.id === id }))
+    : getPrintTypes(areaCode).map(({ code, shortLabel }) => ({ id: code, label: shortLabel, icon: code, has: (item) => item.type?.code === code }));
+  const [stationId, setStation] = useSavedPrinter(stations.map(({ id }) => id));
   // The window over the page: { key: "deliver" | "transfer", item }.
   const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -197,38 +200,20 @@ export default function ProductionPage() {
   const handleAction = (key, item, value) => void actions[key](item, value);
 
   const printers = area?.printers || NO_PRINTERS;
-  // The list that this person chose: one printer of the room, or one type of the area.
-  const types = area?.isRoom ? [] : getPrintTypes(areaCode);
+  const station = stations.find(({ id }) => id === stationId);
   const room = area?.isRoom ? work.filter((item) => item.step !== STEP.SHARE) : work;
-  let shown = room;
-  let filter = null;
-  if (area?.isRoom) {
-    if (printer !== ALL_PRINTERS) shown = room.filter((item) => item.printer?.id === printer);
-    filter = (
-      <Segments
-        label="Impresora"
-        value={printer}
-        onChange={setPrinter}
-        options={[
-          { value: ALL_PRINTERS, label: "Toda la sala", count: countOpenWork(room) },
-          ...printers.map(({ id, name, print_type: icon }) => ({ value: id, label: name, icon, count: countOpenWork(room.filter((item) => item.printer?.id === id)) })),
-        ]}
-      />
-    );
-  } else if (types.length) {
-    if (type !== "all") shown = room.filter((item) => item.type?.code === type);
-    filter = (
-      <Segments
-        label="Tipo"
-        value={type}
-        onChange={setType}
-        options={[
-          { value: "all", label: "Todo", count: countOpenWork(room) },
-          ...types.map(({ code, shortLabel }) => ({ value: code, label: shortLabel, icon: code, count: countOpenWork(room.filter((item) => item.type?.code === code)) })),
-        ]}
-      />
-    );
-  }
+  const shown = station ? room.filter(station.has) : room;
+  const filter = stations.length > 0 && (
+    <Segments
+      label={area?.isRoom ? "Impresora" : "Tipo"}
+      value={stationId}
+      onChange={setStation}
+      options={[
+        { value: ALL_PRINTERS, label: area?.isRoom ? "Toda la sala" : "Todo", count: countOpenWork(room) },
+        ...stations.map(({ id, label, icon, has }) => ({ value: id, label, icon, count: countOpenWork(room.filter(has)) })),
+      ]}
+    />
+  );
 
   const person = getProductionUserDisplayName(user, profile);
   const header = {
@@ -268,7 +253,7 @@ export default function ProductionPage() {
       <BoardPage covered={isPageOpen} header={{ ...listHeader, notifications: !isPageOpen && bell }}>
         {view === VIEW.PROFILE && <div className="ob-root"><ProductionProfileModule authUser={user} fallbackProfile={profile} /></div>}
         {view === VIEW.SHARE && <ShareBoard {...board} work={work} printers={printers} />}
-        {view === VIEW.WORK && <WorkBoard {...board} work={shown} filter={filter} showPrinter={printer === ALL_PRINTERS} movedId={movedId} />}
+        {view === VIEW.WORK && <WorkBoard {...board} work={shown} filter={filter} showPrinter={!station} movedId={movedId} />}
       </BoardPage>
       {isPageOpen && (
         <BoardPage key={openItem?.id || openPage.id} header={{ ...header, notifications: bell }}>

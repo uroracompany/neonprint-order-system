@@ -11,8 +11,11 @@ const read = () => {
   }
 };
 
-/** The printer that this computer is connected to, whoever uses it: its queue is what the room opens with. */
-export function useSavedPrinter(printers) {
+/**
+ * The printer that this computer is connected to, whoever uses it: its work is what the board opens with. `ids`: the ones it can be;
+ * in an area without a leader, its types of work.
+ */
+export function useSavedPrinter(ids) {
   const [saved, setSaved] = useState(read);
   const save = (printerId) => {
     setSaved(printerId);
@@ -22,5 +25,5 @@ export function useSavedPrinter(printers) {
       // Without browser storage the choice still lasts while the page is open.
     }
   };
-  return [printers.some((printer) => printer.id === saved) ? saved : ALL_PRINTERS, save];
+  return [ids.includes(saved) ? saved : ALL_PRINTERS, save];
 }

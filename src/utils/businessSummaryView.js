@@ -109,7 +109,7 @@ function getFigures({ month, before, owed }) {
 const AGE_NAMES = { 0: "0 a 30 días", 31: "31 a 60 días", 61: "61 a 90 días", 91: "Más de 90" };
 const getAges = (ages) => ages.map(({ from, amount, invoices }) => ({ key: String(from), name: AGE_NAMES[from], value: amount, text: formatMoney(amount), note: invoices ? countOf(invoices, "factura") : "Ninguna" }));
 
-const WORK_NAMES = { digital: "Digital", ploteo: "Ploteo", dtf: "DTF", dtf_textil: "DTF Textil", dtf_uv: "DTF UV" };
+const WORK_NAMES = { digital: "Digital", ploteo: "Ploteo", dtf: "DTF", dtf_textil: "DTF Textil", dtf_uv: "DTF UV", dtf_sticker: "DTF Stickers" };
 export const SOURCES = [
   { value: "client", label: "Cliente" },
   { value: "work", label: "Trabajo" },
