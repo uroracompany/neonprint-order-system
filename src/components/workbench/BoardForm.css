@@ -69,6 +69,7 @@
 .bw-row b { display: block; font-weight: 700; line-height: 1.3; }
 .bw-row small { display: block; color: var(--ob-text-soft); font-size: var(--ob-size-xs); }
 .bw-row small.is-error { grid-column: 1 / -1; color: var(--ob-red); }
+.bw-row__person { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bw-select { position: relative; }
 .ob-root .bw-select select { width: 100%; overflow: hidden; padding: 0 42px 0 16px; appearance: none; cursor: pointer; font-family: inherit; text-overflow: ellipsis; }
 .ob-root .bw-select select:disabled { background: var(--ob-soft); color: var(--ob-text-off); cursor: not-allowed; }
