@@ -16,7 +16,7 @@ import './css-components/order-deadline.css'
 
 // The page of this address starts downloading now, while the session is checked, instead of after it.
 const WORK_PAGES = {
-  '/dashboard': () => import('./pages/dashboard'),
+  '/dashboard': () => import('./pages/page-admin'),
   '/designer': () => import('./pages/page-designer'),
   '/page-seller': () => import('./pages/pages-seller'),
   '/quote': () => import('./pages/page-quote'),
@@ -26,7 +26,7 @@ const WORK_PAGES = {
 WORK_PAGES[window.location.pathname]?.().catch(() => {})
 
 const Lobby = lazyWithRetry(() => import('./pages/lobby'))
-const Dashboard = lazyWithRetry(WORK_PAGES['/dashboard'])
+const PageAdmin = lazyWithRetry(WORK_PAGES['/dashboard'])
 const PageDesigner = lazyWithRetry(WORK_PAGES['/designer'])
 const PageSeller = lazyWithRetry(WORK_PAGES['/page-seller'])
 const PageSemiAdmin = lazyWithRetry(() => import('./pages/page-semi-admin'))
@@ -54,7 +54,7 @@ function App() {
                 <Route path="/" element={<Lobby />} />
                 <Route path="/track/:token" element={<Suspense fallback={<TrackingShell><TrackingSkeleton /></TrackingShell>}><PageTracking /></Suspense>} />
 
-                <Route path="/dashboard" element={<ProtectedRoute allowed={["admin"]}><Dashboard /></ProtectedRoute>} />
+                <Route path="/dashboard" element={<ProtectedRoute allowed={["admin"]}><PageAdmin /></ProtectedRoute>} />
                 <Route path="/designer" element={<ProtectedRoute allowed={["designer"]}><PageDesigner /></ProtectedRoute>} />
                 <Route path="/page-seller" element={<ProtectedRoute allowed={["seller", "semi_admin"]}><SalesRoute /></ProtectedRoute>} />
                 <Route path="/quote" element={<ProtectedRoute allowed={["quote"]}><PageQuote /></ProtectedRoute>} />

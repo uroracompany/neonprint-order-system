@@ -1,0 +1,84 @@
+@import "../workbench/tokens.css";
+
+/* The charts of Administración (MonthColumns, HorizontalBars, SmallColumns). They grow once, when they appear. */
+.ob-root { --cg-blue: #257de0; --cg-orange: #f47230; --cg-pale: #b6d5f8; }
+.cg-tone-0 { background: var(--cg-blue); }
+.cg-tone-1 { background: var(--cg-orange); }
+.cg-key { display: flex; gap: 16px; font-size: var(--ob-size-xs); font-weight: 700; }
+.cg-key span,
+.cg-tip span { display: inline-flex; align-items: center; gap: 7px; }
+.cg-key i,
+.cg-tip i { width: 10px; height: 10px; border-radius: 50%; }
+
+/* Two columns for each month */
+.cg-months { --cg-side: 58px; position: relative; flex: 1; min-height: 246px; }
+.cg-months__scale { position: absolute; inset: 14px 0 32px; }
+.cg-months__scale span { position: absolute; left: 0; width: 100%; height: 0; color: var(--ob-text-soft); font-size: var(--ob-size-2xs); font-weight: 600; line-height: 0; }
+.cg-months__scale span::after { content: ""; position: absolute; right: 0; left: var(--cg-side); border-top: 1px dashed var(--ob-line); }
+.cg-months__columns { position: absolute; inset: 0 0 0 var(--cg-side); display: flex; }
+.ob-root .cg-months__columns > button,
+.cg-months__coming { position: relative; display: flex; flex: 1; flex-direction: column; box-sizing: border-box; min-width: 0; padding: 14px 0 0; border: 0; border-radius: var(--ob-radius-md); background: none; transition: background-color 0.15s ease; }
+.ob-root .cg-months__columns > button:hover { background: var(--ob-soft); }
+.ob-root .cg-months__columns > button[aria-pressed="true"] { background: var(--ob-blue-tint); }
+.cg-months__bars { position: relative; display: flex; flex: 1; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; }
+.cg-months__bars > i { width: min(28px, 34%); border-radius: 9px 9px 0 0; }
+.cg-months__coming .cg-months__bars > i { box-sizing: border-box; height: 34%; border: 1.5px dashed var(--ob-border-strong); border-bottom: 0; }
+.cg-months__coming .cg-months__bars > i + i { height: 26%; }
+.cg-months__label { display: grid; place-items: center; height: 32px; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; }
+[aria-pressed="true"] > .cg-months__label { color: var(--ob-blue); font-weight: 800; }
+.cg-tip { position: absolute; z-index: 5; left: 50%; display: grid; gap: 3px; padding: 10px 14px; border-radius: var(--ob-radius-sm); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-xs); font-weight: 700; white-space: nowrap; text-align: left; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity 0.14s ease, transform 0.14s ease; }
+button:is(:hover, :focus-visible) .cg-tip { opacity: 1; transform: translate(-50%, 0); }
+.cg-months__columns > button:first-child .cg-tip { left: 0; transform: none; }
+.cg-months__columns > button:nth-child(6) .cg-tip { right: 0; left: auto; transform: none; }
+
+/* One bar for each row */
+.cg-bars { display: grid; gap: 15px; margin: 0; padding: 0; list-style: none; }
+.cg-bars li > * { display: grid; grid-template-columns: clamp(110px, 32%, 180px) minmax(40px, 1fr) auto; align-items: center; gap: 1px 14px; }
+.cg-bars__name { overflow: hidden; font-size: var(--ob-size-sm); font-weight: 700; text-overflow: ellipsis; }
+.cg-bars__track { height: 14px; overflow: hidden; border-radius: var(--ob-radius-pill); background: var(--ob-control); }
+.cg-bars__track i { display: block; height: 100%; border-radius: var(--ob-radius-pill); background: var(--ob-stage, var(--cg-blue)); transition: width 0.3s ease; }
+.cg-bars b { min-width: 92px; font-size: var(--ob-size-sm); font-weight: 800; text-align: right; white-space: nowrap; }
+.cg-bars small { grid-row: 2; grid-column: 3; color: var(--ob-text); font-size: var(--ob-size-xs); text-align: right; }
+.cg-bars li:has(small) :is(.cg-bars__name, .cg-bars__track) { grid-row: 1 / 3; }
+.cg-bars--ages li:nth-child(1) i { background: #84b9f3; }
+.cg-bars--ages li:nth-child(2) i { background: #338ced; }
+.cg-bars--ages li:nth-child(3) i { background: #1b64be; }
+.cg-bars--ages li:nth-child(4) i { background: #0e3d7e; }
+/* Pressed to see what is behind: how many, and how many of them are wrong */
+.cg-bars--buttons { gap: 4px; margin: -4px -10px; }
+.ob-root .cg-bars button { grid-template-columns: 92px minmax(40px, 1fr) 30px 88px; gap: 14px; width: 100%; min-height: 46px; padding: 0 10px; border: 0; border-radius: var(--ob-radius-md); background: none; text-align: left; }
+.ob-root .cg-bars button:hover { background: var(--ob-soft); }
+.cg-bars--buttons b { min-width: 0; font-size: var(--ob-size-lg); }
+.cg-bars--buttons li:has(small) button > * { grid-row: 1; }
+.cg-bars--buttons small { grid-column: 4; color: var(--ob-red-text); font-weight: 700; text-align: left; }
+
+/* One column for each week or month */
+.cg-small { display: flex; flex: 1; align-items: stretch; gap: clamp(4px, 0.7vw, 10px); min-height: 170px; }
+.cg-small > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.cg-small__space { display: flex; flex: 1; align-items: flex-end; justify-content: center; padding-top: 22px; border-bottom: 1.5px solid var(--ob-line); }
+.cg-small i { position: relative; display: block; width: 100%; max-width: 72px; border-radius: 9px 9px 0 0; background: var(--cg-blue); }
+.cg-small--quiet > span:not(.is-now) i { background: var(--cg-pale); }
+.cg-small b { position: absolute; bottom: calc(100% + 4px); left: 50%; font-size: var(--ob-size-xs); font-style: normal; font-weight: 800; white-space: nowrap; transform: translateX(-50%); transition: opacity 0.14s ease; }
+.cg-small b.is-hidden { opacity: 0; }
+.cg-small > span:hover b { opacity: 1; }
+.cg-small small { padding-top: 7px; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; text-align: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.cg-months__bars > i, .cg-small i) { transform-origin: bottom; animation: cg-up 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; animation-delay: calc(var(--cg-turn, 0) * 45ms); }
+  .cg-bars__track i { transform-origin: left; animation: cg-across 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+  @keyframes cg-up { from { transform: scaleY(0); } }
+  @keyframes cg-across { from { transform: scaleX(0); } }
+}
+@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
+  .cg-months { min-height: 220px; }
+}
+@media (max-width: 860px) {
+  .cg-months { --cg-side: 50px; min-height: 230px; }
+  .cg-bars li > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .cg-bars li > div > .cg-bars__name { grid-row: 1; }
+  .cg-bars li > div > b { grid-row: 1; grid-column: 2; }
+  .cg-bars li > div > .cg-bars__track { grid-row: 2; grid-column: 1; }
+  .cg-bars li > div > small { grid-row: 2; grid-column: 2; }
+  .ob-root .cg-bars button { grid-template-columns: 78px minmax(30px, 1fr) 22px 80px; gap: 8px; }
+  .cg-small b { font-size: var(--ob-size-2xs); }
+}

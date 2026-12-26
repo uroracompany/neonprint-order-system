@@ -35,7 +35,6 @@ const PAYMENT_LOCKED_STATUS = ORDER_STATUS.IN_QUOTE;
 export default function AdminManageFilesModal({
   open,
   order,
-  profiles = [],
   onClose,
   onRefreshActions,
   capabilities = null,
@@ -44,6 +43,7 @@ export default function AdminManageFilesModal({
   const [productionFiles, setProductionFiles] = useState([]);
   const [allProductionAreas, setAllProductionAreas] = useState([]);
   const [productionUsers, setProductionUsers] = useState([]);
+  const [deliveryUsers, setDeliveryUsers] = useState([]);
   const [fileStatusChanges, setFileStatusChanges] = useState({});
   const [fileDeliveryIds, setFileDeliveryIds] = useState({});
   const [savingFileStatus, setSavingFileStatus] = useState(false);
@@ -107,10 +107,10 @@ export default function AdminManageFilesModal({
       if (!active) return;
       setAllProductionAreas(areaData || []);
       const roles = [...new Set((areaData || []).map((a) => a.producer_role).filter(Boolean))];
-      if (roles.length === 0) { setProductionUsers([]); return; }
-      const { data: userData } = await listActiveProfilesByRoles(roles);
+      const { data: userData } = await listActiveProfilesByRoles([...roles, "delivery"]);
       if (!active) return;
-      setProductionUsers(userData || []);
+      setProductionUsers((userData || []).filter((person) => person.role !== "delivery"));
+      setDeliveryUsers((userData || []).filter((person) => person.role === "delivery"));
     })();
     return () => { active = false; };
   }, [open, order?.id, order?.updated_at, order?.preview_image, order?.reference_images]);
@@ -139,7 +139,6 @@ export default function AdminManageFilesModal({
     return assetMetadata.preview_image || null;
   }, [previewFile, assetMetadata.preview_image]);
   const hasPreviewChanges = previewFile !== null;
-  const deliveryUsers = useMemo(() => profiles.filter((p) => p.role === "delivery" && p.employment_status === true && !p.deleted_at), [profiles]);
   const productionUsersByRole = useMemo(
     () => productionUsers.filter((u) => u.employment_status !== false && !u.deleted_at).reduce((acc, u) => { (acc[u.role] = acc[u.role] || []).push(u); return acc; }, {}),
     [productionUsers],

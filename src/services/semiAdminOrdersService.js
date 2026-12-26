@@ -42,8 +42,8 @@ const CODE = /^#?([0-9a-f]{4,8})$/i;
 // The first digits of the number of an order, as a range of ids.
 const getIdRange = (digits) => ["0", "f"].map((filler) => `${digits.toLowerCase().padEnd(8, filler)}-${filler.repeat(4)}-${filler.repeat(4)}-${filler.repeat(4)}-${filler.repeat(12)}`);
 
-/** Any order, also the ones that are over: by its client, phone, invoice number or number. */
-export function searchOrders(text) {
+/** Any order, also the ones that are over: by its client, phone, invoice number or number. `select`: what is read of each one. */
+export function searchOrders(text, select = SEMI_ADMIN_ORDER_SELECT) {
   // What has a meaning in the filter is taken as "anything".
   const pattern = `"%${text.replace(/[%_\\"(),]/g, "_")}%"`;
   const conditions = ["client_name", "client_contact", "invoice_number"].map((column) => `${column}.ilike.${pattern}`);
@@ -52,5 +52,5 @@ export function searchOrders(text) {
     const [from, to] = getIdRange(code[1]);
     conditions.push(`and(id.gte.${from},id.lte.${to})`);
   }
-  return supabase.from("orders").select(SEMI_ADMIN_ORDER_SELECT).or(conditions.join(",")).order("created_at", { ascending: false }).limit(MAX_FOUND);
+  return supabase.from("orders").select(select).or(conditions.join(",")).order("created_at", { ascending: false }).limit(MAX_FOUND);
 }

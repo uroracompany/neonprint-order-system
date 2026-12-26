@@ -20,7 +20,7 @@ export function getPasswordPolicyError(password) {
   const value = String(password || "");
 
   if (value.length < MIN_ADMIN_PASSWORD_LENGTH) {
-    return "La contrasena debe tener mas de 12 caracteres.";
+    return "La contraseña debe tener más de 12 caracteres.";
   }
 
   return null;
