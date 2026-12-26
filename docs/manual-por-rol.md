@@ -225,4 +225,4 @@ Lo que hagas queda en el historial de la orden con tu nombre y el motivo. Una or
 - **Clientes:** cuánto compra y debe cada uno, y desde cuándo no pide.
 - **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí corriges un código de facturación o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). Cobrar y saldar un crédito se hace en Caja.
 - **Equipo:** agregas empleados, cambias dónde trabajan o su contraseña, y desactivas a quien se fue.
-- **Taller:** las impresoras y quién lidera Ploteo, los materiales y las terminaciones.
+- **Taller:** los departamentos (Ploteo, DTF y Digital), los materiales y las terminaciones. En Ploteo y DTF están sus impresoras, lo que tiene cada una y quién lidera; en Digital, sus personas y lo que tiene cada una.

@@ -73,7 +73,9 @@ begin
   perform pg_temp.refuses('only admin adds a printer', $q$select public.save_production_printer(null, 'Otra', 'roland')$q$, 'Solo Administración');
   perform pg_temp.be(admin);
   perform pg_temp.refuses('the leader is of the area', format('select public.set_production_area_leader(%L, %L)', 'ploteo', dtf), 'de esta área');
-  perform pg_temp.refuses('DTF has no printers to share', format('select public.set_production_area_leader(%L, %L)', 'dtf', dtf), 'no reparte');
+  perform pg_temp.refuses('Digital has no printers to share', format('select public.set_production_area_leader(%L, null)', 'digital'), 'no reparte');
+  select id into roland from public.save_production_printer(null, 'Prueba S', 'sticker');
+  perform pg_temp.refuses('a printer stays in its area', format('select public.save_production_printer(%L, %L, %L)', roland, 'Prueba S', 'roland'), 'otro departamento');
   select id into printer from public.save_production_printer(null, 'Prueba E', 'estandar');
   select id into other from public.save_production_printer(null, 'Prueba E2', 'estandar');
   select id into roland from public.save_production_printer(null, 'Prueba R', 'roland');
@@ -142,6 +144,8 @@ begin
     and f.printer_id = other and f.print_type = 'estandar');
   perform public.designer_configure_order_file(o, shirt, 'supabase://order-docs/orders/' || o || '/camisa.png', 'Camisa', 'dtf', null, 'uv');
   perform pg_temp.ok('Diseño says the type', (select print_type from public.order_production_files where id = shirt) = 'uv');
+  perform public.designer_configure_order_file(o, shirt, 'supabase://order-docs/orders/' || o || '/camisa.png', 'Camisa', 'dtf', null, 'sticker');
+  perform pg_temp.ok('stickers are of DTF', (select print_type from public.order_production_files where id = shirt) = 'sticker');
 
   -- Finish: anybody of the room, and the last file of the order asks for the delivery
   perform pg_temp.be(one);

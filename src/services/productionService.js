@@ -26,12 +26,13 @@ export const readProductionArea = (code) => supabase.from("production_areas").se
 
 export const listPrinters = () => supabase.from("production_printers").select("id,name,print_type,is_active").order("print_type").order("name");
 
-/** What each printer still has to print: [{ printer_id }], one for each file. */
-export const listPrinterWork = () => supabase
+export const listProductionAreas = () => supabase.from("production_areas").select("code,label,producer_role,leader_id").eq("is_active", true);
+
+/** What the shop still has to make, one row for each file. */
+export const listOpenWork = () => supabase
   .from("order_production_files")
-  .select("printer_id,order:orders!inner(status)")
+  .select("production_area_code,print_type,printer_id,assigned_to,order:orders!inner(status)")
   .eq("order.status", "in_Production")
-  .not("printer_id", "is", null)
   .in("status", ["pending", "in_production"]);
 
 export const listFileThumbnails = (orderFileIds) => supabase

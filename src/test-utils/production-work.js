@@ -6,7 +6,12 @@ export const PRINTERS = [
   { id: "e2", name: "Estándar 2", print_type: "estandar", is_active: true },
   { id: "r1", name: "Roland", print_type: "roland", is_active: true },
 ];
-export const DTF = { code: "dtf", label: "DTF", leaderId: null, isRoom: false, printers: PRINTERS };
+export const DTF_PRINTERS = [
+  { id: "s1", name: "Impresora de stickers", print_type: "sticker", is_active: true },
+  { id: "t1", name: "Impresora textil", print_type: "textil", is_active: true },
+  { id: "u1", name: "DTF UV", print_type: "uv", is_active: true },
+];
+export const DTF = { code: "dtf", label: "DTF", leaderId: null, isRoom: false, printers: DTF_PRINTERS };
 export const ROOM = { code: "ploteo", label: "Ploteo", leaderId: "yo", isRoom: true, printers: PRINTERS };
 
 export const makeWorkFile = (id, row = {}) => ({

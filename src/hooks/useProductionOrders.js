@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listPrinters, listProductionOrders, listReturnedWork, readProductionArea } from "../services/productionService";
+import { getAreaPrinters } from "../utils/productionWork";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { usePeopleNames } from "./usePeopleNames";
 
@@ -37,7 +38,7 @@ export function useProductionOrders(userId, areaCode) {
     setState({
       orders: orders.data.filter((order) => !order.is_archived && !order.is_archived_admin),
       returns: returned.error ? null : Object.fromEntries((returned.data || []).map((item) => [item.order_id, item])),
-      area: { code: areaCode, label: area.data.label, leaderId, isRoom: Boolean(leaderId), printers: printers.data.filter((printer) => printer.is_active) },
+      area: { code: areaCode, label: area.data.label, leaderId, isRoom: Boolean(leaderId), printers: getAreaPrinters(printers.data.filter((printer) => printer.is_active), areaCode) },
       loaded: true,
       error: null,
     });

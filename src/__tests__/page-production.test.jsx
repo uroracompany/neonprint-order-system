@@ -81,6 +81,9 @@ describe("board of an area", () => {
     expect(screen.queryByText("Logo")).not.toBeInTheDocument();
     expect(screen.getByText("Vaso")).toBeInTheDocument();
     expect(types.getByRole("button", { name: /Todo/ })).toHaveTextContent("2");
+    expect(types.getByRole("button", { name: /Stickers/ })).toHaveTextContent("0");
+    // This computer opens with it the next time.
+    expect(localStorage.getItem("neonprint:production-printer")).toBe("uv");
   });
 
   it("does not let a blocked order move", async () => {

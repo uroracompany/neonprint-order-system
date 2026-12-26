@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DTF, NOW, PRINTERS, ROOM, makeWorkFile, makeWorkOrder } from "../test-utils/production-work";
-import { STEP, countOpenWork, describeWorkPlace, getFileStep, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
+import { DTF, DTF_PRINTERS, NOW, PRINTERS, ROOM, makeWorkFile, makeWorkOrder } from "../test-utils/production-work";
+import { STEP, countOpenWork, countPrinterWork, describeWorkPlace, getAreaPrinters, getFileStep, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
 
 const workOf = (orders, options = {}) => getProductionWork(orders, { area: DTF, now: NOW, ...options });
 const plot = (id, row = {}) => makeWorkFile(id, { production_area_code: "ploteo", print_type: "estandar", ...row });
@@ -69,6 +69,20 @@ describe("work of an area", () => {
     const [item] = workOf([makeWorkOrder({ client_name: "Café Peña" }, [makeWorkFile("Números")])]);
     ["cafe pena", "7f3a2c1b", "8095550142", "NUMEROS", "cafe numeros"].forEach((text) => expect(matchesWork(item, text)).toBe(true));
     expect(matchesWork(item, "cafe logo")).toBe(false);
+  });
+});
+
+describe("printers of an area", () => {
+  it("are only its own, in the order of its types", () => {
+    const all = [...DTF_PRINTERS, ...PRINTERS];
+    expect(getAreaPrinters(all, "dtf").map(({ id }) => id)).toEqual(["t1", "u1", "s1"]);
+    expect(getAreaPrinters(all, "ploteo").map(({ id }) => id)).toEqual(["e1", "e2", "r1"]);
+    expect(getAreaPrinters(all, "digital")).toEqual([]);
+  });
+
+  it("without a leader have the work of their type, unless two of them make it", () => {
+    const files = [{ print_type: "uv" }, { print_type: "uv" }, { print_type: null }, { print_type: "estandar" }, { print_type: "estandar", printer_id: "e2" }];
+    expect(countPrinterWork(files, [...DTF_PRINTERS, ...PRINTERS])).toEqual({ s1: 0, t1: 0, u1: 2, e1: 0, e2: 1, r1: 0 });
   });
 });
 

@@ -44,12 +44,11 @@ export const PRODUCTION_AREA_LABELS = PRODUCTION_AREAS.reduce((acc, area) => {
 export const PRINT_TYPES = [
   { code: "textil", area: "dtf", label: "DTF Textil", shortLabel: "Textil" },
   { code: "uv", area: "dtf", label: "DTF UV", shortLabel: "UV" },
+  { code: "sticker", area: "dtf", label: "DTF Stickers", shortLabel: "Stickers" },
   { code: "estandar", area: "ploteo", label: "Estándar", shortLabel: "Estándar" },
   { code: "roland", area: "ploteo", label: "Roland", shortLabel: "Roland" },
 ];
 export const getPrintTypes = (areaCode) => PRINT_TYPES.filter((type) => type.area === areaCode);
-// The area whose work goes to printers and that may have a leader (ADR 0010).
-export const PRINTER_AREA = "ploteo";
 export const getPrintType = (code) => PRINT_TYPES.find((type) => type.code === code) || null;
 
 export const PRODUCTION_FILE_STATUS = {
