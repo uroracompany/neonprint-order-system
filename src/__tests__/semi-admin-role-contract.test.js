@@ -12,9 +12,7 @@ const compositeResultFixMigration = read("supabase/migrations/20260905112523_fix
 const orderFlowReconciliation = read("supabase/migrations/20260905131848_reconcile_admin_semi_admin_order_flow.sql");
 const clientCancelPaymentReconciliation = read("supabase/migrations/20260906110000_semi_admin_client_cancel_payment.sql");
 const sellerActions = read("server/seller-order-actions-handler.js");
-const sellerWorkbench = read("src/pages/pages-seller.jsx");
 const assignModal = read("src/components/ui/AssignModal.jsx");
-const operationalPanel = read("src/components/orders/SemiAdminOperationalPanel.jsx");
 const app = read("src/App.jsx");
 const lobby = read("src/pages/lobby.jsx");
 const dashboard = read("src/pages/dashboard.jsx");
@@ -78,36 +76,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(sellerActions).toContain("semi_admin_operational_users");
   });
 
-  it("wires the operational controls to the seller workbench without client editing", () => {
-    expect(sellerWorkbench).toContain("SemiAdminOperationalPanel");
-    expect(sellerWorkbench).toContain("lockClientIdentity={isSemiAdmin");
-    expect(operationalPanel).toContain('run("mark_delivered"');
-    expect(operationalPanel).toContain("onOpenProductionAssignment");
-    expect(operationalPanel).not.toContain("onOpenOrderAssets");
-    expect(operationalPanel).not.toContain('hasAction("manage_specifications")');
-    expect(operationalPanel).toContain("onLoadCatalog");
-    expect(operationalPanel).toContain('run("stage_responsibility"');
-  });
-
-  it("keeps Design actions in labelled, independent layout groups", () => {
-    const operationalStyles = read("src/components/orders/SemiAdminOperationalPanel.css");
-    expect(operationalPanel).toContain('sa-op-card--design');
-    expect(operationalPanel).toContain('sa-op-design-action--forward');
-    expect(operationalPanel).toContain('Motivo para regresar a Ventas');
-    expect(operationalPanel).toContain("onOpenQuoteAssignment");
-    expect(operationalPanel).not.toContain("Responsable de Caja</span><select");
-    expect(operationalPanel).toContain('run("return_design_to_sales", { reason: returnReason })');
-    expect(operationalPanel).toContain("const hasReturnReason = returnReason.trim().length >= MIN_REASON_LENGTH");
-    expect(operationalPanel).toContain("const MIN_REASON_LENGTH = 10;");
-    expect(operationalPanel).toContain('disabled={busy || !hasReturnReason}');
-    expect(operationalPanel).toContain('sa-op-button--return sa-op-button--advanced');
-    expect(operationalStyles).toContain('.sa-op-design-action--forward { grid-template-columns:');
-    expect(operationalStyles).toContain('.sa-op-button--return:disabled');
-    expect(operationalStyles).toContain('color: #fff;');
-    expect(operationalStyles).toContain('background: var(--primary);');
-    expect(operationalStyles).toContain('@media (max-width: 760px)');
-  });
-
   it("keeps responsibilities independent by stage and Production area", () => {
     expect(stageResponsibilityMigration).toContain("semi_admin_assign_stage_responsibility");
     expect(stageResponsibilityMigration).toContain("p_stage not in ('design','quote','production','delivery')");
@@ -125,8 +93,6 @@ describe("Semi-Administrador authorization contract", () => {
     // The Semi-Admin lookup lives in the profiles data layer; the modal must use it.
     expect(assignModal).toContain("listActiveSemiAdmins()");
     expect(read("src/services/profilesService.js")).toMatch(/listActiveSemiAdmins[\s\S]*?\.eq\("role", "semi_admin"\)[\s\S]*?\.eq\("employment_status", true\)[\s\S]*?\.is\("deleted_at", null\)/);
-    expect(read("src/components/seller/DesignerPicker.jsx")).toContain("isSemiAdmin ? listActiveSemiAdmins()");
-    expect(sellerWorkbench).toContain("actor={actor}");
     expect(sellerActions).toContain('semiAdminActor ? ["designer", "semi_admin"] : "designer"');
     expect(sellerActions).toContain('"semi_admin_execute_order_command"');
     expect(read("supabase/migrations/20260902205733_semi_admin_design_self_assignment.sql")).toContain("v_target_role is null or v_target_role not in ('designer','semi_admin')");
@@ -147,11 +113,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(sellerActions).toContain("isSemiAdminCancellableOrder");
     expect(sellerActions).toContain('"seller_id",');
     expect(sellerActions).toContain('"created_by",');
-    // The rule is tested in seller-order-view.test.js.
-    expect(sellerWorkbench).toContain("if (!canCancelOrder(order, actor)) {");
-    expect(operationalPanel).toContain("const isResponsible = Boolean(currentUserId && responsibleId === currentUserId)");
-    expect(operationalPanel).toContain('hasAction("manage_design_assets")');
-    expect(operationalPanel).toContain("const candidates = catalog?.candidates || {}");
   });
 
   it("keeps named RPC parameters aligned with the Semi-Admin transition callers", () => {
@@ -209,9 +170,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(productionDeliveryMigration).toContain("p_payload->>'stage' = 'production'");
     expect(productionDeliveryMigration).toContain("semi_admin_execute_order_command_base");
     expect(sellerActions).toContain("SEMI_ADMIN_PRODUCTION_FORBIDDEN");
-    expect(operationalPanel).toContain("onOpenProductionAssignment");
-    expect(operationalPanel).not.toContain('run("production_file_status"');
-    expect(operationalPanel).not.toContain('run("reassign_production_file"');
   });
 
   it("allows direct Semi-Admin delivery only after canonical completion and payment", () => {
@@ -228,8 +186,6 @@ describe("Semi-Administrador authorization contract", () => {
   });
 
   it("removes Semi-Admin financial powers at the UI, API, and command gateway", () => {
-    expect(operationalPanel).not.toContain('run("set_payment"');
-    expect(operationalPanel).not.toContain('run("mark_credit"');
     expect(sellerActions).not.toContain('set_payment: handleSetPayment');
     expect(sellerActions).not.toContain('mark_credit: handleMarkCredit');
     expect(orderFlowReconciliation).toContain("Semi-Administración no puede modificar el estado de pago ni otorgar crédito.");

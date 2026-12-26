@@ -6,16 +6,8 @@ import { describe, expect, it } from "vitest";
 const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 
 describe("responsibility and Caja routing contract", () => {
-  const assignModal = read("src/components/ui/AssignModal.jsx");
   const actionPresentation = read("src/utils/adminActionPresentation.js");
-  const sellerWorkbench = read("src/pages/pages-seller.jsx");
   const migration = read("supabase/migrations/20260905131848_reconcile_admin_semi_admin_order_flow.sql");
-
-  it("tells who has the order now, also when it is oneself", () => {
-    expect(assignModal).toContain("currentResponsibleId = \"\"");
-    expect(assignModal).toContain('if (person.id === currentResponsibleId) return "La tiene ahora"');
-    expect(sellerWorkbench).toContain("currentResponsibleId={semiAdminDesignReassignment?.designer_id || \"\"}");
-  });
 
   it("allows an Admin to leave Caja unselected and persists the actor as quote responsible", () => {
     expect(actionPresentation).toContain('quote: { label: "Responsable de Caja", users: "quote", optional: true');

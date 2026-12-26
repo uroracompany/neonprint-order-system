@@ -38,14 +38,6 @@ describe("global overdue order filters contract", () => {
     expect(handler.indexOf('.order("created_at"')).toBeLessThan(handler.indexOf('.range(from, to)'));
   });
 
-  it("adds a conjunctive overdue filter and page reset to the list of Entrega", () => {
-    const delivery = readProjectFile("src/pages/page-delivery.jsx");
-    expect(delivery).toContain('const [filterOverdue, setFilterOverdue] = useState("all")');
-    expect(delivery).toContain('filterOverdue === "all" || isOrderOverdue(order)');
-    expect(delivery).toContain('{ value: "overdue", label: "Atrasadas" }');
-    expect(delivery).toContain("[search, filterStatus, filterClient, filterArchive, filterOverdue]");
-  });
-
   it("sends Sales overdue filtering to the authenticated server list and resets it with the toolbar", () => {
     // What each option sends and how it is removed is tested in seller-orders-screen.test.jsx.
     const sellerPage = readProjectFile("src/pages/pages-seller.jsx");

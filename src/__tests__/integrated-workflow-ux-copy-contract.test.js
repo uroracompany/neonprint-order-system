@@ -11,7 +11,6 @@ describe("contrato de UX integrada", () => {
       "src/components/orders/EditOrderModal.jsx",
       "src/components/orders/AdminManageFilesModal.jsx",
       "src/components/orders/OrderDetailModal.jsx",
-      "src/components/orders/SemiAdminOperationalPanel.jsx",
       "src/pages/dashboard.jsx",
       "src/pages/page-designer.jsx",
       "src/pages/page-quote.jsx",

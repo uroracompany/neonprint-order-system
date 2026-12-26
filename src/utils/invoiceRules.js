@@ -165,8 +165,9 @@ export function toInvoiceInput(draft) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The payment while Caja writes it
 // ---------------------------------------------------------------------------------------------------------------------
-/** The ways to pay what is left. The rest goes to credit only when the order is already being made. */
-export function getCollectModes(invoice) {
+/** The ways to pay what is left. The rest goes to credit only when the order is already being made. `canCredit`: only Caja gives it. */
+export function getCollectModes(invoice, { canCredit = true } = {}) {
+  if (!canCredit) return ["full", "partial"];
   if (invoice.status === SENT) return ["full", "partial", "credit"];
   const isBeingMade = invoice.order && ![ORDER_STATUS.IN_QUOTE, ORDER_STATUS.IN_DELIVERED, ORDER_STATUS.CANCELLED]
     .some((status) => isOrderStatus(invoice.order.status, status));
@@ -174,12 +175,12 @@ export function getCollectModes(invoice) {
 }
 
 /** In the shop nothing is chosen for Caja; by WhatsApp it starts with what the client said to have paid. */
-export function getPaymentDraft(invoice) {
+export function getPaymentDraft(invoice, options) {
   const isFirst = invoice.status === SENT;
   const isRemote = isPaidRemotely(invoice.client_location);
   return {
     code: "",
-    mode: isFirst && isRemote ? invoice.payment_plan : "",
+    mode: isFirst && isRemote && getCollectModes(invoice, options).includes(invoice.payment_plan) ? invoice.payment_plan : "",
     amount: isFirst && Number(invoice.planned_amount) ? formatAmount(Number(invoice.planned_amount)) : "",
     method: isFirst && isRemote ? "transfer" : "",
     reference: "",

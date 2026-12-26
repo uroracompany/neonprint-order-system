@@ -1,0 +1,51 @@
+/* What the Semi-Administrador adds to the shared pieces: the counters by stage, who has each order and the people of an order */
+.sa-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding-top: 7px; }
+.ob-root .sa-stage { position: relative; display: grid; gap: 1px; min-width: 0; padding: 17px 16px 13px; border: 2px solid transparent; border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: left; }
+.sa-stage::before { content: ""; position: absolute; top: -7px; left: 18px; width: 44px; height: 14px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
+.ob-root .sa-stage:hover { border-color: var(--ob-blue-strong); }
+.ob-root .sa-stage[aria-pressed="true"] { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+.sa-stage strong { min-height: 1.1em; font-size: var(--ob-size-4xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.sa-stage span { font-size: var(--ob-size-sm); font-weight: 700; }
+.sa-stage small { overflow: hidden; color: var(--ob-text-soft); font-size: var(--ob-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.sa-stage small.is-late { color: var(--ob-red-text); font-weight: 700; }
+
+.sa .ob-toolbar { margin-top: 18px; }
+.sa .ob-toolbar .bw-segments { flex: 0 0 auto; }
+.ob-root.sa .ob-toolbar .bw-segments button { min-height: 44px; }
+.sa .ob-cards { --ob-card-min: 300px; }
+
+.sa-holder { display: flex; align-items: center; gap: 11px; box-sizing: border-box; height: 58px; padding: 0 12px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); background: var(--ob-white); }
+.sa-holder .po-avatar { flex-basis: 36px; width: 36px; height: 36px; font-size: var(--ob-size-xs); }
+.sa-holder p { flex: 1; min-width: 0; line-height: 1.3; }
+.sa-holder :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-holder b { font-size: var(--ob-size-sm); font-weight: 700; }
+.sa-holder small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+.sa-holder.is-me { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+:is(.sa-holder, .sa-people) .po-avatar.is-me { background: var(--ob-blue); color: var(--ob-white); }
+:is(.sa-holder, .sa-people) .po-avatar.is-none { background: var(--ob-control); color: var(--ob-text-soft); }
+
+.sa-people { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.sa-people li { display: flex; align-items: center; gap: 12px; min-height: 54px; }
+.sa-people li + li { border-top: 1px solid var(--ob-line); }
+.sa-people .po-avatar { flex-basis: 34px; width: 34px; height: 34px; font-size: var(--ob-size-xs); }
+.sa-people p { flex: 1; min-width: 0; line-height: 1.3; }
+.sa-people small { display: block; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+.sa-people b { font-weight: 700; overflow-wrap: anywhere; }
+.sa-people .is-now small { color: var(--ob-blue); font-weight: 700; }
+
+@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
+  .ob-root .sa-stage { padding: 14px 14px 9px; }
+  .sa-stage strong { font-size: var(--ob-size-3xl); }
+  .sa .ob-toolbar { margin-top: 14px; }
+  .ob-root.sa .ob-toolbar .bw-segments button { min-height: 36px; font-size: var(--ob-size-sm); }
+  .sa .ob-cards { --ob-card-min: 286px; }
+}
+@media (max-width: 860px) {
+  .sa-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 8px; }
+  .ob-root .sa-stage { padding: 14px 12px 10px; }
+  .sa-stage small { display: none; }
+  .sa .ob-toolbar { margin-top: 14px; }
+  .sa .ob-toolbar .bw-segments { flex: 1 0 100%; }
+  .ob-root.sa .ob-toolbar .bw-segments button { flex: 1; padding: 0 10px; }
+  .sa .ob-cards { --ob-card-min: 260px; }
+}

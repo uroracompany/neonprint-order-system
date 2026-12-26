@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { shouldMarkDesignerOrderEdited } from "../utils/designerOrderEdits";
+import { HANDOVER_COLUMNS } from "../utils/handover";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { useOwnOrders } from "./useOwnOrders";
 
@@ -39,6 +40,10 @@ const DESIGNER_ORDER_SELECT = [
   "order_production_files(id, order_id, order_file_id, url, filename, public_label, production_area_code, print_type, material_names, termination_name, design_asset_role)",
   "order_production_assignments(production_area_code, assigned_to)",
   "order_files(id, order_id, provider, bucket, object_key, original_filename, content_type, size_bytes, category, status, deleted_at, uploaded_by)",
+  "delivery_id",
+  "delivered_at",
+  "delivery_note",
+  HANDOVER_COLUMNS,
 ].join(", ");
 const REALTIME_TABLES = ["orders", "order_files", "order_production_files", "order_production_assignments"];
 const EDITED_STORAGE_KEY = "pd_edited_orders";

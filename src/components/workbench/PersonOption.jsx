@@ -6,10 +6,12 @@ import "./PersonOption.css";
 const TONES = ["quote", "design", "delivery", "production", "sales"];
 const toneOf = (name) => TONES[[...String(name)].reduce((total, letter) => total + letter.charCodeAt(0), 0) % TONES.length];
 
+export const PersonAvatar = ({ name }) => <span className="po-avatar" data-tone={toneOf(name)} aria-hidden="true">{getAvatarInitials(name)}</span>;
+
 export function PersonLabel({ name, detail }) {
   return (
     <>
-      <span className="po-avatar" data-tone={toneOf(name)} aria-hidden="true">{getAvatarInitials(name)}</span>
+      <PersonAvatar name={name} />
       <span className="po-copy">
         <b>{name}</b>
         {detail && <small>{detail}</small>}

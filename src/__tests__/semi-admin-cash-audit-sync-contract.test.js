@@ -7,10 +7,7 @@ const read = (file) => readFileSync(resolve(file), "utf8");
 describe("Semi-Admin Caja/audit synchronization contract", () => {
   const migration = read("supabase/migrations/20260907110000_semi_admin_cash_audit_sync.sql");
   const handler = read("server/seller-order-actions-handler.js");
-  const panel = read("src/components/orders/SemiAdminOperationalPanel.jsx");
   const editor = read("src/components/orders/EditOrderModal.jsx");
-  const quotePage = read("src/pages/page-quote.jsx");
-  const sellerPage = read("src/pages/pages-seller.jsx");
 
   it("keeps payment, responsibility and return behind the Caja-only RPC boundary", () => {
     expect(migration).toContain("if v_old.status <> 'in_Quote'");
@@ -39,37 +36,12 @@ describe("Semi-Admin Caja/audit synchronization contract", () => {
     expect(handler).toContain("from(\"order_events\")");
   });
 
-  it("keeps payment management exclusively in Caja while preserving routing and the asset editor", () => {
-    expect(panel).toContain("hasPendingPayment = order.payment_status === \"Pending_Payment\"");
-    expect(panel).not.toContain("hasAction(\"register_payment\")");
-    expect(panel).toContain('hasAction("route_production")');
-    expect(panel).toContain("onOpenQuoteReturn");
+  it("keeps the asset editor", () => {
     expect(editor).toContain("keepOpenAfterAssetSave");
     expect(editor).toContain("hideStripe={semiAdminVariant || designerLook}");
-    expect(sellerPage).not.toContain("onOpenPayment={() => setSemiAdminPaymentOrder(selectedOrder)}");
   });
 
-  it("subscribes Semi-Administración to production-file changes for open-order refresh", () => {
-    expect(sellerPage).toContain('tables: ["orders", "order_production_files"]');
-    expect(sellerPage).toContain('changedTables.has("order_production_files")');
-    expect(sellerPage).toContain('runSellerOrderAction("detail", { order_id: openOrderId })');
-  });
-
-  it("shares the Caja return dialog while forcing Semi-admin's internal-designer presentation", () => {
-    expect(quotePage).toContain('from "../components/orders/ReturnOrderWindow"');
-    expect(quotePage).not.toContain("function ReturnOrderWindow");
-    expect(sellerPage).toContain('from "../components/orders/ReturnOrderWindow"');
-    expect(sellerPage).not.toContain('Modal as SharedModal');
-    expect(sellerPage).toContain('to={semiAdminQuoteReturn.to}');
-    expect(sellerPage).toContain('onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", to: "design" })}');
-    expect(sellerPage).toContain("minLength={SEMI_ADMIN_MIN_REASON_LENGTH}");
-
-    const returnCallback = sellerPage.match(/const handleConfirmSemiAdminQuoteReturn = useCallback\(async \(reason\) => \{([\s\S]*?)\n {2}\}, \[handleSemiAdminOperation, semiAdminQuoteReturn\]\);/);
-    expect(returnCallback).not.toBeNull();
-    expect(returnCallback[1]).toContain('returnContext?.actionKey || "return_quote_to_design"');
-    expect(returnCallback[1]).toContain('reason.trim().length < SEMI_ADMIN_MIN_REASON_LENGTH');
-    expect(returnCallback[1]).toContain('handleSemiAdminOperation(actionKey, { reason }, returnOrder)');
-
+  it("returns an order from Caja with its reason, through the audited command", () => {
     const catalogHandler = handler.match(/async function handleSemiAdminCatalogCommand\([\s\S]*?(?=\nasync function )/);
     expect(catalogHandler).not.toBeNull();
     expect(catalogHandler[0]).toContain('"semi_admin_execute_order_command"');

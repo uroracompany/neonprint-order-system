@@ -17,7 +17,7 @@ const toBusinessDateKey = (date) => {
 export const getMinimumDeliveryDate = (now = getNow()) => toBusinessDateKey(now);
 
 // When the day of today began in the shop, which has no daylight saving time.
-export const getStartOfToday = () => new Date(`${toBusinessDateKey(getNow())}T00:00:00-04:00`);
+export const getStartOfToday = (now = getNow()) => new Date(`${toBusinessDateKey(now)}T00:00:00-04:00`);
 
 export const getDeliveryDateKey = (value) => String(value || "").slice(0, 10);
 

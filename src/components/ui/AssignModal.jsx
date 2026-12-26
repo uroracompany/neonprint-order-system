@@ -51,7 +51,8 @@ export function AssignModal({
   lockedDeliveryId = "",
   allowSelfAssignment = false,
   currentUserId = "",
-  currentResponsibleId = "",
+  // Who gives it away, so they are not in the list.
+  withoutId = "",
   title,
   description,
   confirmLabel,
@@ -69,7 +70,7 @@ export function AssignModal({
     if (!open) return undefined;
     let active = true;
     const getDetail = (person) => {
-      if (person.id === currentResponsibleId) return "La tiene ahora";
+      if (person.id === currentUserId) return "Me quedo con ella";
       if (person.id === previousId) return "La tuvo antes";
       return person.role === "semi_admin" ? "Semi-Administrador" : undefined;
     };
@@ -78,8 +79,9 @@ export function AssignModal({
     setPeople(null);
     setSelectedUserId("");
     setError("");
-    loadCandidates({ role, filterActive, onlyId: hasLockedDelivery ? lockedDeliveryId : "", allowSelfAssignment }).then((candidates) => {
+    loadCandidates({ role, filterActive, onlyId: hasLockedDelivery ? lockedDeliveryId : "", allowSelfAssignment }).then((everybody) => {
       if (!active) return;
+      const candidates = everybody.filter(({ id }) => id !== withoutId);
       setPeople(candidates
         .map((person) => ({ id: person.id, name: person.id === currentUserId ? "Yo" : person.name || area, detail: getDetail(person) }))
         .sort((one, other) => getRank(one) - getRank(other)));
@@ -90,7 +92,7 @@ export function AssignModal({
       if (active) setError(toUserMessage(loadError, "No se pudo cargar la lista de personas.", { context: "AssignModal" }).message);
     });
     return () => { active = false; };
-  }, [open, attempt, role, area, filterActive, hasLockedDelivery, lockedDeliveryId, allowSelfAssignment, currentUserId, currentResponsibleId, previousId]);
+  }, [open, attempt, role, area, filterActive, hasLockedDelivery, lockedDeliveryId, allowSelfAssignment, currentUserId, previousId, withoutId]);
 
   if (!open || !order) return null;
 

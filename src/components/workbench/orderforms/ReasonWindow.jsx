@@ -21,6 +21,8 @@ export default function ReasonWindow({
   danger = false,
   stage,
   onTop = false,
+  // Whether what `children` asks is answered.
+  isReady = true,
   busy = false,
   onClose,
   onConfirm,
@@ -46,7 +48,7 @@ export default function ReasonWindow({
           <button
             type="button"
             className={`bw-button${danger ? " bw-button--danger" : ""}`}
-            disabled={busy || written.length < minLength}
+            disabled={busy || !isReady || written.length < minLength}
             onClick={() => onConfirm(written)}
           >
             {busy ? busyLabel : confirmLabel}

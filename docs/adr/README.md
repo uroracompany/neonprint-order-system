@@ -16,5 +16,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0008](0008-interfaz-por-componentes-reutilizables.md) | Interfaz por componentes reutilizables que se adaptan a cada apartado | Vigente; migración por etapas |
 | [0009](0009-factura-de-la-orden.md) | La factura de la orden va a Caja y autoriza Producción | Vigente donde se encienda el interruptor |
 | [0010](0010-produccion-por-archivo-e-impresora.md) | Producción trabaja por archivo, y Ploteo reparte a una impresora | Vigente |
+| [0011](0011-quien-entrega-la-orden.md) | Entregan Entrega, Diseño y el Semi-Administrador, que trabaja con las pantallas de cada etapa | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

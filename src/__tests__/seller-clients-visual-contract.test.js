@@ -51,11 +51,10 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("<GreetingBanner");
     expect(sellerPage).toContain('<div className="pd-root ps-seller-workbench">');
     expect(sellerPage).toContain("<BoardPage");
-    expect(sellerPage).toContain('title: isSemiAdmin ? "Semi-Administrador" : "Ventas"');
+    expect(sellerPage).toContain('title: "Ventas"');
     expect(sellerPage).toContain("person: sellerDisplayName");
     expect(sellerPage).toContain('{ label: "Nueva orden", icon: "plus", primary: true, onClick: () => openNewOrder() }');
     expect(sellerPage).toContain('{ label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) }');
-    expect(sellerPage).toContain('isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []');
     expect(sellerPage).toContain("<SellerOrders");
     for (const label of ["Pendientes", "En diseño", "En caja", "Devueltas"]) {
       expect(sellerOrders).toContain(`label: "${label}"`);
@@ -160,7 +159,6 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).not.toContain("function Field(");
     expect(sellerPage).toContain('import NewOrderWindow from "../components/seller/NewOrderWindow";');
     expect(sellerPage).not.toContain("function Modal(");
-    expect(sellerPage).toContain('import SharedEditOrderModal from "../components/orders/EditOrderModal";');
     expect(sellerPage).toContain('import SellerOrderPage from "../components/seller/SellerOrderPage";');
   });
 

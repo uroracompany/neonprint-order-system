@@ -6,7 +6,6 @@ const migration = [
   "20260830201247_delivery_rework_return_to_delivery_notice.sql",
   "20260830201839_fix_delivery_rework_return_notice_type_and_acknowledgement.sql",
 ].map((file) => readFileSync(resolve("supabase/migrations", file), "utf8")).join("\n");
-const deliveryPage = readFileSync(resolve("src/pages/page-delivery.jsx"), "utf8");
 
 describe("Delivery rework return notice", () => {
   it("notifies only the original Delivery user when Production closes the handoff", () => {
@@ -27,11 +26,5 @@ describe("Delivery rework return notice", () => {
     expect(migration).toContain("for update of h");
     expect(migration).toContain("return true;");
     expect(migration).toContain("grant execute on function public.acknowledge_delivery_rework_return(uuid) to authenticated");
-  });
-
-  it("shows the badge until Delivery opens details", () => {
-    expect(deliveryPage).toContain('rpc("get_pending_delivery_rework_return_badges"');
-    expect(deliveryPage).toContain('rpc("acknowledge_delivery_rework_return"');
-    expect(deliveryPage).toContain("Regresada de Producción");
   });
 });

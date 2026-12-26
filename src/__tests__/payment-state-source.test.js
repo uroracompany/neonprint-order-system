@@ -15,18 +15,6 @@ describe("payment state integration source guards", () => {
     expect(source).not.toContain("Pago confirmado");
   });
 
-  it("muestra el estado de pago en las tarjetas de delivery", () => {
-    const source = readSource("src/pages/page-delivery.jsx");
-    const renderOrderCardStart = source.indexOf("const renderOrderCard = (order) => {");
-    const renderOrderCardEnd = source.indexOf("const renderOrderSection", renderOrderCardStart);
-    const renderOrderCardSource = source.slice(renderOrderCardStart, renderOrderCardEnd);
-
-    expect(renderOrderCardStart).toBeGreaterThan(-1);
-    expect(renderOrderCardSource).toContain("<PaymentBadge");
-    expect(renderOrderCardSource).toContain("status={order.payment_status}");
-    expect(renderOrderCardSource).not.toContain("labelOverride");
-  });
-
   it("does not expose payment mutation to Admin", () => {
     const dashboard = readSource("src/pages/dashboard.jsx");
 

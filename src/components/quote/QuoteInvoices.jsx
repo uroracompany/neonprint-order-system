@@ -2,7 +2,7 @@
 // because an invoice also opens from Créditos and from the bell.
 // - list: useInvoiceList. open: the invoice that is open, or null. isShown: its list is the one in sight.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
-// - onSaved(): something changed. onMessage: showToast.
+// - canCredit, backLabel: as in CollectInvoicePage. - onSaved(): something changed. onMessage: showToast.
 import { useState } from "react";
 import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
 import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
@@ -17,7 +17,7 @@ import CollectInvoicePage from "./CollectInvoicePage";
 
 const RETURN_REASONS = ["El pago no ha llegado", "El monto no coincide", "Falta el comprobante"];
 
-export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage }) {
+export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCredit, backLabel }) {
   const [returning, setReturning] = useState(null);
   const [isCoding, setIsCoding] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,6 +86,8 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
               onCollect={(payment) => collect(open, payment)}
               onUploadReceipt={(file, onProgress) => uploadReceipt(open.order_id, file, onProgress)}
               onBack={onClose}
+              backLabel={backLabel}
+              canCredit={canCredit}
             />
           ) : <OrderPageLoading />}
         </BoardPage>

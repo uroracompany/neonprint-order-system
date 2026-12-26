@@ -17,6 +17,7 @@ import {
   getRulingInvoice,
   isInvoiceAuthorized,
 } from "./invoiceRules";
+import { describeHandover, getDeliverAction, getDeliverProblem, getDeliverSummary, getHandoverFacts } from "./handover";
 import { getCollectingNotice, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
 import {
   STAGE_NOTICES,
@@ -68,6 +69,8 @@ function getNotice(order, status, { returned, gapsText, invoicing }) {
     return (isInvoiceAuthorized(invoicing.ruling) && gapsText) || getCollectingNotice(invoicing.ruling);
   }
   if (status === ORDER_STATUS.IN_QUOTE) return getQuoteNotice(order);
+  if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverProblem(order) || "Está en Entrega. Puedes entregarla tú.";
+  if (status === ORDER_STATUS.IN_DELIVERED) return describeHandover(order);
   return STAGE_NOTICES[status] || "Ventas la está preparando";
 }
 
@@ -93,6 +96,8 @@ function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicin
     if (canDesignerSendToQuote(order, actorId)) return { key: "send_to_quote", label: "Enviar a Caja" };
     return { key: null, label: "Enviar a Caja", disabled: true, reason: "Revisa los archivos: ninguno sirve para este tipo de diseño" };
   }
+  // Diseño can hand over what it designed, once it is in Entrega (ADR 0011).
+  if (status === ORDER_STATUS.IN_COMPLETED || status === ORDER_STATUS.IN_DELIVERED) return getDeliverAction(order);
   if (canDesignerRouteToProduction(order, actorId)) return { key: "route_production", label: "Enviar a Producción" };
   return { key: null, label: "Enviar a Producción", disabled: true, reason: getProductionReason(order, status, actorId, invoicing.ruling) };
 }
@@ -186,7 +191,7 @@ function getPagePrimary(view, { actorId, handoff, checks }) {
     if (missing) return { ...route, disabled: true, reason: PENDING_REASONS[missing.key] };
     return canDesignerRouteToProduction(order, actorId) ? route : { ...route, disabled: true, reason: primary.reason };
   }
-  if (status === ORDER_STATUS.IN_QUOTE && !primary.disabled) return primary;
+  if (status === ORDER_STATUS.IN_COMPLETED || (status === ORDER_STATUS.IN_QUOTE && !primary.disabled)) return primary;
   if (status !== ORDER_STATUS.IN_DESIGN) return null;
   const action = handoff ? { key: "return_to_cashier", label: "Regresar a Caja" } : { key: "send_to_quote", label: "Enviar a Caja" };
   const blocked = (reason) => ({ ...action, disabled: true, reason });
@@ -221,7 +226,6 @@ const PLACE_DETAILS = {
   [ORDER_STATUS.IN_QUOTE]: `${DONE} Te avisamos si la devuelven.`,
   [ORDER_STATUS.IN_PRODUCTION]: DONE,
   [ORDER_STATUS.IN_TERMINATION]: DONE,
-  [ORDER_STATUS.IN_COMPLETED]: DONE,
   [ORDER_STATUS.IN_DELIVERED]: "",
 };
 
@@ -244,6 +248,7 @@ function getSummary(view, { handoff, checks, primary }) {
   if (status === ORDER_STATUS.IN_QUOTE && primary) {
     return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
   }
+  if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverSummary(order, "Está en Entrega. Si la entregas tú, le llega el aviso.");
   const hasLeft = status in PLACE_DETAILS;
   return {
     eyebrow: getOrderStepLabel(order),
@@ -267,6 +272,8 @@ export function getDesignerPage(view, { actorId, handoff = null, gaps = view.gap
     checks: isReturned && checks.every((check) => check.done) ? [] : checks,
     primary,
     summary: getSummary(view, { handoff, checks, primary }),
+    // Who took it, to whom and when; before that, the date of the delivery.
+    facts: normalizeOrderStatus(order.status) === ORDER_STATUS.IN_DELIVERED ? getHandoverFacts(order) : undefined,
     actions: [getLinkButton(order), view.quick.find((action) => action.key === "edit")].filter((action) => !action.disabled),
     menu: view.menu.filter((action) => ["return_to_sales", "archive"].includes(action.key)),
   };

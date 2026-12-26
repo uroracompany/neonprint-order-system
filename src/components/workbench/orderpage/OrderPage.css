@@ -70,9 +70,9 @@
 .op-summary h3 { margin-top: 1px; font-size: var(--ob-size-3xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 .op-summary ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .op-summary li + li { border-top: 1px solid var(--ob-on-navy-button); }
-.ob-root .op-summary li button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: inherit; font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
+.ob-root .op-summary .op-check { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: inherit; font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
 .op-summary li span { flex: 1; }
-.op-summary li button:hover span { text-decoration: underline; }
+.op-summary button.op-check:hover span { text-decoration: underline; }
 .op-summary li i { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ob-on-navy-border); border-radius: 50%; }
 .op-summary .is-done i { border-color: var(--ob-white); background: var(--ob-white); color: var(--ob-navy); }
 .op-summary ol { margin: 14px 0 0; padding: 0; list-style: none; }
@@ -156,7 +156,7 @@
   .op-steps i { width: 32px; height: 32px; font-size: var(--ob-size-sm); }
   .op-summary { padding: 28px; }
   .op-summary h3 { font-size: var(--ob-size-5xl); }
-  .ob-root :is(.op-button, .op-actions .ob-quick__button, .op-summary li button) { font-size: var(--ob-size-md); }
+  .ob-root :is(.op-button, .op-actions .ob-quick__button, .op-summary .op-check) { font-size: var(--ob-size-md); }
 }
 /* The names of the steps to come do not fit beside their circles */
 @media (min-width: 941px) and (max-width: 1130px) {
@@ -195,7 +195,7 @@
   .op-work .of-drop--low:has(.of-drop__button) { display: block; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
   .op-work .of-drop--low:has(.of-drop__button) > :not(button) { display: none; }
   .ob-root .op-work .of-drop__button { width: 100%; min-height: 46px; }
-  .ob-root .op-summary li button { min-height: 44px; }
+  .ob-root .op-summary .op-check { min-height: 44px; }
   .op-main { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ob-line); background: var(--ob-white); }
   .ob-root .op-main button { min-height: 50px; background: var(--ob-navy); color: var(--ob-white); }
   .ob-root .op-main button:hover:enabled { background: var(--ob-navy-hover); }

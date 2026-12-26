@@ -56,8 +56,9 @@ export function getPaymentMode(order) {
 
 const { PENDING, PARTIAL, CREDIT, PAID } = PAYMENT_STATUS;
 
-// The states the payment can go to from where it is.
-export function getPaymentChoices(order, mode = getPaymentMode(order)) {
+// The states the payment can go to from where it is. `isSemiAdmin`: they have its Caja, but credit and corrections are of Caja.
+export function getPaymentChoices(order, mode = getPaymentMode(order), { isSemiAdmin = false } = {}) {
+  if (isSemiAdmin) return mode === "correct" ? [] : getPaymentChoices(order, mode).filter((status) => status !== CREDIT);
   if (mode === "correct") return [PENDING, PARTIAL];
   if (mode === "complete") return [CREDIT, PAID];
   if (mode === "register") return isPaymentPartial(order.payment_status) ? [PAID] : [PARTIAL, CREDIT, PAID];
@@ -76,9 +77,9 @@ const canWriteInvoice = (order, mode = getPaymentMode(order)) => (
  * `draft`: { status, invoice }; `status` is empty while none was chosen.
  * Answers { choices, writesInvoice, invoice, status, isInvoiceOnly, canSave, problem, needsClient }.
  */
-export function checkPayment(order, draft) {
+export function checkPayment(order, draft, options) {
   const mode = getPaymentMode(order);
-  const choices = getPaymentChoices(order, mode);
+  const choices = getPaymentChoices(order, mode, options);
   const writesInvoice = canWriteInvoice(order, mode);
   const saved = String(order.invoice_number || "").trim();
   const invoice = writesInvoice ? draft.invoice.trim() : saved;

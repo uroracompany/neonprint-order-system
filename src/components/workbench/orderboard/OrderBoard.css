@@ -32,6 +32,8 @@
 /* Buttons of one order */
 .ob-root .ob-primary { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; transition: background-color 0.15s ease; }
 .ob-root .ob-primary:hover:enabled { background: var(--ob-navy-hover); }
+.ob-root .ob-primary.is-quiet { border: 1.5px solid var(--ob-navy); background: var(--ob-white); color: var(--ob-navy); }
+.ob-root .ob-primary.is-quiet:hover:enabled { background: var(--ob-soft); }
 .ob-root .ob-primary:disabled { background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
 .ob-quick { position: relative; z-index: 1; display: flex; gap: 8px; pointer-events: none; }
 .ob-root .ob-quick__button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 1.5px solid; border-radius: var(--ob-radius-pill); font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; pointer-events: auto; transition: background-color 0.15s ease; }

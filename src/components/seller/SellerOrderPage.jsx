@@ -1,4 +1,4 @@
-// The page of an order of Sales and Semi-Administrador: the same one of Diseño, to read and to take the order to its next
+// The page of an order of Sales: the same one of Diseño, to read and to take the order to its next
 // step. Mount it with the order's id as key, inside BoardPage; the page of the section runs the actions.
 import { useProfileName } from "../../hooks/useProfileName";
 import { isExternalDesign } from "../../utils/orderPresentation";
@@ -14,7 +14,6 @@ import OrderSummary from "../workbench/orderpage/OrderSummary";
 import OrderVoucher from "../workbench/orderpage/OrderVoucher";
 import OrderWorkCard from "../workbench/orderpage/OrderWorkCard";
 import SellerOrderFiles from "./SellerOrderFiles";
-import "./SemiAdminTools.css";
 
 // What the empty cards say: while Diseño still has to bring it, and after.
 const DESIGN_BRINGS = {
@@ -29,7 +28,6 @@ export default function SellerOrderPage({
   // The files are still on their way.
   loading = false,
   actor,
-  operationalActions,
   onBack,
   onAction,
   // Reads the order again.
@@ -44,12 +42,10 @@ export default function SellerOrderPage({
   onAcknowledgeReview,
   acknowledging = false,
   reviewError = "",
-  // Extra tools of a Semi-Administrador.
-  management = null,
 }) {
   const designerName = useProfileName(order.designer_id, order.designer_profile?.name);
-  const view = presentSellerOrder(designerName ? { ...order, designer_profile: { name: designerName } } : order, { actor, operationalActions, invoice, invoicesOn });
-  const { summary, primary, actions, menu } = getSellerPage(view, { handoff, isSemiAdmin: actor.isSemiAdmin });
+  const view = presentSellerOrder(designerName ? { ...order, designer_profile: { name: designerName } } : order, { actor, invoice, invoicesOn });
+  const { summary, primary, actions, menu } = getSellerPage(view, { handoff });
   const { payment, invoicing } = view;
   // Diseño completes it; an order whose client brought the design never goes there.
   const missing = !isExternalDesign(order) && ["sales", "design"].includes(view.stage) ? DESIGN_BRINGS : MISSING;
@@ -75,8 +71,6 @@ export default function SellerOrderPage({
       side={(
         <OrderClientCard
           order={order}
-          // A Semi-Administrador has them among the files, to download them.
-          hasReferences={!actor.isSemiAdmin}
           facts={[
             ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],
             ["Diseñador", order.designer_id && (designerName || "Asignado")],
@@ -101,15 +95,9 @@ export default function SellerOrderPage({
       <SellerOrderFiles
         order={order}
         loading={loading}
-        withAllFiles={actor.isSemiAdmin}
         empty={missing.files}
         onRetry={onRetry}
       />
-      {management && !loading && (
-        <OrderPageCard title="Gestión" className="op-wide">
-          <div className="sa-op-management">{management}</div>
-        </OrderPageCard>
-      )}
     </OrderPage>
   );
 }

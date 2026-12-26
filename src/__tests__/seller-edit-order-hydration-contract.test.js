@@ -13,9 +13,4 @@ describe("seller edit order contract", () => {
     expect(sellerPage).toContain("edit: setOrderToEdit,");
     expect(sellerPage).toContain('runSellerOrderAction("update", { order_id: order.id, expected_updated_at: order.updated_at, changes })');
   });
-
-  it("opens the full editor, which rewrites the whole order, only with the detail loaded", () => {
-    expect(sellerPage.match(/setEditingOrder\(selectedOrder\)/g)).toHaveLength(2);
-    expect(sellerPage).not.toContain("setEditingOrder(order)");
-  });
 });

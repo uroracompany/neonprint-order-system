@@ -75,7 +75,7 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
     expect(await screen.findByRole("button", { name: "Caja Uno" })).toBeInTheDocument();
     // Oneself comes first and is chosen like anyone else.
     const people = within(screen.getByRole("group", { name: "¿Quién la va a cobrar?" })).getAllByRole("button");
-    expect(people[0]).toHaveTextContent("YoSemi-Administrador");
+    expect(people[0]).toHaveTextContent("YoMe quedo con ella");
     fireEvent.click(people[0]);
     fireEvent.click(screen.getByRole("button", { name: "Enviar a Caja" }));
     expect(onConfirm).toHaveBeenCalledWith("semi-1");
@@ -139,21 +139,5 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
     const people = [await screen.findByRole("button", { name: "Caja Dos" }), screen.getByRole("button", { name: "Caja Uno" })];
     people.forEach((person) => expect(person).toHaveAttribute("aria-pressed", "false"));
     expect(screen.getByRole("button", { name: "Enviar a Caja" })).toBeDisabled();
-  });
-
-  it("says who has the order now", async () => {
-    from.mockReturnValue(makeProfilesQuery([
-      { id: "cashier-1", name: "Caja Uno", role: "quote" },
-      { id: "cashier-2", name: "Caja Dos", role: "quote" },
-    ]));
-
-    render(
-      <AssignModal open onClose={vi.fn()} onConfirm={vi.fn()} order={{ id: "order-1", client_name: "Cliente" }}
-        loading={false} role="quote" filterActive defaultUserId="cashier-2" currentResponsibleId="cashier-2" />,
-    );
-
-    const current = await screen.findByRole("button", { name: /Caja Dos/ });
-    expect(current).toHaveTextContent("La tiene ahora");
-    expect(current).toHaveAttribute("aria-pressed", "true");
   });
 });

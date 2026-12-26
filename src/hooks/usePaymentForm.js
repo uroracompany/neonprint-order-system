@@ -9,9 +9,9 @@ const start = (order) => ({ version: getVersion(order), status: "", invoice: Str
 /**
  * The payment of an order while it is being written, for its window and for its page.
  * `onSave(order, draft)` answers { ok, problem, order }: if it was saved, why not, and the order as it was left if something
- * changed. What was written stays when it fails.
+ * changed. What was written stays when it fails. `canWrite`: false for whoever only reads it. `isSemiAdmin`: getPaymentChoices.
  */
-export function usePaymentForm({ order, onSave }) {
+export function usePaymentForm({ order, onSave, canWrite = true, isSemiAdmin = false }) {
   const [state, setState] = useState(() => start(order));
   const [saving, setSaving] = useState(false);
   const hasDraft = Boolean(state.status) || state.invoice.trim() !== String(order.invoice_number || "").trim();
@@ -24,7 +24,8 @@ export function usePaymentForm({ order, onSave }) {
     });
   }
 
-  const check = checkPayment(order, state);
+  const check = checkPayment(order, state, { isSemiAdmin });
+  const mode = canWrite && check.choices.length ? check.mode : null;
   const change = (patch) => setState((current) => ({ ...current, ...patch, problem: "", savedAt: null }));
 
   const save = async () => {
@@ -39,13 +40,14 @@ export function usePaymentForm({ order, onSave }) {
 
   return {
     ...check,
+    mode,
     // The state it has stays chosen until another one is picked.
     chosen: check.status || order.payment_status,
     invoiceText: state.invoice,
     problem: state.problem,
     hint: check.problem,
     savedAt: state.savedAt,
-    hasDraft: hasDraft && Boolean(check.mode),
+    hasDraft: hasDraft && Boolean(mode),
     saving,
     setStatus: (status) => change({ status: status === order.payment_status ? "" : status }),
     setInvoice: (invoice) => change({ invoice }),

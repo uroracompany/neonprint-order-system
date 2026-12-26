@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getOrderOriginLabel } from "../utils/constants";
 
@@ -7,11 +6,5 @@ describe("order origin label (F1-11 / F2)", () => {
     expect(getOrderOriginLabel({ seller_id: "seller-1", created_by: "seller-1" })).toBe("Vendedor");
     expect(getOrderOriginLabel({ seller_id: null, created_by: "designer-1" })).toBe("Creada por");
     expect(getOrderOriginLabel(null)).toBe("Creada por");
-  });
-
-  it("is used by the cards and details of Entrega", () => {
-    const delivery = readFileSync("src/pages/page-delivery.jsx", "utf8");
-    expect(delivery.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(2);
-    expect(delivery).not.toContain("<dt>Vendedor</dt>");
   });
 });

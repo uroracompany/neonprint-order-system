@@ -37,6 +37,8 @@ export default function DesignerOrderWindow({
   order: openedOrder = null,
   initialClient = null,
   userId,
+  // Whoever has the Diseño of the order is a Semi-Administrador.
+  isSemiAdmin = false,
   clients,
   clientsLoading = false,
   recentClientIds,
@@ -168,7 +170,7 @@ export default function DesignerOrderWindow({
             inputRef={startRef}
             disabled={saving}
             userId={userId}
-            isSemiAdmin={false}
+            isSemiAdmin={isSemiAdmin}
             clients={clients}
             loading={clientsLoading}
             recentClientIds={recentClientIds}

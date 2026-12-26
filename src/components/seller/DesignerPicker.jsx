@@ -1,35 +1,23 @@
-// "¿Quién la va a diseñar?": the designers as a list and the button that sends the order. A Semi-Administrador may also
-// keep it. The window of a card and the open order share it.
+// "¿Quién la va a diseñar?": the designers as a list and the button that sends the order.
 import { useCallback, useEffect, useState } from "react";
-import { listActiveDesigners, listActiveSemiAdmins } from "../../services/profilesService";
+import { listActiveDesigners } from "../../services/profilesService";
 import { getFirstName } from "../../utils/orderPresentation";
 import { toUserMessage } from "../../utils/userFacingError";
 import PersonPicker from "../workbench/PersonPicker";
 
-async function loadDesigners({ actorId, isSemiAdmin }) {
-  const [designers, semiAdmins] = await Promise.all([
-    listActiveDesigners(),
-    isSemiAdmin ? listActiveSemiAdmins() : { data: [], error: null },
-  ]);
-  const error = designers.error || semiAdmins.error;
-  if (error) throw error;
-  const me = (semiAdmins.data || []).filter((person) => person.id === actorId).map((person) => ({ ...person, name: "Yo", isMe: true }));
-  const others = (semiAdmins.data || []).filter((person) => person.id !== actorId);
-  return [...me, ...(designers.data || []), ...others];
-}
-
-export default function DesignerPicker({ order, actor, onBack, onSend, sending = false }) {
+export default function DesignerPicker({ order, onBack, onSend, sending = false }) {
   const [designers, setDesigners] = useState(null);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState("");
-  const { actorId, isSemiAdmin } = actor;
   const previousId = order.designer_id;
 
   const load = useCallback(async () => {
     setError("");
     setDesigners(null);
     try {
-      const people = await loadDesigners({ actorId, isSemiAdmin });
+      const { data, error: listError } = await listActiveDesigners();
+      if (listError) throw listError;
+      const people = data || [];
       setDesigners(people);
       // The one who had it before; with only one designer there is nothing to choose.
       const suggested = people.find((person) => person.id === previousId) || (people.length === 1 ? people[0] : null);
@@ -37,15 +25,14 @@ export default function DesignerPicker({ order, actor, onBack, onSend, sending =
     } catch (loadError) {
       setError(toUserMessage(loadError, "No se pudieron cargar los diseñadores.", { context: "DesignerPicker" }).message);
     }
-  }, [actorId, isSemiAdmin, previousId]);
+  }, [previousId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const selected = designers?.find((person) => person.id === selectedId);
-  let sendLabel = selected ? `Enviar a ${getFirstName(selected.name)}` : "Enviar a Diseño";
-  if (selected?.isMe) sendLabel = "Asignármela";
+  const sendLabel = selected ? `Enviar a ${getFirstName(selected.name)}` : "Enviar a Diseño";
 
   return (
     <div className="of-choose">

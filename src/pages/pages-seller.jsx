@@ -1,20 +1,13 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { supabase } from "../../supabaseClient";
-import { listMaterialCatalog, createMaterial } from "../services/materialsService";
 import { useNavigate } from "react-router-dom";
 import { useOrderAddress } from "../hooks/useOrderPage";
-import "../components/clients/AdminClientsModule.css";
 import "../css-components/page-seller.css";
-import "../css-components/page-production.css";
-import { Icons } from "../utils/icons";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import { AssignModal } from "../components/ui/AssignModal";
-import {
-  ORDER_STATUS,
-  isPaymentProductionEligible,
-} from "../utils/constants";
 import { useAuth } from "../hooks/useAuth";
 import { useBoardLayout } from "../hooks/useBoardLayout";
+import { useClients } from "../hooks/useClients";
 import { useToast } from "../hooks/useToast";
 import { useInvoiceAddress } from "../hooks/useInvoiceAddress";
 import { useInvoicePage } from "../hooks/useInvoicePage";
@@ -26,20 +19,11 @@ import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import OrderInvoice from "../components/invoices/OrderInvoice";
-import SharedEditOrderModal from "../components/orders/EditOrderModal";
-import SemiAdminOperationalPanel from "../components/orders/SemiAdminOperationalPanel";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
-import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
-import StageTakeoverReasonModal from "../components/orders/StageTakeoverReasonModal";
-import { needsStageTakeoverReason } from "../utils/semiAdminStageTakeover";
-import { loadClients, searchClients } from "../utils/clients";
 import { adminApiFetch } from "../utils/adminApi";
 import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import "../css-components/page-designer.css";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
-import { buildProductionCatalogs } from "../utils/production";
-import MaterialFormModal from "../components/materials/MaterialFormModal";
-import { areOrderTimestampsEquivalent } from "../utils/orderTimestamp";
 import { toUserMessage } from "../utils/userFacingError";
 import SellerOrders from "../components/seller/SellerOrders";
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
@@ -57,7 +41,6 @@ import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { getFirstName } from "../utils/orderPresentation";
 import { SELLER_FILTER_DEFAULTS, getSellerPageOptions } from "../utils/sellerOrderFilters";
 import {
-  SEMI_ADMIN_MIN_REASON_LENGTH,
   canCancelOrder,
   canSellerArchiveOrder,
 } from "../utils/sellerOrderRules";
@@ -94,9 +77,8 @@ const isSellerVisibleNotification = (notification) => {
 // â”€â”€â”€ MAIN PAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function PageSeller() {
   const navigate = useNavigate();
-  const { user: authUser, profile: authProfile, signOut } = useAuth();
-  const isSemiAdmin = authProfile?.role === "semi_admin";
-  const actor = useMemo(() => ({ actorId: authUser?.id, isSemiAdmin }), [authUser?.id, isSemiAdmin]);
+  const { user: authUser, signOut } = useAuth();
+  const actor = useMemo(() => ({ actorId: authUser?.id }), [authUser?.id]);
   const [orders, setOrders] = useState([]);
   const [ordersTotal, setOrdersTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -120,26 +102,10 @@ export default function PageSeller() {
   const wantedId = openId || invoiceOrderId;
   const selectedOrder = wantedId && knownOrder?.id === wantedId ? knownOrder : null;
   const [loadingDetailId, setLoadingDetailId] = useState(null);
-  const [semiAdminOperationLoading, setSemiAdminOperationLoading] = useState(false);
-  const [semiAdminOperationalCatalogs, setSemiAdminOperationalCatalogs] = useState({});
-  const [semiAdminProductionOrder, setSemiAdminProductionOrder] = useState(null);
   const [sellerProductionOrder, setSellerProductionOrder] = useState(null);
   const [sellerProductionSaving, setSellerProductionSaving] = useState(false);
-  // What Sales edits, and what a Semi-Administrador edits as the one who designs.
   const [orderToEdit, setOrderToEdit] = useState(null);
-  const [editingOrder, setEditingOrder] = useState(null);
-  const [editingAssetsOnly, setEditingAssetsOnly] = useState(false);
-  const [semiAdminStageTakeover, setSemiAdminStageTakeover] = useState(null);
-  const [productionCatalog, setProductionCatalog] = useState({ materials: {}, terminations: {} });
-  const [productionAreas, setProductionAreas] = useState([]);
-  const [showMaterialModal, setShowMaterialModal] = useState(false);
-  const [materialFormName, setMaterialFormName] = useState("");
-  const [materialFormAreaCode, setMaterialFormAreaCode] = useState("");
-  const [materialFormError, setMaterialFormError] = useState("");
-  const [materialFormSaving, setMaterialFormSaving] = useState(false);
-  const [clients, setClients] = useState([]);
-  const [clientsLoading, setClientsLoading] = useState(true);
-  const catalogsStartedRef = useRef(false);
+  const { clients, clientsLoading, addClient, search: searchClients } = useClients(authUser?.id);
   const [user, setUser] = useState(null);
   const [cancelingOrder, setCancelingOrder] = useState(null);
   const [cancelLoading, setCancelLoading] = useState(false);
@@ -147,10 +113,6 @@ export default function PageSeller() {
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [sendingToDesigner, setSendingToDesigner] = useState(null);
   const [sendingToQuotation, setSendingToQuotation] = useState(null);
-  const [semiAdminQuoteAssignment, setSemiAdminQuoteAssignment] = useState(null);
-  const [semiAdminQuoteResponsibilityReassignment, setSemiAdminQuoteResponsibilityReassignment] = useState(null);
-  const [semiAdminQuoteReturn, setSemiAdminQuoteReturn] = useState(null);
-  const [semiAdminDesignReassignment, setSemiAdminDesignReassignment] = useState(null);
   const [sendingLoading, setSendingLoading] = useState(false);
   const [returningToCashier, setReturningToCashier] = useState(null);
   const [returningToCashierLoading, setReturningToCashierLoading] = useState(false);
@@ -171,7 +133,7 @@ export default function PageSeller() {
   const orderReviews = useOrderEventReviews(user?.id);
   const orderReturns = useOrderReturnHandoffs(user?.id);
   const invoices = useOrderInvoices(user?.id);
-  const invoicePage = useInvoicePage({ findOrder: () => selectedOrder, ready: Boolean(selectedOrder), invoices, actorId: isSemiAdmin ? null : authUser?.id });
+  const invoicePage = useInvoicePage({ findOrder: () => selectedOrder, ready: Boolean(selectedOrder), invoices, actorId: authUser?.id });
   const isInvoiceOpen = Boolean(invoicePage.order) || invoicePage.isOpening;
   const pendingOrderReviews = orderReviews.pendingByOrder;
   const selectedOrderReview = selectedOrder ? pendingOrderReviews[selectedOrder.id] || null : null;
@@ -200,7 +162,6 @@ export default function PageSeller() {
   } = {}) => {
     if (!authUser?.id) {
       setOrders([]);
-      setSemiAdminOperationalCatalogs({});
       setOrdersTotal(0);
       setTotalPages(1);
       setSellerSummary(EMPTY_SELLER_SUMMARY);
@@ -251,10 +212,6 @@ export default function PageSeller() {
         setSelectedOrder,
         preserveMissingOpenOrders: silent,
       });
-      // The ones already loaded stay: the open order may be on another page. They only count for their own `updated_at`.
-      setSemiAdminOperationalCatalogs((current) => (isSemiAdmin && result?.operational_catalogs && typeof result.operational_catalogs === "object"
-        ? { ...current, ...result.operational_catalogs }
-        : {}));
       setOrdersTotal(Number(result?.total) || 0);
       setTotalPages(resolvedTotalPages);
       if (Object.prototype.hasOwnProperty.call(result || {}, "summary")) {
@@ -284,7 +241,6 @@ export default function PageSeller() {
     }
   }, [
     authUser?.id,
-    isSemiAdmin,
     debouncedSearch,
     filters,
     page,
@@ -385,7 +341,6 @@ export default function PageSeller() {
       const result = await runSellerOrderAction("detail", { order_id: openOrderId });
       if (!result?.order) return;
       setSelectedOrder((current) => current?.id === openOrderId ? result.order : current);
-      setEditingOrder((current) => current?.id === openOrderId ? { ...current, ...result.order } : current);
     } catch (error) {
       console.warn("No se pudo refrescar el detalle tras un cambio:", error?.message || error);
     }
@@ -410,93 +365,7 @@ export default function PageSeller() {
     tables: ["orders", "order_production_files"],
   });
 
-  const loadSellerCatalogs = useCallback(() => {
-    if (!authUser?.id || catalogsStartedRef.current) return;
-    catalogsStartedRef.current = true;
-    setClientsLoading(true);
-    Promise.all([
-      listMaterialCatalog(),
-      supabase.from("production_terminations").select("name,production_area_code").order("name"),
-      supabase.from("production_areas").select("code,label").eq("is_active", true).order("label"),
-      loadClients(supabase),
-    ]).then(([materialsResult, terminationsResult, areasResult, loadedClients]) => {
-      setProductionCatalog(buildProductionCatalogs(materialsResult.data || [], terminationsResult.data || []));
-      setProductionAreas(areasResult.data || []);
-      setClients(loadedClients);
-    }).catch((error) => {
-      console.warn("No se pudieron cargar los catálogos de Ventas:", error?.message || error);
-    }).finally(() => setClientsLoading(false));
-  }, [authUser?.id]);
-
-  const openMaterialModal = useCallback(() => {
-    if (!isSemiAdmin) return;
-    loadSellerCatalogs();
-    setMaterialFormName("");
-    setMaterialFormAreaCode("");
-    setMaterialFormError("");
-    setShowMaterialModal(true);
-  }, [isSemiAdmin, loadSellerCatalogs]);
-
-  const saveSemiAdminMaterial = useCallback(async () => {
-    const name = materialFormName.trim();
-    if (name.length < 2) {
-      setMaterialFormError("El nombre debe tener al menos 2 caracteres.");
-      return;
-    }
-    if (!materialFormAreaCode) {
-      setMaterialFormError("Selecciona el área de producción.");
-      return;
-    }
-    setMaterialFormSaving(true);
-    setMaterialFormError("");
-    try {
-      const { error } = await createMaterial({ name, production_area_code: materialFormAreaCode });
-      if (error) {
-        if (error.code === "23505") throw new Error("Ya existe un material con ese nombre en esta área.");
-        throw error;
-      }
-      const { data: materialsData } = await listMaterialCatalog();
-      const { data: terminationsData } = await supabase
-        .from("production_terminations")
-        .select("name,production_area_code")
-        .order("name");
-      setProductionCatalog(buildProductionCatalogs(materialsData || [], terminationsData || []));
-      setShowMaterialModal(false);
-    } catch (error) {
-      setMaterialFormError(error?.message || "No se pudo crear el material.");
-    } finally {
-      setMaterialFormSaving(false);
-    }
-  }, [materialFormAreaCode, materialFormName]);
-
-  // Catalogs are not needed to render the order queue. Defer them until after
-  // the first paint, while opening a form still loads them immediately.
-  useEffect(() => {
-    const timer = window.setTimeout(loadSellerCatalogs, 800);
-    return () => window.clearTimeout(timer);
-  }, [loadSellerCatalogs]);
-
-  useEffect(() => {
-    if (showCreate || orderToEdit || editingOrder) loadSellerCatalogs();
-  }, [editingOrder, loadSellerCatalogs, orderToEdit, showCreate]);
-
-  const handleClientSearch = useCallback(async (query) => {
-    const results = await searchClients(supabase, query);
-    setClients((prev) => {
-      const byId = new Map(prev.map((client) => [client.id, client]));
-      results.forEach((client) => byId.set(client.id, client));
-      return [...byId.values()].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-    });
-    return results;
-  }, []);
-
   const handleLogout = async () => { await signOut(); navigate("/"); };
-
-  const addClientToList = useCallback((client) => {
-    setClients((prev) => (prev.some((item) => item.id === client.id)
-      ? prev
-      : [...prev, client].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))));
-  }, []);
 
   const openNewOrder = useCallback((client = null) => {
     setShowNewClientModal(false);
@@ -505,7 +374,7 @@ export default function PageSeller() {
   }, []);
 
   const handleNewClientCreated = (client, { reusedExisting = false } = {}) => {
-    addClientToList(client);
+    addClient(client);
     setShowNewClientModal(false);
     showToast(
       reusedExisting ? `${client.name} ya estaba en tus clientes` : `${client.name} quedó guardado`,
@@ -517,9 +386,7 @@ export default function PageSeller() {
   // â”€â”€ Funcion para cancelar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleCancelOrder = (order) => {
     if (!canCancelOrder(order, actor)) {
-      showToast(isSemiAdmin
-        ? "Solo puedes cancelar órdenes activas previas a Producción con pago pendiente."
-        : "La orden no está disponible para cancelar.", "error");
+      showToast("La orden no está disponible para cancelar.", "error");
       return;
     }
     setCancelingOrder(order);
@@ -593,7 +460,7 @@ export default function PageSeller() {
 
   const handleOpenSellerProductionAssignment = useCallback(async (orderOverride = null) => {
     const sourceOrder = orderOverride || selectedOrder;
-    if (isSemiAdmin || !sourceOrder?.id || sellerProductionSaving) return;
+    if (!sourceOrder?.id || sellerProductionSaving) return;
 
     // Montar el diálogo con la fila disponible evita que una consulta lenta de
     // detalle deje al usuario sin feedback. La respuesta completa se incorpora
@@ -610,7 +477,7 @@ export default function PageSeller() {
       setSellerProductionOrder(null);
       showToast(toUserMessage(error, "No se pudo preparar el envío a Producción.", { context: "pages-seller" }).message, "error");
     }
-  }, [isSemiAdmin, runSellerOrderAction, selectedOrder, sellerProductionSaving, showToast]);
+  }, [runSellerOrderAction, selectedOrder, sellerProductionSaving, showToast]);
 
   const handleConfirmSellerProductionAssignment = useCallback(async (assignments) => {
     if (!sellerProductionOrder?.id || sellerProductionSaving) return;
@@ -633,198 +500,6 @@ export default function PageSeller() {
     }
   }, [fetchOrders, page, runSellerOrderAction, sellerProductionOrder, sellerProductionSaving, showToast]);
 
-  const handleSemiAdminOperation = useCallback(async (action, payload, orderOverride = null) => {
-    const operationOrder = orderOverride || selectedOrder;
-    if (!isSemiAdmin || !operationOrder?.id || semiAdminOperationLoading) return;
-
-    const operationOrderId = operationOrder.id;
-    const mergeConfirmedOrder = (current, confirmedOrder) => {
-      if (current?.id !== operationOrderId || !confirmedOrder) return current;
-      // Command responses can omit relations included by the detail endpoint.
-      // Keep them until the non-blocking reconciliation completes.
-      return { ...current, ...confirmedOrder };
-    };
-
-    setSemiAdminOperationLoading(true);
-    try {
-      const result = await runSellerOrderAction(action, {
-        ...payload,
-        order_id: operationOrderId,
-        expected_updated_at: operationOrder.updated_at,
-      });
-
-      // Apply the command-confirmed state before any follow-up request. The
-      // advanced configuration and detail modal consume selectedOrder directly,
-      // so a reassignment appears in the open modal without a close/reopen.
-      setSelectedOrder((current) => mergeConfirmedOrder(current, result?.order));
-      // Reconciliation must not delay the confirmed UI update or require a
-      // page refresh. It supplies complete relations, list data and notices.
-      void (async () => {
-        try {
-          const detail = await runSellerOrderAction("detail", { order_id: operationOrderId });
-          if (detail?.order) {
-            setSelectedOrder((current) => mergeConfirmedOrder(current, detail.order));
-            setEditingOrder((current) => mergeConfirmedOrder(current, detail.order));
-          }
-        } catch (refreshError) {
-          console.warn("No se pudo reconciliar el detalle tras la operación operativa:", refreshError?.message || refreshError);
-        }
-
-        try {
-          await Promise.all([
-            fetchOrders({ nextPage: page, silent: true }),
-            notif.refresh({ showNewToasts: true }),
-          ]);
-        } catch (refreshError) {
-          console.warn("No se pudo reconciliar la lista tras la operación operativa:", refreshError?.message || refreshError);
-        }
-      })();
-
-      return result;
-    } catch (error) {
-      showToast(toUserMessage(error, "No se pudo completar la acción operativa.", { context: "pages-seller" }).message, "error");
-      return null;
-    } finally {
-      setSemiAdminOperationLoading(false);
-    }
-  }, [fetchOrders, isSemiAdmin, notif, page, runSellerOrderAction, selectedOrder, semiAdminOperationLoading, showToast]);
-
-  const handleConfirmSemiAdminQuoteAssignment = useCallback(async (quoteId) => {
-    if (!semiAdminQuoteAssignment) return;
-    const result = await handleSemiAdminOperation("send_design_to_quote", { quote_id: quoteId }, semiAdminQuoteAssignment);
-    if (result) setSemiAdminQuoteAssignment(null);
-  }, [handleSemiAdminOperation, semiAdminQuoteAssignment]);
-
-  // Owner decision D5: taking a stage from its current responsible asks for a reason first.
-  const requestSemiAdminStageResponsibility = useCallback(async (order, stage, assigneeId) => {
-    const targetOrder = order || selectedOrder;
-    if (!targetOrder?.id || !stage || !assigneeId) return null;
-    if (needsStageTakeoverReason(targetOrder, stage, assigneeId, authUser?.id)) {
-      setSemiAdminStageTakeover({ order: targetOrder, stage, assigneeId });
-      return { pending: true };
-    }
-    return handleSemiAdminOperation("stage_responsibility", { stage, assignee_id: assigneeId }, targetOrder);
-  }, [authUser?.id, handleSemiAdminOperation, selectedOrder]);
-
-  const handleConfirmSemiAdminStageTakeover = useCallback(async (reason) => {
-    const takeover = semiAdminStageTakeover;
-    if (!takeover?.order?.id || String(reason || "").trim().length < SEMI_ADMIN_MIN_REASON_LENGTH) return;
-    const result = await handleSemiAdminOperation(
-      "stage_responsibility",
-      { stage: takeover.stage, assignee_id: takeover.assigneeId, reason: String(reason).trim() },
-      takeover.order
-    );
-    if (result) setSemiAdminStageTakeover(null);
-  }, [handleSemiAdminOperation, semiAdminStageTakeover]);
-
-  const handleSemiAdminPanelAction = useCallback((action, payload = {}) => (
-    action === "stage_responsibility"
-      ? requestSemiAdminStageResponsibility(selectedOrder, payload.stage, payload.assignee_id)
-      : handleSemiAdminOperation(action, payload)
-  ), [handleSemiAdminOperation, requestSemiAdminStageResponsibility, selectedOrder]);
-
-  const handleConfirmSemiAdminQuoteResponsibilityReassignment = useCallback(async (quoteId) => {
-    if (!semiAdminQuoteResponsibilityReassignment) return;
-    const result = await requestSemiAdminStageResponsibility(semiAdminQuoteResponsibilityReassignment, "quote", quoteId);
-    if (result) setSemiAdminQuoteResponsibilityReassignment(null);
-  }, [requestSemiAdminStageResponsibility, semiAdminQuoteResponsibilityReassignment]);
-
-  const handleConfirmSemiAdminDesignReassignment = useCallback(async (designerId) => {
-    if (!semiAdminDesignReassignment) return;
-    const result = await requestSemiAdminStageResponsibility(semiAdminDesignReassignment, "design", designerId);
-    if (result) setSemiAdminDesignReassignment(null);
-  }, [requestSemiAdminStageResponsibility, semiAdminDesignReassignment]);
-
-  const handleOpenSemiAdminProductionAssignment = useCallback(async () => {
-    if (!selectedOrder?.id || semiAdminOperationLoading) return;
-    try {
-      const detail = await runSellerOrderAction("detail", { order_id: selectedOrder.id });
-      setSemiAdminProductionOrder(detail?.order || selectedOrder);
-    } catch (error) {
-      showToast(toUserMessage(error, "No se pudo preparar la asignación de Producción.", { context: "pages-seller" }).message, "error");
-    }
-  }, [runSellerOrderAction, selectedOrder, semiAdminOperationLoading, showToast]);
-
-  const handleConfirmSemiAdminProductionAssignment = useCallback(async (assignments) => {
-    const targetOrder = semiAdminProductionOrder;
-    const result = await handleSemiAdminOperation("route_production", { area_assignments: assignments }, targetOrder);
-    if (result?.order) setSemiAdminProductionOrder(null);
-  }, [handleSemiAdminOperation, semiAdminProductionOrder]);
-
-  const handleConfirmSemiAdminQuoteReturn = useCallback(async (reason) => {
-    const returnContext = semiAdminQuoteReturn;
-    const returnOrder = returnContext?.order || null;
-    const actionKey = returnContext?.actionKey || "return_quote_to_design";
-    if (!returnOrder?.id || reason.trim().length < SEMI_ADMIN_MIN_REASON_LENGTH) return;
-    const result = await handleSemiAdminOperation(actionKey, { reason }, returnOrder);
-    if (result) {
-      setSemiAdminQuoteReturn(null);
-    }
-  }, [handleSemiAdminOperation, semiAdminQuoteReturn]);
-
-  const loadSemiAdminOperationalCatalog = useCallback(async (orderId) => {
-    if (!isSemiAdmin || !orderId) return { actions: [], unavailable_actions: [] };
-    const result = await runSellerOrderAction("operational_catalog", { order_id: orderId });
-    const catalog = result?.catalog || { actions: [], unavailable_actions: [] };
-    setSemiAdminOperationalCatalogs((current) => ({ ...current, [orderId]: catalog }));
-    return catalog;
-  }, [isSemiAdmin, runSellerOrderAction]);
-
-  const getSemiAdminRowActions = useCallback((order) => {
-    if (!isSemiAdmin || !order?.id) return [];
-    const catalog = semiAdminOperationalCatalogs[order.id];
-    if (!catalog || !areOrderTimestampsEquivalent(catalog.order_updated_at, order.updated_at)) return [];
-    return Array.isArray(catalog.actions) ? catalog.actions : [];
-  }, [isSemiAdmin, semiAdminOperationalCatalogs]);
-
-  const handleOpenSemiAdminRowAction = async (action, order) => {
-    if (!isSemiAdmin || !action?.key || !order?.id || semiAdminOperationLoading) return;
-    const allowedAction = getSemiAdminRowActions(order).find((item) => item.key === action.key);
-    if (!allowedAction) return;
-
-    if (action.key === "send_to_designer") {
-      setSendingToDesigner(order);
-      return;
-    }
-    if (action.key === "send_to_quote") {
-      setSendingToQuotation(order);
-      return;
-    }
-    if (action.key === "send_design_to_quote") {
-      setSemiAdminQuoteAssignment(order);
-      return;
-    }
-    if (action.key === "return_design_to_sales"
-      && order.status === ORDER_STATUS.IN_DESIGN
-      && order.order_design_type === "INTERNAL_DESING") {
-      setSemiAdminQuoteReturn({ order, actionKey: action.key, to: "sales" });
-      return;
-    }
-    if (action.key === "return_quote_to_previous_stage"
-      && order.status === ORDER_STATUS.IN_QUOTE
-      && order.payment_status === "Pending_Payment"
-      && ["sales", "design"].includes(action.target_stage)) {
-      setSemiAdminQuoteReturn({
-        order,
-        actionKey: action.key,
-        to: action.target_stage === "sales" ? "sales" : "design",
-      });
-      return;
-    }
-    if (action.key === "route_production") {
-      if (order.status !== ORDER_STATUS.IN_QUOTE
-        || !isPaymentProductionEligible(order.payment_status)
-        || !order.production_authorized_at
-        || !order.production_authorized_by) return;
-      try {
-        const detail = await runSellerOrderAction("detail", { order_id: order.id });
-        if (detail?.order) setSemiAdminProductionOrder(detail.order);
-      } catch (error) {
-        showToast(toUserMessage(error, "No se pudo preparar la asignación de Producción.", { context: "pages-seller" }).message, "error");
-      }
-    }
-  };
-
   const handleCopyTrackingLink = async (order) => {
     const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
     showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Inténtalo de nuevo.", copied ? "success" : "error");
@@ -832,10 +507,6 @@ export default function PageSeller() {
 
   // Runs the button pressed on a card, a row or the open order (utils/sellerOrderView.js names the actions).
   const handleOrderAction = (action, order) => {
-    if (action.operational) {
-      void handleOpenSemiAdminRowAction(action.operational, order);
-      return;
-    }
     const run = {
       view: handleViewOrder,
       copy_link: handleCopyTrackingLink,
@@ -913,7 +584,7 @@ export default function PageSeller() {
       setSendingToDesigner(null);
       setSelectedOrder((current) => current?.id === sentOrder.id ? { ...current, ...sentOrder } : current);
       showToast(
-        designer.isMe ? "Ahora la tienes tú" : `Enviada a ${getFirstName(designer.name)}`,
+        `Enviada a ${getFirstName(designer.name)}`,
         "success",
         isOpen ? null : { label: "Ver orden", onClick: () => handleViewOrder(sentOrder) },
       );
@@ -943,7 +614,7 @@ export default function PageSeller() {
   };
 
   const handleOrderUpdated = useCallback(async (updatedOrder) => {
-    const orderId = updatedOrder?.id || editingOrder?.id;
+    const orderId = updatedOrder?.id;
     if (!orderId) return;
 
     const applyConfirmedOrder = (current) => {
@@ -953,29 +624,24 @@ export default function PageSeller() {
       return { ...current, ...updatedOrder };
     };
 
-    // Detail and asset editor use this same order snapshot. Apply the confirmed
-    // mutation before the follow-up request so their file data never waits for a
-    // close/reopen cycle.
+    // The confirmed change shows at once; the whole order comes right after.
     setSelectedOrder(applyConfirmedOrder);
-    setEditingOrder(applyConfirmedOrder);
 
     try {
       const result = await runSellerOrderAction("detail", { order_id: orderId });
       const refreshedOrder = result?.order || updatedOrder;
       if (refreshedOrder) {
         setSelectedOrder((current) => current?.id === orderId ? refreshedOrder : current);
-        setEditingOrder((current) => current?.id === orderId ? refreshedOrder : current);
       }
     } catch (error) {
       if (updatedOrder) {
         setSelectedOrder((current) => current?.id === orderId ? updatedOrder : current);
-        setEditingOrder((current) => current?.id === orderId ? { ...current, ...updatedOrder } : current);
       }
       console.warn("No se pudo recargar el detalle actualizado de la orden:", error?.message || error);
     }
 
     await fetchOrders({ nextPage: page, silent: true });
-  }, [editingOrder?.id, fetchOrders, page, runSellerOrderAction]);
+  }, [fetchOrders, page, runSellerOrderAction]);
 
   const handleSaveEditedOrder = async (order, changes) => {
     const result = await runSellerOrderAction("update", { order_id: order.id, expected_updated_at: order.updated_at, changes });
@@ -983,10 +649,6 @@ export default function PageSeller() {
     showToast(`Cambios guardados en la orden ${getOrderCode(order)}`);
     void handleOrderUpdated(result?.order || order);
   };
-
-  const handleSemiAdminAssetSaved = useCallback(() => {
-    showToast("Archivo agregado correctamente.", "success");
-  }, [showToast]);
 
   // â”€â”€ Funcion para archivar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleArchiveOrder = (order) => {
@@ -1032,16 +694,15 @@ export default function PageSeller() {
 
   // The list goes from the newest to the oldest, so its first clients are the latest ones served.
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
-  const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || (isSemiAdmin ? "Semi-Administrador" : "Vendedor");
+  const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || "Vendedor";
   const sellerTodayLabel = formatToday();
   const header = {
-    title: isSemiAdmin ? "Semi-Administrador" : "Ventas",
+    title: "Ventas",
     person: sellerDisplayName,
     dateLabel: sellerTodayLabel,
     actions: [
       { label: "Nueva orden", icon: "plus", primary: true, onClick: () => openNewOrder() },
       { label: "Agregar cliente", icon: "user", onClick: () => setShowNewClientModal(true) },
-      ...(isSemiAdmin ? [{ label: "Agregar material", icon: "box", onClick: openMaterialModal }] : []),
     ],
     onLogout: handleLogout,
   };
@@ -1091,36 +752,21 @@ export default function PageSeller() {
           reviews={pendingOrderReviews}
           createdId={createdId}
           actor={actor}
-          getOperationalActions={getSemiAdminRowActions}
-          busy={semiAdminOperationLoading}
+          busy={sendingLoading}
         />
       </BoardPage>
-
-      <MaterialFormModal
-        open={showMaterialModal}
-        onClose={() => setShowMaterialModal(false)}
-        areas={productionAreas}
-        name={materialFormName}
-        areaCode={materialFormAreaCode}
-        error={materialFormError}
-        saving={materialFormSaving}
-        onNameChange={(value) => { setMaterialFormName(value); setMaterialFormError(""); }}
-        onAreaChange={(value) => { setMaterialFormAreaCode(value); setMaterialFormError(""); }}
-        onSave={saveSemiAdminMaterial}
-      />
 
       {showCreate && (
         <NewOrderWindow
           onClose={() => setShowCreate(false)}
           onCreated={handleOrderCreated}
           userId={authUser?.id}
-          isSemiAdmin={isSemiAdmin}
           initialClient={newOrderClient}
           clients={clients}
           clientsLoading={clientsLoading}
           recentClientIds={recentClientIds}
-          onClientSearch={handleClientSearch}
-          onClientSaved={addClientToList}
+          onClientSearch={searchClients}
+          onClientSaved={addClient}
         />
       )}
       {showNewClientModal && (
@@ -1129,41 +775,16 @@ export default function PageSeller() {
           onDone={handleNewClientCreated}
           onCreateOrder={openNewOrder}
           userId={authUser?.id}
-          isSemiAdmin={isSemiAdmin}
         />
       )}
       {sendingToDesigner && (
         <SendToDesignWindow
           order={sendingToDesigner}
-          actor={actor}
           onClose={() => setSendingToDesigner(null)}
           onSend={(designer) => sendOrderToDesigner(sendingToDesigner, designer)}
           sending={sendingLoading}
         />
       )}
-      <SharedEditOrderModal
-        open={!!editingOrder}
-        onClose={() => {
-          setEditingOrder(null);
-          setEditingAssetsOnly(false);
-        }}
-        order={editingOrder}
-        onUpdated={handleOrderUpdated}
-        onAssetSaved={isSemiAdmin && editingAssetsOnly ? handleSemiAdminAssetSaved : undefined}
-        productionCatalog={productionCatalog}
-        clients={clients}
-        clientsLoading={clientsLoading}
-        onClientSearch={handleClientSearch}
-        editMode="seller"
-        appearance="designer"
-        isSemiAdmin={isSemiAdmin}
-        actorId={authUser?.id || ""}
-        assetsOnly={editingAssetsOnly}
-        semiAdminVariant={isSemiAdmin && editingAssetsOnly}
-        keepOpenAfterAssetSave={isSemiAdmin && editingAssetsOnly}
-        requireWorkOrder={isSemiAdmin && editingAssetsOnly}
-        lockClientIdentity={isSemiAdmin && editingOrder?.seller_id !== authUser?.id && editingOrder?.created_by !== authUser?.id}
-      />
       {openId && (
         <BoardPage
           // Its windows are next to it with the id of the order as key too.
@@ -1183,11 +804,10 @@ export default function PageSeller() {
               order={selectedOrder}
               loading={loadingDetailId === openId && !Array.isArray(selectedOrder.order_production_files)}
               actor={actor}
-              operationalActions={getSemiAdminRowActions(selectedOrder)}
               onBack={closeOrder}
               onAction={handleOrderAction}
               onRetry={() => loadOpenOrder(openId)}
-              busy={semiAdminOperationLoading || sendingLoading}
+              busy={sendingLoading}
               invoice={invoices.byOrder[openId] || null}
               invoicesOn={invoices.enabled}
               handoff={orderReturns.incomingByOrder[openId] || null}
@@ -1196,30 +816,6 @@ export default function PageSeller() {
               onAcknowledgeReview={() => orderReviews.acknowledgeOrder(openId)}
               acknowledging={orderReviews.acknowledgingOrderId === openId}
               reviewError={orderReviews.acknowledgeError}
-              management={isSemiAdmin ? (
-                <SemiAdminOperationalPanel
-                  order={selectedOrder}
-                  productionCatalog={productionCatalog}
-                  onAction={handleSemiAdminPanelAction}
-                  onLoadCatalog={loadSemiAdminOperationalCatalog}
-                  onOpenDesignEditor={() => {
-                    setEditingAssetsOnly(true);
-                    setEditingOrder(selectedOrder);
-                  }}
-                  onOpenOrderEditor={() => {
-                    // Design hat: the full designer edit, including the work description Caja requires.
-                    setEditingAssetsOnly(false);
-                    setEditingOrder(selectedOrder);
-                  }}
-                  onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}
-                  onOpenQuoteAssignment={() => setSemiAdminQuoteAssignment(selectedOrder)}
-                  onOpenQuoteResponsibilityReassignment={() => setSemiAdminQuoteResponsibilityReassignment(selectedOrder)}
-                  onOpenQuoteReturn={() => setSemiAdminQuoteReturn({ order: selectedOrder, actionKey: "return_quote_to_design", to: "design" })}
-                  onOpenProductionAssignment={handleOpenSemiAdminProductionAssignment}
-                  currentUserId={authUser?.id}
-                  busy={semiAdminOperationLoading}
-                />
-              ) : null}
             />
           ) : <OrderPageLoading />}
         </BoardPage>
@@ -1250,8 +846,8 @@ export default function PageSeller() {
           clients={clients}
           clientsLoading={clientsLoading}
           recentClientIds={recentClientIds}
-          onClientSearch={handleClientSearch}
-          onClientSaved={addClientToList}
+          onClientSearch={searchClients}
+          onClientSaved={addClient}
         />
       )}
       {returningToCashier && selectedOrder && (
@@ -1263,26 +859,6 @@ export default function PageSeller() {
           onConfirm={handleReturnToCashier}
         />
       )}
-      <AssignModal
-        open={!!semiAdminDesignReassignment}
-        onClose={() => setSemiAdminDesignReassignment(null)}
-        order={semiAdminDesignReassignment}
-        role="designer"
-        allowSelfAssignment
-        currentUserId={authUser?.id || ""}
-        currentResponsibleId={semiAdminDesignReassignment?.designer_id || ""}
-        defaultUserId={semiAdminDesignReassignment?.designer_id || ""}
-        title="Reasignar Diseño"
-        onConfirm={handleConfirmSemiAdminDesignReassignment}
-        loading={semiAdminOperationLoading}
-      />
-      <ProductionAssignmentModal
-        open={!!semiAdminProductionOrder}
-        order={semiAdminProductionOrder}
-        loading={semiAdminOperationLoading}
-        onClose={() => setSemiAdminProductionOrder(null)}
-        onConfirm={handleConfirmSemiAdminProductionAssignment}
-      />
       <ProductionAssignmentModal
         open={!!sellerProductionOrder}
         order={sellerProductionOrder}
@@ -1292,59 +868,14 @@ export default function PageSeller() {
         onClose={() => setSellerProductionOrder(null)}
         onConfirm={handleConfirmSellerProductionAssignment}
       />
-      {semiAdminQuoteReturn && (
-        <ReturnOrderWindow
-          order={semiAdminQuoteReturn.order}
-          to={semiAdminQuoteReturn.to}
-          minLength={SEMI_ADMIN_MIN_REASON_LENGTH}
-          busy={semiAdminOperationLoading}
-          onClose={() => setSemiAdminQuoteReturn(null)}
-          onConfirm={handleConfirmSemiAdminQuoteReturn}
-        />
-      )}
       <AssignModal
         open={!!sendingToQuotation}
         onClose={() => setSendingToQuotation(null)}
         order={sendingToQuotation}
         role="quote"
-        filterActive={isSemiAdmin}
         defaultUserId={isOrderReturned(sendingToQuotation) ? (sendingToQuotation?.quote_id || "") : ""}
         onConfirm={handleConfirmSendToQuotation}
         loading={sendingLoading}
-      />
-      <AssignModal
-        open={!!semiAdminQuoteAssignment}
-        onClose={() => setSemiAdminQuoteAssignment(null)}
-        order={semiAdminQuoteAssignment}
-        role="quote"
-        filterActive
-        allowSelfAssignment
-        currentUserId={authUser?.id || ""}
-        onConfirm={handleConfirmSemiAdminQuoteAssignment}
-        loading={semiAdminOperationLoading}
-      />
-      <AssignModal
-        open={!!semiAdminQuoteResponsibilityReassignment}
-        onClose={() => setSemiAdminQuoteResponsibilityReassignment(null)}
-        order={semiAdminQuoteResponsibilityReassignment}
-        role="quote"
-        filterActive
-        allowSelfAssignment
-        currentUserId={authUser?.id || ""}
-        currentResponsibleId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}
-        defaultUserId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}
-        title="Cambiar responsable de Caja"
-        confirmLabel="Cambiar responsable"
-        onConfirm={handleConfirmSemiAdminQuoteResponsibilityReassignment}
-        loading={semiAdminOperationLoading}
-      />
-      <StageTakeoverReasonModal
-        open={!!semiAdminStageTakeover}
-        stage={semiAdminStageTakeover?.stage}
-        order={semiAdminStageTakeover?.order}
-        onClose={() => { if (!semiAdminOperationLoading) setSemiAdminStageTakeover(null); }}
-        onConfirm={handleConfirmSemiAdminStageTakeover}
-        loading={semiAdminOperationLoading}
       />
       {cancelingOrder && (
         <CancelOrderWindow
