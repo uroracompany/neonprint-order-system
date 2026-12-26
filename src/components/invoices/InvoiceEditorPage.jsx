@@ -28,7 +28,7 @@ const getTags = (order, invoice) => (invoice
   : [{ label: `Orden ${getOrderCode(order)}` }, { label: "Borrador", tone: "draft" }]);
 
 export default function InvoiceEditorPage({ order, invoice = null, busy = false, onSave, onUploadReceipt, onDiscard, onBack }) {
-  const [initial] = useState(() => getInvoiceDraft(invoice));
+  const [initial] = useState(() => getInvoiceDraft(invoice, order));
   // Null while nothing was written: then it is always the saved one.
   const [written, setWritten] = useKeptState(`${order.id}/invoice`, null);
   const [problem, setProblem] = useState("");
