@@ -16,10 +16,10 @@ import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 import OrderSummary from "../workbench/orderpage/OrderSummary";
 import WorkPage from "../workbench/orderpage/WorkPage";
-import ChoiceField from "./ChoiceField";
+import ChoiceField from "../workbench/ChoiceField";
 import InvoiceLines from "./InvoiceLines";
 import ReceiptField from "./ReceiptField";
-import TextField from "./TextField";
+import TextField from "../workbench/TextField";
 import "./invoices.css";
 
 const SAVE_ACTION = { key: "save", label: "Guardar borrador", plain: true };

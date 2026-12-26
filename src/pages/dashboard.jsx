@@ -16,6 +16,7 @@ import AdminEmployeeModule from "../components/employees/AdminEmployeeModule";
 import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamModule";
 import AdminTeamModule from "../components/employees/AdminTeamModule";
 import AdminInvoicesModule from "../components/admin-invoices/AdminInvoicesModule";
+import AdminProductionModule from "../components/admin-production/AdminProductionModule";
 import AdminCreditsModule from "../components/admin-credits/AdminCreditsModule";
 import AdminMaterialsModule from "../components/admin-materials/AdminMaterialsModule";
 import "../css-components/admin-workbench.css";
@@ -762,6 +763,7 @@ const ADMIN_SECTIONS = [
   { id: "credits", label: "Créditos", icon: <Icons.Receipt /> },
   { id: "clients", label: "Clientes", icon: <Icons.User /> },
   { id: "materials", label: "Materiales", icon: <Icons.Package /> },
+  { id: "production", label: "Producción", icon: <Icons.Printer /> },
   { id: "users", label: "Equipo", icon: <Icons.Users /> },
 ];
 const ORDERS_PER_PAGE = 24;
@@ -2600,6 +2602,7 @@ export default function Dashboard() {
         )}
 
         {activeTab === "invoices" && <AdminInvoicesModule userId={authUser?.id} onMessage={showFeedback} />}
+        {activeTab === "production" && <AdminProductionModule onMessage={showFeedback} />}
 
         {activeTab === "credits" && (
           <AdminCreditsModule

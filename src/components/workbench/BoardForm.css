@@ -46,6 +46,8 @@
 .ob-root .bw-segments button:last-child { margin-left: -1.5px; border-radius: 0 var(--ob-radius-pill) var(--ob-radius-pill) 0; }
 .ob-root .bw-segments button[aria-pressed="false"]:hover:enabled { background: var(--ob-soft); }
 .ob-root .bw-segments button:focus-visible { z-index: 2; }
+.ob-root .bw-segments button:disabled { cursor: default; }
+.bw-segments b { font-weight: 600; opacity: 0.75; }
 .bw-segments svg { color: var(--ob-blue); }
 .bw-segments .is-urgent svg { color: var(--ob-red); }
 .ob-root .bw-segments button[aria-pressed="true"] { z-index: 1; border-color: var(--ob-blue); background: var(--ob-blue); color: var(--ob-white); }
@@ -91,3 +93,6 @@
   .ob-root .bw-segments button { flex: 1; padding: 0 12px; }
   .ob-root .bw-pill { padding: 0 12px; font-size: var(--ob-size-sm); }
 }
+/* As wide as the field that asks it (ChoiceField.jsx) */
+.bw-segments--wide { align-self: stretch; }
+.ob-root .bw-segments--wide button { flex: 1; min-height: 44px; padding: 0 8px; font-size: var(--ob-size-sm); }

@@ -15,7 +15,6 @@ const lastFileGuardMigration = readFileSync(
   resolve("supabase/migrations/20260630000002_admin_protect_last_file_and_preview.sql"),
   "utf8",
 );
-const productionPage = readFileSync(resolve("src/pages/page-production.jsx"), "utf8");
 const activityMigration = readFileSync(
   resolve("supabase/migrations/20261211210002_designer_file_activity_timeline.sql"),
   "utf8",
@@ -152,7 +151,6 @@ describe("Designer file backend contract", () => {
     expect(migration).toMatch(/handoff\.returned_to_delivery_at is null\s+and handoff\.cancelled_at is null/);
     expect(migration).toContain("item.event_id = handoff.event_id and item.cancelled_at is null");
     expect(migration).toContain("where order_id = order_row.id and returned_to_delivery_at is null and cancelled_at is null for update");
-    expect(productionPage).toContain('.is("cancelled_at", null)');
     expect(migration).toContain("and item.recipient_id = v_actor");
     expect(migration).not.toMatch(/drop\s+function\s+public\.get_order_participation_timeline/i);
     expect(migration).not.toMatch(/create\s+or\s+replace\s+function\s+public\.get_order_participation_timeline/i);

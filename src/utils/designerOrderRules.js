@@ -1,7 +1,7 @@
 // What a designer can do with each order. The database checks it again; this only decides what the screen offers.
 import { ORDER_STATUS, isOrderStatus, isPaymentProductionEligible } from "./constants";
 import { getActiveDesignerFiles } from "./designerFullOrderEdit";
-import { getDesignerFileProgress } from "./designerOrderFiles";
+import { getDesignerFileProgress, hasPrintType } from "./designerOrderFiles";
 import { getOrderCompletionGaps } from "./orderCompletion";
 
 const hasText = (value) => Boolean(String(value || "").trim());
@@ -65,7 +65,7 @@ export const canDesignerRouteToProduction = (order, actorId) => (
   && canMoveForward(order, actorId)
   && isPaymentProductionEligible(order.payment_status)
   && Boolean(order.production_authorized_at && order.production_authorized_by)
-  && everyFile(order, (file) => Boolean(file.production_area_code))
+  && everyFile(order, (file) => Boolean(file.production_area_code) && hasPrintType(file))
 );
 
 // An order created by Diseño has no salesperson to go back to.

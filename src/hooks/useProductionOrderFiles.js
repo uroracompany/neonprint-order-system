@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../../supabaseClient";
+import { listOrderFilesOverview } from "../services/productionService";
 
 // Read-only overview of EVERY file of the order (all areas and operators). The table is RLS-filtered to the caller's
 // own files, so this goes through get_production_order_files_overview, which returns metadata only (no URL).
@@ -11,7 +11,7 @@ export default function useProductionOrderFiles(orderId, refreshKey = "") {
     if (!orderId) return undefined;
 
     let active = true;
-    Promise.resolve(supabase.rpc("get_production_order_files_overview", { p_order_id: orderId }))
+    Promise.resolve(listOrderFilesOverview(orderId))
       .then((result) => {
         if (!active) return;
         const { data, error } = result || {};

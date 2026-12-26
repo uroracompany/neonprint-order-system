@@ -36,7 +36,7 @@ function formatTimestamp(ts) {
   }
 }
 
-export function OrderParticipationTimelineContent({ timeline = [], loading = false, error = null, sectionClassName = "" }) {
+function OrderParticipationTimelineContent({ timeline = [], loading = false, error = null, sectionClassName = "" }) {
   return (
     <section className={`order-detail-section${sectionClassName ? ` ${sectionClassName}` : ""}`} style={{ background: "var(--surface)", padding: 16, marginBottom: 18 }}>
       <p style={{

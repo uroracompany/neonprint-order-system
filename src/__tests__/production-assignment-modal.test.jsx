@@ -135,7 +135,7 @@ describe("ProductionAssignmentModal", () => {
     expect(selects[1]).toHaveValue("ploteo-user");
     expect(screen.getByRole("button", { name: "Enviar a Producción" })).toBeEnabled();
 
-    expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role");
+    expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role,leader_id");
     expect(areaQuery.eq).toHaveBeenCalledWith("is_active", true);
     expect(profileQuery.select).toHaveBeenCalledWith("id,name,email,role");
     expect(profileQuery.in).toHaveBeenCalledWith("role", ["digital_producer", "ploteo_producer"]);

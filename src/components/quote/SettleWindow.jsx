@@ -5,7 +5,7 @@ import { formatCreditAge, getCreditAgeDays } from "../../utils/creditAging";
 import { getMoment } from "../../utils/orderStage";
 import { countInvoices } from "../../utils/quoteCreditView";
 import { METHOD_OPTIONS } from "../../utils/invoiceView";
-import ChoiceField from "../invoices/ChoiceField";
+import ChoiceField from "../workbench/ChoiceField";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 
