@@ -1,13 +1,14 @@
-// The invoices of Caja: the list, the page of the one that is open and the window that sends one back. It is always mounted,
+// The invoices of Caja: the list, the page of the one that is open and the windows that send one back or correct its code. It is always mounted,
 // because an invoice also opens from Créditos and from the bell.
 // - list: useInvoiceList. open: the invoice that is open, or null. isShown: its list is the one in sight.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
 // - onSaved(): something changed. onMessage: showToast.
 import { useState } from "react";
-import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice } from "../../services/invoicesService";
-import { INVOICE_STATUS, isInvoiceAuthorized } from "../../utils/invoiceRules";
-import { getInvoiceName, getReturnAction } from "../../utils/invoiceView";
+import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
+import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { getCodeAction, getInvoiceName, getReturnAction } from "../../utils/invoiceView";
 import NewOrderBadge from "../orders/NewOrderBadge";
+import BillingCodeWindow from "../invoices/BillingCodeWindow";
 import InvoiceBoard from "../invoices/InvoiceBoard";
 import BoardPage from "../workbench/orderboard/BoardPage";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
@@ -18,6 +19,7 @@ const RETURN_REASONS = ["El pago no ha llegado", "El monto no coincide", "Falta 
 
 export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage }) {
   const [returning, setReturning] = useState(null);
+  const [isCoding, setIsCoding] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Runs one step; "" or why it was not saved.
@@ -45,7 +47,15 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
     onMessage(`Factura ${returning.code} devuelta`);
     if (open) onClose();
   };
-  const handleAction = (action, invoice) => (action.key === "return" ? setReturning(invoice) : onOpen(invoice));
+  const handleAction = (action, invoice) => {
+    if (action.key === "return") setReturning(invoice);
+    else if (action.key === "code") setIsCoding(true);
+    else onOpen(invoice);
+  };
+  const getMenu = (invoice) => [
+    ...(invoice.status === INVOICE_STATUS.SENT ? [getReturnAction(invoice)] : []),
+    ...(canChangeBillingCode(invoice) ? [getCodeAction(invoice)] : []),
+  ];
 
   const returnAction = returning && getReturnAction(returning);
   return (
@@ -70,15 +80,17 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
           {open ? (
             <CollectInvoicePage
               invoice={open}
-              menu={open.status === INVOICE_STATUS.SENT ? [getReturnAction(open)] : []}
+              menu={getMenu(open)}
               busy={saving}
               onAction={handleAction}
               onCollect={(payment) => collect(open, payment)}
+              onUploadReceipt={(file, onProgress) => uploadReceipt(open.order_id, file, onProgress)}
               onBack={onClose}
             />
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
+      {open && isCoding && <BillingCodeWindow invoice={open} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCoding(false)} />}
       {returning && !isInvoiceAuthorized(returning) && (
         <ReasonWindow
           order={{ id: returning.order_id, client_name: returning.client_name }}

@@ -23,6 +23,17 @@ const KINDS = {
     touchTitle: "Agrega el voucher",
     touchHint: "Toca para elegirlo",
   },
+  receipt: {
+    mode: "image",
+    icon: "receipt",
+    label: "Subir el comprobante",
+    title: "Arrastra o pega la foto del comprobante",
+    hint: "o haz doble clic para buscarla en tu PC",
+    drop: "Suelta para subir el comprobante",
+    change: "Suelta para cambiar el comprobante",
+    touchTitle: "Agrega la foto del comprobante",
+    touchHint: "Toca para elegirla",
+  },
   files: {
     mode: "attachment",
     icon: "upload",

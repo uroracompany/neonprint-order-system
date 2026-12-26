@@ -82,11 +82,14 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 
 Si Administración encendió **Trabajar con facturas**, a Caja va la factura en lugar de la orden:
 
-1. En la orden, pulsa **Crear factura**. La descripción ya viene de la orden; escribe el precio y cómo va a pagar el cliente.
+1. En la orden, pulsa **Crear factura**. La descripción ya viene de la orden; escribe el precio y dónde paga el cliente.
 2. Pulsa **Enviar a Caja**. Mientras Caja cobra puedes seguir subiendo archivos.
 3. Cuando veas **Factura autorizada** y la orden esté completa, pulsa **Enviar a Producción**.
 
-Si el cliente paga por WhatsApp, elige **Por WhatsApp** y adjunta su comprobante. Si el cliente trajo su diseño, la factura la hace Ventas.
+- **En el local:** no escribes nada del pago. El cliente paga en Caja y Caja lo registra.
+- **Por WhatsApp:** di cuánto pagó (**Todo**, **Una parte** o **Pide crédito**) y agrega la foto del comprobante. Sin la foto no se puede enviar, salvo que pida crédito.
+
+Si el cliente trajo su diseño, la factura la hace Ventas.
 
 ### Si Caja te devuelve la orden
 
@@ -115,9 +118,12 @@ También puedes cobrar sin abrir la orden: en la lista, cada una trae su botón 
 
 Si Administración encendió **Trabajar con facturas**, tu lista principal es **Facturas**:
 
-1. Abre la factura y revisa qué se cobra. Si es por WhatsApp, comprueba primero que el dinero llegó.
-2. Elige si paga **Todo**, **Una parte** o **A crédito**, y la forma de pago.
-3. Pulsa **Registrar pago y autorizar**. Diseño recibe el aviso para enviar la orden a Producción.
+1. Abre la factura y revisa qué se cobra. **Por confirmar** quiere decir que el cliente pagó por WhatsApp: mira la foto y comprueba que el dinero llegó.
+2. Escribe el **código de facturación**. Sin él no se registra el pago ni se autoriza la orden.
+3. Elige si paga **Todo**, **Una parte** o **A crédito**, y la forma de pago.
+4. Pulsa **Registrar pago y autorizar** (o **Confirmar pago y autorizar**). Diseño recibe el aviso para enviar la orden a Producción.
+
+El resto se cobra desde la misma factura, sin repetir el código. Si es por WhatsApp y con transferencia, agrega su foto. Si escribiste mal el código, usa **Corregir código** en el menú de los tres puntos; queda registrado quién lo cambió.
 
 Si algo está mal, usa **Devolver a Diseño** en el menú de los tres puntos. En **Órdenes** quedan las que llegaron sin factura.
 
@@ -127,7 +133,7 @@ Si falta algo (voucher equivocado, datos incompletos), abre el menú de los tres
 
 ### Créditos
 
-En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **Ver facturas**, deja marcadas las que pagó y pulsa **Saldar**. Con **Recordatorio** el sistema te avisa el día que toca llamarlo.
+En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **Ver facturas**, deja marcadas las que pagó y pulsa **Saldar**. Si la factura tiene monto, elige también la forma de pago. Con **Recordatorio** el sistema te avisa el día que toca llamarlo.
 
 ---
 
@@ -207,7 +213,7 @@ Los créditos se saldan solo desde Caja. Una orden con pago parcial no se puede 
 
 ### Facturas
 
-En **Facturas** ves todas, con lo cobrado y lo pendiente, y puedes anular una que ya tiene pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)).
+En **Facturas** ves todas, con lo cobrado y lo pendiente, y puedes corregir su código de facturación o anular una que ya tiene pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)).
 
 ### Créditos, Clientes, Materiales y Equipo
 

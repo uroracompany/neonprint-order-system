@@ -133,10 +133,10 @@ export function useQuoteCredits(userId) {
   const isStill = (id) => userRef.current === id;
 
   /**
-   * Marks invoices as paid. `target`: { client, orderIds, items }. If they changed since they were chosen nothing is saved, and
+   * Marks invoices as paid. `target`: { client, orderIds, items }; `payment`: { notes, method }. If they changed since they were chosen nothing is saved, and
    * `target` comes back with the ones that are left to confirm again.
    */
-  const settle = async (target, notes) => {
+  const settle = async (target, payment) => {
     const actor = userId;
     const { data: fresh, error: readError } = await listCredits();
     if (!isStill(actor)) return { ok: false };
@@ -146,7 +146,7 @@ export function useQuoteCredits(userId) {
       void readCredits();
       return { ok: false, target: latest.target, problem: "Las facturas cambiaron. Revisa las que quedan y confirma de nuevo." };
     }
-    const { error } = await settleCredits(target.items, notes);
+    const { error } = await settleCredits(target.items, payment);
     if (!isStill(actor)) return { ok: false };
     const rows = await readCredits();
     if (!error) return { ok: true };

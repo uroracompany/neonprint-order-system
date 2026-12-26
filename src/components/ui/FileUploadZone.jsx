@@ -210,7 +210,9 @@ export default function FileUploadZone({
       // The body gets the paste when the button that had the focus is gone: it is for the window on top. A zone of the page
       // itself takes it only while no window is open.
       const isForThisWindow = frame ? frame.contains(target) || (target === document.body && topWindow === frame) : !topWindow;
-      if (event.defaultPrevented || isWriting || !isForThisWindow || !clipboardData?.files?.length) return;
+      // A page that is covered by another one stays mounted, but what is pasted is for the one on top.
+      const isCovered = Boolean(zoneRef.current?.closest("[inert]"));
+      if (event.defaultPrevented || isWriting || isCovered || !isForThisWindow || !clipboardData?.files?.length) return;
       event.preventDefault();
       scopeHandlersRef.current.handleFiles(clipboardData.files, "paste");
     };

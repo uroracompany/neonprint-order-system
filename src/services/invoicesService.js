@@ -5,8 +5,9 @@ import { isOrderStale } from "../utils/orderStale";
 import { toUserMessage } from "../utils/userFacingError";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
-const SUMMARY = "id, order_id, code, status, version, owner_id, client_id, client_name, client_phone, total, paid, balance, payment_plan, planned_amount, client_location, return_reason, sent_at, authorized_at, updated_at";
-const DETAIL = "*, items:order_invoice_items(position, description, quantity, unit_price, amount), payments:order_invoice_payments(id, amount, method, reference, received_at), receipt:order_files!receipt_file_id(provider, bucket, object_key, deleted_at)";
+const SUMMARY = "id, order_id, code, status, version, owner_id, client_id, client_name, client_phone, total, paid, balance, billing_code, payment_plan, planned_amount, client_location, return_reason, sent_at, authorized_at, updated_at";
+const RECEIPT = "receipt:order_files!receipt_file_id(provider, bucket, object_key, deleted_at)";
+const DETAIL = `*, items:order_invoice_items(position, description, quantity, unit_price, amount), payments:order_invoice_payments(id, amount, method, reference, received_at, ${RECEIPT}), ${RECEIPT}`;
 const MOST_RECENT = 1000;
 
 export const isInvoiceStale = (error) => String(error?.message || "").includes("INVOICE_STALE");
@@ -35,19 +36,18 @@ export const listOwnInvoices = () => supabase
   .order("created_at", { ascending: false })
   .limit(MOST_RECENT);
 
+const withReceipt = ({ receipt, ...row }) => ({ ...row, receipt_reference: receipt && !receipt.deleted_at ? `${receipt.provider}://${receipt.bucket}/${receipt.object_key}` : null });
 const inOrder = (rows, field) => [...(rows || [])].sort((a, b) => (a[field] < b[field] ? -1 : 1));
 
 /** One invoice with its lines, its payments and `receipt_reference`, as listInvoices brings them. */
 export async function readInvoice(id) {
   const { data, error } = await supabase.from("order_invoices").select(DETAIL).eq("id", id).maybeSingle();
   if (error || !data) return { data: null, error };
-  const { receipt, ...invoice } = data;
   return {
     data: {
-      ...invoice,
+      ...withReceipt(data),
       items: inOrder(data.items, "position"),
-      payments: inOrder(data.payments, "received_at"),
-      receipt_reference: receipt && !receipt.deleted_at ? `${receipt.provider}://${receipt.bucket}/${receipt.object_key}` : null,
+      payments: inOrder(data.payments, "received_at").map(withReceipt),
     },
     error: null,
   };
@@ -72,14 +72,17 @@ export const saveInvoice = ({ order, invoice, input, send }) => supabase.rpc("sa
 
 const withVersion = (invoice, params) => ({ p_invoice_id: invoice.id, p_expected_version: invoice.version, ...params });
 
-/** `payment`: { mode, amount, method, reference, fiscal }. */
-export const collectInvoice = (invoice, { mode, amount, method, reference, fiscal }) => supabase.rpc("collect_order_invoice", withVersion(invoice, {
+/** `payment`: { mode, amount, method, reference, code, receiptId }. Only the first one writes the billing code. */
+export const collectInvoice = (invoice, { mode, amount, method, reference, code, receiptId }) => supabase.rpc("collect_order_invoice", withVersion(invoice, {
   p_mode: mode,
   p_amount: amount,
   p_method: method,
   p_reference: reference || null,
-  p_fiscal_number: fiscal || null,
+  p_billing_code: code || null,
+  p_receipt_file_id: receiptId || null,
 }));
+
+export const changeBillingCode = (invoice, code) => supabase.rpc("change_invoice_billing_code", withVersion(invoice, { p_code: code }));
 
 export const returnInvoice = (invoice, reason) => supabase.rpc("return_order_invoice", withVersion(invoice, { p_reason: reason }));
 
@@ -93,15 +96,19 @@ export const updateInvoicedOrder = (order, changes) => supabase.rpc("update_invo
   p_changes: changes,
 });
 
-/** The proof of a transfer. Answers its { fileId, storedUrl }. */
+/** The photo of a payment. Answers { receipt: { fileId, storedUrl } } or { problem }. */
 export async function uploadReceipt(orderId, file, onProgress) {
-  const uploaded = await uploadOrderAsset({
-    bucket: "payment-invoice",
-    path: `orders/${orderId}/${buildStorageSafeFileName(file, "payment-")}`,
-    file,
-    onProgress,
-    returnMetadata: true,
-  });
-  if (!uploaded?.fileId) throw new Error("No se pudo registrar el comprobante.");
-  return uploaded;
+  try {
+    const uploaded = await uploadOrderAsset({
+      bucket: "payment-invoice",
+      path: `orders/${orderId}/${buildStorageSafeFileName(file, "payment-")}`,
+      file,
+      onProgress,
+      returnMetadata: true,
+    });
+    if (!uploaded?.fileId) throw new Error("No se pudo registrar el comprobante.");
+    return { receipt: uploaded };
+  } catch (error) {
+    return { problem: getInvoiceError(error, "No se pudo subir el comprobante.", "invoice-receipt") };
+  }
 }

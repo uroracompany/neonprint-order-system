@@ -51,6 +51,16 @@ describe("files of an order with an invoice", () => {
     }
   });
 
+  it("lets any cashier bring the photo of the next payments, also of a closed order, only if there is an invoice", async () => {
+    for (const order of [inCaja, { ...inCaja, status: "in_Production", payment_status: "parcial" }, { ...inCaja, status: "in_Delivered", payment_status: "credito", is_archived: true }]) {
+      expect(await write(order, "quote", "julia", "payment")).toBeNull();
+      expect((await write(order, "quote", "julia", "payment", makeDatabase({ invoices: [] })))?.status).toBe(403);
+    }
+    expect((await write({ ...inCaja, status: "cancelled" }, "quote", "julia", "payment"))?.status).toBe(403);
+    expect((await write({ ...inCaja, operational_status: "blocked" }, "quote", "julia", "payment"))?.status).toBe(403);
+    expect((await write(inCaja, "quote", "julia", "preview"))?.status).toBe(403);
+  });
+
   it("lets its designer bring the voucher while Caja collects, only if there is an invoice", async () => {
     expect(await write(inCaja, "designer", "ana", "preview")).toBeNull();
     expect((await write(inCaja, "designer", "otro", "preview"))?.status).toBe(403);

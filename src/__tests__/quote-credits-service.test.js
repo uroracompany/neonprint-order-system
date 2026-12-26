@@ -41,7 +41,7 @@ describe("credits of Caja", () => {
 
   it("settles exactly the versions that were seen, with no receipt", async () => {
     db.rpc.mockResolvedValue({ data: { resolved_count: 2, resolved_order_ids: ["o-1", "o-2"] }, error: null });
-    expect((await settleCredits(items, "Pagó por transferencia")).error).toBeNull();
+    expect((await settleCredits(items, { notes: "Pagó por transferencia" })).error).toBeNull();
     expect(db.rpc).toHaveBeenCalledExactlyOnceWith("settle_credit_orders_checked", {
       p_order_ids: ["o-1", "o-2"],
       p_expected_versions: {
@@ -53,9 +53,15 @@ describe("credits of Caja", () => {
     });
   });
 
+  it("says how the client paid when they have amounts", async () => {
+    db.rpc.mockResolvedValue({ data: { resolved_count: 2, resolved_order_ids: ["o-1", "o-2"] }, error: null });
+    await settleCredits(items, { notes: "", method: "cash" });
+    expect(db.rpc).toHaveBeenCalledExactlyOnceWith("settle_invoiced_credits", expect.objectContaining({ p_order_ids: ["o-1", "o-2"], p_method: "cash", p_notes: null }));
+  });
+
   it("does not say that it settled what the server did not confirm", async () => {
     db.rpc.mockResolvedValue({ data: { resolved_count: 1, resolved_order_ids: ["o-1"] }, error: null });
-    expect((await settleCredits(items, "")).error.message).toMatch(/No se pudo confirmar/);
+    expect((await settleCredits(items, { notes: "" })).error.message).toMatch(/No se pudo confirmar/);
   });
 });
 

@@ -33,7 +33,7 @@ La última versión sin facturas es el commit `9687068` del PR 67 (en la rama `s
 
 1. Exportar `order_invoices`, `order_invoice_items`, `order_invoice_payments` e `invoice_flow_changes`.
 2. Terminar o anular las facturas abiertas.
-3. Ejecutar [`supabase/rollback/20261225190000_order_invoices.sql`](../supabase/rollback/20261225190000_order_invoices.sql).
+3. Ejecutar [`supabase/rollback/20261226041000_invoice_billing_code.sql`](../supabase/rollback/20261226041000_invoice_billing_code.sql) y después [`supabase/rollback/20261225190000_order_invoices.sql`](../supabase/rollback/20261225190000_order_invoices.sql).
 
 Las órdenes conservan su número, su estado de pago y su autorización.
 
@@ -55,8 +55,9 @@ Las órdenes conservan su número, su estado de pago y su autorización.
 | Autorizar Producción | `authorize_order_for_production` | `collect_order_invoice` (el primer pago) |
 | Completar un pago parcial | `quote_resolve_production_partial_payment_cashier` | `collect_order_invoice` |
 | Devolver para corregir | `return_quote_order_for_correction` | `return_order_invoice` |
+| Corregir el código | al editar la orden | `change_invoice_billing_code` |
 | Anular | no existe | `void_order_invoice` |
-| Saldar créditos | `settle_credit_orders_checked` | `collect_order_invoice` o el mismo comando de antes |
+| Saldar créditos | `settle_credit_orders_checked` | `collect_order_invoice`, o `settle_invoiced_credits`, que usa el mismo comando de antes |
 | Enviar a Producción | `send_order_to_production` | `send_order_to_production` |
 
 Ninguna función del flujo anterior se borró ni cambió su lógica. No se retiran hasta que el dueño lo pida.

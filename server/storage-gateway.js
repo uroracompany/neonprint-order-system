@@ -793,10 +793,13 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
   return jsonResponse(403, { error: "Tu rol solo tiene acceso de lectura a los archivos de esta orden." });
 };
 
-// What an order with an invoice adds: whoever carries it brings the receipt the client sent, and its designer brings the voucher
-// while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that one said no.
+// What an order with an invoice adds: whoever carries it brings the photo of the payment, Caja the one of the next payments, and
+// its designer the voucher while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that one said no.
 const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, category }) => {
-  if (order.is_archived || order.is_archived_admin || order.operational_status === "blocked") return false;
+  if (order.operational_status === "blocked") return false;
+  // A credit can be paid long after its order was closed and archived.
+  if (role === "quote") return category === "payment" && order.status !== "cancelled" && hasInvoiceInCaja(supabaseAdmin, order.id);
+  if (order.is_archived || order.is_archived_admin) return false;
   const isItsDesigner = ["designer", "semi_admin"].includes(role) && order.designer_id === userId && !order.is_archived_designer;
   if (category === "payment") {
     const isExternalCarrier = ["seller", "semi_admin"].includes(role)
