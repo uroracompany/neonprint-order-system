@@ -85,7 +85,7 @@ it("offers goals from the last whole month, rounded up", () => {
 
 it("counts months and draws a round scale", () => {
   expect(addMonths("2026-11-01", 2)).toBe("2027-01-01");
-  expect(getScale(365590)).toEqual([0, 200000, 400000, 600000]);
+  expect(getScale(365590)).toEqual([0, 200000, 400000]);
   expect(getScale(0).at(-1)).toBeGreaterThan(0);
   expect(compare(5, 0)).toEqual({ change: null, text: "Sin comparación todavía" });
 });

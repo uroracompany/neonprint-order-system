@@ -217,7 +217,19 @@ Escribe arriba, en el buscador, el nombre del cliente o el número de la orden. 
 - **De dónde viene la venta**, quién compró y qué buenos clientes dejaron de pedir.
 - **Órdenes en curso** por etapa y las nuevas de cada semana.
 
-El dinero cuenta desde que se encienden las facturas. No se muestra ganancia, porque el sistema no guarda los gastos.
+El dinero cuenta desde que se encienden las facturas. La ganancia está en **Analítica**.
+
+### Analítica
+
+El negocio por semana, mes, trimestre o año, siempre contra el periodo anterior a la misma altura.
+
+- **Resumen:** seis señales que dicen Va bien, Cuidar o Atender, y lo que más mueve el negocio ahora.
+- **Dinero:** lo que vendes, lo que cobras, lo que te deben y lo que te queda. Pulsa **Escribir los gastos** una vez; sirven para los meses siguientes hasta que los cambies.
+- **Operación:** cuánto tarda cada etapa, dónde se detiene el trabajo, cuánto usas cada impresora y lo que termina cada persona.
+- **Clientes:** los nuevos, los que vuelven, de quién dependes y a quién estás perdiendo.
+- **Proyección:** cómo cierra el mes y el año, lo que viene, y qué pasaría con más órdenes o mejor precio.
+
+La ganancia y lo que viene son estimados. Donde falta historia no se inventa un número: dice cuántos días faltan.
 
 ### Órdenes
 

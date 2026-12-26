@@ -27,14 +27,15 @@ export const formatThousands = (value) => {
   return value >= 1000 ? `${Number((value / 1000).toFixed(1)).toLocaleString("en-US")} mil` : String(Math.round(value));
 };
 export const countOf = (count, one, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
-const roundThousands = (value) => formatMoney(value >= 10_000 ? Math.round(value / 1000) * 1000 : Math.round(value));
+/** An amount that is only said: "RD$ 243,000". */
+export const roundThousands = (value) => formatMoney(Math.abs(value) >= 10_000 ? Math.round(value / 1000) * 1000 : Math.round(value));
 
-/** The lines of the scale of a chart: from 0 to a round number over the highest one. */
+/** The lines of the scale of a chart: from 0 to the first round number over the highest one, `lines` of them at most. */
 export function getScale(highest, lines = 3) {
   const rough = Math.max(highest, 1) / lines;
   const size = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((times) => times * size).find((value) => value >= rough);
-  return Array.from({ length: lines + 1 }, (_, index) => index * step);
+  return Array.from({ length: Math.max(2, Math.ceil(highest / step)) + 1 }, (_, index) => index * step);
 }
 
 // From Monday to Saturday. Holidays are not known.

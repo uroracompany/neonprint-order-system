@@ -14,6 +14,7 @@ import LookWindow from "../components/admin/LookWindow";
 import MonthPicker from "../components/admin/MonthPicker";
 import OrderFinder from "../components/admin/OrderFinder";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
+import Analytics from "../components/analytics/Analytics";
 import BoardToast from "../components/workbench/BoardToast";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
@@ -234,6 +235,7 @@ export default function PageAdmin() {
           {part.id === "money" && <AdminMoney {...shared} tab={tab} onTab={goToTab} onOpenOrder={openAddress} />}
           {part.id === "team" && <AdminTeam {...shared} />}
           {part.id === "shop" && <AdminShop {...shared} tab={tab} onTab={goToTab} />}
+          {part.id === "analytics" && <Analytics onGo={goTo} onMessage={showToast} />}
         </div>
       </BoardPage>
       {isOverPart && (

@@ -22,3 +22,11 @@ export const listOpenCredits = () => supabase
   .from("accounts_receivable")
   .select("id,order_id,client_id,invoice_number,issued_at,client:clients(name,phone)")
   .eq("status", "open");
+
+/** The numbers of Analítica between two days and in the period before. Every day is "2026-12-01"; `to` is the first one after it. */
+export const readBusinessAnalytics = ({ from, to, before }) => supabase.rpc("admin_business_analytics", { p_from: from, p_to: to, p_before: before });
+
+/** What is paid each month, from this one on. `materialsShare`: of each peso that is sold, from 0 to 0.94. */
+export const saveBusinessCosts = ({ payroll, rent, power, other, materialsShare }) => supabase.rpc("admin_set_business_costs", {
+  p_payroll: payroll, p_rent: rent, p_power: power, p_other: other, p_materials_share: materialsShare,
+});
