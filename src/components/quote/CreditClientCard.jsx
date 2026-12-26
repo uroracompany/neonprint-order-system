@@ -17,7 +17,7 @@ export default function CreditClientCard({ view, onAction, busy = false }) {
         </button>
         <OrderMenu items={view.menu} order={view.order} name={view.client} onAction={onAction} onOpenChange={setMenuOpen} />
       </div>
-      <div className="ob-card__line"><strong>{view.title}</strong></div>
+      <div className="ob-card__line"><strong>{view.title}</strong>{view.debt && <span>{view.debt}</span>}</div>
       <div className="ob-card__line"><CreditAge view={view} /></div>
       <div className="ob-card__notice" data-tone={view.notice.tone}>
         <p title={view.notice.text}>{view.notice.text}</p>

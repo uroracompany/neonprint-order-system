@@ -15,6 +15,7 @@ import AdminClientsModule from "../components/clients/AdminClientsModule";
 import AdminEmployeeModule from "../components/employees/AdminEmployeeModule";
 import AdminEmployeeTeamModule from "../components/employees/AdminEmployeeTeamModule";
 import AdminTeamModule from "../components/employees/AdminTeamModule";
+import AdminInvoicesModule from "../components/admin-invoices/AdminInvoicesModule";
 import AdminCreditsModule from "../components/admin-credits/AdminCreditsModule";
 import AdminMaterialsModule from "../components/admin-materials/AdminMaterialsModule";
 import "../css-components/admin-workbench.css";
@@ -756,6 +757,7 @@ function EmploymentStatusConfirmModal({ open, pendingChange, onClose, onConfirm,
 const ADMIN_SECTIONS = [
   { id: "overview", label: "Inicio", icon: <Icons.Dashboard /> },
   { id: "orders", label: "Órdenes", icon: <Icons.Orders /> },
+  { id: "invoices", label: "Facturas", icon: <Icons.Money /> },
   { id: "credits", label: "Créditos", icon: <Icons.Receipt /> },
   { id: "clients", label: "Clientes", icon: <Icons.User /> },
   { id: "materials", label: "Materiales", icon: <Icons.Package /> },
@@ -2595,6 +2597,8 @@ export default function Dashboard() {
             onRetry={() => loadOrders()}
           />
         )}
+
+        {activeTab === "invoices" && <AdminInvoicesModule userId={authUser?.id} onMessage={showFeedback} />}
 
         {activeTab === "credits" && (
           <AdminCreditsModule

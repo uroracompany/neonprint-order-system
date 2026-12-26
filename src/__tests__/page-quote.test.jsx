@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   service: Object.fromEntries(["savePayment", "authorizeProduction", "returnOrderFromQuote", "linkOrderClient", "acknowledgeReturn"].map((name) => [name, vi.fn()])),
+  invoiceService: { collectInvoice: vi.fn(), returnInvoice: vi.fn() },
+  invoices: {},
   archive: vi.fn(),
   list: {},
   credits: {},
@@ -33,6 +35,8 @@ vi.mock("../hooks/useQuoteOrders", async () => {
   };
 });
 vi.mock("../hooks/useQuoteCredits", () => ({ useQuoteCredits: () => mocks.credits }));
+vi.mock("../hooks/useInvoiceList", () => ({ useInvoiceList: () => mocks.invoices, useListedInvoice: ({ all }, id) => all.find((invoice) => invoice.id === id) || null }));
+vi.mock("../services/invoicesService", async (original) => ({ ...(await original()), ...mocks.invoiceService }));
 vi.mock("../hooks/useClients", () => ({ useClients: (userId) => ({ clients: userId ? [{ id: "c2", name: "Hotel Marea", phone: "8095550199" }] : [], clientsLoading: false, search: mocks.search }) }));
 vi.mock("../hooks/useNewOrderAssignments", () => ({ default: () => ({ pendingByOrder: { [mocks.newOrderId]: {} }, acknowledgeOrder: mocks.acknowledge }) }));
 vi.mock("../hooks/useNotifications", () => ({ default: () => ({ notifications: [], toasts: mocks.toasts, unreadCount: 0, refresh: vi.fn() }) }));
@@ -77,6 +81,7 @@ beforeEach(() => {
     orders: [makeQuoteOrder()], loaded: true, loading: false, error: null, names: { carla: "Carla Ruiz", monica: "Mónica Pérez" }, paidToday: new Set(),
     refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(),
   };
+  mocks.invoices = { enabled: false, isInUse: false, invoices: [], all: [], ownOrderIds: [], collectedToday: 0, creditBalance: 0, loaded: true, loading: false, failed: false, refresh: vi.fn(async () => true) };
   mocks.credits = {
     groups: [], loading: false, error: "", staleProblem: "", ready: true, remindersProblem: "", authors: {}, now: Date.now(), dueReminders: [],
     refresh: vi.fn(async () => true),

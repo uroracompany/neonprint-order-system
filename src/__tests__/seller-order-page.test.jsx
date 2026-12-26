@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({ openOrderAssetUrl: vi.fn(), timeline: [] }));
 vi.mock("../../supabaseClient", () => ({ supabase: { rpc: vi.fn() } }));
 vi.mock("../utils/fileAccess", async (importOriginal) => ({ ...(await importOriginal()), openOrderAssetUrl: mocks.openOrderAssetUrl }));
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
+vi.mock("../services/invoicesService", () => ({ listInvoiceSteps: async () => ({ data: mocks.invoiceSteps || [], error: null }) }));
 vi.mock("../hooks/useOrderParticipation", () => ({
   useOrderParticipation: () => ({ timeline: mocks.timeline, loading: false, error: null }),
 }));
@@ -42,6 +43,7 @@ const setup = (changes = {}, props = {}) => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.timeline = [];
+  mocks.invoiceSteps = [];
 });
 
 describe("the page of an order of Sales", () => {
@@ -192,5 +194,19 @@ describe("the page of an order of Sales", () => {
     mocks.timeline = [];
     setup();
     expect(within(getHistory()).getByText("Sin movimientos todavía")).toBeInTheDocument();
+  });
+
+  it("shows the invoice of Diseño to read it, and lets Ventas make the one of a design of the client", async () => {
+    const invoice = { id: "f1", order_id: order.id, code: "F-1001", status: "partial", owner_id: "designer-1", total: 12400, paid: 6200, balance: 6200, authorized_at: "2026-12-24T14:00:00Z" };
+    mocks.invoiceSteps = [{ action: "Factura F-1001 autorizada", user_name: "Julia Peña", timestamp: "2026-12-24T14:00:00Z", metadata: {} }];
+    const { onAction, unmount, shown } = setup({ status: "in_Quote" }, { invoice, invoicesOn: true });
+    const card = screen.getByRole("heading", { name: "Factura" }).closest("section");
+    expect(card).toHaveTextContent("RD$ 12,400");
+    fireEvent.click(within(card).getByRole("button", { name: "Ver factura" }));
+    expect(onAction).toHaveBeenCalledWith({ key: "invoice" }, shown);
+    await waitFor(() => expect(getHistory()).toHaveTextContent("Factura F-1001 autorizada"));
+    unmount();
+    setup({ order_design_type: "EXTERNAL_DESING" }, { invoicesOn: true });
+    expect(screen.getAllByRole("button", { name: "Crear factura" }).length).toBeGreaterThan(0);
   });
 });

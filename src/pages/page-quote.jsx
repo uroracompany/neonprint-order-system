@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
 import LinkClientWindow from "../components/quote/LinkClientWindow";
 import PaymentWindow from "../components/quote/PaymentWindow";
+import QuoteInvoices from "../components/quote/QuoteInvoices";
 import QuoteCredits from "../components/quote/QuoteCredits";
 import QuoteOrderPage from "../components/quote/QuoteOrderPage";
 import QuoteOrders from "../components/quote/QuoteOrders";
@@ -14,6 +15,8 @@ import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading
 import { useAuth } from "../hooks/useAuth";
 import { useClients } from "../hooks/useClients";
 import { useCreditsAddress } from "../hooks/useCreditsAddress";
+import { useInvoiceAddress } from "../hooks/useInvoiceAddress";
+import { useInvoiceList, useListedInvoice } from "../hooks/useInvoiceList";
 import { forgetKeptState } from "../hooks/useKeptState";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
@@ -28,12 +31,15 @@ import { archiveOrder } from "../utils/archive";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { ARCHIVE_MODULES } from "../utils/constants";
 import { copyText } from "../utils/copyText";
+import { INVOICE_STATUS, getRulingInvoice } from "../utils/invoiceRules";
+import { INVOICE_LIST } from "../utils/invoiceView";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { canAuthorizeProduction } from "../utils/quoteOrderRules";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
+const LOST_INVOICE = "No se pudo abrir la factura. Puede que ya no exista.";
 const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no esté a tu nombre.";
 
 export default function PageQuote() {
@@ -43,6 +49,9 @@ export default function PageQuote() {
   const { orders, loaded, loading, error, names, paidToday, refresh, refreshOrder, patchOrder } = useQuoteOrders(userId);
   const credits = useQuoteCredits(userId);
   const address = useCreditsAddress();
+  const [invoiceFilters, setInvoiceFilters] = useState(INVOICE_LIST);
+  const invoices = useInvoiceList(userId, invoiceFilters.search);
+  const invoiceAddress = useInvoiceAddress();
   // The window over the list: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
   // The order whose client is being chosen; the payment behind it keeps what was written.
@@ -57,17 +66,43 @@ export default function PageQuote() {
 
   const closeDialog = () => setDialog(null);
 
+  // An order with an invoice is followed by its invoice, not by itself (ADR 0009). It may not be of any cashier yet.
+  const { all: allInvoices, ownOrderIds } = invoices;
+  const invoiceByOrder = useMemo(() => Object.fromEntries(allInvoices.filter(getRulingInvoice).map((invoice) => [invoice.order_id, invoice])), [allInvoices]);
+  const plainOrders = useMemo(() => {
+    if (!ownOrderIds.length) return orders;
+    const followed = new Set(ownOrderIds);
+    return orders.filter((order) => !followed.has(order.id));
+  }, [orders, ownOrderIds]);
+  const reachableOrders = useMemo(() => {
+    const own = new Set(orders.map((order) => order.id));
+    const others = Object.values(invoiceByOrder).filter((invoice) => invoice.order && !own.has(invoice.order_id));
+    return others.length ? [...orders, ...others.map((invoice) => ({ ...invoice.order, client_name: invoice.client_name }))] : orders;
+  }, [invoiceByOrder, orders]);
+  const creditBalances = useMemo(() => Object.fromEntries(invoices.invoices
+    .filter((invoice) => invoice.status === INVOICE_STATUS.CREDIT)
+    .map((invoice) => [invoice.order_id, Number(invoice.balance)])), [invoices.invoices]);
+
   // An order opens in its own page, over the list, with its own address.
   const { id: openId, order: openOrder, open: viewOrder, close: closeOrder } = useOrderPage({
-    orders,
-    ready: loaded,
+    orders: reachableOrders,
+    ready: loaded && !invoices.loading,
     onOpen: (order) => {
       if (newOrders.pendingByOrder[order.id]) void newOrders.acknowledgeOrder(order.id);
       void refreshOrder(order.id);
     },
     onMissing: () => showToast(LOST_ORDER, "error"),
   });
-  const isOverList = Boolean(openOrder) || (Boolean(openId) && loading);
+  const listedInvoice = useListedInvoice(invoices, invoiceAddress.id, () => {
+    showToast(LOST_INVOICE, "error");
+    invoiceAddress.leave();
+  });
+  const openInvoice = invoiceAddress.id ? listedInvoice : (openId && invoiceByOrder[openId]) || null;
+  const isInvoiceOpening = Boolean(invoiceAddress.id) && !listedInvoice && !invoices.failed;
+  const isOrderOpen = !openInvoice && !isInvoiceOpening && (Boolean(openOrder) || (Boolean(openId) && (loading || invoices.loading)));
+  const isOverList = Boolean(openInvoice) || isInvoiceOpening || isOrderOpen;
+  // The first list is the one of the invoices as soon as there is one.
+  const showsInvoices = invoices.isInUse && !address.isOpen && !address.isOrders;
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, patch, done, failure, close = closeDialog }) => {
@@ -170,8 +205,9 @@ export default function PageQuote() {
     }
   };
 
+  const refreshInvoices = () => Promise.all([invoices.refresh(), refresh(), credits.refresh()]);
   const reload = async () => {
-    const answers = await Promise.all([refresh(), credits.refresh()]);
+    const answers = await Promise.all([refresh(), credits.refresh(), ...(invoices.loaded ? [invoices.refresh()] : [])]);
     if (answers.some((answer) => !answer)) showToast("No se pudo actualizar todo. Revisa tu conexión.", "error");
   };
 
@@ -193,7 +229,11 @@ export default function PageQuote() {
   const listHeader = {
     ...header,
     actions: [
-      { label: "Órdenes", icon: "receipt", active: !address.isOpen, onClick: address.openOrders },
+      ...(invoices.isInUse ? [{ label: "Facturas", icon: "receipt", active: showsInvoices, onClick: address.openFirst }] : []),
+      // With invoices, only the orders that arrived before them.
+      ...(!invoices.isInUse || plainOrders.length || address.isOrders
+        ? [{ label: "Órdenes", icon: invoices.isInUse ? "box" : "receipt", active: !address.isOpen && !showsInvoices, onClick: invoices.isInUse ? address.openOrders : address.openFirst }]
+        : []),
       { label: "Créditos", icon: "clock", active: address.isOpen, onClick: address.openList },
     ],
     onRefresh: reload,
@@ -202,7 +242,7 @@ export default function PageQuote() {
     <BoardBell
       notif={notif}
       toasts={notif.toasts.filter((item) => !isConfirmedOnPage(item, userId))}
-      orders={orders}
+      orders={reachableOrders}
       onOpenOrder={(order) => viewOrder(order)}
     />
   );
@@ -213,7 +253,8 @@ export default function PageQuote() {
         credits={credits}
         address={address}
         userId={userId}
-        orders={orders}
+        orders={reachableOrders}
+        balances={creditBalances}
         header={{ list: listHeader, page: header, bell }}
         covered={isOverList}
         // Its notices wait while something else is being done.
@@ -222,12 +263,31 @@ export default function PageQuote() {
         onSettled={refresh}
         onMessage={showToast}
       />
-      {!address.isOpen && (
+      <QuoteInvoices
+        list={invoices}
+        filters={invoiceFilters}
+        onFiltersChange={setInvoiceFilters}
+        isShown={showsInvoices}
+        covered={isOverList}
+        open={openInvoice}
+        isOpening={isInvoiceOpening}
+        userId={userId}
+        header={{ list: listHeader, page: header, bell }}
+        newOrders={newOrders.pendingByOrder}
+        onOpen={(invoice) => {
+          if (newOrders.pendingByOrder[invoice.order_id]) void newOrders.acknowledgeOrder(invoice.order_id);
+          invoiceAddress.open(invoice.id);
+        }}
+        onClose={invoiceAddress.id ? invoiceAddress.close : closeOrder}
+        onSaved={refreshInvoices}
+        onMessage={showToast}
+      />
+      {!address.isOpen && !showsInvoices && (
         <BoardPage covered={isOverList} header={{ ...listHeader, notifications: !isOverList && bell }}>
           <QuoteOrders
-            orders={orders}
+            orders={plainOrders}
             userId={userId}
-            loading={loading}
+            loading={loading || invoices.loading}
             error={error}
             names={names}
             paidToday={paidToday}
@@ -240,7 +300,7 @@ export default function PageQuote() {
           />
         </BoardPage>
       )}
-      {isOverList && (
+      {isOrderOpen && (
         <BoardPage key={openId} header={{ ...header, notifications: bell }}>
           {openOrder ? (
             <QuoteOrderPage
@@ -283,7 +343,7 @@ export default function PageQuote() {
       )}
       {returningOrder && <ReturnOrderWindow order={returningOrder} busy={saving} onClose={closeDialog} onConfirm={returnOrder} />}
       <ArchiveOrderWindow order={windowOf("archive")} loading={saving} onClose={closeDialog} onConfirm={archive} />
-      <BoardToast toast={toast} aside={Boolean(openOrder)} />
+      <BoardToast toast={toast} aside={Boolean(openOrder || openInvoice)} />
     </div>
   );
 }

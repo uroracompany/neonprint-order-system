@@ -2,10 +2,12 @@
 import { formatPhoneForDisplay } from "./clients";
 import { buildClientWhatsAppUrl } from "./clientWhatsApp";
 import { compareCreditClientUrgency, formatCreditAge, getCreditAgeDays, getCreditAgingTone, getOldestOpenIssuedAt } from "./creditAging";
+import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
 import { getMoment, getOrderCode, getOrderStage } from "./orderStage";
 import { canSettleCredit, isOpenCreditReceivable } from "./quoteCreditWorkspace";
 
+const NO_BALANCES = {};
 export const countInvoices = (count) => `${count} ${count === 1 ? "factura" : "facturas"}`;
 const getTime = (item) => new Date(item.creditIssuedAt || 0).getTime();
 const getInvoiceClient = (item) => item.client || { id: item.client_id, name: item.clientName, phone: item.clientPhone };
@@ -95,15 +97,27 @@ const getAge = (group, now) => {
 };
 const isOld = (issuedAt, now) => getCreditAgingTone(getCreditAgeDays(issuedAt, now)) === "danger";
 
+/**
+ * What is owed, in words. `balances`: { [orderId]: amount } of the invoices that have one; the older ones were never written
+ * with their amount.
+ */
+function getDebt(open, balances) {
+  const known = open.filter((item) => item.order_id in balances);
+  if (!known.length) return "";
+  const missing = open.length - known.length;
+  const amount = formatMoney(known.reduce((sum, item) => sum + balances[item.order_id], 0));
+  return missing ? `${amount} y ${missing} sin monto` : amount;
+}
+
 // Why its invoices cannot be settled yet, once each.
 const getBlockedReasons = (open) => [...new Set(open.filter((item) => !canSettleCredit(item))
   .map((item) => item.settlement_block_reason || "Todavía no se puede saldar."))];
 
 /**
  * One client for its card, its row and its page. `order` is what the actions receive: the client with its invoices.
- * - ready: the invoices on screen are the latest ones. remindersReady: so are the reminders.
+ * - ready: the invoices on screen are the latest ones. remindersReady: so are the reminders. balances: as in getDebt.
  */
-export function presentCreditClient(group, { ready = true, remindersReady = true, now = Date.now() } = {}) {
+export function presentCreditClient(group, { ready = true, remindersReady = true, now = Date.now(), balances = NO_BALANCES } = {}) {
   const { client, open, settleable, reminder } = group;
   const name = client.name || "Cliente sin nombre";
   const loading = ready ? "" : "Espera a que se actualicen las facturas";
@@ -118,6 +132,7 @@ export function presentCreditClient(group, { ready = true, remindersReady = true
     client: name,
     phone: formatPhoneForDisplay(client.phone),
     title: open.length ? `${countInvoices(open.length)} por cobrar` : "Nada por cobrar",
+    debt: getDebt(open, balances),
     age: getAge(group, now),
     isOld: open.length > 0 && isOld(group.oldestOpenIssuedAt, now),
     notice: getReminderNotice(group, now),
@@ -144,7 +159,7 @@ function getClosing(item, names) {
 }
 
 // One invoice in the page of its client.
-export function presentCreditInvoice(item, { names = {}, now = Date.now() } = {}) {
+export function presentCreditInvoice(item, { names = {}, now = Date.now(), balances = NO_BALANCES } = {}) {
   const isOpen = isOpenCreditReceivable(item);
   const canSettle = canSettleCredit(item);
   const closing = isOpen ? null : getClosing(item, names);
@@ -155,6 +170,7 @@ export function presentCreditInvoice(item, { names = {}, now = Date.now() } = {}
     isOpen,
     canSettle,
     invoice: item.invoiceNumber,
+    amount: item.order_id in balances ? `Debe ${formatMoney(balances[item.order_id])}` : "",
     orderCode: getOrderCode({ id: item.order_id }),
     stage: item.order?.status ? getOrderStage(item.order.status).title : "",
     date: getMoment(item.creditIssuedAt, new Date(now)).day,

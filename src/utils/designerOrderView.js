@@ -11,6 +11,14 @@ import {
   getDesignerGaps,
 } from "./designerOrderRules";
 import {
+  INVOICE_STATUS,
+  canCompleteInvoicedOrder,
+  canWriteInvoice,
+  getRulingInvoice,
+  isInvoiceAuthorized,
+} from "./invoiceRules";
+import { getCollectingNotice, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
+import {
   STAGE_NOTICES,
   STAGE_PLACES,
   getClosedReason,
@@ -51,24 +59,31 @@ export function describeFilesReady({ total, ready }) {
   return ready < total ? `${ready} de ${total} listos` : plural(total, "listo", "listos");
 }
 
-function getNotice(order, status, { returned, gapsText }) {
+function getNotice(order, status, { returned, gapsText, invoicing }) {
   if (returned) return order.return_reason.trim();
+  if (invoicing.canWrite) return getWritingNotice(invoicing.invoice);
   if (status === ORDER_STATUS.IN_DESIGN) return gapsText || "Lista para enviar a Caja";
+  if (status === ORDER_STATUS.IN_QUOTE && invoicing.ruling) {
+    return (isInvoiceAuthorized(invoicing.ruling) && gapsText) || getCollectingNotice(invoicing.ruling);
+  }
   if (status === ORDER_STATUS.IN_QUOTE) return getQuoteNotice(order);
   return STAGE_NOTICES[status] || "Ventas la está preparando";
 }
 
-function getProductionReason(order, status, actorId) {
+function getProductionReason(order, status, actorId, ruling) {
   const closed = getDesignerClosedReason(order);
   if (closed) return closed;
   if (status !== ORDER_STATUS.IN_QUOTE) return "Esta orden ya se envió a Producción";
   if (order.order_design_type === "EXTERNAL_DESING" && order.created_by !== actorId) return "Ventas envía esta orden a Producción";
+  if (ruling && !isInvoiceAuthorized(ruling)) return "Caja todavía no cobra la factura";
   if (!isPaymentProductionEligible(order.payment_status)) return "Caja todavía no registra el pago";
   if (!(order.production_authorized_at && order.production_authorized_by)) return "Caja todavía no autoriza Producción";
   return "Falta elegir el área de un archivo";
 }
 
-function getPrimaryAction(order, status, { returned, gapsText, actorId }) {
+function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing }) {
+  if (invoicing.canWrite) return getInvoiceStep(invoicing.invoice);
+  if (invoicing.isCompleting && gapsText) return { key: "view", label: "Completar orden" };
   if (status === ORDER_STATUS.IN_DESIGN) {
     const closed = getDesignerClosedReason(order);
     if (closed) return { key: null, label: "Enviar a Caja", disabled: true, reason: closed };
@@ -78,7 +93,7 @@ function getPrimaryAction(order, status, { returned, gapsText, actorId }) {
     return { key: null, label: "Enviar a Caja", disabled: true, reason: "Revisa los archivos: ninguno sirve para este tipo de diseño" };
   }
   if (canDesignerRouteToProduction(order, actorId)) return { key: "route_production", label: "Enviar a Producción" };
-  return { key: null, label: "Enviar a Producción", disabled: true, reason: getProductionReason(order, status, actorId) };
+  return { key: null, label: "Enviar a Producción", disabled: true, reason: getProductionReason(order, status, actorId, invoicing.ruling) };
 }
 
 function getEditReason(order, status, actorId) {
@@ -88,18 +103,31 @@ function getEditReason(order, status, actorId) {
   return status === ORDER_STATUS.IN_QUOTE ? "No se puede editar mientras está en Caja" : "Solo se edita mientras está en Diseño";
 }
 
-export function presentDesignerOrder(order, { actorId, now = new Date() } = {}) {
+/**
+ * One order for its card, its row and its page. `invoice`: the one of the order, or null; `invoicesOn`: new orders go to Caja
+ * with one (ADR 0009).
+ */
+export function presentDesignerOrder(order, { actorId, now = new Date(), invoice = null, invoicesOn = false } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = isReturnedDesignerOrder(order);
   const gaps = getDesignerGaps(order);
   const gapsText = describeDesignerGaps(gaps);
-  const primary = getPrimaryAction(order, status, { returned, gapsText, actorId });
+  const canWrite = canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId });
+  const invoicing = {
+    // A draft that nobody can finish, because the switch is off, is kept but does not get in the way.
+    invoice: invoice && (canWrite || invoice.status !== INVOICE_STATUS.DRAFT) ? invoice : null,
+    canWrite,
+    ruling: getRulingInvoice(invoice),
+    isCompleting: canCompleteInvoicedOrder(order, invoice, actorId),
+  };
+  const primary = getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing });
   const editReason = getEditReason(order, status, actorId);
   const whatsApp = getWhatsAppAction(order);
 
   return {
     ...presentOrder(order, { returned, now }),
-    notice: getNotice(order, status, { returned, gapsText }),
+    notice: getNotice(order, status, { returned, gapsText, invoicing }),
+    invoicing,
     gaps,
     files: getFilesPill(gaps.files),
     primary,
@@ -118,11 +146,20 @@ export function presentDesignerOrder(order, { actorId, now = new Date() } = {}) 
   };
 }
 
-// What Caja needs, one by one: each check leads to its part of the open order.
-function getDesignerChecks({ description, voucher, files }) {
+const INVOICE_STATES = { [INVOICE_STATUS.DRAFT]: "Borrador", [INVOICE_STATUS.RETURNED]: "Devuelta" };
+
+function getInvoiceCheck({ invoice, ruling }) {
+  const done = isInvoiceAuthorized(ruling);
+  const state = done ? ruling.code : ruling ? "Por cobrar" : INVOICE_STATES[invoice?.status] || "Falta";
+  return { key: "invoice", label: done ? "Factura autorizada" : "Factura", done, state };
+}
+
+// What the order needs, one by one: each check leads to its part of the open order.
+function getDesignerChecks({ description, voucher, files }, invoicing) {
   const { ready, total } = files;
   const check = (key, label, done, missing = "Falta") => ({ key, label, done, state: done ? "Listo" : missing });
   return [
+    ...(invoicing.canWrite || invoicing.ruling ? [getInvoiceCheck(invoicing)] : []),
     check("description", "Descripción", !description),
     check("voucher", "Voucher", !voucher),
     check("files", "Archivos", total > 0 && ready === total && !files.unregistered, total ? `${ready} de ${total}` : "Faltan"),
@@ -130,6 +167,7 @@ function getDesignerChecks({ description, voucher, files }) {
 }
 
 const PENDING_REASONS = {
+  invoice: "Caja todavía no cobra la factura",
   description: "Falta la descripción",
   voucher: "Falta el voucher",
   files: "Falta preparar los archivos",
@@ -137,8 +175,16 @@ const PENDING_REASONS = {
 
 // The button of the open order; null when there is nothing for Diseño to do with it.
 function getPagePrimary(view, { actorId, handoff, checks }) {
-  const { order, primary } = view;
+  const { order, primary, invoicing } = view;
   const status = normalizeOrderStatus(order.status);
+  // The invoice can go first: the rest is completed while Caja collects.
+  if (invoicing.canWrite) return primary;
+  if (invoicing.isCompleting) {
+    const missing = checks.find((check) => !check.done);
+    const route = { key: "route_production", label: "Enviar a Producción" };
+    if (missing) return { ...route, disabled: true, reason: PENDING_REASONS[missing.key] };
+    return canDesignerRouteToProduction(order, actorId) ? route : { ...route, disabled: true, reason: primary.reason };
+  }
   if (status === ORDER_STATUS.IN_QUOTE && !primary.disabled) return primary;
   if (status !== ORDER_STATUS.IN_DESIGN) return null;
   const action = handoff ? { key: "return_to_cashier", label: "Regresar a Caja" } : { key: "send_to_quote", label: "Enviar a Caja" };
@@ -149,6 +195,24 @@ function getPagePrimary(view, { actorId, handoff, checks }) {
   if (pending.length) return blocked(PENDING_REASONS[pending[0]]);
   if (!canDesignerSendToQuote(order, actorId)) return blocked("Revisa los archivos: ninguno sirve para este tipo de diseño");
   return action;
+}
+
+const countMissing = (count) => (count === 1 ? "Falta 1 cosa" : `Faltan ${count} cosas`);
+
+// While the order goes with an invoice: { eyebrow, title, detail }.
+function getInvoiceSummary({ invoice, canWrite, ruling }, checks) {
+  if (canWrite) {
+    return { eyebrow: "Para enviarla a Caja", title: getWritingTitle(invoice), detail: "Lo demás lo puedes completar mientras Caja cobra." };
+  }
+  const missing = checks.filter((check) => !check.done && check.key !== "invoice").length;
+  if (isInvoiceAuthorized(ruling)) {
+    return { eyebrow: "Caja ya cobró y autorizó", title: missing ? countMissing(missing) : "Lista para Producción", detail: "" };
+  }
+  return {
+    eyebrow: `Factura ${ruling.code} en Caja`,
+    title: missing ? countMissing(missing) : "Falta que Caja cobre",
+    detail: missing ? "Complétala mientras Caja cobra." : "Te avisamos cuando autorice la factura.",
+  };
 }
 
 const DONE = "Tu parte ya está hecha.";
@@ -169,10 +233,11 @@ function getSummary(view, { handoff, checks, primary }) {
     returnedBy: handoff || view.returned ? { name: handoff?.cashier_name, section: "Caja" } : null,
     reason: handoff?.return_reason,
   });
-  if (stopped) return stopped;
+  if (stopped) return view.invoicing.invoice?.status === INVOICE_STATUS.RETURNED ? { ...stopped, title: "Devolvió la factura" } : stopped;
+  if (view.invoicing.canWrite || view.invoicing.isCompleting) return getInvoiceSummary(view.invoicing, checks);
   if (checks.length) {
     const pending = checks.filter((check) => !check.done).length;
-    if (pending) return { eyebrow: "Para enviarla a Caja", title: pending === 1 ? "Falta 1 cosa" : `Faltan ${pending} cosas`, detail: "" };
+    if (pending) return { eyebrow: "Para enviarla a Caja", title: countMissing(pending), detail: "" };
     return { eyebrow: "Para enviarla a Caja", title: "Todo está listo", detail: primary.reason || "" };
   }
   if (status === ORDER_STATUS.IN_QUOTE && primary) {
@@ -193,7 +258,7 @@ function getSummary(view, { handoff, checks, primary }) {
  */
 export function getDesignerPage(view, { actorId, handoff = null, gaps = view.gaps }) {
   const { order } = view;
-  const checks = canEditDesignerFullOrder(order, actorId) ? getDesignerChecks(gaps) : [];
+  const checks = canEditDesignerFullOrder(order, actorId) || view.invoicing.isCompleting ? getDesignerChecks(gaps, view.invoicing) : [];
   const primary = getPagePrimary(view, { actorId, handoff, checks });
   const isReturned = Boolean(handoff) || view.returned;
   return {

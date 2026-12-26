@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +17,8 @@ vi.mock("../services/designerOrdersService", () => mocks.service);
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user, signOut: mocks.signOut }) }));
 vi.mock("../hooks/useDesignerOrders", () => ({ useDesignerOrders: () => mocks.list }));
+vi.mock("../hooks/useOrderInvoices", () => ({ useOrderInvoices: () => mocks.invoices }));
+vi.mock("../components/invoices/OrderInvoice", () => ({ default: ({ order, canWrite, onBack }) => <button type="button" onClick={onBack}>{`factura de ${order.client_name} ${canWrite}`}</button> }));
 vi.mock("../hooks/useClients", () => ({ useClients: () => ({ clients: [], clientsLoading: false, addClient: vi.fn(), search: vi.fn() }) }));
 vi.mock("../hooks/useNewOrderAssignments", () => ({ default: () => ({ pendingByOrder: { [mocks.newOrderId]: {} }, acknowledgeOrder: mocks.acknowledge }) }));
 vi.mock("../hooks/useNotifications", () => ({ default: () => ({ notifications: [], toasts: [], unreadCount: 0, refresh: vi.fn() }) }));
@@ -59,6 +61,7 @@ beforeEach(() => {
   mocks.user = { id: ME, email: "sofia@example.com" };
   mocks.newOrderId = ORDER_ID;
   mocks.handoffs = {};
+  mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
   mocks.list = {
     orders: [order], loaded: true, loading: false, error: null, edited: {},
     refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(), markSeen: vi.fn(),
@@ -174,5 +177,20 @@ describe("page of Diseño", () => {
     await open();
     await press(/Recargar|Actualizar/);
     expect(screen.getByText(/Revisa tu conexión/)).toBeInTheDocument();
+  });
+
+  it("opens the invoice from the list and from its address, and forgets an address that leads nowhere", async () => {
+    mocks.invoices.enabled = true;
+    await open();
+    await press("Crear factura");
+    expect(screen.getByText(`?invoice=${ORDER_ID}`)).toBeInTheDocument();
+    await press("factura de Café Aurora true");
+    expect(button("Crear factura")).toBeEnabled();
+    cleanup();
+
+    mocks.invoices.enabled = false;
+    await open(`/designer?invoice=${ORDER_ID}&vista=1`);
+    expect(screen.queryByRole("button", { name: /factura de/ })).not.toBeInTheDocument();
+    expect(screen.getByText("?vista=1")).toBeInTheDocument();
   });
 });

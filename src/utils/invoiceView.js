@@ -1,0 +1,184 @@
+// The words of an invoice for every section. The components only draw this.
+import { ORDER_STATUS } from "./constants";
+import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable } from "./invoiceRules";
+import { formatMoney } from "./money";
+import { matchesText } from "./orderListFilters";
+import { formatMoment, getMoment, getOrderCode, getOrderStage } from "./orderStage";
+
+const { DRAFT, SENT, PARTIAL, PAID, CREDIT, RETURNED, VOID } = INVOICE_STATUS;
+
+// `tone`: the colour of its tag. `stage`: the one of its card in a list.
+const STATUSES = {
+  [DRAFT]: { label: "Borrador", tone: "draft", stage: "cancelled" },
+  [SENT]: { label: "Por cobrar", tone: "sent", stage: "quote" },
+  [PARTIAL]: { label: "Pago parcial", tone: "partial", stage: "sales" },
+  [PAID]: { label: "Pagada", tone: "paid", stage: "delivery" },
+  [CREDIT]: { label: "A crédito", tone: "credit", stage: "design" },
+  [RETURNED]: { label: "Devuelta", tone: "returned", stage: "returned" },
+  [VOID]: { label: "Anulada", tone: "draft", stage: "cancelled" },
+};
+export const getInvoiceStatus = (invoice) => STATUSES[invoice.status] || STATUSES[DRAFT];
+
+export const PLAN_OPTIONS = [
+  { value: "full", label: "Todo" },
+  { value: "partial", label: "Una parte" },
+  { value: "credit", label: "A crédito" },
+];
+export const LOCATION_OPTIONS = [
+  { value: "shop", label: "En el local" },
+  { value: "whatsapp", label: "Por WhatsApp" },
+];
+export const METHOD_OPTIONS = [
+  { value: "cash", label: "Efectivo" },
+  { value: "card", label: "Tarjeta" },
+  { value: "transfer", label: "Transferencia" },
+];
+const METHOD_WORDS = { cash: "en efectivo", card: "con tarjeta", transfer: "por transferencia", other: "desde Créditos" };
+export const getMethodLabel = (method) => METHOD_OPTIONS.find((option) => option.value === method)?.label || "Otro";
+
+export const getInvoiceName = (invoice) => (invoice?.code ? `Factura ${invoice.code}` : "Nueva factura");
+
+// Beside the name of its page: its order and its state.
+export function getInvoiceTags(invoice, orderId) {
+  const { label, tone } = getInvoiceStatus(invoice);
+  return [...(orderId ? [{ label: `Orden ${getOrderCode({ id: orderId })}` }] : []), { label, tone }];
+}
+
+export const PRINT_ACTION = { key: "print", label: "Imprimir", icon: "print", plain: true };
+
+/** Sends it back to whoever wrote it: its designer, or Ventas when the client brought the design. */
+export const getReturnAction = (invoice) => ({
+  key: "return",
+  label: `Devolver a ${invoice.order?.designer_id === invoice.owner_id ? "Diseño" : "Ventas"}`,
+  icon: "back",
+});
+
+/** What Caja has to receive now, as it was agreed with the client. */
+export function getAgreedAmount(invoice) {
+  if (invoice.status !== SENT) return Number(invoice.balance);
+  if (invoice.payment_plan === "full") return Number(invoice.total);
+  return Number(invoice.planned_amount) || 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// An order that goes to Caja with its invoice, for whoever carries it. `canWrite`: canWriteInvoice.
+// ---------------------------------------------------------------------------------------------------------------------
+const STEPS = { [DRAFT]: "Completar factura", [RETURNED]: "Corregir factura" };
+export const getInvoiceStep = (invoice) => ({ key: "invoice", label: STEPS[invoice?.status] || "Crear factura" });
+
+export const getWritingNotice = (invoice) => (invoice ? "Su factura está en borrador" : "Falta su factura");
+export const getWritingTitle = (invoice) => (invoice ? "Termina la factura" : "Crea la factura");
+export const getCollectingNotice = (invoice) => (isInvoiceAuthorized(invoice) ? "Factura autorizada" : `Caja cobra la factura ${invoice.code}`);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The card of the invoice in an order
+// ---------------------------------------------------------------------------------------------------------------------
+/** What happened last with it, in a line. */
+export function getInvoiceNote(invoice) {
+  if (invoice.status === RETURNED) return `Caja la devolvió: ${invoice.return_reason || "revísala"}`;
+  if (invoice.status === SENT && invoice.sent_at) return `Enviada a Caja ${formatMoment(invoice.sent_at)}`;
+  return isInvoiceAuthorized(invoice) && invoice.authorized_at ? `Autorizada ${formatMoment(invoice.authorized_at)}` : "";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The list of Caja and Administración
+// ---------------------------------------------------------------------------------------------------------------------
+const isToday = (at) => Boolean(at) && getMoment(at).day === "hoy";
+const wasCollectedToday = (invoice) => invoice.status !== VOID && invoice.payments.some((payment) => isToday(payment.received_at));
+
+const CATEGORIES = {
+  all: () => true,
+  sent: (invoice) => invoice.status === SENT,
+  partial: (invoice) => invoice.status === PARTIAL,
+  credit: (invoice) => invoice.status === CREDIT,
+  paid: (invoice) => invoice.status === PAID,
+  returned: (invoice) => invoice.status === RETURNED,
+  void: (invoice) => invoice.status === VOID,
+  today: wasCollectedToday,
+};
+export const INVOICE_LIST = { search: "", category: "all" };
+
+export const filterInvoices = (invoices, { search = "", category = "all" }) => invoices.filter((invoice) => (
+  CATEGORIES[category](invoice)
+  && (!search || matchesText(search, [invoice.client_name, invoice.code, invoice.order_id], invoice.client_phone || ""))
+));
+
+export function summarizeInvoices(invoices) {
+  const summary = Object.fromEntries(Object.keys(CATEGORIES).map((key) => [key, 0]));
+  const debtors = new Set();
+  invoices.forEach((invoice) => {
+    Object.entries(CATEGORIES).forEach(([key, matches]) => { if (matches(invoice)) summary[key] += 1; });
+    if (invoice.status === CREDIT) debtors.add(invoice.client_id || invoice.client_name);
+  });
+  return { ...summary, debtors: debtors.size };
+}
+
+function getHow(invoice) {
+  const total = formatMoney(invoice.total);
+  const last = invoice.payments.at(-1);
+  switch (invoice.status) {
+    case SENT: {
+      if (invoice.payment_plan === "partial") return `Una parte de ${total}`;
+      if (invoice.payment_plan === "credit") return Number(invoice.planned_amount) ? `Pide crédito, paga una parte de ${total}` : "Pide crédito";
+      return "Paga todo";
+    }
+    case PARTIAL: return `Queda de ${total}`;
+    case CREDIT: return `Debe de ${total}`;
+    case PAID: return last ? `Pagó ${METHOD_WORDS[last.method]}` : "Pagada";
+    case RETURNED: return "Espera su corrección";
+    default: return "Ya no cuenta";
+  }
+}
+
+function getNotice(invoice) {
+  const who = invoice.owner_name ? `La envió ${invoice.owner_name}` : "";
+  if (invoice.status === RETURNED) return invoice.return_reason || "Espera su corrección";
+  if (invoice.status === VOID) return invoice.void_reason || "Anulada";
+  if (invoice.status === SENT) {
+    const where = invoice.client_location === "whatsapp" ? `Por WhatsApp${invoice.receipt_reference ? ", con comprobante" : ""}` : "En el local";
+    return [where, who].filter(Boolean).join(". ");
+  }
+  if (invoice.order?.status === ORDER_STATUS.IN_QUOTE) return "Espera que la envíen a Producción";
+  return invoice.order ? `Orden ${getOrderStage(invoice.order.status).title.toLowerCase()}` : "Su orden ya no está en el sistema";
+}
+
+/** One invoice for its card and its row. `order`, what the actions receive, is the invoice. `collects`: it is for Caja. */
+export function presentInvoice(invoice, { collects = false, now = new Date() } = {}) {
+  const { label, tone, stage } = getInvoiceStatus(invoice);
+  const canCollect = collects && isInvoiceCollectable(invoice);
+  const actions = { [SENT]: "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };
+  const asksCredit = invoice.status === SENT && invoice.payment_plan === "credit" && !Number(invoice.planned_amount);
+  return {
+    id: invoice.id,
+    order: invoice,
+    stage: stage === "returned" ? "cancelled" : stage,
+    tone: stage,
+    code: invoice.code || "Borrador",
+    client: invoice.client_name || "Sin cliente",
+    createdLabel: formatMoment(invoice.sent_at || invoice.created_at, now),
+    returned: invoice.status === RETURNED,
+    status: { label, tone },
+    amount: formatMoney(asksCredit || [PAID, RETURNED, VOID].includes(invoice.status) ? invoice.total : getAgreedAmount(invoice)),
+    how: getHow(invoice),
+    notice: getNotice(invoice),
+    primary: { key: "view", label: canCollect ? actions[invoice.status] : "Ver factura" },
+    canCollect,
+    menu: [
+      { key: "view", label: "Ver factura", icon: "eye" },
+      ...(collects && invoice.status === SENT ? [getReturnAction(invoice)] : []),
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The client's copy
+// ---------------------------------------------------------------------------------------------------------------------
+/** The message that opens in WhatsApp with the client. */
+export function getInvoiceMessage(invoice) {
+  const lines = invoice.items.map((item) => `- ${item.description}: ${formatMoney(item.amount)}`);
+  const amounts = [`Total: ${formatMoney(invoice.total)}`];
+  if (Number(invoice.discount)) amounts.unshift(`Descuento: ${formatMoney(invoice.discount)}`);
+  if (Number(invoice.paid)) amounts.push(`Pagado: ${formatMoney(invoice.paid)}`);
+  if (Number(invoice.paid) && Number(invoice.balance)) amounts.push(`Queda: ${formatMoney(invoice.balance)}`);
+  return [`Hola, ${invoice.client_name}. Esta es tu factura ${invoice.code} de Neon Print:`, "", ...lines, "", ...amounts].join("\n");
+}

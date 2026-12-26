@@ -1,5 +1,5 @@
 // Credits screen of Caja: the clients that owe something, first the ones to call. The page owns the data and runs the actions.
-// `credits`: useQuoteCredits. `list`: { search, category, stat }, kept by the page so that a notice can choose what is seen.
+// `credits`: useQuoteCredits. `balances`: what is owed of each order that has an invoice with amounts. `list`: { search, category, stat }, kept by the page so that a notice can choose what is seen.
 import { useDeferredValue, useMemo } from "react";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
 import { getPlainPageOptions } from "../../utils/boardPageOptions";
@@ -37,7 +37,7 @@ function getMessage({ error, search, category, hasClients, onRetry, onClear, onC
   return { icon: "check", tone: "delivery", ...EMPTY[category], actions: category === "all" || !hasClients ? [] : [{ label: "Ver todos los clientes", onClick: onClear }] };
 }
 
-export default function CreditClients({ credits, userId, list, onListChange, onAction, busy }) {
+export default function CreditClients({ credits, balances, userId, list, onListChange, onAction, busy }) {
   const { groups, loading, error, staleProblem, remindersProblem, ready, now, refresh } = credits;
   const { category, stat } = list;
   const search = useDeferredValue(list.search).trim();
@@ -48,7 +48,7 @@ export default function CreditClients({ credits, userId, list, onListChange, onA
   const shown = getPageWindow({ ...pageOptions, page, total: matching.length });
   const { offset, limit } = shown;
   const views = matching.slice(offset, offset + limit)
-    .map((group) => presentCreditClient(group, { ready, remindersReady: !remindersProblem, now }));
+    .map((group) => presentCreditClient(group, { ready, remindersReady: !remindersProblem, now, balances }));
 
   // Searching or filtering always starts again from page 1.
   const change = (patch) => {

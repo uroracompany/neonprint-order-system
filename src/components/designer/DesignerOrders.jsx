@@ -50,7 +50,9 @@ const SETTLED = {
 };
 const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Llegan cuando Ventas te las envía o cuando creas una." };
 
-export default function DesignerOrders({ orders, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
+/** `invoices`: useOrderInvoices. */
+export default function DesignerOrders({ orders, invoices, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
+  const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(DESIGNER_FILTER_DEFAULTS);
   const appliedSearch = useDeferredValue(search).trim();
@@ -67,8 +69,8 @@ export default function DesignerOrders({ orders, userId, loading, error, reviews
   const { offset, limit } = shown;
   // Only the visible page is prepared.
   const views = useMemo(
-    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId })),
-    [limit, matching, offset, userId]
+    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn })),
+    [invoiceByOrder, invoicesOn, limit, matching, offset, userId]
   );
 
   // Searching or filtering always starts again from page 1.

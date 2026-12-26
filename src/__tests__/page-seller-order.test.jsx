@@ -1,5 +1,5 @@
 // How Ventas opens an order in its own page. What the page shows is in seller-order-page.test.jsx.
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +14,8 @@ vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user, profile
 vi.mock("../hooks/useNotifications", () => ({ default: () => mocks.notif }));
 vi.mock("../hooks/useOrderEventReviews", () => ({ default: () => ({ pendingByOrder: {}, acknowledgeOrder: vi.fn(), acknowledgeError: "" }) }));
 vi.mock("../hooks/useOrderReturnHandoffs", () => ({ default: () => ({ incomingByOrder: mocks.handoffs, historyByOrder: {}, refresh: vi.fn() }) }));
+vi.mock("../hooks/useOrderInvoices", () => ({ useOrderInvoices: () => mocks.invoices }));
+vi.mock("../components/invoices/OrderInvoice", () => ({ default: ({ order, canWrite, share, onBack }) => <button type="button" onClick={onBack}>{`factura de ${order.client_name} ${canWrite} ${share}`}</button> }));
 vi.mock("../hooks/useOrdersRealtimeSync", () => ({ default: ({ refreshOrders }) => { mocks.realtime = refreshOrders; } }));
 vi.mock("../hooks/useBoardLayout", () => ({
   useBoardLayout: () => ({ page: 1, setPage: mocks.setPage, viewMode: "cards", changeViewMode: vi.fn(), cardColumns: 4, changeCardColumns: vi.fn(), pageOptions: mocks.pageOptions, isPageSizeKnown: true }),
@@ -56,6 +58,7 @@ beforeEach(() => {
   mocks.setPage = vi.fn();
   mocks.pageOptions = { pageSize: 16, reserveFirstSlot: true };
   mocks.handoffs = {};
+  mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
   server = {
     list: () => ({ orders: [listed], page: 1, totalPages: 1, total: 1 }),
     detail: ({ order_id }) => {
@@ -159,5 +162,29 @@ describe("an order of Ventas in its own page", () => {
     server.detail = () => ({ order: { ...listed, status: "in_Design", order_production_files: [] } });
     await act(async () => mocks.realtime({ tables: new Set(["orders"]), changes: [{ table: "orders", id: listed.id }] }));
     expect(detail()).toHaveTextContent("Hotel Marea, in_Design, 0 archivos");
+  });
+
+  it("opens the invoice from the list and from its address, also when its order is not in the list", async () => {
+    mocks.invoices.enabled = true;
+    const external = { ...listed, order_design_type: "EXTERNAL_DESING" };
+    server.list = () => ({ orders: [external], page: 1, totalPages: 1, total: 1 });
+    server.detail = ({ order_id }) => ({ order: { ...external, id: order_id, client_name: order_id === listed.id ? "Hotel Marea" : "Boutique Lía", order_production_files: [file] } });
+    await open();
+    await press("Crear factura");
+    expect(screen.getByText(`?invoice=${listed.id}`)).toBeInTheDocument();
+    await press("factura de Hotel Marea true true");
+    expect(screen.getByRole("button", { name: "Crear factura" })).toBeEnabled();
+    cleanup();
+
+    await open(`/page-seller?invoice=${other.id}`);
+    await press("factura de Boutique Lía true true");
+    expect(screen.queryByRole("button", { name: /^factura de/ })).not.toBeInTheDocument();
+    cleanup();
+
+    // The switch is off and there is no invoice.
+    mocks.invoices.enabled = false;
+    await open(`/page-seller?invoice=${other.id}`);
+    expect(screen.queryByRole("button", { name: /^factura de/ })).not.toBeInTheDocument();
+    expect(detail()).toBeNull();
   });
 });

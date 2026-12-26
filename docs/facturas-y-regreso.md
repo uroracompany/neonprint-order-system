@@ -1,0 +1,66 @@
+# Facturas: cómo encenderlas y cómo volver al flujo anterior
+
+Decisión y motivos: [ADR 0009](adr/0009-factura-de-la-orden.md). El interruptor empieza **apagado**: publicar el código o aplicar la migración no cambia la forma de trabajar.
+
+## Encender y volver
+
+En **Administración → Facturas**, tarjeta **Trabajar con facturas**. Cambia para todos al momento, sin publicar, y queda registrado quién lo cambió y cuándo.
+
+| Nivel | Cuándo | Qué se hace | Quién |
+|---|---|---|---|
+| 1. Interruptor | El flujo nuevo no funciona en el día a día | Apagar "Trabajar con facturas" | Administración |
+| 2. Versión guardada | Las pantallas nuevas fallan | Apagar el interruptor si se puede y publicar en Vercel la versión de antes de las facturas | Desarrollo |
+| 3. Base de datos | Se decide no usar facturas nunca más | Exportar las facturas y ejecutar el paso inverso | Desarrollo, con permiso por escrito |
+
+Se usa el primero que resuelva. El nivel 3 es el único que no se puede deshacer y no hace falta para volver a trabajar como antes.
+
+### Qué pasa con las órdenes en curso
+
+| La orden | Al apagar | Al encender |
+|---|---|---|
+| No tiene factura | Sigue con el flujo anterior | Diseño o Ventas le hace su factura |
+| Factura en borrador | El borrador se guarda, no se muestra, y la orden sigue con el flujo anterior | El borrador vuelve a verse |
+| Factura por cobrar, sin pagos | Caja la cobra, o la devuelve y la orden sigue con el flujo anterior | Sin cambio |
+| Factura con pagos o a crédito | Termina con su factura | Sin cambio |
+| Ya estaba en Caja sin factura | Sin cambio | Termina con el flujo anterior, en "Órdenes" |
+| En Producción o después | Sin cambio | Sin cambio |
+
+### Nivel 2: versión guardada
+
+La última versión sin facturas es el commit `9687068` del PR 67 (en la rama `staging`, `3251518`). Las tablas nuevas pueden quedarse: esa versión no las usa. Antes de publicarla, Caja termina o devuelve las facturas por cobrar, porque esa versión no puede cobrarlas. Las que ya tienen pagos se completan desde la orden o desde Créditos, y su factura queda al día.
+
+### Nivel 3: retirar las tablas
+
+1. Exportar `order_invoices`, `order_invoice_items`, `order_invoice_payments` e `invoice_flow_changes`.
+2. Terminar o anular las facturas abiertas.
+3. Ejecutar [`supabase/rollback/20261225190000_order_invoices.sql`](../supabase/rollback/20261225190000_order_invoices.sql).
+
+Las órdenes conservan su número, su estado de pago y su autorización.
+
+## El flujo anterior, como referencia
+
+1. **Diseño completa la orden:** descripción, voucher y archivos, cada uno con nombre, área y responsable.
+2. **Diseño la envía a Caja** y elige quién cobra. Si falta algo, no se puede. Cuando el cliente trae su diseño, la envía Ventas.
+3. **Caja registra el pago:** código escrito a mano y estado Pagado, Parcial o Crédito, sin montos. Crédito exige un cliente registrado.
+4. **Caja autoriza Producción** en un paso aparte. Exige el pago y al menos un archivo con su área.
+5. **Diseño envía a Producción** (Ventas, si el cliente trajo su diseño). Se revisan otra vez archivos, áreas y responsables.
+6. **Si algo está mal, Caja la devuelve** con su motivo; al corregirla vuelve a Caja.
+7. **Un pago parcial** permite producir, no entregar. Caja lo completa después.
+
+| Paso | Flujo anterior | Con facturas |
+|---|---|---|
+| Enviar a Caja desde Diseño | `designer_send_order_to_quote_with_files` | `save_order_invoice` |
+| Enviar a Caja desde Ventas | `seller_send_order_to_quote` | `save_order_invoice` |
+| Registrar el pago | `quote_save_cashier_payment` | `collect_order_invoice` |
+| Autorizar Producción | `authorize_order_for_production` | `collect_order_invoice` (el primer pago) |
+| Completar un pago parcial | `quote_resolve_production_partial_payment_cashier` | `collect_order_invoice` |
+| Devolver para corregir | `return_quote_order_for_correction` | `return_order_invoice` |
+| Anular | no existe | `void_order_invoice` |
+| Saldar créditos | `settle_credit_orders_checked` | `collect_order_invoice` o el mismo comando de antes |
+| Enviar a Producción | `send_order_to_production` | `send_order_to_production` |
+
+Ninguna función del flujo anterior se borró ni cambió su lógica. No se retiran hasta que el dueño lo pida.
+
+## Comprobar que los dos flujos funcionan
+
+En staging o en una copia local, **nunca en producción**: ejecutar `supabase/tests/order_invoices.sql`. Crea sus propias órdenes, recorre los dos flujos y termina con `rollback`, sin guardar nada.

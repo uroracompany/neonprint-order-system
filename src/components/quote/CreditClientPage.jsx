@@ -21,32 +21,36 @@ const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function InvoiceRow({ invoice, checked, disabled, isOwn, onCheck, onView }) {
   const { isOpen, canSettle, closing } = invoice;
+  // With amounts, what opens is the invoice itself.
+  const [label, view] = invoice.amount
+    ? ["Ver factura", "Ver la factura"]
+    : isOwn ? ["Ver orden", "Ver la orden de la factura"] : ["Ver datos", "Ver los datos de la factura"];
   return (
     <li className={isOpen && checked ? "is-on" : undefined}>
       {isOpen && <input type="checkbox" aria-label={`Saldar la factura ${invoice.invoice}`} checked={checked} disabled={disabled || !canSettle} onChange={onCheck} />}
-      <div><b>{invoice.invoice}</b><small>Factura</small></div>
+      <div><b>{invoice.invoice}</b><small>{invoice.amount || "Factura"}</small></div>
       <div className="cr-invoices__more"><b className="ob-code">{invoice.orderCode}</b><small>{invoice.stage || "Orden"}</small></div>
       <div className="cr-invoices__more">
         {closing
           ? <><b>{closing.text}</b><small>{closing.note || `Emitida ${invoice.date}`}</small></>
-          : <><b className={invoice.isOld ? "is-old" : undefined}>{invoice.age}</b><small>{invoice.date}</small></>}
+          : <><b className={invoice.isOld ? "is-old" : undefined}>{invoice.age}</b>{invoice.date !== "hoy" && <small>{invoice.date}</small>}</>}
       </div>
-      <button type="button" className="op-button" aria-label={`${isOwn ? "Ver la orden" : "Ver los datos"} de la factura ${invoice.invoice}`} onClick={onView}>
-        <BoardIcon name="eye" size={16} /><span>{isOwn ? "Ver orden" : "Ver datos"}</span>
+      <button type="button" className="op-button" aria-label={`${view} ${invoice.invoice}`} onClick={onView}>
+        <BoardIcon name="eye" size={16} /><span>{label}</span>
       </button>
       {invoice.problem && <p className="cr-invoices__problem">{invoice.problem}</p>}
     </li>
   );
 }
 
-export default function CreditClientPage({ group, ready, problem, remindersProblem, authors, now, isOwnOrder, busy, onRetry, onBack, onSettle, onRemind, onAttend, onViewInvoice }) {
+export default function CreditClientPage({ group, balances, ready, problem, remindersProblem, authors, now, isOwnOrder, busy, onRetry, onBack, onSettle, onRemind, onAttend, onViewInvoice }) {
   // Everything that can be settled starts chosen; `left` are the ones taken out.
   const [left, setLeft] = useState(() => new Set());
   const [tab, setTab] = useState(group.open.length ? "open" : "closed");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const view = presentCreditClient(group, { ready, remindersReady: !remindersProblem, now });
+  const view = presentCreditClient(group, { ready, remindersReady: !remindersProblem, now, balances });
   const { reminder, isDue, settleable, open, closed } = group;
   const chosen = settleable.filter((item) => !left.has(item.order_id)).toReversed();
   const settled = closed.filter((item) => item.status === "resolved").length;
@@ -54,7 +58,7 @@ export default function CreditClientPage({ group, ready, problem, remindersProbl
   // The oldest debt is the first to collect; of the closed ones, the last.
   const listed = useMemo(() => (tab === "open" ? inTab.toReversed() : inTab)
     .filter((item) => matchesText(search, [item.invoiceNumber, item.order_id]))
-    .map((item) => presentCreditInvoice(item, { names: authors, now })), [authors, inTab, search, tab, now]);
+    .map((item) => presentCreditInvoice(item, { names: authors, now, balances })), [authors, balances, inTab, search, tab, now]);
   const shown = getPageWindow({ page, pageSize: PAGE_SIZE, total: listed.length });
   const visible = listed.slice(shown.offset, shown.offset + shown.limit);
 
@@ -72,7 +76,8 @@ export default function CreditClientPage({ group, ready, problem, remindersProbl
   const reminderAt = reminder && getMoment(reminder.remind_at, new Date(now));
   const oldest = open.length ? presentCreditInvoice(open.find((item) => item.creditIssuedAt === group.oldestOpenIssuedAt) || open.at(-1), { now }) : null;
   const facts = open.length ? [
-    { label: open.length === 1 ? "Emitida" : "La más antigua", value: `${capitalize(oldest.date)}, ${oldest.age.toLowerCase()}` },
+    ...(view.debt ? [{ label: "Debe", value: view.debt }] : []),
+    { label: open.length === 1 ? "Emitida" : "La más antigua", value: oldest.date === "hoy" ? "Hoy" : `${capitalize(oldest.date)}, ${oldest.age.toLowerCase()}` },
     { label: "Recordatorio", value: reminder ? `${isDue ? "Venció" : "Para"} ${isDue ? "" : "el "}${reminderAt.day}`.replace(/el (hoy|mañana)/, "$1") : "Sin recordatorio", late: isDue },
   ] : [];
 

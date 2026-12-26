@@ -16,12 +16,16 @@ import {
 import { useAuth } from "../hooks/useAuth";
 import { useBoardLayout } from "../hooks/useBoardLayout";
 import { useToast } from "../hooks/useToast";
+import { useInvoiceAddress } from "../hooks/useInvoiceAddress";
+import { useInvoicePage } from "../hooks/useInvoicePage";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
+import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import { applyOrdersSnapshot } from "../utils/orderRealtime";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
+import OrderInvoice from "../components/invoices/OrderInvoice";
 import SharedEditOrderModal from "../components/orders/EditOrderModal";
 import SemiAdminOperationalPanel from "../components/orders/SemiAdminOperationalPanel";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
@@ -108,7 +112,10 @@ export default function PageSeller() {
   // comes in pages, so the order may not be in it.
   const { id: openId, open: openAddress, close: closeOrder, leave: leaveOrder } = useOrderAddress();
   const [knownOrder, setSelectedOrder] = useState(null);
-  const selectedOrder = openId && knownOrder?.id === openId ? knownOrder : null;
+  // The invoice of an order opens over it, or over the list.
+  const { id: invoiceOrderId } = useInvoiceAddress();
+  const wantedId = openId || invoiceOrderId;
+  const selectedOrder = wantedId && knownOrder?.id === wantedId ? knownOrder : null;
   const [loadingDetailId, setLoadingDetailId] = useState(null);
   const [semiAdminOperationLoading, setSemiAdminOperationLoading] = useState(false);
   const [semiAdminOperationalCatalogs, setSemiAdminOperationalCatalogs] = useState({});
@@ -153,6 +160,9 @@ export default function PageSeller() {
   const notif = useNotifications(user?.id);
   const orderReviews = useOrderEventReviews(user?.id);
   const orderReturns = useOrderReturnHandoffs(user?.id);
+  const invoices = useOrderInvoices(user?.id);
+  const invoicePage = useInvoicePage({ findOrder: () => selectedOrder, ready: Boolean(selectedOrder), invoices, actorId: isSemiAdmin ? null : authUser?.id });
+  const isInvoiceOpen = Boolean(invoicePage.order) || invoicePage.isOpening;
   const pendingOrderReviews = orderReviews.pendingByOrder;
   const selectedOrderReview = selectedOrder ? pendingOrderReviews[selectedOrder.id] || null : null;
   const runSellerOrderAction = useCallback(async (action, payload = {}) => {
@@ -529,16 +539,16 @@ export default function PageSeller() {
   // â”€â”€ Ver detalles de orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const latestRef = useRef({});
   useEffect(() => {
-    latestRef.current = { openId, selectedOrder, leaveOrder };
+    latestRef.current = { wantedId, selectedOrder, leaveOrder };
   });
   const loadOpenOrder = useCallback(async (orderId) => {
     setLoadingDetailId(orderId);
     try {
       const result = await runSellerOrderAction("detail", { order_id: orderId });
       if (!result?.order) throw new Error("ORDER_NOT_FOUND");
-      if (latestRef.current.openId === orderId) setSelectedOrder(result.order);
+      if (latestRef.current.wantedId === orderId) setSelectedOrder(result.order);
     } catch (error) {
-      const { openId: currentId, selectedOrder: shown, leaveOrder: leave } = latestRef.current;
+      const { wantedId: currentId, selectedOrder: shown, leaveOrder: leave } = latestRef.current;
       if (currentId !== orderId) return;
       showToast(toUserMessage(error, shown ? "No se pudo cargar el detalle de la orden" : "No se pudo abrir la orden. Puede que ya no esté en tu lista.", { context: "pages-seller" }).message, "error");
       if (!shown) leave();
@@ -549,8 +559,8 @@ export default function PageSeller() {
 
   // Also when the address brings it: a notification, a reload or the buttons of the browser.
   useEffect(() => {
-    if (openId && sellerUserId) void loadOpenOrder(openId);
-  }, [loadOpenOrder, openId, sellerUserId]);
+    if (wantedId && sellerUserId) void loadOpenOrder(wantedId);
+  }, [loadOpenOrder, sellerUserId, wantedId]);
 
   // It opens at once with what the list knows; its files arrive right after.
   const handleViewOrder = (order) => {
@@ -563,6 +573,11 @@ export default function PageSeller() {
     if (order.status) setSelectedOrder(order);
     setLoadingDetailId(order.id);
     openAddress(order.id);
+  };
+
+  const handleOpenInvoice = (order) => {
+    setSelectedOrder(order);
+    invoicePage.open(order);
   };
 
   const handleOpenSellerProductionAssignment = useCallback(async (orderOverride = null) => {
@@ -818,6 +833,7 @@ export default function PageSeller() {
       cancel: handleCancelOrder,
       send_to_designer: setSendingToDesigner,
       send_to_quote: setSendingToQuotation,
+      invoice: handleOpenInvoice,
       return_to_cashier: () => setReturningToCashier(orderReturns.incomingByOrder[order.id] || null),
       route_production: handleOpenSellerProductionAssignment,
     }[action.key];
@@ -1031,11 +1047,12 @@ export default function PageSeller() {
     // sidebar layout, with the shared order board and its header inside.
     <div className="pd-root ps-seller-workbench">
       <BoardPage
-        covered={Boolean(openId)}
-        header={{ ...header, onRefresh: () => fetchOrders({ nextPage: page }), notifications: !openId && bell }}
+        covered={Boolean(wantedId)}
+        header={{ ...header, onRefresh: () => fetchOrders({ nextPage: page }), notifications: !wantedId && bell }}
       >
         <SellerOrders
           orders={orders}
+          invoices={invoices}
           total={ordersTotal}
           page={page}
           totalPages={totalPages}
@@ -1137,13 +1154,14 @@ export default function PageSeller() {
         <BoardPage
           // Its windows are next to it with the id of the order as key too.
           key={`page-${openId}`}
+          covered={isInvoiceOpen}
           header={{
             ...header,
             onRefresh: () => {
               void loadOpenOrder(openId);
               void fetchOrders({ nextPage: page });
             },
-            notifications: bell,
+            notifications: !isInvoiceOpen && bell,
           }}
         >
           {selectedOrder ? (
@@ -1156,6 +1174,8 @@ export default function PageSeller() {
               onAction={handleOrderAction}
               onRetry={() => loadOpenOrder(openId)}
               busy={semiAdminOperationLoading || sendingLoading}
+              invoice={invoices.byOrder[openId] || null}
+              invoicesOn={invoices.enabled}
               handoff={orderReturns.incomingByOrder[openId] || null}
               returns={orderReturns.historyByOrder[openId]}
               review={selectedOrderReview}
@@ -1190,9 +1210,26 @@ export default function PageSeller() {
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
+      {isInvoiceOpen && (
+        <BoardPage key={`invoice-${wantedId}`} header={{ ...header, notifications: bell }}>
+          {invoicePage.order ? (
+            <OrderInvoice
+              order={invoicePage.order}
+              invoice={invoicePage.invoice}
+              canWrite={invoicePage.canWrite}
+              actorId={authUser?.id}
+              share
+              onBack={invoicePage.close}
+              onSaved={() => Promise.all([invoices.refresh(), loadOpenOrder(wantedId), fetchOrders({ nextPage: page, silent: true }), orderReturns.refresh()])}
+              onMessage={showToast}
+            />
+          ) : <OrderPageLoading />}
+        </BoardPage>
+      )}
       {orderToEdit && (
         <EditOrderWindow
           order={orderToEdit}
+          hasInvoice={Boolean(invoices.byOrder[orderToEdit.id]?.code)}
           actor={actor}
           onClose={() => setOrderToEdit(null)}
           onSave={handleSaveEditedOrder}

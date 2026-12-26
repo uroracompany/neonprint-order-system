@@ -85,6 +85,14 @@ export function formatMoment(value, now = new Date()) {
   return day && `${day}, ${time}`;
 }
 
+const paperFormat = new Intl.DateTimeFormat("es-DO", { timeZone: BUSINESS_TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric" });
+
+// "25/12/2026", for what is printed or sent: there, "hoy" stops being true.
+export function formatPaperDate(value) {
+  const date = new Date(value || Number.NaN);
+  return Number.isNaN(date.getTime()) ? "" : paperFormat.format(date);
+}
+
 export function getOrderCreatedLabel(order, now = new Date()) {
   const date = new Date(order?.created_at || Number.NaN);
   return Number.isNaN(date.getTime()) ? "" : formatShortDay(dayKeyFormat.format(date), now);

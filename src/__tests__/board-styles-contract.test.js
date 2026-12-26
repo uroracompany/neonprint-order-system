@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const WORKBENCH = "src/components/workbench";
 const cssIn = (folder) => readdirSync(folder).filter((file) => file.endsWith(".css")).map((file) => `${folder}/${file}`);
 const files = [
-  ...["seller", "quote", "credits"].flatMap((folder) => cssIn(`src/components/${folder}`)),
+  ...["seller", "quote", "credits", "invoices"].flatMap((folder) => cssIn(`src/components/${folder}`)),
   "src/components/designer/DesignerOrderFiles.css",
   ...["orderboard", "orderforms", "orderpage"].flatMap((folder) => cssIn(`${WORKBENCH}/${folder}`)),
   ...["BoardForm", "BoardToast", "BoardWindow", "CopyBadge", "EmptyArt", "PersonOption"].map((name) => `${WORKBENCH}/${name}.css`),

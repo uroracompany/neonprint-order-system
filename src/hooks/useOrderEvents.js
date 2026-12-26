@@ -1,7 +1,11 @@
+import { useEffect, useState } from "react";
+import { listInvoiceSteps } from "../services/invoicesService";
 import { useOrderParticipation } from "./useOrderParticipation";
 
 // The drawing of each kind of movement, by the words that the database writes. The first that matches wins.
 const ICONS = [
+  [/^factura.*(devuelta|anulada)/i, "back"],
+  [/^factura.*autorizada|^nuevo pago|crédito$/i, "receipt"],
   [/^cre/i, "plus"],
   [/archivo/i, "file"],
   [/asignad/i, "user"],
@@ -27,8 +31,27 @@ const getEvents = (timeline, returns) => [
   ]),
 ].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
 
+const NOTHING = [];
+/** The steps of its invoices, read again each time the rest of the history is. Without them the history is shown as always. */
+function useInvoiceSteps(orderId, history) {
+  const [state, setState] = useState({ orderId: null, steps: NOTHING });
+  useEffect(() => {
+    if (!orderId || !history) return undefined;
+    let current = true;
+    listInvoiceSteps(orderId).then(({ data, error }) => {
+      if (current && !error) setState({ orderId, steps: Array.isArray(data) ? data : NOTHING });
+    });
+    return () => { current = false; };
+  }, [history, orderId]);
+  return state.orderId === orderId ? state.steps : NOTHING;
+}
+
 // Everything that happened to an order, latest first: who took part in each step and Caja's returns.
 export function useOrderEvents(orderId, returns = []) {
   const { timeline, loading, error } = useOrderParticipation(orderId);
-  return { events: getEvents(timeline, returns), loading, error };
+  const steps = useInvoiceSteps(orderId, loading ? null : timeline);
+  // Who authorises an invoice becomes the responsible of Caja in the same instant: it is told once.
+  const told = new Set(steps.map((step) => step.timestamp));
+  const history = timeline.filter((step) => step.role !== "quote" || !told.has(step.timestamp));
+  return { events: getEvents([...history, ...steps], returns), loading, error };
 }

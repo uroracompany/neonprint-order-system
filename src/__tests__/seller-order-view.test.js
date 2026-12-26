@@ -195,4 +195,38 @@ describe("the dark card and the buttons of the open order", () => {
   it("points a Semi-Administrador to Gestión", () => {
     expect(page({ ...internal, status: "in_Design" }, { actor: semiAdmin }).summary.detail).toBe("Lo que puedes hacer está en Gestión.");
   });
+
+  describe("with invoices (ADR 0009)", () => {
+    const invoiceOf = (status, more) => ({ id: "f1", order_id: internal.id, code: "F-1001", status, owner_id: "seller-1", ...more });
+    const withInvoice = (order, invoice, options) => {
+      const view = present(order, { invoicesOn: true, invoice, ...options });
+      return { view, ...getSellerPage(view, options) };
+    };
+    const ready = { ...external, order_file_url: JSON.stringify(["https://files.test/a.pdf"]), preview_image: "https://files.test/v.png" };
+
+    it("asks Ventas for the invoice of an order whose client brought the design, and only while the switch is on", () => {
+      expect(withInvoice(ready, null)).toMatchObject({ primary: { key: "invoice", label: "Crear factura" }, summary: { title: "Crea la factura" }, view: { notice: "Falta su factura" } });
+      expect(withInvoice(ready, invoiceOf("draft", { code: null }))).toMatchObject({ primary: { label: "Completar factura" }, summary: { title: "Termina la factura" } });
+      expect(withInvoice(ready, null, { invoicesOn: false }).primary.key).toBe("send_to_quote");
+      expect(withInvoice(internal, null).primary.key).toBe("send_to_designer");
+      expect(withInvoice({ ...ready, seller_id: "semi-1", created_by: "semi-1" }, null, { actor: semiAdmin }).view.invoicing.canWrite).toBe(false);
+    });
+
+    it("corrects the one that Caja sent back instead of answering the return", () => {
+      const back = withInvoice({ ...ready, return_reason: "El pago no ha llegado" }, invoiceOf("returned"), { handoff: { cashier_name: "Rosa Gil", return_reason: "El pago no ha llegado" } });
+      expect(back).toMatchObject({ primary: { key: "invoice", label: "Corregir factura" }, summary: { title: "Devolvió la factura", detail: "El pago no ha llegado" } });
+    });
+
+    it("follows it in Caja", () => {
+      const inQuote = { ...ready, status: "in_Quote" };
+      expect(withInvoice(inQuote, invoiceOf("sent"))).toMatchObject({ primary: null, view: { notice: "Caja cobra la factura F-1001", primary: { disabled: true, reason: "Caja todavía no cobra la factura" } } });
+      expect(withInvoice({ ...ready, ...authorized }, invoiceOf("partial")).primary.key).toBe("route_production");
+      expect(withInvoice({ ...internal, status: "in_Quote" }, invoiceOf("paid")).view.notice).toBe("Factura autorizada");
+    });
+
+    it("does not show the draft of Diseño", () => {
+      const draft = invoiceOf("draft", { owner_id: "designer-1" });
+      expect(withInvoice({ ...internal, status: "in_Design", designer_id: "designer-1" }, draft).view.invoicing.invoice).toBeNull();
+    });
+  });
 });
