@@ -10,7 +10,9 @@ import AdminOrderWindows from "../components/admin/AdminOrderWindows";
 import AdminShop from "../components/admin/AdminShop";
 import AdminTeam from "../components/admin/AdminTeam";
 import GoalWindow from "../components/admin/GoalWindow";
+import HatOrder from "../components/hats/HatOrder";
 import LookWindow from "../components/admin/LookWindow";
+import ManageWindow from "../components/admin/ManageWindow";
 import MonthPicker from "../components/admin/MonthPicker";
 import OrderFinder from "../components/admin/OrderFinder";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
@@ -30,8 +32,8 @@ import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
 import { useToast } from "../hooks/useToast";
 import { editOrder, readOrderCatalog, runOrderCommand } from "../services/adminOrdersService";
-import { authorizeProduction } from "../services/quoteOrdersService";
-import { AUTOMATIC_REASONS } from "../utils/adminOrderActions";
+import { getHats } from "../utils/adminHats";
+import { AUTOMATIC_REASONS, getAdminActions, getPossibleActions } from "../utils/adminOrderActions";
 import { ALL_ORDERS, findAdminOrders } from "../utils/adminOrderFilters";
 import { presentAdminOrder } from "../utils/adminOrderView";
 import { getAdminPart, getAdminTabFromSearch, getAdminTabSearch } from "../utils/adminTabRoute";
@@ -42,6 +44,7 @@ import { copyText } from "../utils/copyText";
 import { getOrderCode } from "../utils/orderStage";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
+import { getHolderId } from "../utils/semiAdminOrderRules";
 import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
@@ -79,7 +82,7 @@ export default function PageAdmin() {
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
 
   const { byOrder: invoiceByOrder } = invoices;
-  const present = useCallback((order) => presentAdminOrder(order, { names, invoice: invoiceByOrder[order.id] || null }), [invoiceByOrder, names]);
+  const present = useCallback((order) => presentAdminOrder(order, { names, invoice: invoiceByOrder[order.id] || null, userId }), [invoiceByOrder, names, userId]);
   const views = useMemo(() => (loading || error ? null : orders.map(present)), [error, loading, orders, present]);
   const found = useMemo(() => (views ? findAdminOrders(views, finder.trim()) : []), [finder, views]);
   const business = useMemo(() => summary.data && presentBusiness(summary.data), [summary.data]);
@@ -97,43 +100,34 @@ export default function PageAdmin() {
   const readCatalog = useCallback(() => (openId && openVersion ? readOrderCatalog(openId) : NO_CATALOG), [openId, openVersion]);
   const catalog = useLatestRead(readCatalog, { enabled: Boolean(openOrder), name: "las acciones de la orden" });
 
-  // Runs one step of the order. The window that asked for it closes only if the step was saved.
+  // Runs one step of the order and answers whether it was saved. The window that asked for it closes only then.
   const run = async ({ order, request, done, failure }) => {
-    if (saving) return;
+    if (saving) return false;
     setSaving(true);
     const { error: stepError } = await request();
-    const fresh = !stepError || isOrderStale(stepError) ? await refreshOrder(order.id) : null;
+    // Who has the next step depends on both, so they change together on the screen.
+    const [fresh] = !stepError || isOrderStale(stepError) ? await Promise.all([refreshOrder(order.id), invoices.refresh()]) : [null];
     setSaving(false);
     if (stepError) {
       showToast(getOrderActionError(stepError, failure, "page-admin"), "error");
       // The window stays open over the newest version, so that trying again works.
       if (fresh) setDialog((current) => current && { ...current, order: fresh });
-      return;
+      return false;
     }
     closeDialog();
     showToast(done);
-    void Promise.all([refresh(), invoices.refresh()]);
+    void refresh();
+    return true;
   };
   const runCommand = (order, action, { payload = {}, reason, done, failure }) => run({ order, request: () => runOrderCommand(order, action, { payload, reason }), done, failure });
   const release = (order) => runCommand(order, "resume_order", { reason: AUTOMATIC_REASONS.resume, done: "Orden liberada", failure: "No se pudo liberar la orden." });
-  const authorize = (order) => run({ order, request: () => authorizeProduction(order), done: "Orden autorizada", failure: "No se pudo autorizar la orden." });
   const archive = () => run({ order: dialog.order, request: () => archiveOrder(dialog.order, ARCHIVE_MODULES.ADMIN), done: "Orden archivada", failure: "No se pudo archivar la orden." });
   const restore = (order) => run({ order, request: () => restoreOrder(order, ARCHIVE_MODULES.ADMIN), done: "La orden volvió a tu lista", failure: "No se pudo sacar del archivo." });
-  // The priority has its own command, so it goes after the rest and over its version. AdminEditWindow shows what this throws.
-  const saveChanges = async (order, { order_type: priority, ...changes }, { urgent }) => {
-    let current = order;
-    let problem = null;
-    if (Object.keys(changes).length) {
-      const { data, error: saveError } = await editOrder(order, changes);
-      problem = saveError;
-      current = data?.order || order;
-    }
-    if (!problem && priority) {
-      ({ error: problem } = await runOrderCommand(current, "set_priority", { payload: { order_type: urgent ? "orden 911" : "orden normal" }, reason: AUTOMATIC_REASONS.priority }));
-    }
-    void refreshOrder(order.id);
-    if (problem) throw new Error(getOrderActionError(problem, "No se pudieron guardar los cambios.", "page-admin"));
-    closeDialog();
+  // AdminEditWindow shows what this throws.
+  const saveChanges = async (order, { order_type: priority, ...changes }) => {
+    const { error: saveError } = await editOrder(order, { ...changes, ...(priority ? { order_type: priority === "normal" ? "orden normal" : priority } : {}) });
+    await Promise.all([refreshOrder(order.id), invoices.refresh()]);
+    if (saveError) throw new Error(getOrderActionError(saveError, "No se pudieron guardar los cambios.", "page-admin"));
     showToast("Cambios guardados");
   };
   const copyLink = async (order) => {
@@ -147,7 +141,6 @@ export default function PageAdmin() {
     else if (action.key === "copy_link") void copyLink(order);
     else if (action.key === "invoice") goToTab("invoices", { invoice: invoiceByOrder[order.id].id });
     else if (action.key === "resume_order") void release(order);
-    else if (action.key === "authorize") void authorize(order);
     else if (action.key === "restore") void restore(order);
     else setDialog({ key: action.key, order });
   };
@@ -161,7 +154,9 @@ export default function PageAdmin() {
     closeDialog();
     void notif.refresh({ showNewToasts: true });
     const saved = await refreshOrder(order.id) || order;
-    showToast(`Orden ${getOrderCode(order)} creada`, "success", { label: "Abrir la orden", onClick: () => viewOrder(saved) });
+    // One's own opens at once with the role of where it starts; the one of another person is already theirs.
+    if (getHolderId(saved) === userId) viewOrder(saved);
+    else showToast(`Orden ${getOrderCode(order)} creada para ${names[getHolderId(saved)] || "otra persona"}`, "success", { label: "Abrir la orden", onClick: () => viewOrder(saved) });
   };
   const handleGoalSaved = async (amount) => {
     await summary.refresh();
@@ -172,6 +167,7 @@ export default function PageAdmin() {
 
   const person = user?.user_metadata?.display_name || user?.displayName || user?.email?.split("@")[0] || "Administrador";
   const clientFields = { userId, clients, clientsLoading, recentClientIds, onClientSearch: searchClients, onClientSaved: addClient };
+  const pickerFields = { userId, clients, loading: clientsLoading, recentClientIds, onSearch: searchClients, onClientSaved: addClient };
   const header = {
     title: "Administración",
     person,
@@ -206,6 +202,10 @@ export default function PageAdmin() {
     />
   );
   const shared = { userId, onMessage: showToast };
+  // The open order: worked with the role of its stage or, when nobody works it, to read and to free it. The invoice says which.
+  const openPage = openOrder && invoices.loaded ? { view: present(openOrder), names, invoice: invoiceByOrder[openId] || null, can: getPossibleActions(catalog.data), busy: saving } : null;
+  const hats = openPage && getHats(openOrder, openPage.invoice);
+  const retryOrder = () => { void refreshOrder(openId); void catalog.refresh(); };
   // The search may not find it any more, as it is cleared when one is chosen.
   const looked = dialog?.key === "look" ? orders.find((order) => order.id === dialog.order.id) || dialog.order : null;
 
@@ -238,38 +238,56 @@ export default function PageAdmin() {
           {part.id === "analytics" && <Analytics onGo={goTo} onMessage={showToast} />}
         </div>
       </BoardPage>
-      {isOverPart && (
+      {isOverPart && (hats ? (
+        <HatOrder
+          key={openId}
+          {...openPage}
+          hats={hats}
+          user={{ id: userId, name: person }}
+          invoicesOn={invoices.enabled}
+          clientFields={pickerFields}
+          header={header}
+          bell={bell}
+          run={run}
+          onManage={(action) => setDialog({ key: action.key, order: openOrder })}
+          onAction={handleAction}
+          onSaveChanges={saveChanges}
+          onBack={closeOrder}
+          onRefresh={refreshOrder}
+          onChanged={invoices.refresh}
+          onMessage={showToast}
+        />
+      ) : (
         <BoardPage key={openId} header={{ ...header, notifications: bell }}>
-          {openOrder ? (
-            <AdminOrderPage
-              view={present(openOrder)}
-              names={names}
-              invoice={invoiceByOrder[openId] || null}
-              catalog={catalog.data}
-              catalogFailed={catalog.failed}
-              busy={saving}
-              onRetry={() => { void refreshOrder(openId); void catalog.refresh(); }}
-              onBack={closeOrder}
-              onAction={handleAction}
-            />
+          {openPage ? (
+            <AdminOrderPage {...openPage} catalog={catalog.data} catalogFailed={catalog.failed} onRetry={retryOrder} onBack={closeOrder} onAction={handleAction} />
           ) : <OrderPageLoading />}
         </BoardPage>
+      ))}
+      {dialog?.key === "manage" && openPage && (
+        <ManageWindow
+          view={openPage.view}
+          actions={getAdminActions(openPage.view, { catalog: catalog.data, invoice: openPage.invoice })}
+          failed={catalog.failed}
+          busy={saving}
+          onRetry={retryOrder}
+          onAction={(action) => handleAction(action, openOrder)}
+          onClose={closeDialog}
+        />
       )}
       {looked && <LookWindow view={present(looked)} invoice={invoiceByOrder[looked.id] || null} onOpen={(order) => { closeDialog(); viewOrder(order); }} onClose={closeDialog} />}
       {dialog?.key === "goal" && <GoalWindow summary={summary.data} business={business} onSaved={handleGoalSaved} onClose={closeDialog} />}
-      {dialog?.key === "create" && <NewOrderWindow {...clientFields} initialClient={dialog.client} onClose={closeDialog} onCreated={handleOrderCreated} />}
-      {dialog?.order && dialog.key !== "look" && (
+      {dialog?.key === "create" && <NewOrderWindow {...clientFields} isAdmin initialClient={dialog.client} onClose={closeDialog} onCreated={handleOrderCreated} />}
+      {dialog?.order && !["look", "manage"].includes(dialog.key) && (
         <AdminOrderWindows
           dialog={dialog}
           catalog={catalog.data}
           busy={saving}
-          clientFields={{ userId, clients, loading: clientsLoading, recentClientIds, onSearch: searchClients, onClientSaved: addClient }}
+          userId={userId}
           onCommand={(action, options) => runCommand(dialog.order, action, options)}
           onDialog={setDialog}
           onClose={closeDialog}
-          onSaveChanges={saveChanges}
           onArchive={archive}
-          onFilesClosed={() => { closeDialog(); void refreshOrder(openId); }}
         />
       )}
       <BoardToast toast={toast} aside={Boolean(openOrder)} />

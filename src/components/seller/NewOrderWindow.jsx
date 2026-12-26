@@ -1,9 +1,10 @@
 // "Nueva orden" of Sales: first the client (or a new one, without leaving the window), then priority and delivery. Mount
-// it to open it; `onCreated` gets the order.
+// it to open it; `onCreated` gets the order. `isAdmin`: Administración also says where it starts and who has it.
 import { useEffect, useRef, useState } from "react";
 import { createSellerOrder } from "../../services/sellerOrdersService";
 import { isDeliveryDateInPast } from "../../utils/deliveryDate";
 import { toUserMessage } from "../../utils/userFacingError";
+import StartPicker from "../hats/StartPicker";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import ClientPicker from "../workbench/orderforms/ClientPicker";
@@ -16,6 +17,7 @@ export default function NewOrderWindow({
   onCreated,
   userId,
   isSemiAdmin,
+  isAdmin = false,
   initialClient = null,
   clients,
   clientsLoading = false,
@@ -27,6 +29,7 @@ export default function NewOrderWindow({
   const [hasDraft, setHasDraft] = useState(false);
   const [urgent, setUrgent] = useState(false);
   const [deliveryDate, setDeliveryDate] = useState("");
+  const [start, setStart] = useState({ stage: "sales", personId: userId });
   const [isLeaving, setIsLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +47,7 @@ export default function NewOrderWindow({
   };
   const changeUrgent = update(setUrgent);
   const changeDate = update(setDeliveryDate);
+  const changeStart = update(setStart);
   const changeClient = update(setClient);
 
   useEffect(() => {
@@ -65,7 +69,7 @@ export default function NewOrderWindow({
     setError("");
     orderIdRef.current ||= crypto.randomUUID();
     try {
-      const { data, error: createError } = await createSellerOrder({ orderId: orderIdRef.current, client, urgent, deliveryDate, userId, isSemiAdmin });
+      const { data, error: createError } = await createSellerOrder({ orderId: orderIdRef.current, client, urgent, deliveryDate, userId, isSemiAdmin, start: isAdmin ? start : null });
       if (createError || !data) throw createError || new Error("La orden creada no llegó.");
       onCreated(data);
     } catch (createError) {
@@ -78,11 +82,11 @@ export default function NewOrderWindow({
   if (isLeaving) {
     footer = <LeaveQuestion question="¿Salir sin crear la orden?" stayLabel="Seguir creando" onLeave={onClose} onStay={() => setIsLeaving(false)} />;
   } else if (client) {
-    footer = <button type="button" className="bw-button" disabled={saving} onClick={create}>{saving ? "Creando…" : "Crear orden"}</button>;
+    footer = <button type="button" className="bw-button" disabled={saving || !start.personId} onClick={create}>{saving ? "Creando…" : "Crear orden"}</button>;
   }
 
   return (
-    <BoardWindow title="Nueva orden" stage="sales" onClose={requestClose} busy={saving} initialFocusRef={startRef} footer={footer}>
+    <BoardWindow title="Nueva orden" stage={start.stage} onClose={requestClose} busy={saving} initialFocusRef={startRef} footer={footer}>
       {error && <BoardNote>{error}</BoardNote>}
       <ClientPicker
         client={client}
@@ -101,6 +105,7 @@ export default function NewOrderWindow({
       />
       {client && (
         <>
+          {isAdmin && <StartPicker value={start} userId={userId} onChange={changeStart} disabled={saving} />}
           <PriorityPicker urgent={urgent} onChange={changeUrgent} disabled={saving} startRef={startRef} />
           <DeliveryPicker value={deliveryDate} onChange={changeDate} disabled={saving} />
         </>

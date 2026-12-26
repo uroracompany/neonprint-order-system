@@ -176,8 +176,8 @@ export default function QuoteOrders({ orders, userId, loading, error, names, pai
         getBadge={(order) => (
           <>
             {newOrders[order.id] && <NewOrderBadge at={newOrders[order.id].assigned_at} />}
-            {answered[order.id] && <OrderReviewBadge review={{ label: "Corregida" }} />}
-            {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
+            {answered[order.id] && <OrderReviewBadge label="Corregida" />}
+            {reviews[order.id] && <OrderReviewBadge />}
           </>
         )}
         pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: offset + 1, to: offset + views.length, onPageChange: setPage }}

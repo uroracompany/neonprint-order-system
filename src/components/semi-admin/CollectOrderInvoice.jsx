@@ -1,15 +1,16 @@
-// A Semi-Administrador collects the invoice of an order whose Caja they have, with the page of that section. They do not give
-// credit. `invoice`: the one of useOrderInvoices; `names`: { [id]: name }.
+// Collects the invoice of an order from outside Caja, with the page of that section: a Semi-Administrador who has its Caja, who
+// does not give credit, or Administración. `invoice`: the one of useOrderInvoices; `names`: { [id]: name }. The rest: as in QuoteInvoices.
 import { useInvoiceDetail } from "../../hooks/useOrderInvoices";
 import QuoteInvoices from "../quote/QuoteInvoices";
 import BoardNote from "../workbench/BoardNote";
 import BoardPage from "../workbench/orderboard/BoardPage";
 
-export default function CollectOrderInvoice({ order, invoice, names, userId, header, bell, onClose, onSaved, onMessage }) {
+export default function CollectOrderInvoice({ order, invoice, names, userId, header, bell, onClose, onSaved, onMessage, canCredit = false, backLabel = "Regresar a la orden", bar, people, onReturned }) {
   const { invoice: detail, failed, retry } = useInvoiceDetail(invoice);
   if (failed) {
     return (
       <BoardPage header={{ ...header, notifications: bell }}>
+        {bar}
         <div className="ob-root op"><BoardNote action={{ label: "Reintentar", onClick: retry }}>No se pudo abrir la factura. Revisa tu conexión.</BoardNote></div>
       </BoardPage>
     );
@@ -26,8 +27,11 @@ export default function CollectOrderInvoice({ order, invoice, names, userId, hea
       isOpening={!open}
       userId={userId}
       header={{ page: header, bell }}
-      canCredit={false}
-      backLabel="Regresar a la orden"
+      canCredit={canCredit}
+      backLabel={backLabel}
+      bar={bar}
+      people={people}
+      onReturned={onReturned}
       onClose={onClose}
       onSaved={onSaved}
       onMessage={onMessage}

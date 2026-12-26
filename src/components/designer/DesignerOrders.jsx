@@ -164,8 +164,8 @@ export default function DesignerOrders({ orders, invoices, uploading = NONE, use
           <>
             {newOrders[order.id] && <NewOrderBadge at={newOrders[order.id].assigned_at} />}
             {reviews[order.id]
-              ? <OrderReviewBadge review={reviews[order.id]} />
-              : edited[order.id] && <OrderReviewBadge review={{ label: "Editada" }} />}
+              ? <OrderReviewBadge />
+              : edited[order.id] && <OrderReviewBadge label="Editada" />}
             {order.express && <>{" "}<ExpressTag /></>}
           </>
         )}

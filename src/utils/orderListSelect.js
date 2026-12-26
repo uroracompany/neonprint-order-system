@@ -86,5 +86,5 @@ export const SEMI_ADMIN_ORDER_SELECT = [
   HANDOVER_COLUMNS,
 ].join(",");
 
-// Administración also says for how long an order has not moved.
-export const ADMIN_ORDER_SELECT = `${SEMI_ADMIN_ORDER_SELECT},status_changed_at`;
+// Administración also says for how long an order has not moved, and works its files as Producción does.
+export const ADMIN_ORDER_SELECT = `${SEMI_ADMIN_ORDER_SELECT.replace("print_type,status,", "print_type,printer_id,machine_started_at,assigned_to,completed_at,status,")},status_changed_at`;

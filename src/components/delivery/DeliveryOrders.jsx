@@ -106,8 +106,8 @@ export default function DeliveryOrders({ orders, userId, loading, error, correct
           getBadge={(order) => (
             <>
               {isWaiting(order) && (corrected[order.id] || newOrders[order.id]) && <NewOrderBadge at={corrected[order.id]?.returned_at || newOrders[order.id].assigned_at} />}
-              {corrected[order.id] && <OrderReviewBadge review={{ label: "Corregida" }} />}
-              {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
+              {corrected[order.id] && <OrderReviewBadge label="Corregida" />}
+              {reviews[order.id] && <OrderReviewBadge />}
             </>
           )}
           pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: offset + 1, to: offset + views.length, onPageChange: setPage }}

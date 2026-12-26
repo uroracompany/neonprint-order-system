@@ -1,12 +1,6 @@
-import "./OrderReview.css";
+// The green tag of an order that changed without whoever has it: by default, what Administración did.
+import "./ChangeNotice.css";
 
-export default function OrderReviewBadge({ review, className = "" }) {
-  if (!review) return null;
-  const count = Number(review.count || review.reviews?.length || 1);
-
-  return (
-    <span className={`order-review-badge ${className}`.trim()}>
-      {review.label || "Editada por Admin"}{count > 1 ? ` · ${count}` : ""}
-    </span>
-  );
+export default function OrderReviewBadge({ label = "Cambió Administración" }) {
+  return <span className="cn-tag">{label}</span>;
 }

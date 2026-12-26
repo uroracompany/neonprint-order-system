@@ -11,6 +11,7 @@ import { useClients } from "../hooks/useClients";
 import { useToast } from "../hooks/useToast";
 import { useInvoiceAddress } from "../hooks/useInvoiceAddress";
 import { useInvoicePage } from "../hooks/useInvoicePage";
+import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
@@ -130,6 +131,7 @@ export default function PageSeller() {
   const pendingSellerRealtimeChangesRef = useRef(new Map());
   const sellerRealtimeDrainRef = useRef(null);
   const notif = useNotifications(user?.id);
+  const newOrders = useNewOrderAssignments(user?.id, "sales");
   const orderReviews = useOrderEventReviews(user?.id);
   const orderReturns = useOrderReturnHandoffs(user?.id);
   const invoices = useOrderInvoices(user?.id);
@@ -438,6 +440,13 @@ export default function PageSeller() {
   useEffect(() => {
     if (wantedId && sellerUserId) void loadOpenOrder(wantedId);
   }, [loadOpenOrder, sellerUserId, wantedId]);
+
+  // Opening an order that Administración gave them is seeing it.
+  const { acknowledgeOrder: acknowledgeNewOrder } = newOrders;
+  const isNewOpen = Boolean(openId && newOrders.pendingByOrder[openId]);
+  useEffect(() => {
+    if (isNewOpen) void acknowledgeNewOrder(openId);
+  }, [acknowledgeNewOrder, isNewOpen, openId]);
 
   // It opens at once with what the list knows; its files arrive right after.
   const handleViewOrder = (order) => {
@@ -750,6 +759,7 @@ export default function PageSeller() {
           onAction={handleOrderAction}
           clients={clients}
           reviews={pendingOrderReviews}
+          newOrders={newOrders.pendingByOrder}
           createdId={createdId}
           actor={actor}
           busy={sendingLoading}

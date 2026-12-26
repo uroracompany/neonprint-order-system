@@ -35,7 +35,13 @@ export default function AdminOrders({ views, error, list, onListChange, isSearch
     else show({ stage: id, scope: id === "done" && scope === "run" ? "all" : scope });
   };
   const isAll = scope === "all" && !stage;
-  const empty = {
+  const empty = scope === "mine" ? {
+    icon: "check",
+    tone: "delivery",
+    title: "No llevas ninguna orden ahora",
+    text: "Cuando crees una y elijas «Yo», la verás aquí.",
+    actions: [],
+  } : {
     icon: "check",
     tone: "delivery",
     title: "No hay órdenes aquí",

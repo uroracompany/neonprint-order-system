@@ -106,7 +106,7 @@ export function presentSellerOrder(order, { actor = {}, now = getNow(), invoice 
 const YOUR_TURN = "Te toca a ti";
 
 // What the dark card of the open order says: { eyebrow, title, detail }.
-function getSummary(view, { handoff }) {
+function getSummary(view, { handoff, isAdmin }) {
   const { order, primary, invoicing } = view;
   const status = normalizeOrderStatus(order.status);
   const byDesign = !handoff && status === ORDER_STATUS.PENDING && !isExternalDesign(order);
@@ -123,7 +123,7 @@ function getSummary(view, { handoff }) {
     if (primary.disabled) return place(primary.reason);
     if (!isExternalDesign(order)) return { eyebrow: YOUR_TURN, title: "Envíala a Diseño", detail: "Elige quién la va a diseñar." };
     if (!getOrderFiles(order).length || !getPreviewImage(order)) {
-      return { ...place("Falta el archivo de diseño o la imagen de la orden de trabajo. Pide a Administración que los agregue."), title: "Faltan adjuntos" };
+      return { ...place(`Falta el archivo de diseño o la imagen de la orden de trabajo. ${isAdmin ? "Agrégalos con el rol de Diseño." : "Pide a Administración que los agregue."}`), title: "Faltan adjuntos" };
     }
     if (invoicing.canWrite) return { eyebrow: YOUR_TURN, title: getWritingTitle(invoicing.invoice), detail: "Caja la cobra y así autoriza la orden." };
     return { eyebrow: YOUR_TURN, title: "Envíala a Caja", detail: "Revisa los archivos antes de enviarla." };
@@ -135,12 +135,12 @@ function getSummary(view, { handoff }) {
 
 // What the page of an order of Sales shows around its content: the dark card and the buttons. `handoff` is Caja's open
 // return, if there is one.
-export function getSellerPage(view, { handoff = null } = {}) {
+export function getSellerPage(view, { handoff = null, isAdmin = false } = {}) {
   let primary = view.primary.disabled ? null : view.primary;
   if (handoff && !view.invoicing.canWrite) primary = { key: "return_to_cashier", label: "Regresar a Caja" };
   return {
     primary,
-    summary: getSummary(view, { handoff }),
+    summary: getSummary(view, { handoff, isAdmin }),
     actions: view.quick.filter((action) => !action.disabled),
     // The client's card has WhatsApp.
     menu: view.menu.filter((action) => !["view", "whatsapp"].includes(action.key)),

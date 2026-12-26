@@ -20,5 +20,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0012](0012-administracion-para-el-dueno.md) | Administración es para el dueño: primero el negocio, después las órdenes | Vigente donde se enciendan las facturas, para el dinero |
 | [0013](0013-factura-express.md) | La factura express crea la orden, se cobra y pasa sola a Producción | Vigente donde se enciendan las facturas |
 | [0014](0014-analitica-del-negocio.md) | Analítica: cada orden deja una línea que no se borra, y el dueño escribe sus gastos | Vigente donde se enciendan las facturas, para el dinero |
+| [0015](0015-administracion-con-el-rol-de-la-etapa.md) | Administración trabaja cualquier orden con el rol de su etapa, y quien la tiene ve qué cambió | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

@@ -210,6 +210,13 @@ begin
   perform pg_temp.run(admin, k, 'cancel_order');
   perform pg_temp.run(admin, k, 'reopen_cancelled');
   perform pg_temp.ok('it comes back to Diseño', (select status from public.orders where id = k) = 'in_Design');
+  -- Whoever moves an order can keep it
+  perform pg_temp.run(admin, k, 'route_sales', jsonb_build_object('target_user_id', admin));
+  perform pg_temp.run(admin, k, 'route_design', jsonb_build_object('target_user_id', admin));
+  perform pg_temp.ok('Administración keeps it', (select status = 'in_Design' and seller_id = admin and designer_id = admin from public.orders where id = k));
+  perform pg_temp.be(admin);
+  perform pg_temp.ok('the history says it once, in words', (select count(*) from jsonb_array_elements(public.get_order_participation_timeline(k)) step
+    where step->'metadata'->>'admin_action' = 'route_design' and step->'metadata'->'fields' = '[]') = 1);
   -- Blocked is blocked for everybody
   perform pg_temp.run(admin, k, 'block_order', jsonb_build_object('owner_id', admin, 'expected_resolution_at', today::date + 3));
   perform pg_temp.be(admin);
@@ -217,8 +224,16 @@ begin
   perform pg_temp.refuses('nor files', format('select public.designer_mutate_order_file(%L, %L, null, %L, null, null, null, null)', k, 'add', gen_random_uuid()), 'no está disponible');
   perform pg_temp.refuses('nor edits', format('select pg_temp.edit(%L, %L, %L)', admin, k, '{"description":"x"}'), 'no está disponible');
 
-  -- An admin that no longer works here
+  -- The rest of a partial payment in an order of before the invoices
   perform pg_temp.run(admin, k, 'resume_order');
+  perform set_config('session_replication_role', 'replica', true);
+  update public.orders set status = 'in_Production', payment_status = 'parcial', invoice_number = 'B-0009', production_authorized_at = now(), production_authorized_by = admin where id = k;
+  perform set_config('session_replication_role', 'origin', true);
+  perform pg_temp.be(admin);
+  perform public.quote_resolve_production_partial_payment_cashier(k, 'pagado', pg_temp.version(k));
+  perform pg_temp.ok('the rest is collected by Administración', (select payment_status from public.orders where id = k) = 'pagado');
+
+  -- An admin that no longer works here
   update public.profiles set employment_status = false where id = admin;
   perform pg_temp.be(admin);
   perform pg_temp.refuses('without a job, without permission', format('select public.save_order_invoice(%L, %L, null, true)', k, pg_temp.invoice(100)), 'Solo Diseño o Ventas');

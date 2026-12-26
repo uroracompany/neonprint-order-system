@@ -3,6 +3,7 @@
 import { supabase } from "../../supabaseClient";
 import { ORDER_STATUS, PAYMENT_STATUS } from "../utils/constants";
 import { isOrderStale } from "../utils/orderStale";
+import { editOrder } from "./adminOrdersService";
 import { updateInvoicedOrder } from "./invoicesService";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
@@ -41,9 +42,9 @@ const saveOrder = (order, changes) => supabase.rpc("designer_update_full_order",
 
 // Saves some fields of an order in Diseño. The database refuses it if the order changed after it was read; when what
 // changed was something else (a file that finished uploading, for example) it saves over the version that `reload` brings.
-// `isInvoiced`: Caja has it with its invoice, so only the work and the Voucher can change.
-export async function updateDesignerOrder(order, changes, reload, { isInvoiced = false } = {}) {
-  const save = isInvoiced ? updateInvoicedOrder : saveOrder;
+// `isInvoiced`: Caja has it with its invoice, so only the work and the Voucher can change. `isAdmin`: Administración saves it, at any stage.
+export async function updateDesignerOrder(order, changes, reload, { isInvoiced = false, isAdmin = false } = {}) {
+  const save = isAdmin ? editOrder : isInvoiced ? updateInvoicedOrder : saveOrder;
   const answer = await save(order, changes);
   if (!isOrderStale(answer.error)) return answer;
   const fresh = await reload(order.id);

@@ -139,7 +139,6 @@ describe("advanced admin order interventions", () => {
 
   it("keeps admin review values readable instead of leaking UUIDs or enum keys", () => {
     const migration = readPolishMigration();
-    const reviewCard = readProjectFile("src/components/orders/OrderReviewCard.jsx");
 
     expect(migration).toContain("create or replace function public.admin_order_profile_name");
     expect(migration).toContain("create or replace function public.admin_order_edit_value");
@@ -148,8 +147,6 @@ describe("advanced admin order interventions", () => {
     expect(migration).toContain("'Caja: ' || public.admin_order_profile_name(p_order.quote_id)");
     expect(migration).toContain("when 'EXTERNAL_DESING' then 'Diseño externo'");
     expect(migration).not.toContain("p_order.quote_id::text");
-    expect(reviewCard).toContain("UUID_PATTERN");
-    expect(reviewCard).toContain("Responsable asignado");
   });
 
   it("exposes return_to_quote and reassign_production for Production/Termination orders", () => {

@@ -1,5 +1,5 @@
 // Chooses who has an order: in Ventas, Diseño, Caja or Entrega. A Semi-Administrador may also keep it
-// (`allowSelfAssignment`). The main button says the same as the title unless it gets a
+// (`allowSelfAssignment`), and Administración (`withMe`). The main button says the same as the title unless it gets a
 // `confirmLabel`.
 import { useEffect, useState } from "react";
 import { listActiveSemiAdmins, listProfilesByRole } from "../../services/profilesService";
@@ -17,7 +17,7 @@ const ROLES = {
   delivery: { area: "Entrega", question: "¿Quién la va a entregar?", nobody: "No hay nadie activo en Entrega." },
 };
 
-async function loadCandidates({ role, filterActive, onlyId, allowSelfAssignment }) {
+async function loadCandidates({ role, filterActive, onlyId, allowSelfAssignment, meId }) {
   let query = listProfilesByRole(role);
   if (filterActive) {
     query = query
@@ -37,6 +37,7 @@ async function loadCandidates({ role, filterActive, onlyId, allowSelfAssignment 
   const error = profiles.error || semiAdmins.error;
   if (error) throw error;
   const people = profiles.data || [];
+  if (meId) return [{ id: meId }, ...people.filter(({ id }) => id !== meId)];
   return [...people, ...(semiAdmins.data || []).filter((person) => !people.some(({ id }) => id === person.id))];
 }
 
@@ -51,6 +52,7 @@ export function AssignModal({
   defaultUserId = "",
   lockedDeliveryId = "",
   allowSelfAssignment = false,
+  withMe = false,
   currentUserId = "",
   // Who gives it away, so they are not in the list.
   withoutId = "",
@@ -80,7 +82,7 @@ export function AssignModal({
     setPeople(null);
     setSelectedUserId("");
     setError("");
-    loadCandidates({ role, filterActive, onlyId: hasLockedDelivery ? lockedDeliveryId : "", allowSelfAssignment }).then((everybody) => {
+    loadCandidates({ role, filterActive, onlyId: hasLockedDelivery ? lockedDeliveryId : "", allowSelfAssignment, meId: withMe ? currentUserId : "" }).then((everybody) => {
       if (!active) return;
       const candidates = everybody.filter(({ id }) => id !== withoutId);
       setPeople(candidates
@@ -93,7 +95,7 @@ export function AssignModal({
       if (active) setError(toUserMessage(loadError, "No se pudo cargar la lista de personas.", { context: "AssignModal" }).message);
     });
     return () => { active = false; };
-  }, [open, attempt, role, area, filterActive, hasLockedDelivery, lockedDeliveryId, allowSelfAssignment, currentUserId, previousId, withoutId]);
+  }, [open, attempt, role, area, filterActive, hasLockedDelivery, lockedDeliveryId, allowSelfAssignment, withMe, currentUserId, previousId, withoutId]);
 
   if (!open || !order) return null;
 

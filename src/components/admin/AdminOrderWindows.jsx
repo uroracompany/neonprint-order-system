@@ -1,38 +1,35 @@
 // The windows of what Administración does with one order. The page runs each step.
-// - dialog: { key, order, move }, the action that opened it; `move`: the way chosen when it goes to Producción. catalog: readOrderCatalog.
+// - dialog: { key, order, reason }, the action that opened it; `reason`: why it goes to Producción. catalog: readOrderCatalog.
 // - onCommand(action, { payload, reason, done, failure }): runs one of the catalogue. onDialog(dialog): goes on to another window.
 import { AUTOMATIC_REASONS, ADMIN_MIN_REASON_LENGTH, REASON_WINDOWS, getBlockPayload, getCatalogItems, getPaymentOptions, toReason } from "../../utils/adminOrderActions";
 import { getOrderStage } from "../../utils/orderStage";
-import AdminManageFilesModal from "../orders/AdminManageFilesModal";
 import ArchiveOrderWindow from "../orders/ArchiveOrderWindow";
 import ProductionAssignmentModal from "../orders/ProductionAssignmentModal";
 import { AssignModal } from "../ui/AssignModal";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
-import AdminEditWindow from "./AdminEditWindow";
 import AdminPaymentWindow from "./AdminPaymentWindow";
 import MoveOrderWindow from "./MoveOrderWindow";
 
 const PEOPLE = {
-  assign_seller: { role: "seller", area: "Ventas", field: "seller_id" },
-  set_designer_assignee: { role: "designer", area: "Diseño", field: "designer_id" },
-  set_quote_assignee: { role: "quote", area: "Caja", field: "quote_id" },
+  assign_seller: { role: "seller", area: "Ventas", field: "seller_id", withMe: true },
+  set_designer_assignee: { role: "designer", area: "Diseño", field: "designer_id", withMe: true },
+  set_quote_assignee: { role: "quote", area: "Caja", field: "quote_id", withMe: true },
   set_delivery_assignee: { role: "delivery", area: "Entrega", field: "delivery_id" },
 };
 
-export default function AdminOrderWindows({ dialog, catalog, busy, clientFields, onCommand, onDialog, onClose, onSaveChanges, onArchive, onFilesClosed }) {
+export default function AdminOrderWindows({ dialog, catalog, busy, userId, onCommand, onDialog, onClose, onArchive }) {
   const { key, order } = dialog;
   const { stage } = getOrderStage(order.status);
   const items = getCatalogItems(catalog);
-  const find = (action) => items.find((item) => item.key === action);
   const frame = { order, busy, onClose };
 
   if (REASON_WINDOWS[key]) {
     const { done, failure, ...words } = REASON_WINDOWS[key];
-    const payload = key === "block_order" ? getBlockPayload(order, clientFields.userId) : {};
+    const payload = key === "block_order" ? getBlockPayload(order, userId) : {};
     return <ReasonWindow {...frame} {...words} stage={stage} minLength={ADMIN_MIN_REASON_LENGTH} onConfirm={(detail) => onCommand(key, { payload, reason: toReason(detail), done, failure })} />;
   }
   if (PEOPLE[key]) {
-    const { role, area, field } = PEOPLE[key];
+    const { role, area, field, withMe } = PEOPLE[key];
     return (
       <AssignModal
         open
@@ -41,6 +38,8 @@ export default function AdminOrderWindows({ dialog, catalog, busy, clientFields,
         role={role}
         filterActive
         withoutId={order[field] || ""}
+        withMe={withMe && order[field] !== userId}
+        currentUserId={userId}
         confirmLabel="Guardar cambio"
         loading={busy}
         onClose={onClose}
@@ -72,6 +71,7 @@ export default function AdminOrderWindows({ dialog, catalog, busy, clientFields,
         {...frame}
         items={items}
         stage={stage}
+        userId={userId}
         onConfirm={(destination, { personId, detail }) => {
           const reason = toReason(detail);
           // Producción also asks who makes each file.
@@ -90,8 +90,6 @@ export default function AdminOrderWindows({ dialog, catalog, busy, clientFields,
       />
     );
   }
-  if (key === "edit") return <AdminEditWindow order={order} canChangePriority={Boolean(find("set_priority"))} clientFields={clientFields} onClose={onClose} onSave={onSaveChanges} />;
   if (key === "archive") return <ArchiveOrderWindow order={order} hint="Sale de tu lista. La sigues encontrando con el buscador." loading={busy} onClose={onClose} onConfirm={onArchive} />;
-  if (key === "manage_files") return <AdminManageFilesModal open order={order} onClose={onFilesClosed} capabilities={find("manage_files")?.requirements?.capabilities || []} />;
   return null;
 }

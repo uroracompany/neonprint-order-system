@@ -30,7 +30,7 @@ function setup(props = {}) {
       orders={[order]} invoices={{ byOrder: {}, enabled: false }} total={1} page={1} totalPages={1}
       summary={{ total: 38, complete: true, pending: 4, inDesign: 5, inQuote: 6, returned: 2, unarchived: 32 }}
       loaded loading={false} error={null} search="" appliedSearch="" filters={SELLER_FILTER_DEFAULTS}
-      viewMode="cards" clients={[]} reviews={{}} actor={actor} getOperationalActions={noActions} busy={false}
+      viewMode="cards" clients={[]} reviews={{}} newOrders={{}} actor={actor} getOperationalActions={noActions} busy={false}
       {...spies} {...props}
     />
   );
@@ -114,7 +114,12 @@ describe.each(["cards", "table"])("orders of Sales in %s", (viewMode) => {
   it("marks a returned order and the changes made by Administración", () => {
     setup({ viewMode, orders: [{ ...order, return_reason: "Falta la medida" }], reviews: { [order.id]: { id: "r1" } } });
     expect(screen.getByText("Devuelta")).toHaveClass("is-returned");
-    expect(document.querySelector(".order-review-badge")).toBeInTheDocument();
+    expect(screen.getByText("Cambió Administración")).toBeInTheDocument();
+  });
+
+  it("marks in green the one Administración gave them", () => {
+    setup({ viewMode, newOrders: { [order.id]: { assigned_at: "2026-12-24T12:00:00Z" } } });
+    expect(screen.getByText(/^Nueva/)).toBeInTheDocument();
   });
 
   it("announces the loading and shows no old order meanwhile", () => {
@@ -263,7 +268,7 @@ describe("a list that receives an order", () => {
       orders={orders} invoices={{ byOrder: {}, enabled: false }} total={40} page={page} totalPages={2}
       summary={{ total: 38, complete: true, pending: 4, inDesign, inQuote: 6, returned: 2, unarchived: 32 }}
       loaded loading={false} error={null} search="" appliedSearch="" filters={SELLER_FILTER_DEFAULTS}
-      viewMode="cards" clients={[]} reviews={{}} actor={actor} getOperationalActions={noActions} busy={false}
+      viewMode="cards" clients={[]} reviews={{}} newOrders={{}} actor={actor} getOperationalActions={noActions} busy={false}
     />
   );
   const slide = vi.fn();

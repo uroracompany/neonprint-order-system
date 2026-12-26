@@ -56,11 +56,15 @@ export default function DesignerOrderPage({
   moreActions = [],
   canArchive = true,
   canCollect = false,
+  // For Administración: what it can change at this stage, { work, files, invoice }, and what it changes of the page:
+  // { checks, summary, primary, actions, menu }.
+  adminRights = null,
+  changes = null,
 }) {
   const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, isUploading });
   const { isCompleting } = view.invoicing;
-  const canEdit = canEditDesignerFullOrder(order, actorId) || isCompleting;
-  const canChangeFiles = canChangeDesignerFiles(order, actorId);
+  const canEdit = adminRights ? adminRights.work : canEditDesignerFullOrder(order, actorId) || isCompleting;
+  const canChangeFiles = adminRights ? adminRights.files : canChangeDesignerFiles(order, actorId);
   const creator = useCreator(order, actorId);
   const invoiceRef = useRef(null);
   const workRef = useRef(null);
@@ -80,8 +84,8 @@ export default function DesignerOrderPage({
   const files = useDesignerFiles({ order, editable: canChangeFiles, refresh: onRefresh, onUploadFailed: warnIfAway });
 
   // Answers { problem, order }: "" or why it could not be saved, and the order as it is now.
-  const save = async (changes, failure, done) => {
-    const { error } = await updateDesignerOrder(order, changes, onRefresh, { isInvoiced: isCompleting });
+  const save = async (edits, failure, done) => {
+    const { error } = await updateDesignerOrder(order, edits, onRefresh, { isInvoiced: isCompleting, isAdmin: Boolean(adminRights) });
     // Also after an error: if someone changed the order first, the person sees the new version.
     const current = await onRefresh(order.id);
     const problem = error ? getOrderActionError(error, failure, "designer-order-page") : "";
@@ -118,7 +122,7 @@ export default function DesignerOrderPage({
       ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length).length }
       : view.gaps.files,
   };
-  const { checks, summary, facts, primary, actions, menu } = getDesignerPage(view, { actorId, handoff, gaps });
+  const { checks, summary, facts, primary, actions, menu } = { ...getDesignerPage(view, { actorId, handoff, gaps }), ...changes };
   const waits = (files.isBusy || work.saving) && primary && !primary.disabled;
   const mainAction = waits ? { ...primary, disabled: true, reason: `Espera a que ${files.isBusy ? "terminen de guardarse los archivos" : "se guarden los cambios"}` } : primary;
   // An action works on what is saved, so what was written in the work goes first.
@@ -186,11 +190,11 @@ export default function DesignerOrderPage({
           canCollect={canCollect}
           partRef={invoiceRef}
           invoice={view.invoicing.invoice}
-          canWrite={view.invoicing.canWrite}
+          canWrite={view.invoicing.canWrite || Boolean(adminRights?.invoice)}
           onOpen={() => void runAction({ key: "invoice" }, order)}
         />
       )}
-      <DesignerOrderWork order={order} editable={canEdit} work={work} partRef={workRef} />
+      <DesignerOrderWork order={order} editable={canEdit} isRecord={adminRights?.work === false} work={work} partRef={workRef} />
       <DesignerOrderVoucher order={order} editable={canEdit} onSave={saveVoucher} partRef={voucherRef} />
       <DesignerOrderFiles
         files={files}

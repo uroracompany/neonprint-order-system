@@ -8,7 +8,6 @@ const read = (file) => fs.readFileSync(path.resolve(process.cwd(), file), "utf8"
 const migration = read("supabase/migrations/20260828123000_secure_admin_order_edit_and_lifecycle_commands.sql");
 const policyMigration = read("supabase/migrations/20260828160000_admin_advanced_action_policy.sql");
 const hardeningMigration = read("supabase/migrations/20260828170000_close_admin_policy_bypasses.sql");
-const manageFilesModal = read("src/components/orders/AdminManageFilesModal.jsx");
 
 describe("secure administrative order command repair", () => {
   it("removes the global admin bypass while retaining only command-local contexts", () => {
@@ -55,17 +54,6 @@ describe("secure administrative order command repair", () => {
     expect(migration).toContain("revoke insert, update, delete on public.order_production_files from public, anon, authenticated;");
     expect(migration).toContain("create or replace function public.admin_add_production_file(");
     expect(migration).toContain("create or replace function public.admin_remove_production_file(");
-  });
-
-  it("does not offer administrative asset changes outside the design stage that owns them", () => {
-    expect(manageFilesModal).toContain('supportsCapability("manage_design_assets")');
-    expect(manageFilesModal).toContain('supportsCapability("manage_production_files")');
-    expect(manageFilesModal).toContain('supportsCapability("reassign_production_file_area")');
-    expect(manageFilesModal).toContain("devuelve la orden a Caja y luego a Diseño");
-    expect(manageFilesModal).toContain("devuelve la orden a Caja y luego a Ventas");
-    expect(manageFilesModal).toContain("!isPaymentLocked && canManageOrderAssets && !showAddFileForm");
-    expect(manageFilesModal).toContain("!isPaymentLocked && canManageOrderAssets && (");
-    expect(manageFilesModal).toContain("if (!canManageOrderAssets) return setError(assetWorkflowMessage);");
   });
 
   it("requires Caja for payment and exposes the audited completed-to-Caja return", () => {

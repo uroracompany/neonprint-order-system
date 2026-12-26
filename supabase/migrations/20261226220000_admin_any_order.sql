@@ -91,6 +91,12 @@ language sql stable security definer set search_path = '' as $$
   where own.url not in (select other.url from public._production_file_urls_from_legacy(p_others) other(url));
 $$;
 
+-- What each change is called in the pages.
+create function private.change_label(p_change jsonb) returns text language sql immutable set search_path = '' as $$
+  select case p_change->>'field' when 'description' then 'Trabajo' when 'preview_image' then 'Voucher'
+    when 'order_file_url' then 'Archivos' else p_change->>'label' end
+$$;
+
 -- Whoever has the order hears of every change; whoever wrote a datum, of that one. `p_extra` adds what is not in the order.
 create function private.tell_admin_change(p_event_id uuid, p_old public.orders, p_new public.orders, p_extra jsonb default '[]')
 returns void language plpgsql security definer set search_path = '' as $$
@@ -103,7 +109,7 @@ declare
   v_work text;
   v_person record;
 begin
-  select coalesce(jsonb_agg(change || case change->>'field'
+  select coalesce(jsonb_agg(change || jsonb_build_object('label', private.change_label(change)) || case change->>'field'
     when 'order_file_url' then jsonb_build_object(
       'old_value', private.order_file_names(p_new.id, p_old.order_file_url, p_new.order_file_url),
       'new_value', private.order_file_names(p_new.id, p_new.order_file_url, p_old.order_file_url))
@@ -255,6 +261,15 @@ select pg_temp.patch('public.save_order_invoice(uuid,jsonb,integer,boolean)',
   $s$    'order_assigned', case when v_correction then 'Factura corregida' else 'Nueva factura por cobrar' end,
     'Factura ' || v_invoice.code || ' de ' || coalesce(nullif(v_invoice.client_name, ''), 'cliente')
       || case when v_correction then ': Administración la cambió.' else '.' end,$s$);
+-- What Administración changed, in the words of the pages instead of the name of the action.
+select pg_temp.patch('public.get_order_participation_timeline(uuid)',
+  $s$          'detail', v_changes ->> 'reason_detail'
+$s$,
+  $s$          'detail', v_changes ->> 'reason_detail',
+          'admin_action', v_changes ->> 'action',
+          'fields', (select coalesce(jsonb_agg(private.change_label(change)), '[]'::jsonb) from jsonb_array_elements(v_changes -> 'changed_fields') change
+            where change ->> 'field' not in ('status', 'payment', 'invoice_number', 'assignment', 'seller_id', 'workflow_note'))
+$s$);
 select pg_temp.patch('public.get_order_invoice_timeline(uuid)',
   $s$        when 'invoice_returned' then$s$,
   $s$        when 'invoice_corrected' then 'Factura ' || (e.changes->>'invoice_number') || ' corregida por Administración'
@@ -303,6 +318,14 @@ $s$);
 
 select pg_temp.patch('private.can_collect_invoice(uuid)', $s$    when 'quote' then true$s$, $s$    when 'quote' then true
     when 'admin' then true$s$);
+
+-- The rest of a partial payment, in the orders without an invoice.
+select pg_temp.patch('public.quote_resolve_production_partial_payment_cashier(uuid,text,timestamptz)',
+  $s$p.id = v_actor and p.role in ('quote', 'semi_admin')$s$,
+  $s$p.id = v_actor and p.role in ('quote', 'semi_admin', 'admin')$s$);
+select pg_temp.patch('public.quote_resolve_production_partial_payment_cashier(uuid,text,timestamptz)',
+  $s$  if v_order.quote_id is distinct from v_actor then$s$,
+  $s$  if v_order.quote_id is distinct from v_actor and not public.current_profile_is_admin() then$s$);
 
 select pg_temp.patch('public.start_production_file(uuid,boolean)',
   $s$v_file.printer_id is null and v_file.production_area_code = public.my_production_room() then$s$,
@@ -397,6 +420,11 @@ select pg_temp.patch('public.admin_execute_order_command_legacy(uuid,text,jsonb,
     if v_previous_status not in ('Pending', 'in_Design') and private.order_lacks_invoice(v_old) then
       v_previous_status := case when private.invoice_order_owner(v_old) = v_old.designer_id then 'in_Design' else 'Pending' end;
     end if;$s$);
+
+-- Whoever moves it can also keep it.
+select pg_temp.patch('public.admin_intervene_order_legacy(uuid,text,text,text,timestamptz,uuid,jsonb)',
+  $s$        and p.role = expected_role$s$,
+  $s$        and (p.role = expected_role or p.id = actor_id)$s$);
 
 select pg_temp.patch('public.admin_edit_order_with_assets(uuid,timestamptz,jsonb,jsonb,text[],text)',
   $s$  v_changes_assets boolean;$s$, $s$  v_changes_assets boolean;
@@ -521,7 +549,7 @@ begin
   return v_order;
 end $$;
 
-revoke all on function private.works_for(uuid), private.order_lacks_invoice(public.orders), private.order_holders(public.orders),
+revoke all on function private.change_label(jsonb), private.works_for(uuid), private.order_lacks_invoice(public.orders), private.order_holders(public.orders),
   private.order_file_names(uuid, text, text), private.tell_admin_change(uuid, public.orders, public.orders, jsonb),
   private.record_sales_assignment() from public, anon, authenticated;
 revoke all on function public.admin_create_order(uuid, jsonb, text, uuid) from public, anon;

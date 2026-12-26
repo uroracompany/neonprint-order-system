@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import LastFileWindow from "../components/production/LastFileWindow";
 import ProductionOrderPage from "../components/production/ProductionOrderPage";
 import ProductionProfileModule from "../components/production/ProductionProfileModule";
 import ShareBoard from "../components/production/ShareBoard";
 import TransferWindow from "../components/production/TransferWindow";
 import WorkBoard from "../components/production/WorkBoard";
-import { AssignModal } from "../components/ui/AssignModal";
 import BoardToast from "../components/workbench/BoardToast";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
 import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading";
 import Segments from "../components/workbench/Segments";
 import { useAuth } from "../hooks/useAuth";
+import { useFileSteps } from "../hooks/useFileSteps";
 import { forgetKeptState } from "../hooks/useKeptState";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
@@ -21,11 +22,9 @@ import { useProductionOrders } from "../hooks/useProductionOrders";
 import { useProductionThumbnails } from "../hooks/useProductionThumbnails";
 import { ALL_PRINTERS, useSavedPrinter } from "../hooks/useSavedPrinter";
 import { useToast } from "../hooks/useToast";
-import { assignPrinter, isLastFile, setFileStatus, setFileType, startFile, transferFile } from "../services/productionService";
+import { transferFile } from "../services/productionService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
-import { PRODUCTION_FILE_STATUS, getPrintTypes, getProductionAreaForRole, getProductionAreaLabel } from "../utils/constants";
-import { openOrderAssetUrl } from "../utils/fileAccess";
-import { getOrderActionError } from "../utils/orderStale";
+import { getPrintTypes, getProductionAreaForRole, getProductionAreaLabel } from "../utils/constants";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
 import { STEP, countOpenWork, getProductionWork } from "../utils/productionWork";
 import { formatToday } from "../utils/serverTime";
@@ -33,7 +32,6 @@ import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 import "../css-components/page-production.css";
 
-const { IN_PRODUCTION, IN_TERMINATION, COMPLETED } = PRODUCTION_FILE_STATUS;
 const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no esté en tu área.";
 const VIEW = { SHARE: "share", WORK: "work", PROFILE: "profile" };
 const NO_PRINTERS = [];
@@ -54,10 +52,8 @@ export default function ProductionPage() {
     ? area.printers.map(({ id, name, print_type: icon }) => ({ id, label: name, icon, has: (item) => item.printer?.id === id }))
     : getPrintTypes(areaCode).map(({ code, shortLabel }) => ({ id: code, label: shortLabel, icon: code, has: (item) => item.type?.code === code }));
   const [stationId, setStation] = useSavedPrinter(stations.map(({ id }) => id));
-  // The window over the page: { key: "deliver" | "transfer", item }.
-  const [dialog, setDialog] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [movedId, setMovedId] = useState(null);
+  // The file that is being passed to somebody else.
+  const [transferring, setTransferring] = useState(null);
   const [toast, showToast] = useToast();
 
   const isLeader = Boolean(area?.leaderId) && area.leaderId === userId;
@@ -84,119 +80,21 @@ export default function ProductionPage() {
   const openItem = ofOrder.find((item) => item.id === openPage.part) || ofOrder.find((item) => item.step !== STEP.DONE) || ofOrder[0] || null;
   const isPageOpen = Boolean(openItem) || (Boolean(openPage.id) && loading);
 
-  const closeDialog = () => setDialog(null);
-
-  // Runs one step of a file. `undo`: how to go back, offered beside the confirmation.
-  const run = async (item, request, { done, failure, undo = null }) => {
-    if (saving) return false;
-    setSaving(true);
-    const { data, error: stepError } = await request();
-    setSaving(false);
-    void refresh();
-    if (stepError) {
-      showToast(String(stepError.message).includes("FILE_STALE")
-        ? "Alguien cambió este archivo antes que tú. Ya tienes la versión nueva: inténtalo otra vez."
-        : getOrderActionError(stepError, failure, "page-production"), "error");
-      return false;
-    }
-    if (data?.id === item.id) patchFile(data);
-    setMovedId(item.id);
-    showToast(done, "success", undo && { label: "Deshacer", onClick: undo });
-    return true;
-  };
-
   // The order stops being new when nothing of it waits where it was.
   const seeOrderAfter = (item) => {
     const orderId = item.file.order_id;
     if (news.has(orderId) && !work.some((other) => other.file.order_id === orderId && other.id !== item.id && other.step === item.step)) markSeen(orderId);
   };
-
-  const start = async (item) => {
-    const saved = await run(item, () => startFile(item.id), {
-      done: `${item.name}: en máquina`,
-      failure: "No se pudo empezar el trabajo.",
-      undo: () => run(item, () => startFile(item.id, false), { done: `${item.name}: por hacer`, failure: "No se pudo deshacer." }),
-    });
-    if (saved) seeOrderAfter(item);
-  };
-  const moveTo = (item, status, done, undoStatus) => run(item, () => setFileStatus(item.id, status), {
-    done,
-    failure: "No se pudo cambiar el paso del archivo.",
-    undo: undoStatus && (() => run(item, () => setFileStatus(item.id, undoStatus), { done: `${item.name}: regresó`, failure: "No se pudo deshacer." })),
-  });
-  const reopen = (item) => moveTo(item, IN_TERMINATION, `${item.name}: en terminación`);
-  // The last file of the order sends it to Entrega: who takes it is asked first. What Entrega returned goes back to who had it.
-  const finish = async (item) => {
-    if (saving) return;
-    setSaving(true);
-    const { data: isLast, error: lastError } = await isLastFile(item.id);
-    setSaving(false);
-    if (lastError) {
-      showToast(getOrderActionError(lastError, "No se pudo revisar si es el último archivo.", "page-production"), "error");
-      return;
-    }
-    if (isLast && !returns) {
-      showToast("No se pudo revisar si Entrega la había devuelto. Inténtalo de nuevo.", "error");
-      void refresh();
-    } else if (isLast) setDialog({ key: "deliver", item });
-    else void moveTo(item, COMPLETED, `${item.name}: listo`, IN_TERMINATION);
-  };
-  const deliver = async (deliveryId) => {
-    const { item } = dialog;
-    const saved = await run(item, () => setFileStatus(item.id, COMPLETED, deliveryId), {
-      done: `La orden ${item.order.code} pasó a Entrega`,
-      failure: "No se pudo enviar la orden a Entrega.",
-    });
-    if (saved) closeDialog();
-  };
+  const steps = useFileSteps({ returns, refresh, patchFile, onMessage: showToast, onForward: seeOrderAfter });
   const transfer = async (teammateId) => {
-    const saved = await run(dialog.item, () => transferFile(dialog.item.file, teammateId), { done: "Archivo pasado", failure: "No se pudo pasar el archivo." });
+    const saved = await steps.run(transferring, () => transferFile(transferring.file, teammateId), { done: "Archivo pasado", failure: "No se pudo pasar el archivo." });
     if (!saved) return;
-    closeDialog();
+    setTransferring(null);
     openPage.close();
-  };
-  const sendTo = async (item, target) => {
-    const saved = await run(item, () => assignPrinter(item.id, target.id), {
-      done: `${item.name} va para ${target.name}`,
-      failure: "No se pudo enviar a la impresora.",
-      undo: () => takeBack(item),
-    });
-    if (saved) seeOrderAfter(item);
-  };
-  const takeBack = (item) => run(item, () => assignPrinter(item.id, null), { done: `${item.name}: por repartir`, failure: "No se pudo cambiar la impresora." });
-  const changeType = async (item, code) => {
-    if (saving || item.type?.code === code) return;
-    setSaving(true);
-    const { data, error: typeError } = await setFileType(item.id, code);
-    setSaving(false);
-    if (typeError) showToast(getOrderActionError(typeError, "No se pudo cambiar el tipo.", "page-production"), "error");
-    else patchFile(data);
-    void refresh();
-  };
-  const download = async (item) => {
-    try {
-      await openOrderAssetUrl({ url: item.file.url, fileName: item.file.filename, download: true });
-    } catch (downloadError) {
-      showToast(getOrderActionError(downloadError, "No se pudo descargar el archivo. Inténtalo de nuevo.", "page-production"), "error");
-    }
-  };
-  const goNext = (item) => {
-    if (item.step === STEP.TODO) void start(item);
-    else if (item.step === STEP.MACHINE) void moveTo(item, IN_TERMINATION, `${item.name}: en terminación`, IN_PRODUCTION);
-    else void finish(item);
   };
 
   // Runs the button pressed on a card, a row or the open file.
-  const actions = {
-    view: (item) => openPage.open(item.order.order, item.id),
-    next: goNext,
-    reopen,
-    download,
-    type: changeType,
-    assign: sendTo,
-    unassign: takeBack,
-    transfer: (item) => setDialog({ key: "transfer", item }),
-  };
+  const actions = { ...steps.actions, view: (item) => openPage.open(item.order.order, item.id), transfer: setTransferring };
   const handleAction = (key, item, value) => void actions[key](item, value);
 
   const printers = area?.printers || NO_PRINTERS;
@@ -245,15 +143,14 @@ export default function ProductionPage() {
       onOpenOrder={(order) => openPage.open(order)}
     />
   );
-  const board = { thumbnails, busy: saving, loading, error, onRetry: refresh, onAction: handleAction };
-  const dialogOrder = dialog?.item.order.order;
+  const board = { thumbnails, busy: steps.saving, loading, error, onRetry: refresh, onAction: handleAction };
 
   return (
     <div className="pd-root">
       <BoardPage covered={isPageOpen} header={{ ...listHeader, notifications: !isPageOpen && bell }}>
         {view === VIEW.PROFILE && <div className="ob-root"><ProductionProfileModule authUser={user} fallbackProfile={profile} /></div>}
         {view === VIEW.SHARE && <ShareBoard {...board} work={work} printers={printers} />}
-        {view === VIEW.WORK && <WorkBoard {...board} work={shown} filter={filter} showPrinter={!station} movedId={movedId} />}
+        {view === VIEW.WORK && <WorkBoard {...board} work={shown} filter={filter} showPrinter={!station} movedId={steps.movedId} />}
       </BoardPage>
       {isPageOpen && (
         <BoardPage key={openItem?.id || openPage.id} header={{ ...header, notifications: bell }}>
@@ -269,7 +166,7 @@ export default function ProductionPage() {
               onAction={handleAction}
               onOpenFile={(fileId) => openPage.open(openItem.order.order, fileId)}
               onBack={openPage.close}
-              busy={saving}
+              busy={steps.saving}
               review={reviews.pendingByOrder[openPage.id] || null}
               onAcknowledgeReview={() => reviews.acknowledgeOrder(openPage.id)}
               acknowledging={reviews.acknowledgingOrderId === openPage.id}
@@ -278,21 +175,10 @@ export default function ProductionPage() {
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
-      <AssignModal
-        open={dialog?.key === "deliver"}
-        order={dialogOrder}
-        role="delivery"
-        filterActive
-        defaultUserId={dialogOrder?.delivery_id || ""}
-        lockedDeliveryId={returns?.[dialogOrder?.id]?.returning_delivery_id || ""}
-        description="Era lo último de la orden: al marcarlo listo, pasa a Entrega."
-        loading={saving}
-        onClose={closeDialog}
-        onConfirm={deliver}
-      />
-      {dialog?.key === "transfer" && <TransferWindow item={dialog.item} busy={saving} onConfirm={transfer} onClose={closeDialog} />}
+      {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
+      {transferring && <TransferWindow item={transferring} busy={steps.saving} onConfirm={transfer} onClose={() => setTransferring(null)} />}
       {/* A window hides the confirmation of the step before, not what went wrong in it. */}
-      <BoardToast toast={dialog && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
+      <BoardToast toast={(transferring || steps.delivering) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
     </div>
   );
 }

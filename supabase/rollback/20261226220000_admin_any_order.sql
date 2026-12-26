@@ -98,6 +98,9 @@ select pg_temp.patch('public.admin_edit_order_with_assets(uuid,timestamptz,jsonb
   $s$  v_changes_assets boolean;
   v_result jsonb;$s$,
   $s$  v_changes_assets boolean;$s$);
+select pg_temp.patch('public.admin_intervene_order_legacy(uuid,text,text,text,timestamptz,uuid,jsonb)',
+  $s$        and (p.role = expected_role or p.id = actor_id)$s$,
+  $s$        and p.role = expected_role$s$);
 select pg_temp.patch('public.admin_execute_order_command_legacy(uuid,text,jsonb,text,text,timestamptz,text)',
   $s$      if jsonb_array_length(v_blockers) > 0 then v_previous_status := 'in_Quote'; end if;
     end if;
@@ -188,6 +191,12 @@ select pg_temp.patch('public.start_production_file(uuid,boolean)',
   $s$v_file.printer_id is null and (v_file.production_area_code = public.my_production_room() or (public.current_profile_is_admin()
     and exists (select 1 from public.production_areas area where area.code = v_file.production_area_code and area.leader_id is not null))) then$s$,
   $s$v_file.printer_id is null and v_file.production_area_code = public.my_production_room() then$s$);
+select pg_temp.patch('public.quote_resolve_production_partial_payment_cashier(uuid,text,timestamptz)',
+  $s$  if v_order.quote_id is distinct from v_actor and not public.current_profile_is_admin() then$s$,
+  $s$  if v_order.quote_id is distinct from v_actor then$s$);
+select pg_temp.patch('public.quote_resolve_production_partial_payment_cashier(uuid,text,timestamptz)',
+  $s$p.id = v_actor and p.role in ('quote', 'semi_admin', 'admin')$s$,
+  $s$p.id = v_actor and p.role in ('quote', 'semi_admin')$s$);
 select pg_temp.patch('private.can_collect_invoice(uuid)',
   $s$    when 'quote' then true
     when 'admin' then true$s$,
@@ -238,6 +247,14 @@ select pg_temp.patch('public.get_order_invoice_timeline(uuid)',
   $s$        when 'invoice_corrected' then 'Factura ' || (e.changes->>'invoice_number') || ' corregida por Administración'
         when 'invoice_returned' then$s$,
   $s$        when 'invoice_returned' then$s$);
+select pg_temp.patch('public.get_order_participation_timeline(uuid)',
+  $s$          'detail', v_changes ->> 'reason_detail',
+          'admin_action', v_changes ->> 'action',
+          'fields', (select coalesce(jsonb_agg(private.change_label(change)), '[]'::jsonb) from jsonb_array_elements(v_changes -> 'changed_fields') change
+            where change ->> 'field' not in ('status', 'payment', 'invoice_number', 'assignment', 'seller_id', 'workflow_note'))
+$s$,
+  $s$          'detail', v_changes ->> 'reason_detail'
+$s$);
 select pg_temp.patch('public.save_order_invoice(uuid,jsonb,integer,boolean)',
   $s$    'order_assigned', case when v_correction then 'Factura corregida' else 'Nueva factura por cobrar' end,
     'Factura ' || v_invoice.code || ' de ' || coalesce(nullif(v_invoice.client_name, ''), 'cliente')
@@ -660,6 +677,7 @@ drop function private.tell_admin_change(uuid, public.orders, public.orders, json
 drop function private.order_file_names(uuid, text, text);
 drop function private.order_holders(public.orders);
 drop function private.order_lacks_invoice(public.orders);
+drop function private.change_label(jsonb);
 drop function private.works_for(uuid);
 
 commit;

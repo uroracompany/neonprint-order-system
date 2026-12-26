@@ -47,11 +47,10 @@ describe("global order event reviews", () => {
 
     expect(sellerPage).toContain("useOrderEventReviews");
     expect(sellerPage).toContain("reviews={pendingOrderReviews}");
-    expect(sellerOrders).toContain("<OrderReviewBadge review={reviews[order.id]} />");
+    expect(sellerOrders).toContain("reviews[order.id] && <OrderReviewBadge />");
     expect(sellerPage).toContain("review={selectedOrderReview}");
     expect(readProjectFile("src/components/seller/SellerOrderPage.jsx")).toContain("<OrderReviewCard pendingReview={review}");
-    expect(reviewCard).toContain("Cambios pendientes");
-    expect(reviewCard).toContain("Entendido");
+    expect(reviewCard).toContain("Enterado");
     expect(sellerCss).not.toContain(".ps-order-review-badge"); // the badge renders .order-review-badge
   });
 

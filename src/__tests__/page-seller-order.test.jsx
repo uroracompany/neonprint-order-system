@@ -13,6 +13,7 @@ vi.mock("../utils/clients", async (importOriginal) => ({ ...(await importOrigina
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user, profile: mocks.profile, signOut: vi.fn() }) }));
 vi.mock("../hooks/useNotifications", () => ({ default: () => mocks.notif }));
 vi.mock("../hooks/useOrderEventReviews", () => ({ default: () => ({ pendingByOrder: {}, acknowledgeOrder: vi.fn(), acknowledgeError: "" }) }));
+vi.mock("../hooks/useNewOrderAssignments", () => ({ default: () => ({ pendingByOrder: mocks.newOrders, acknowledgeOrder: mocks.acknowledge }) }));
 vi.mock("../hooks/useOrderReturnHandoffs", () => ({ default: () => ({ incomingByOrder: mocks.handoffs, historyByOrder: {}, refresh: vi.fn() }) }));
 vi.mock("../hooks/useOrderInvoices", () => ({ useOrderInvoices: () => mocks.invoices }));
 vi.mock("../components/invoices/OrderInvoice", () => ({ default: ({ order, canWrite, share, onBack }) => <button type="button" onClick={onBack}>{`factura de ${order.client_name} ${canWrite} ${share}`}</button> }));
@@ -58,6 +59,8 @@ beforeEach(() => {
   mocks.setPage = vi.fn();
   mocks.pageOptions = { pageSize: 16, reserveFirstSlot: true };
   mocks.handoffs = {};
+  mocks.newOrders = {};
+  mocks.acknowledge = vi.fn();
   mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
   server = {
     list: () => ({ orders: [listed], page: 1, totalPages: 1, total: 1 }),
@@ -96,6 +99,14 @@ describe("an order of Ventas in its own page", () => {
     await open(`/page-seller?orderId=${other.id}`);
     expect(detail()).toHaveTextContent("Boutique Lía");
     expect(count("detail")).toBe(1);
+  });
+
+  it("stops marking as new the one Administración gave them when it is opened", async () => {
+    mocks.newOrders = { [listed.id]: { assigned_at: listed.created_at } };
+    await open();
+    expect(mocks.acknowledge).not.toHaveBeenCalled();
+    await press(/^Ver Orden/);
+    expect(mocks.acknowledge).toHaveBeenCalledWith(listed.id);
   });
 
   it("opens from the bell an order that is not on this page of the list", async () => {
