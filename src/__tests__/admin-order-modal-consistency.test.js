@@ -57,22 +57,16 @@ describe("admin order modal consistency", () => {
     expect(activeDetailRender).not.toContain("onDelete={");
   });
 
-  it("admin and sales edit flows reuse the shared edit order modal", () => {
+  it("Administración edits with the shared edit order modal", () => {
     const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const seller = readProjectFile("src/pages/pages-seller.jsx");
     const editOrderModal = readProjectFile("src/components/orders/EditOrderModal.jsx");
 
     expect(editOrderModal).toContain("export default function EditOrderModal");
-    expect(seller).toContain('import SharedEditOrderModal from "../components/orders/EditOrderModal";');
-    expect(seller).toContain("<SharedEditOrderModal");
-    expect(seller).toContain('editMode="seller"');
-    expect(seller).not.toContain("export function EditOrderModal");
     expect(dashboard).toContain('import SharedEditOrderModal from "../components/orders/EditOrderModal";');
     expect(dashboard).toContain("<SharedEditOrderModal");
     expect(dashboard).not.toContain("./pages-seller");
     expect(dashboard).not.toContain("SellerEditOrderModal");
     expect(dashboard).not.toContain("<AdminOrderFormModal");
-    expect(editOrderModal).toContain('adminApiFetch("/api/seller-orders"');
     expect(editOrderModal).toContain('editMode = "admin"');
   });
 

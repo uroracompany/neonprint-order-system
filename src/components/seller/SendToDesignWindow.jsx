@@ -3,7 +3,7 @@ import OrderSummaryRow from "../orders/OrderSummaryRow";
 import BoardWindow from "../workbench/BoardWindow";
 import DesignerPicker from "./DesignerPicker";
 
-export default function SendToDesignWindow({ order, actor, onClose, onSend, sending }) {
+export default function SendToDesignWindow({ order, onClose, onSend, sending }) {
   return (
     <BoardWindow
       title="Enviar a Diseño"
@@ -13,7 +13,6 @@ export default function SendToDesignWindow({ order, actor, onClose, onSend, send
       footer={(
         <DesignerPicker
           order={order}
-          actor={actor}
           onBack={onClose}
           onSend={onSend}
           sending={sending}

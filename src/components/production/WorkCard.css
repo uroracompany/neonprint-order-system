@@ -3,6 +3,7 @@
 .pw-card__top { display: flex; gap: 13px; min-width: 0; }
 .pw-art { position: relative; flex: 0 0 84px; box-sizing: border-box; height: 84px; overflow: hidden; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); background: var(--ob-white); }
 .pw-art .designer-file-thumbnail { position: absolute; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; background: var(--ob-control); }
+.pw-art .designer-file-thumbnail img { position: absolute; inset: 0; }
 .pw-art .designer-file-type { color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 800; letter-spacing: 0; }
 .pw-card__copy { flex: 1; min-width: 0; }
 .ob-root .pw-card .ob-card__open { width: 100%; }

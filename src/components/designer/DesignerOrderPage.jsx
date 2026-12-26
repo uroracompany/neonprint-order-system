@@ -49,6 +49,12 @@ export default function DesignerOrderPage({
   onAcknowledgeReview,
   acknowledging = false,
   reviewError = "",
+  // For another section that works it: a card under the summary, more buttons at the top, whether it keeps its own archive and
+  // whether this person also collects the invoice.
+  people = null,
+  moreActions = [],
+  canArchive = true,
+  canCollect = false,
 }) {
   const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn });
   const { isCompleting } = view.invoicing;
@@ -111,7 +117,7 @@ export default function DesignerOrderPage({
       ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length).length }
       : view.gaps.files,
   };
-  const { checks, summary, primary, actions, menu } = getDesignerPage(view, { actorId, handoff, gaps });
+  const { checks, summary, facts, primary, actions, menu } = getDesignerPage(view, { actorId, handoff, gaps });
   const waits = (files.isBusy || work.saving) && primary && !primary.disabled;
   const mainAction = waits ? { ...primary, disabled: true, reason: `Espera a que ${files.isBusy ? "terminen de guardarse los archivos" : "se guarden los cambios"}` } : primary;
   // An action works on what is saved, so what was written in the work goes first.
@@ -141,8 +147,8 @@ export default function DesignerOrderPage({
     <OrderPage
       view={view}
       returned={view.returned || Boolean(handoff)}
-      actions={actions}
-      menu={menu}
+      actions={[...actions, ...moreActions]}
+      menu={canArchive ? menu : menu.filter((action) => action.key !== "archive")}
       onAction={runAction}
       onBack={onBack}
       notice={<OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />}
@@ -152,25 +158,31 @@ export default function DesignerOrderPage({
           checks={checks}
           onCheck={goTo}
           delivery={view.delivery}
+          facts={facts}
           primary={mainAction}
           onPrimary={(action) => runAction(action, order)}
           busy={busy}
         />
       )}
       side={(
-        <OrderClientCard
-          order={order}
-          facts={[
-            ["La creó", creator],
-            // Before Caja there is nothing to collect.
-            ["Pago", !["sales", "design"].includes(view.stage) && view.payment.longLabel],
-          ]}
-        />
+        <>
+          {people}
+          <OrderClientCard
+            order={order}
+            facts={[
+              // The card of the people says it.
+              ["La creó", !people && creator],
+              // Before Caja there is nothing to collect.
+              ["Pago", !["sales", "design"].includes(view.stage) && view.payment.longLabel],
+            ]}
+          />
+        </>
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
       {(view.invoicing.invoice || view.invoicing.canWrite) && (
         <OrderInvoiceCard
+          canCollect={canCollect}
           partRef={invoiceRef}
           invoice={view.invoicing.invoice}
           canWrite={view.invoicing.canWrite}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import DeliverOrderWindow from "../components/delivery/DeliverOrderWindow";
 import DesignerOrderPage from "../components/designer/DesignerOrderPage";
 import DesignerOrders from "../components/designer/DesignerOrders";
 import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
@@ -28,6 +29,7 @@ import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import { useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useToast } from "../hooks/useToast";
+import { deliverOrder } from "../services/deliveryService";
 import {
   returnOrderToCashier,
   returnOrderToSales,
@@ -131,6 +133,12 @@ export default function PageDesigner() {
     patch: { status: ORDER_STATUS.IN_QUOTE, return_reason: null, returned_to_designer_at: null },
     done: "Regresó a Caja",
     failure: "No se pudo regresar la orden a Caja.",
+  });
+  const deliver = (draft) => run({
+    order: dialog.order,
+    request: () => deliverOrder(dialog.order, draft),
+    done: "Orden entregada. Entrega ya recibió el aviso.",
+    failure: "No se pudo registrar la entrega.",
   });
   const archive = () => run({
     order: dialog.order,
@@ -318,6 +326,15 @@ export default function PageDesigner() {
       )}
       {windowOf("return_to_sales") && (
         <ReturnOrderWindow order={dialog.order} to="sales" personName={sellerName} busy={saving} onClose={closeDialog} onConfirm={returnToSales} />
+      )}
+      {windowOf("deliver") && (
+        <DeliverOrderWindow
+          order={dialog.order}
+          note="Queda guardada a tu nombre, y Entrega recibe el aviso."
+          busy={saving}
+          onClose={closeDialog}
+          onConfirm={deliver}
+        />
       )}
       <ArchiveOrderWindow order={windowOf("archive")} loading={saving} onClose={closeDialog} onConfirm={archive} />
       <BoardToast toast={toast} aside={Boolean(openOrder)} />

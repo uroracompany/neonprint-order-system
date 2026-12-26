@@ -14,7 +14,6 @@ vi.mock("../hooks/useOrderParticipation", () => ({
 import SellerOrderPage from "../components/seller/SellerOrderPage";
 
 const seller = { actorId: "seller-1", isSemiAdmin: false };
-const semiAdmin = { actorId: "semi-1", isSemiAdmin: true };
 const file = { id: "f1", url: "https://files.test/letrero.pdf", filename: "letrero.pdf", public_label: "Letrero", status: "pending", production_area_code: "gran_formato" };
 const order = {
   id: "9f3a21b0-1111-4111-8111-111111111111",
@@ -100,21 +99,13 @@ describe("the page of an order of Sales", () => {
     vi.unstubAllGlobals();
   });
 
-  it("downloads the files; only a Semi-Administrador sees the references among them, and Gestión", async () => {
+  it("downloads the files, without the references among them", async () => {
     const worked = { status: "in_Production", designer_id: "d2", reference_images: ["https://files.test/referencia.png"], order_production_files: [file] };
-    const management = <p>Herramientas</p>;
-    const { unmount } = setup(worked);
+    setup(worked);
     expect(await screen.findByText("Laura Núñez")).toBeInTheDocument();
     fireEvent.click(button("Descargar Letrero"));
     await waitFor(() => expect(mocks.openOrderAssetUrl).toHaveBeenCalledWith({ url: file.url, fileName: "letrero.pdf", download: true }));
     expect(screen.queryByText("Referencia 1")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Gestión" })).not.toBeInTheDocument();
-    unmount();
-
-    setup(worked, { actor: semiAdmin, management });
-    expect(button("Descargar Referencia 1")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Gestión" })).toBeInTheDocument();
-    expect(screen.getByText("Herramientas")).toBeVisible();
   });
 
   it("says what went wrong with a download next to its file", async () => {
@@ -125,10 +116,9 @@ describe("the page of an order of Sales", () => {
   });
 
   it("shows at once what the list knows; the files arrive after", () => {
-    setup({ description: "Letrero para la entrada", order_production_files: undefined }, { loading: true, management: <p>Herramientas</p> });
+    setup({ description: "Letrero para la entrada", order_production_files: undefined }, { loading: true });
     expect(screen.getByText("Letrero para la entrada")).toBeInTheDocument();
     expect(screen.getByText("Cargando los archivos…")).toBeInTheDocument();
-    expect(screen.queryByText("Herramientas")).not.toBeInTheDocument();
   });
 
   it("asks for the files again when they did not load, instead of saying that there are none", () => {

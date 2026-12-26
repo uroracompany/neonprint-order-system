@@ -3,10 +3,22 @@
 // - summary: { eyebrow, title, detail }, from the presenter of the section.
 // - steps: [{ key, label, done, current }], the way it goes, when it is worked one step at a time.
 // - facts: [{ label, value, late }], under what it needs. `delivery`: the one of an order.
-// - checks: [{ key, label, done, state }], what is needed one by one; `onCheck(key)` leads to its part.
+// - checks: [{ key, label, done, state }], what is needed one by one; `onCheck(key)`, if there is one, leads to its part.
 import BoardIcon from "../orderboard/BoardIcon";
 
 const getDelivery = (delivery) => [{ label: "Entrega", value: delivery.longLabel, late: delivery.late }];
+
+function Check({ check, onCheck }) {
+  const className = `op-check${check.done ? " is-done" : ""}`;
+  const content = (
+    <>
+      <i>{check.done && <BoardIcon name="check" size={12} strokeWidth={4} />}</i>
+      <span>{check.label}</span>
+      <small>{check.state}</small>
+    </>
+  );
+  return onCheck ? <button type="button" className={className} onClick={() => onCheck(check.key)}>{content}</button> : <div className={className}>{content}</div>;
+}
 
 export default function OrderSummary({ summary, checks = [], onCheck, steps = [], delivery, facts = getDelivery(delivery), primary = null, onPrimary, busy = false }) {
   return (
@@ -20,11 +32,7 @@ export default function OrderSummary({ summary, checks = [], onCheck, steps = []
         <ul>
           {checks.map((check) => (
             <li key={check.key}>
-              <button type="button" className={check.done ? "is-done" : undefined} onClick={() => onCheck(check.key)}>
-                <i>{check.done && <BoardIcon name="check" size={12} strokeWidth={4} />}</i>
-                <span>{check.label}</span>
-                <small>{check.state}</small>
-              </button>
+              <Check check={check} onCheck={onCheck} />
             </li>
           ))}
         </ul>

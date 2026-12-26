@@ -1,5 +1,5 @@
 // Buttons of one order: the main step, the two quick actions and the "more" menu. An action is
-// { key, label, icon, disabled, reason }; `onAction(action, order)` runs it. `name`: what the actions belong to, for screen
+// { key, label, icon, disabled, reason }, and `quiet` when it is not the step of whoever looks; `onAction(action, order)` runs it. `name`: what the actions belong to, for screen
 // readers.
 import { useEffect, useId, useRef, useState } from "react";
 import BoardIcon from "./BoardIcon";
@@ -9,7 +9,7 @@ export function PrimaryAction({ action, order, onAction, busy = false }) {
   return (
     <button
       type="button"
-      className="ob-primary"
+      className={`ob-primary${action.quiet ? " is-quiet" : ""}`}
       disabled={busy || action.disabled}
       title={action.reason || undefined}
       onClick={() => onAction(action, order)}

@@ -40,7 +40,6 @@ describe("what Sales may do with an order", () => {
     expect(rule({ ...order, is_archived: true }, seller)).toBe(false);
     expect(rule({ ...order, operational_status: "blocked" }, seller)).toBe(false);
     expect(rule({ ...order, status: "in_Production" }, seller)).toBe(false);
-    expect(rule(order, { ...seller, isSemiAdmin: true })).toBe(false);
     expect(rule({ ...order, seller_id: null, created_by: undefined }, { actorId: undefined })).toBe(false);
     expect(rule(null, seller)).toBe(false);
   });
@@ -69,13 +68,11 @@ describe("what Sales may do with an order", () => {
     expect(canCancelOrder({ ...internal, payment_status: "pagado" }, semiAdmin)).toBe(false);
   });
 
-  it("archives closed orders; a Semi-Admin only its own", () => {
+  it("archives closed orders", () => {
     const delivered = { ...internal, status: "in_Delivered", payment_status: "pagado" };
     expect(canSellerArchiveOrder(delivered, seller)).toBe(true);
     expect(canSellerArchiveOrder(internal, seller)).toBe(false);
     expect(canSellerArchiveOrder({ ...delivered, payment_status: "parcial" }, seller)).toBe(false);
-    expect(canSellerArchiveOrder(delivered, semiAdmin)).toBe(false);
-    expect(canSellerArchiveOrder({ ...delivered, seller_id: "semi-1" }, semiAdmin)).toBe(true);
   });
 });
 
@@ -136,32 +133,8 @@ describe("an order as the Sales list shows it", () => {
   });
 });
 
-describe("an order as the Semi-Administrador sees it", () => {
-  const own = { ...internal, seller_id: "semi-1", created_by: "semi-1" };
-
-  it("puts the server's step forward in the button and the returns in the menu", () => {
-    const forward = { key: "send_design_to_quote", title: "Enviar a Caja" };
-    const back = { key: "return_design_to_sales", title: "Devolver a Ventas" };
-    const view = present({ ...own, status: "in_Design" }, { actor: semiAdmin, operationalActions: [back, forward] });
-    expect(view.primary).toEqual({ key: "send_design_to_quote", label: "Enviar a Caja", operational: forward });
-    expect(menuOf(view)).toEqual(["view", "whatsapp", "return_design_to_sales", "cancel"]);
-    expect(view.menu[2]).toMatchObject({ label: "Devolver a Ventas", operational: back });
-  });
-
-  it("sends nothing the server did not allow", () => {
-    expect(present(own, { actor: semiAdmin }).primary).toMatchObject({ key: null, disabled: true });
-    expect(present({ ...authorized, seller_id: "semi-1" }, { actor: semiAdmin }).primary).toMatchObject({ key: null, disabled: true });
-  });
-
-  it("calls a completed order ready to deliver, only for this role", () => {
-    const completed = { ...own, status: "in_Completed", payment_status: "pagado" };
-    expect(present(completed, { actor: semiAdmin })).toMatchObject({ title: "Lista para entregar", notice: "Falta entregarla al cliente" });
-    expect(present(completed).title).toBe("Completada");
-  });
-});
-
 describe("the dark card and the buttons of the open order", () => {
-  const page = (order, { handoff, ...options } = {}) => getSellerPage(present(order, options), { handoff, isSemiAdmin: options.actor?.isSemiAdmin });
+  const page = (order, { handoff, ...options } = {}) => getSellerPage(present(order, options), { handoff });
   const files = { preview_image: "https://files.test/v.png", order_file_url: '["https://files.test/a.pdf"]' };
 
   it.each([
@@ -192,10 +165,6 @@ describe("the dark card and the buttons of the open order", () => {
     expect(page({ ...internal, status: "in_Quote" }, { handoff })).toMatchObject({ summary: { eyebrow: "Rosa, de Caja", detail: "El monto no coincide" }, primary: { key: "return_to_cashier" } });
   });
 
-  it("points a Semi-Administrador to Gestión", () => {
-    expect(page({ ...internal, status: "in_Design" }, { actor: semiAdmin }).summary.detail).toBe("Lo que puedes hacer está en Gestión.");
-  });
-
   describe("with invoices (ADR 0009)", () => {
     const invoiceOf = (status, more) => ({ id: "f1", order_id: internal.id, code: "F-1001", status, owner_id: "seller-1", ...more });
     const withInvoice = (order, invoice, options) => {
@@ -209,7 +178,6 @@ describe("the dark card and the buttons of the open order", () => {
       expect(withInvoice(ready, invoiceOf("draft", { code: null }))).toMatchObject({ primary: { label: "Completar factura" }, summary: { title: "Termina la factura" } });
       expect(withInvoice(ready, null, { invoicesOn: false }).primary.key).toBe("send_to_quote");
       expect(withInvoice(internal, null).primary.key).toBe("send_to_designer");
-      expect(withInvoice({ ...ready, seller_id: "semi-1", created_by: "semi-1" }, null, { actor: semiAdmin }).view.invoicing.canWrite).toBe(false);
     });
 
     it("corrects the one that Caja sent back instead of answering the return", () => {

@@ -1,6 +1,6 @@
 // One invoice for Caja: what it charges, what the client pays now and, beside them, what is left and the button that registers
 // it. The first payment also authorises the order. Mount it with the invoice's id as key, inside BoardPage.
-// - onCollect(payment) answers { problem }. onUploadReceipt: as in ReceiptField.
+// - canCredit: whoever collects can give credit. - onCollect(payment) answers { problem }. onUploadReceipt: as in ReceiptField.
 import { useState } from "react";
 import { INVOICE_STATUS, MAX_BILLING_CODE, checkPaymentDraft, getCollectModes, getPaymentDraft, isInvoiceAuthorized, isInvoiceCollectable } from "../../utils/invoiceRules";
 import { METHOD_OPTIONS, PLAN_OPTIONS, getCodeAction, getInvoiceNote, isPaymentClaimed } from "../../utils/invoiceView";
@@ -20,10 +20,10 @@ function getPrimary(invoice, draft, check) {
   return { key: "collect", label: isFirst ? `${label} y autorizar` : label };
 }
 
-export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCollect, onUploadReceipt, onBack }) {
+export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCollect, onUploadReceipt, onBack, backLabel = "Regresar a las facturas", canCredit = true }) {
   const canCollect = isInvoiceCollectable(invoice);
   // Null after a payment: the page shows how the invoice was left, and another one starts only when it is asked for.
-  const [draft, setDraft] = useState(() => (canCollect ? getPaymentDraft(invoice) : null));
+  const [draft, setDraft] = useState(() => (canCollect ? getPaymentDraft(invoice, { canCredit }) : null));
   const [problem, setProblem] = useState("");
   const [uploading, setUploading] = useState(false);
   const isFirst = invoice.status === INVOICE_STATUS.SENT;
@@ -58,7 +58,7 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
       invoice={invoice}
       menu={menu}
       onAction={onAction}
-      backLabel="Regresar a las facturas"
+      backLabel={backLabel}
       onBack={onBack}
       summary={written && { eyebrow: "Total de la factura", title: formatMoney(invoice.total), detail: reason ? `${reason}.` : detail }}
       facts={written && [
@@ -67,7 +67,7 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
         { label: written.mode === "credit" ? "Queda a crédito" : "Queda pendiente", value: formatMoney(check.left) },
       ]}
       primary={primary && (written && reason ? { ...primary, disabled: true, reason } : primary)}
-      onPrimary={(action) => (action.key === "start" ? setDraft(getPaymentDraft(invoice)) : void collect())}
+      onPrimary={(action) => (action.key === "start" ? setDraft(getPaymentDraft(invoice, { canCredit })) : void collect())}
       busy={busy}
       clientFacts={[["Vendió", invoice.order?.seller_name], ["La envió", invoice.owner_name]]}
       notice={(
@@ -81,7 +81,7 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
         <OrderPageCard title="Cobro" className="op-wide">
           <div className="iv-two">
             {check.needsCode && <TextField label="Código de facturación" placeholder="El de la factura que le das al cliente" maxLength={MAX_BILLING_CODE} value={written.code} disabled={busy} onChange={(code) => change({ code })} />}
-            <ChoiceField label={isClaimed ? "¿Cuánto llegó?" : "¿Cuánto paga?"} value={written.mode} options={PLAN_OPTIONS.filter((option) => getCollectModes(invoice).includes(option.value))} disabled={busy} onChange={(mode) => change({ mode })} />
+            <ChoiceField label={isClaimed ? "¿Cuánto llegó?" : "¿Cuánto paga?"} value={written.mode} options={PLAN_OPTIONS.filter((option) => getCollectModes(invoice, { canCredit }).includes(option.value))} disabled={busy} onChange={(mode) => change({ mode })} />
             {["partial", "credit"].includes(written.mode) && (
               <TextField label={written.mode === "credit" ? "Paga algo ahora (opcional)" : "Monto recibido"} inputMode="decimal" placeholder="0" value={written.amount} invalid={check.badAmount && Boolean(written.amount)} disabled={busy} onChange={(amount) => change({ amount })} />
             )}

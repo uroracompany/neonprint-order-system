@@ -10,10 +10,12 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   handoffs: {},
   copyText: vi.fn(),
+  deliverOrder: vi.fn(),
   bell: null,
 }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
 vi.mock("../services/designerOrdersService", () => mocks.service);
+vi.mock("../services/deliveryService", () => ({ deliverOrder: mocks.deliverOrder }));
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user, signOut: mocks.signOut }) }));
 vi.mock("../hooks/useDesignerOrders", () => ({ useDesignerOrders: () => mocks.list }));
@@ -152,6 +154,17 @@ describe("page of Diseño", () => {
     await press("Regresar a Caja");
     expect(mocks.service.returnOrderToCashier).toHaveBeenCalledWith(mocks.handoffs[ORDER_ID], "Cambié el archivo");
     expect(screen.getByText("Regresó a Caja")).toBeInTheDocument();
+  });
+
+  it("hands over the order it designed, in its own name, once it is in Entrega", async () => {
+    mocks.list.orders = [makeDesignerOrder({ status: "in_Completed", payment_status: "pagado" })];
+    mocks.deliverOrder.mockResolvedValue({ data: {}, error: null });
+    await open();
+    await press("Entregar");
+    expect(screen.queryByText("¿Quién la entrega?")).not.toBeInTheDocument();
+    await press("Confirmar entrega");
+    expect(mocks.deliverOrder).toHaveBeenCalledWith(expect.objectContaining({ id: ORDER_ID }), { receiver: "", comment: "", executor: "" });
+    expect(screen.getByText("Orden entregada. Entrega ya recibió el aviso.")).toBeInTheDocument();
   });
 
   it("offers to upload the files of an order that was just created", async () => {

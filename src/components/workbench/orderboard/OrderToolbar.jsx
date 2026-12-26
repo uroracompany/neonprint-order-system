@@ -1,5 +1,5 @@
 // Search, view, categories and filters of a list.
-// - categories: [{ id, label, count }]
+// - categories: [{ id, label, count }], or none
 // - groups: [{ id, title, value, defaultValue, options: [{ value, label }], searchable }]; `searchable` is for long
 //   lists (clients), whose select has its own search.
 // - onFilter(id, value) changes a group; with the filters closed the applied ones show as chips that remove them.
@@ -21,7 +21,7 @@ export default function OrderToolbar({
   searchPlaceholder,
   viewMode,
   onViewModeChange,
-  categories,
+  categories = [],
   activeCategory,
   onCategoryChange,
   groups = [],
@@ -76,13 +76,15 @@ export default function OrderToolbar({
         </div>
       </div>
 
-      <div className="ob-toolbar__row ob-toolbar__categories" role="group" aria-label={`Categorías de ${items}`}>
-        {categories.map((category) => (
-          <button key={category.id} type="button" className="ob-pill" aria-pressed={activeCategory === category.id} onClick={() => onCategoryChange(category.id)}>
-            {category.label} <span className="ob-pill__count">{category.count}</span>
-          </button>
-        ))}
-      </div>
+      {categories.length > 0 && (
+        <div className="ob-toolbar__row ob-toolbar__categories" role="group" aria-label={`Categorías de ${items}`}>
+          {categories.map((category) => (
+            <button key={category.id} type="button" className="ob-pill" aria-pressed={activeCategory === category.id} onClick={() => onCategoryChange(category.id)}>
+              {category.label} <span className="ob-pill__count">{category.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {filtersOpen && (
         <div className="ob-filters" id={filtersId} role="group" aria-label="Filtros">

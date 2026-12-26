@@ -10,7 +10,7 @@ const dashboard = read("src/pages/dashboard.jsx");
 const seller = read("src/pages/pages-seller.jsx");
 const quote = read("src/hooks/useQuoteOrders.js");
 const production = read("src/services/productionService.js");
-const delivery = read("src/pages/page-delivery.jsx");
+const delivery = read("src/hooks/useDeliveryOrders.js");
 const adminOrders = read("server/admin-list-orders-handler.js");
 const sharedOrderSelect = read("src/utils/orderListSelect.js");
 const indexes = read("supabase/migrations/20260921120000_order_list_performance_indexes.sql");
@@ -42,7 +42,8 @@ describe("performance optimization contracts", () => {
     expect(sharedOrderSelect).toContain("export const PRODUCTION_ORDER_SELECT");
     expect(sharedOrderSelect).toContain("export const QUOTE_ORDER_SELECT");
     expect(production).toContain(".select(PRODUCTION_ORDER_SELECT)");
-    expect(delivery).toContain(".select(DELIVERY_ORDER_SELECT)");
+    expect(delivery).toContain("select: DELIVERY_ORDER_SELECT");
+    expect(read("src/hooks/useSemiAdminOrders.js")).toContain("SEMI_ADMIN_ORDER_SELECT");
     expect(quote).toContain("QUOTE_ORDER_SELECT");
   });
 

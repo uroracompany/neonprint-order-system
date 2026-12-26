@@ -1,4 +1,4 @@
-// Orders screen of Sales and Semi-Administrador: turns their summary and filters into the shared order board.
+// Orders screen of Sales: turns its summary and filters into the shared order board.
 // The page owns the data and runs the actions.
 import { useMemo } from "react";
 import { ORDER_STATUS, PAYMENT_STATUS } from "../../utils/constants";
@@ -93,13 +93,12 @@ export default function SellerOrders({
   reviews,
   createdId = null,
   actor,
-  getOperationalActions,
   busy,
 }) {
   const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
   const views = useMemo(
-    () => orders.map((order) => presentSellerOrder(order, { actor, operationalActions: getOperationalActions(order), invoice: invoiceByOrder[order.id], invoicesOn })),
-    [actor, getOperationalActions, invoiceByOrder, invoicesOn, orders]
+    () => orders.map((order) => presentSellerOrder(order, { actor, invoice: invoiceByOrder[order.id], invoicesOn })),
+    [actor, invoiceByOrder, invoicesOn, orders]
   );
   const waiting = loading && !loaded;
   const count = (value) => (loaded && !error && summary.complete !== false ? value ?? "—" : "—");

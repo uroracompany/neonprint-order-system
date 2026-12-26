@@ -11,14 +11,6 @@ describe("Semi-Administrador notification and nested asset workflow", () => {
     expect(notifications).toContain("notificationsRef.current = [newNotif, ...notificationsRef.current].slice(0, MAX_NOTIFICATION_ROWS);");
   });
 
-  it("keeps the order detail mounted when it opens the nested asset editor", () => {
-    const source = readProjectFile("src/pages/pages-seller.jsx");
-    const opener = source.slice(source.indexOf("onOpenDesignEditor={() =>"), source.indexOf("currentUserId=", source.indexOf("onOpenDesignEditor={() =>")));
-
-    expect(opener).toContain("setEditingOrder(selectedOrder);");
-    expect(opener).not.toContain("setSelectedOrder(null);");
-  });
-
   it("makes each meaningful workflow confirmation green and skips asset-only saves", () => {
     const migration = readProjectFile("supabase/migrations/20260905131848_reconcile_admin_semi_admin_order_flow.sql");
 
@@ -30,7 +22,7 @@ describe("Semi-Administrador notification and nested asset workflow", () => {
     expect(migration).toContain("where key.name not in ('order_file_url', 'preview_image', 'reference_images')");
   });
 
-  it("does not emit a second generic Semi-Admin toast after the backend confirmation", () => {
+  it("does not emit a second generic toast after the backend confirmation", () => {
     const source = readProjectFile("src/pages/pages-seller.jsx");
     expect(source).not.toContain('showToast("Acción operativa registrada.")');
   });

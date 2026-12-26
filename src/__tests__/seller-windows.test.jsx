@@ -280,14 +280,6 @@ describe("leaving Agregar cliente", () => {
 });
 
 describe("choosing who designs", () => {
-  it("lets a Semi-Administrador keep the order", async () => {
-    mocks.semiAdmins = [{ id: "semi-1", name: "Carla" }, { id: "semi-2", name: "Ana Ruiz" }];
-    const onSend = vi.fn();
-    render(<SendToDesignWindow order={order} actor={semiAdmin} onClose={vi.fn()} onSend={onSend} sending={false} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Yo" }));
-    fireEvent.click(button("Asignármela"));
-    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ id: "semi-1", isMe: true }));
-  });
 
   it("proposes the designer who had it before", async () => {
     const onSend = vi.fn();

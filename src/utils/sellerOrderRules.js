@@ -48,13 +48,10 @@ export const canCancelOrder = (order, { isSemiAdmin = false, actorId } = {}) => 
       && !isPaymentPaid(order.payment_status) && !isPaymentPartial(order.payment_status) && !isPaymentCredit(order.payment_status)
 );
 
-// Owner decision D4: a semi_admin archives only its own orders.
-export const canSellerArchiveOrder = (order, { actorId, isSemiAdmin = false } = {}) => (
-  canArchiveOrder(order, ARCHIVE_MODULES.SELLER, actorId) && (!isSemiAdmin || isOwnOrder(order, actorId))
-);
+export const canSellerArchiveOrder = (order, { actorId } = {}) => canArchiveOrder(order, ARCHIVE_MODULES.SELLER, actorId);
 
-const canSellerMoveOrder = (order, { actorId, isSemiAdmin = false } = {}) => (
-  !isSemiAdmin && isOwnOrder(order, actorId) && !order.is_archived && !isBlocked(order)
+const canSellerMoveOrder = (order, { actorId } = {}) => (
+  isOwnOrder(order, actorId) && !order.is_archived && !isBlocked(order)
 );
 
 export const canSellerSendInternalOrderToDesign = (order, actor) => (

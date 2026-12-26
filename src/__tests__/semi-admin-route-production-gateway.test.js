@@ -99,12 +99,4 @@ describe("Semi-Admin production routing command gateway", () => {
     expect(sendOrder).toContain("Cada archivo activo requiere un área de Producción activa antes de enviarse a Producción.");
     expect(sendOrder).not.toMatch(/material_names|termination_name/);
   });
-
-  it("keeps the table/card fast action catalog-gated and timestamp-safe", () => {
-    const page = read("src/pages/pages-seller.jsx");
-    expect(page).toContain("if (!catalog || !areOrderTimestampsEquivalent(catalog.order_updated_at, order.updated_at)) return [];");
-    expect(page).toContain("getSemiAdminRowActions(order).find((item) => item.key === action.key)");
-    expect(page).toContain('if (action.key === "route_production")');
-    expect(page).toContain("getOperationalActions={getSemiAdminRowActions}");
-  });
 });

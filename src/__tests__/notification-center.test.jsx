@@ -542,12 +542,11 @@ describe("NotificationCenter", () => {
     });
   });
 
-  it("wires the bell of Entrega to open orders and to browser push", () => {
-    const source = readFileSync("src/pages/page-delivery.jsx", "utf8");
-    const bell = source.slice(source.indexOf("<NotificationCenter"));
-    const props = bell.slice(0, bell.indexOf("/>"));
-    expect(props).toMatch(/orders=\{orders\}/);
-    expect(props).toMatch(/onOpenOrder=\{/);
-    expect(props).toMatch(/onEnablePush=\{notif\.enablePush\}/);
+  it("gives the bell of every section to its orders and to browser push", () => {
+    expect(readFileSync("src/components/workbench/orderboard/BoardBell.jsx", "utf8")).toMatch(/onEnablePush=\{notif\.enablePush\}/);
+    for (const page of ["page-delivery", "page-semi-admin", "pages-seller", "page-quote"]) {
+      const source = readFileSync(`src/pages/${page}.jsx`, "utf8");
+      expect(source.slice(source.indexOf("<BoardBell"))).toMatch(/onOpenOrder(Id)?=\{/);
+    }
   });
 });
