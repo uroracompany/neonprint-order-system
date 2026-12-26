@@ -198,6 +198,8 @@ export default function NotificationCenter({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // It rings with each notice that pops up.
+  const newestToast = toasts[0]?.id;
   const activeNotifications = filterActiveNotifications(notifications);
   const pushCopy = {
     active: "Recibirás alertas incluso cuando NeonPrint no esté abierto.",
@@ -288,7 +290,7 @@ export default function NotificationCenter({
           onClick={() => setOpen((prev) => !prev)}
           aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ""}`}
         >
-          <Icons.Bell />
+          <span key={newestToast} className={`nc-bell-icon${newestToast ? " is-ringing" : ""}`}><Icons.Bell /></span>
           {unreadCount > 0 && <span className="nc-bell-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </button>
 

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { setServerTime } from "../utils/serverTime";
 import NewOrderBadge from "../components/orders/NewOrderBadge";
 import { groupNewOrderAssignments } from "../hooks/useNewOrderAssignments";
 
@@ -31,6 +32,29 @@ describe("new order assignments", () => {
     expect(css).toContain(":is(.ps-order-card.ps-order-card, .pp-order-card.pp-order-card):has(.np-new-order-marker)");
     expect(css).toContain("tr:has(.np-new-order-marker) > td");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("shows it arriving only when it has just come in, by the time of the server", () => {
+    const isArriving = (at) => {
+      const { container, unmount } = render(<NewOrderBadge at={at} />);
+      const arriving = container.querySelector(".np-new-order-marker").classList.contains("is-arriving");
+      unmount();
+      return arriving;
+    };
+    setServerTime(Date.parse("2030-01-01T12:00:00Z"));
+    try {
+      expect(isArriving("2030-01-01T11:59:55Z")).toBe(true);
+      expect(isArriving("2030-01-01T11:00:00Z")).toBe(false);
+      expect(isArriving(undefined)).toBe(false);
+    } finally {
+      setServerTime(null);
+    }
+  });
+
+  it("is green in the order board too, never the colour of the stage", () => {
+    const rules = readProjectFile("src/components/workbench/orderboard/OrderBoard.css").split("\n").filter((line) => line.includes(".np-new-order-marker"));
+    expect(rules.some((line) => line.includes(".ob-card") && line.includes("--ob-green"))).toBe(true);
+    expect(rules.join("")).not.toContain("--ob-stage");
   });
 
   it("creates user-scoped receipts for each supported assignment flow", () => {

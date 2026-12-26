@@ -85,6 +85,11 @@ begin
   perform set_config('app.neonprint_order_command', 'on', true);
   perform pg_temp.refuses('its number is the one of the invoice', format('update public.orders set invoice_number = %L where id = %L', 'A-1', o), 'es el de su factura');
   perform pg_temp.ok('Caja is told once', (select count(*) from public.notifications where order_id = o and user_id = caja and title = 'Nueva factura por cobrar') = 1);
+  perform pg_temp.ok('it is new for every cashier, once', (select count(*) = count(distinct r.user_id) and count(*) = (select count(*) from public.profiles p
+      where p.role = 'quote' and coalesce(p.employment_status, true) and p.deleted_at is null)
+    from public.order_assignment_receipts r where r.order_id = o and r.assignment_module = 'quote' and r.seen_at is null));
+  perform pg_temp.be(caja);
+  perform pg_temp.ok('until each one opens it', public.mark_order_assignment_receipts_seen(o, 'quote') = 1);
   perform pg_temp.be(admin);
   perform pg_temp.refuses('admin does not collect', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'Solo Caja');
   perform pg_temp.be(caja);
@@ -95,6 +100,8 @@ begin
   perform pg_temp.be(designer);
   i := public.save_order_invoice(o, pg_temp.lines(500, '{"discount":"100.10"}'), i.version, true);
   perform pg_temp.ok('keeps its number', i.number = first_number and i.previous_order_code = '');
+  perform pg_temp.ok('sent again is new again', exists (select 1 from public.order_assignment_receipts
+    where order_id = o and user_id = caja and assignment_module = 'quote' and seen_at is null));
 
   -- Collect a part: authorizes, and the order can be completed meanwhile
   perform pg_temp.be(caja);

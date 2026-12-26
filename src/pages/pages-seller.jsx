@@ -69,6 +69,8 @@ const SELLER_HIDDEN_NOTIFICATION_EVENTS = new Set([
   "quote_assigned",
 ]);
 
+// How long the order just created stays green.
+const CREATED_MARK_MS = 8000;
 const EMPTY_SELLER_SUMMARY = {
   todayOrders: 0,
   pending: 0,
@@ -153,6 +155,13 @@ export default function PageSeller() {
   const [returningToCashier, setReturningToCashier] = useState(null);
   const [returningToCashierLoading, setReturningToCashierLoading] = useState(false);
   const [toast, showToast] = useToast();
+  // The order just created stays green in the list for a moment, so that it is easy to find.
+  const [createdId, setCreatedId] = useState(null);
+  useEffect(() => {
+    if (!createdId) return undefined;
+    const timer = setTimeout(() => setCreatedId(null), CREATED_MARK_MS);
+    return () => clearTimeout(timer);
+  }, [createdId]);
   const ordersRequestIdRef = useRef(0);
   const visibleOrdersLoadIdRef = useRef(0);
   const visibleOrdersLoadingRef = useRef(false);
@@ -566,6 +575,7 @@ export default function PageSeller() {
   // It opens at once with what the list knows; its files arrive right after.
   const handleViewOrder = (order) => {
     if (!order?.id) return;
+    if (order.id === createdId) setCreatedId(null);
     if (order.id === openId) {
       void loadOpenOrder(openId);
       return;
@@ -926,7 +936,9 @@ export default function PageSeller() {
       label: "Enviar a Diseño",
       onClick: () => setSendingToDesigner({ ...order, updated_at: undefined }),
     });
-    void fetchOrders({ nextPage: 1 });
+    setCreatedId(order.id);
+    // From the first page it comes in without hiding the list.
+    void fetchOrders({ nextPage: 1, silent: page === 1 });
     void notif.refresh({ showNewToasts: true });
   };
 
@@ -1077,6 +1089,7 @@ export default function PageSeller() {
           onAction={handleOrderAction}
           clients={clients}
           reviews={pendingOrderReviews}
+          createdId={createdId}
           actor={actor}
           getOperationalActions={getSemiAdminRowActions}
           busy={semiAdminOperationLoading}

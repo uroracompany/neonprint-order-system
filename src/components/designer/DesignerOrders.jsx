@@ -160,7 +160,7 @@ export default function DesignerOrders({ orders, invoices, userId, loading, erro
         onCardColumnsChange={changeCardColumns}
         getBadge={(order) => (
           <>
-            {newOrders[order.id] && <NewOrderBadge />}
+            {newOrders[order.id] && <NewOrderBadge at={newOrders[order.id].assigned_at} />}
             {reviews[order.id]
               ? <OrderReviewBadge review={reviews[order.id]} />
               : edited[order.id] && <OrderReviewBadge review={{ label: "Editada" }} />}
