@@ -1,9 +1,10 @@
-// What the migration of the invoices must keep: it only adds. The behaviour is in supabase/tests/order_invoices.sql.
-import { readFileSync } from "node:fs";
+// What the migrations of the invoices must keep: it only adds. The behaviour is in supabase/tests/order_invoices.sql.
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const read = (folder) => readFileSync(resolve(`supabase/${folder}/20261225190000_order_invoices.sql`), "utf8");
+const read = (folder) => readdirSync(resolve(`supabase/${folder}`)).filter((name) => /^202612251\d+_order_invoices/.test(name)).sort()
+  .map((name) => readFileSync(resolve(`supabase/${folder}`, name), "utf8")).join("\n");
 const migration = read("migrations");
 const reverse = read("rollback");
 const namesOf = (sql, pattern) => [...sql.matchAll(pattern)].map((match) => match[1]);
