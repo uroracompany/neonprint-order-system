@@ -36,6 +36,8 @@ const EDIT = {
 export default function DesignerOrderWindow({
   order: openedOrder = null,
   initialClient = null,
+  // The work that was already written, in an express invoice that grew.
+  initialWork = "",
   userId,
   // Whoever has the Diseño of the order is a Semi-Administrador.
   isSemiAdmin = false,
@@ -56,7 +58,7 @@ export default function DesignerOrderWindow({
   const requestRef = useRef({});
   // The version the person is editing, and only what they changed over it.
   const [order, setOrder] = useState(openedOrder);
-  const [edits, setEdits] = useState(initialClient ? { client: initialClient } : {});
+  const [edits, setEdits] = useState(() => ({ ...(initialClient && { client: initialClient }), ...(initialWork && { description: initialWork }) }));
   const [voucher, setVoucher] = useState(null);
   const [hasDraft, setHasDraft] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);

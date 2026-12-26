@@ -17,6 +17,7 @@ import {
   getRulingInvoice,
   isInvoiceAuthorized,
 } from "./invoiceRules";
+import { getMissingExpressFiles } from "./expressRules";
 import { describeHandover, getDeliverAction, getDeliverProblem, getDeliverSummary, getHandoverFacts } from "./handover";
 import { getCollectingNotice, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
 import {
@@ -61,10 +62,18 @@ export function describeFilesReady({ total, ready }) {
   return ready < total ? `${ready} de ${total} listos` : plural(total, "listo", "listos");
 }
 
+// An express order in Caja: the rest that it needs was asked for in its window.
+function getExpressNotice({ ruling, lacksFile, isUploading }) {
+  if (isUploading) return "Subiendo su archivo…";
+  if (isInvoiceAuthorized(ruling)) return lacksFile ? "Ya pagó. Sube el archivo y pasa a Producción" : "Ya pagó. Envíala a Producción";
+  return lacksFile ? "En Caja. Falta el archivo" : "Espera su pago en Caja";
+}
+
 function getNotice(order, status, { returned, gapsText, invoicing }) {
   if (returned) return order.return_reason.trim();
   if (invoicing.canWrite) return getWritingNotice(invoicing.invoice);
   if (status === ORDER_STATUS.IN_DESIGN) return gapsText || "Lista para enviar a Caja";
+  if (order.express && status === ORDER_STATUS.IN_QUOTE && invoicing.ruling) return getExpressNotice(invoicing);
   if (status === ORDER_STATUS.IN_QUOTE && invoicing.ruling) {
     return (isInvoiceAuthorized(invoicing.ruling) && gapsText) || getCollectingNotice(invoicing.ruling);
   }
@@ -79,6 +88,7 @@ function getProductionReason(order, status, actorId, ruling) {
   if (closed) return closed;
   if (status !== ORDER_STATUS.IN_QUOTE) return "Esta orden ya se envió a Producción";
   if (order.order_design_type === "EXTERNAL_DESING" && order.created_by !== actorId) return "Ventas envía esta orden a Producción";
+  if (order.express && ruling && !isInvoiceAuthorized(ruling)) return "Pasa sola a Producción cuando Caja la cobre";
   if (ruling && !isInvoiceAuthorized(ruling)) return "Caja todavía no cobra la factura";
   if (!isPaymentProductionEligible(order.payment_status)) return "Caja todavía no registra el pago";
   if (!(order.production_authorized_at && order.production_authorized_by)) return "Caja todavía no autoriza Producción";
@@ -87,6 +97,10 @@ function getProductionReason(order, status, actorId, ruling) {
 
 function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing }) {
   if (invoicing.canWrite) return getInvoiceStep(invoicing.invoice);
+  if (invoicing.lacksFile) {
+    const action = { key: "express_file", label: "Subir archivo" };
+    return invoicing.isUploading ? { ...action, label: "Subiendo…", disabled: true, reason: "El archivo se está subiendo" } : action;
+  }
   if (invoicing.isCompleting && gapsText) return { key: "view", label: "Completar orden" };
   if (status === ORDER_STATUS.IN_DESIGN) {
     const closed = getDesignerClosedReason(order);
@@ -111,20 +125,23 @@ function getEditReason(order, status, actorId) {
 
 /**
  * One order for its card, its row and its page. `invoice`: the one of the order, or null; `invoicesOn`: new orders go to Caja
- * with one (ADR 0009).
+ * with one (ADR 0009). `isUploading`: the files of an express one are on their way.
  */
-export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false } = {}) {
+export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false, isUploading = false } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = isReturnedDesignerOrder(order);
   const gaps = getDesignerGaps(order);
   const gapsText = describeDesignerGaps(gaps);
   const canWrite = canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId });
+  const isCompleting = canCompleteInvoicedOrder(order, invoice, actorId);
   const invoicing = {
     // A draft that nobody can finish, because the switch is off, is kept but does not get in the way.
     invoice: invoice && (canWrite || invoice.status !== INVOICE_STATUS.DRAFT) ? invoice : null,
     canWrite,
     ruling: getRulingInvoice(invoice),
-    isCompleting: canCompleteInvoicedOrder(order, invoice, actorId),
+    isCompleting,
+    lacksFile: isCompleting && getMissingExpressFiles(order).length > 0,
+    isUploading,
   };
   const primary = getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing });
   const editReason = getEditReason(order, status, actorId);
@@ -161,13 +178,13 @@ function getInvoiceCheck({ invoice, ruling }) {
 }
 
 // What the order needs, one by one: each check leads to its part of the open order.
-function getDesignerChecks({ description, voucher, files }, invoicing) {
+function getDesignerChecks({ description, voucher, files }, { invoicing, order }) {
   const { ready, total } = files;
   const check = (key, label, done, missing = "Falta") => ({ key, label, done, state: done ? "Listo" : missing });
   return [
     ...(invoicing.canWrite || invoicing.ruling ? [getInvoiceCheck(invoicing)] : []),
     check("description", "Descripción", !description),
-    check("voucher", "Voucher", !voucher),
+    ...(order.express ? [] : [check("voucher", "Voucher", !voucher)]),
     check("files", "Archivos", total > 0 && ready === total && !files.unregistered, total ? `${ready} de ${total}` : "Faltan"),
   ];
 }
@@ -184,7 +201,7 @@ function getPagePrimary(view, { actorId, handoff, checks }) {
   const { order, primary, invoicing } = view;
   const status = normalizeOrderStatus(order.status);
   // The invoice can go first: the rest is completed while Caja collects.
-  if (invoicing.canWrite) return primary;
+  if (invoicing.canWrite || invoicing.lacksFile) return primary;
   if (invoicing.isCompleting) {
     const missing = checks.find((check) => !check.done);
     const route = { key: "route_production", label: "Enviar a Producción" };
@@ -264,7 +281,7 @@ function getSummary(view, { handoff, checks, primary }) {
  */
 export function getDesignerPage(view, { actorId, handoff = null, gaps = view.gaps }) {
   const { order } = view;
-  const checks = canEditDesignerFullOrder(order, actorId) || view.invoicing.isCompleting ? getDesignerChecks(gaps, view.invoicing) : [];
+  const checks = canEditDesignerFullOrder(order, actorId) || view.invoicing.isCompleting ? getDesignerChecks(gaps, view) : [];
   const primary = getPagePrimary(view, { actorId, handoff, checks });
   const isReturned = Boolean(handoff) || view.returned;
   return {

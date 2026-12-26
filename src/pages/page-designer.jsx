@@ -4,6 +4,8 @@ import DeliverOrderWindow from "../components/delivery/DeliverOrderWindow";
 import DesignerOrderPage from "../components/designer/DesignerOrderPage";
 import DesignerOrders from "../components/designer/DesignerOrders";
 import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
+import ExpressFilesWindow from "../components/express/ExpressFilesWindow";
+import ExpressWindow from "../components/express/ExpressWindow";
 import OrderInvoice from "../components/invoices/OrderInvoice";
 import MaterialWindow from "../components/materials/MaterialWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
@@ -19,6 +21,7 @@ import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading
 import { useAuth } from "../hooks/useAuth";
 import { useClients } from "../hooks/useClients";
 import { useDesignerOrders } from "../hooks/useDesignerOrders";
+import { useExpressOrders } from "../hooks/useExpressOrders";
 import { forgetKeptState } from "../hooks/useKeptState";
 import { useInvoicePage } from "../hooks/useInvoicePage";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
@@ -40,6 +43,7 @@ import { archiveOrder } from "../utils/archive";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { ARCHIVE_MODULES, ORDER_STATUS } from "../utils/constants";
 import { copyText } from "../utils/copyText";
+import { describeExpressWork, getMissingExpressFiles } from "../utils/expressRules";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { formatToday } from "../utils/serverTime";
@@ -65,6 +69,8 @@ export default function PageDesigner() {
   const returns = useOrderReturnHandoffs(userId);
   const newOrders = useNewOrderAssignments(userId, "design");
   const invoices = useOrderInvoices(userId);
+
+  const express = useExpressOrders({ onChanged: () => Promise.all([refresh(), invoices.refresh()]), onMessage: showToast });
 
   const closeDialog = () => setDialog(null);
 
@@ -161,7 +167,12 @@ export default function PageDesigner() {
     else setDialog({ key: action.key, order });
   };
 
-  const createOrder = (client = null) => setDialog({ key: "create", client });
+  const createOrder = (client = null, work = "") => setDialog({ key: "create", client, work });
+  const createExpress = async (orderId, draft) => {
+    const answer = await express.create(orderId, draft);
+    if (!answer.problem) closeDialog();
+    return answer;
+  };
   const handleOrderSaved = (order) => {
     const isNew = dialog.key === "create";
     closeDialog();
@@ -219,6 +230,7 @@ export default function PageDesigner() {
         header={{
           ...header,
           actions: [
+            ...(invoices.enabled ? [{ label: "Factura express", icon: "bolt", primary: true, onClick: () => setDialog({ key: "express" }) }] : []),
             { label: "Nueva orden", icon: "plus", primary: true, onClick: () => createOrder() },
             { label: "Agregar cliente", icon: "user", onClick: () => setDialog({ key: "client" }) },
             { label: "Agregar material", icon: "box", onClick: () => setDialog({ key: "material" }) },
@@ -230,6 +242,7 @@ export default function PageDesigner() {
         <DesignerOrders
           orders={orders}
           invoices={invoices}
+          uploading={express.uploading}
           userId={userId}
           loading={loading}
           error={error}
@@ -271,6 +284,7 @@ export default function PageDesigner() {
               busy={saving}
               invoice={invoices.byOrder[openId] || null}
               invoicesOn={invoices.enabled}
+              isUploading={Boolean(express.uploading[openId])}
               handoff={handoff}
               returns={returns.historyByOrder[openId]}
               review={review}
@@ -285,6 +299,7 @@ export default function PageDesigner() {
         <DesignerOrderWindow
           order={dialog.order}
           initialClient={dialog.client}
+          initialWork={dialog.work}
           userId={userId}
           clients={clients}
           clientsLoading={clientsLoading}
@@ -294,6 +309,30 @@ export default function PageDesigner() {
           onReload={refreshOrder}
           onClose={closeDialog}
           onSaved={handleOrderSaved}
+        />
+      )}
+      {dialog?.key === "express" && (
+        <ExpressWindow
+          userId={userId}
+          clients={clients}
+          clientsLoading={clientsLoading}
+          recentClientIds={recentClientIds}
+          onClientSearch={searchClients}
+          onClientSaved={addClient}
+          onClose={closeDialog}
+          onCreate={createExpress}
+          onFull={(draft) => createOrder(draft.client, describeExpressWork(draft))}
+        />
+      )}
+      {windowOf("express_file") && (
+        <ExpressFilesWindow
+          order={dialog.order}
+          missing={getMissingExpressFiles(dialog.order)}
+          onClose={closeDialog}
+          onSave={(files) => {
+            closeDialog();
+            void express.upload(dialog.order.id, files);
+          }}
         />
       )}
       {dialog?.key === "client" && (

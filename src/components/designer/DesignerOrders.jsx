@@ -18,6 +18,7 @@ import { getOrderStage } from "../../utils/orderStage";
 import { getPageWindow } from "../../utils/pageWindow";
 import { prefetchSecureImage } from "../../hooks/useSecureFileUrl";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
+import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import OrderReviewBadge from "../orders/OrderReviewBadge";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
@@ -39,6 +40,7 @@ const STAGE_OPTIONS = [
   ].map((status) => ({ value: status, label: getOrderStage(status).title })),
 ];
 const WORK_OPTIONS = [ALL_ORDERS, { value: "incomplete", label: "Por completar" }, { value: "ready", label: "Listas para Caja" }];
+const NONE = {};
 const TABLE_COLUMNS = ["client", "stage", "next", "files", "delivery", "actions"];
 
 // A counter with nothing in it is good news, not a filter that failed.
@@ -50,8 +52,8 @@ const SETTLED = {
 };
 const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Llegan cuando Ventas te las envía o cuando creas una." };
 
-/** `invoices`: useOrderInvoices. */
-export default function DesignerOrders({ orders, invoices, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
+/** `invoices`: useOrderInvoices. `uploading`: the one of useExpressOrders. */
+export default function DesignerOrders({ orders, invoices, uploading = NONE, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
   const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(DESIGNER_FILTER_DEFAULTS);
@@ -69,8 +71,8 @@ export default function DesignerOrders({ orders, invoices, userId, loading, erro
   const { offset, limit } = shown;
   // Only the visible page is prepared.
   const views = useMemo(
-    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn })),
-    [invoiceByOrder, invoicesOn, limit, matching, offset, userId]
+    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn, isUploading: Boolean(uploading[order.id]) })),
+    [invoiceByOrder, invoicesOn, limit, matching, offset, uploading, userId]
   );
 
   // Searching or filtering always starts again from page 1.
@@ -164,6 +166,7 @@ export default function DesignerOrders({ orders, invoices, userId, loading, erro
             {reviews[order.id]
               ? <OrderReviewBadge review={reviews[order.id]} />
               : edited[order.id] && <OrderReviewBadge review={{ label: "Editada" }} />}
+            {order.express && <>{" "}<ExpressTag /></>}
           </>
         )}
         pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: offset + 1, to: offset + views.length, onPageChange: setPage }}

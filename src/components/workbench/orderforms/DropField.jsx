@@ -34,6 +34,17 @@ const KINDS = {
     touchTitle: "Agrega la foto del comprobante",
     touchHint: "Toca para elegirla",
   },
+  file: {
+    mode: "attachment",
+    icon: "upload",
+    label: "Subir el archivo",
+    title: "Arrastra el archivo aquí",
+    hint: "o haz clic y pega con Ctrl + V",
+    drop: "Suelta para subir el archivo",
+    change: "Suelta para cambiar el archivo",
+    touchTitle: "Agrega el archivo",
+    touchHint: "Toca para elegirlo",
+  },
   files: {
     mode: "attachment",
     icon: "upload",

@@ -91,6 +91,18 @@ Si Administración encendió **Trabajar con facturas**, a Caja va la factura en 
 
 Si el cliente trajo su diseño, la factura la hace Ventas.
 
+### Factura express
+
+Para algo simple que el cliente espera. Está donde se trabaja con facturas:
+
+1. Pulsa **Factura express** y elige el cliente.
+2. Escribe qué se hace y su precio, y elige el departamento, el tipo y quién lo hace. Puedes agregar un segundo producto, del mismo departamento o de otro.
+3. Agrega el archivo, o súbelo después con **Subir archivo** en la carta de la orden.
+4. Di dónde paga. Por WhatsApp hace falta la foto del comprobante.
+5. Pulsa **Enviar a Caja**.
+
+Cuando Caja la cobra y cada producto tiene su archivo, la orden **pasa sola a Producción**. No lleva voucher y se entrega el mismo día. Si lleva más de dos productos, usa **Hacer una orden normal**: el cliente y lo que escribiste se conservan.
+
 ### Si Caja te devuelve la orden
 
 Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
@@ -124,6 +136,8 @@ Si Administración encendió **Trabajar con facturas**, tu lista principal es **
 4. Pulsa **Registrar pago y autorizar** (o **Confirmar pago y autorizar**). Diseño recibe el aviso para enviar la orden a Producción.
 
 El resto se cobra desde la misma factura, sin repetir el código. Si es por WhatsApp y con transferencia, agrega su foto. Si escribiste mal el código, usa **Corregir código** en el menú de los tres puntos; queda registrado quién lo cambió.
+
+Las que dicen **Express** se cobran sin salir de la lista: pulsa **Cobrar**, escribe el código, elige la forma de pago y confirma. La orden pasa sola a Producción. Si el cliente paga una parte o a crédito, usa **Abrir la factura completa**.
 
 Si algo está mal, usa **Devolver a Diseño** en el menú de los tres puntos. En **Órdenes** quedan las que llegaron sin factura.
 

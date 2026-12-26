@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
 import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
-import { getCodeAction, getInvoiceName, getReturnAction } from "../../utils/invoiceView";
+import { getCodeAction, getInvoiceName, getReturnAction, isExpressToCollect } from "../../utils/invoiceView";
+import CollectExpressWindow from "../express/CollectExpressWindow";
+import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import BillingCodeWindow from "../invoices/BillingCodeWindow";
 import InvoiceBoard from "../invoices/InvoiceBoard";
@@ -17,8 +19,16 @@ import CollectInvoicePage from "./CollectInvoicePage";
 
 const RETURN_REASONS = ["El pago no ha llegado", "El monto no coincide", "Falta el comprobante"];
 
+function getAuthorizedMessage({ code, order }) {
+  if (!order?.express) return `Factura ${code} autorizada`;
+  return order.is_ready ? `Factura ${code} cobrada. La orden pasó a Producción` : `Factura ${code} cobrada. Diseño completa lo que falta`;
+}
+
 export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCredit, backLabel }) {
   const [returning, setReturning] = useState(null);
+  // The express invoice that is collected over the list, and what the list says about it now.
+  const [collectingId, setCollectingId] = useState(null);
+  const collecting = list.all.find((invoice) => invoice.id === collectingId && isExpressToCollect(invoice));
   const [isCoding, setIsCoding] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -34,7 +44,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
   const collect = async (invoice, payment) => {
     const isFirst = invoice.status === INVOICE_STATUS.SENT;
     const answer = await run(() => collectInvoice(invoice, payment), "No se pudo registrar el pago.");
-    if (!answer.problem) onMessage(isFirst ? `Factura ${invoice.code} autorizada` : "Pago registrado");
+    if (!answer.problem) onMessage(isFirst ? getAuthorizedMessage(invoice) : "Pago registrado");
     return answer;
   };
   const sendBack = async (reason) => {
@@ -50,6 +60,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
   const handleAction = (action, invoice) => {
     if (action.key === "return") setReturning(invoice);
     else if (action.key === "code") setIsCoding(true);
+    else if (action.key === "collect") setCollectingId(invoice.id);
     else onOpen(invoice);
   };
   const getMenu = (invoice) => [
@@ -69,7 +80,12 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
             userId={userId}
             screen="quote-invoices"
             collects
-            getBadge={(invoice) => invoice.status === INVOICE_STATUS.SENT && newOrders[invoice.order_id] && <NewOrderBadge at={newOrders[invoice.order_id].assigned_at} />}
+            getBadge={(invoice) => (
+              <>
+                {invoice.status === INVOICE_STATUS.SENT && newOrders[invoice.order_id] && <NewOrderBadge at={newOrders[invoice.order_id].assigned_at} />}
+                {invoice.order?.express && <>{" "}<ExpressTag /></>}
+              </>
+            )}
             onAction={handleAction}
             busy={saving}
           />
@@ -93,6 +109,20 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
         </BoardPage>
       )}
       {open && isCoding && <BillingCodeWindow invoice={open} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCoding(false)} />}
+      {collecting && (
+        <CollectExpressWindow
+          key={collecting.id}
+          invoice={collecting}
+          busy={saving}
+          onClose={() => setCollectingId(null)}
+          onCollect={(payment) => collect(collecting, payment)}
+          onReturn={() => setReturning(collecting)}
+          onOpen={() => {
+            setCollectingId(null);
+            onOpen(collecting);
+          }}
+        />
+      )}
       {returning && !isInvoiceAuthorized(returning) && (
         <ReasonWindow
           order={{ id: returning.order_id, client_name: returning.client_name }}

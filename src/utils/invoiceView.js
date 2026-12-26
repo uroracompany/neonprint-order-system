@@ -1,5 +1,6 @@
 // The words of an invoice for every section. The components only draw this.
 import { ORDER_STATUS } from "./constants";
+import { describeExpress } from "./expressRules";
 import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable, isPaidRemotely } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
@@ -145,17 +146,21 @@ function getNotice(invoice) {
   if (invoice.status === VOID) return invoice.void_reason || "Anulada";
   if (invoice.status === SENT) {
     const where = invoice.client_location === "whatsapp" ? `Por WhatsApp${invoice.receipt_reference ? ", con comprobante" : ""}` : "En el local";
-    return [where, who].filter(Boolean).join(". ");
+    return [invoice.order?.express ? describeExpress(invoice.order.express) : where, who].filter(Boolean).join(". ");
   }
-  if (invoice.order?.status === ORDER_STATUS.IN_QUOTE) return "Espera que la envíen a Producción";
+  if (invoice.order?.status === ORDER_STATUS.IN_QUOTE) return invoice.order.express ? "Espera a Diseño para pasar a Producción" : "Espera que la envíen a Producción";
   return invoice.order ? `Orden ${getOrderStage(invoice.order.status).title.toLowerCase()}` : "Su orden ya no está en el sistema";
 }
+
+/** An express invoice is collected in the list, with its own window. */
+export const isExpressToCollect = (invoice) => invoice.status === SENT && Boolean(invoice.order?.express);
 
 /** One invoice for its card and its row. `order`, what the actions receive, is the invoice. `collects`: it is for Caja. */
 export function presentInvoice(invoice, { collects = false, now = getNow() } = {}) {
   const { label, tone, stage } = getInvoiceStatus(invoice);
   const canCollect = collects && isInvoiceCollectable(invoice);
-  const actions = { [SENT]: isPaymentClaimed(invoice) ? "Confirmar pago" : "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };
+  const collectsHere = canCollect && isExpressToCollect(invoice);
+  const actions = { [SENT]: collectsHere ? "Cobrar" : isPaymentClaimed(invoice) ? "Confirmar pago" : "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };
   const asksCredit = invoice.status === SENT && !getAgreedAmount(invoice);
   return {
     id: invoice.id,
@@ -170,7 +175,7 @@ export function presentInvoice(invoice, { collects = false, now = getNow() } = {
     amount: formatMoney(asksCredit || [PAID, RETURNED, VOID].includes(invoice.status) ? invoice.total : getAgreedAmount(invoice)),
     how: getHow(invoice),
     notice: getNotice(invoice),
-    primary: { key: "view", label: canCollect ? actions[invoice.status] : "Ver factura" },
+    primary: { key: collectsHere ? "collect" : "view", label: canCollect ? actions[invoice.status] : "Ver factura" },
     canCollect,
     menu: [
       { key: "view", label: "Ver factura", icon: "eye" },

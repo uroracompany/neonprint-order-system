@@ -33,7 +33,7 @@ La última versión sin facturas es el commit `9687068` del PR 67 (en la rama `s
 
 1. Exportar `order_invoices`, `order_invoice_items`, `order_invoice_payments` e `invoice_flow_changes`.
 2. Terminar o anular las facturas abiertas.
-3. Publicar una versión del código sin la Administración nueva y ejecutar [`supabase/rollback/20261226170000_admin_business_summary.sql`](../supabase/rollback/20261226170000_admin_business_summary.sql), que suma las facturas. Luego [`supabase/rollback/20261226050000_new_invoice_receipts.sql`](../supabase/rollback/20261226050000_new_invoice_receipts.sql), después [`supabase/rollback/20261226041000_invoice_billing_code.sql`](../supabase/rollback/20261226041000_invoice_billing_code.sql) y al final [`supabase/rollback/20261225190000_order_invoices.sql`](../supabase/rollback/20261225190000_order_invoices.sql).
+3. Publicar una versión del código sin la factura express ni la Administración nueva y ejecutar [`supabase/rollback/20261226200000_express_invoices.sql`](../supabase/rollback/20261226200000_express_invoices.sql). Después [`supabase/rollback/20261226170000_admin_business_summary.sql`](../supabase/rollback/20261226170000_admin_business_summary.sql), que suma las facturas. Luego [`supabase/rollback/20261226050000_new_invoice_receipts.sql`](../supabase/rollback/20261226050000_new_invoice_receipts.sql), después [`supabase/rollback/20261226041000_invoice_billing_code.sql`](../supabase/rollback/20261226041000_invoice_billing_code.sql) y al final [`supabase/rollback/20261225190000_order_invoices.sql`](../supabase/rollback/20261225190000_order_invoices.sql).
 
 Las órdenes conservan su número, su estado de pago y su autorización.
 

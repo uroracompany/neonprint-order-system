@@ -52,7 +52,7 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
   };
 
   const primary = canCollect ? getPrimary(invoice, written, check) : null;
-  const detail = isFirst ? `${isClaimed ? "Comprueba que el dinero llegó. " : ""}Al registrarlo, ${invoice.owner_name || "quien la envió"} recibe el aviso y puede enviar la orden a Producción.` : getInvoiceNote(invoice);
+  const detail = isFirst ? `${isClaimed ? "Comprueba que el dinero llegó. " : ""}Al registrarlo, ${invoice.order?.express ? "la orden pasa sola a Producción si tiene su archivo." : `${invoice.owner_name || "quien la envió"} recibe el aviso y puede enviar la orden a Producción.`}` : getInvoiceNote(invoice);
   return (
     <InvoicePage
       invoice={invoice}
