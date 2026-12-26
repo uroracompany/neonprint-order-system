@@ -55,7 +55,7 @@
 .ob-header .nc-view-all-btn { min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-pill); }
 
 /* The notice that pops up when something arrives. It hangs from <body>, so it takes this look through toastClassName. */
-.ob-toasts { font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif; }
+.nc-toast-stack.ob-toasts { font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif; }
 /* It leaves room for the short confirmation of the page (BoardToast), which uses the same place */
 @media (min-width: 769px) {
   .ob-toasts { top: 84px; }
