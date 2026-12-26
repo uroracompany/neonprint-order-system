@@ -11,6 +11,7 @@ import { canChangeDesignerFiles } from "../../utils/designerOrderRules";
 import { getDesignerPage, presentDesignerOrder } from "../../utils/designerOrderView";
 import { canEditDesignerFullOrder } from "../../utils/designerFullOrderEdit";
 import { getOrderActionError } from "../../utils/orderStale";
+import OrderInvoiceCard from "../invoices/OrderInvoiceCard";
 import OrderReviewCard from "../orders/OrderReviewCard";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderHistoryCard from "../workbench/orderpage/OrderHistoryCard";
@@ -39,6 +40,9 @@ export default function DesignerOrderPage({
   // Shows a short message: onMessage(text, "error").
   onMessage,
   busy = false,
+  // Its invoice, or null, and whether new orders go to Caja with one.
+  invoice = null,
+  invoicesOn = false,
   handoff = null,
   returns,
   review = null,
@@ -46,9 +50,12 @@ export default function DesignerOrderPage({
   acknowledging = false,
   reviewError = "",
 }) {
-  const canEdit = canEditDesignerFullOrder(order, actorId);
+  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn });
+  const { isCompleting } = view.invoicing;
+  const canEdit = canEditDesignerFullOrder(order, actorId) || isCompleting;
   const canChangeFiles = canChangeDesignerFiles(order, actorId);
   const creator = useCreator(order, actorId);
+  const invoiceRef = useRef(null);
   const workRef = useRef(null);
   const voucherRef = useRef(null);
   const filesRef = useRef(null);
@@ -67,7 +74,7 @@ export default function DesignerOrderPage({
 
   // Answers { problem, order }: "" or why it could not be saved, and the order as it is now.
   const save = async (changes, failure, done) => {
-    const { error } = await updateDesignerOrder(order, changes, onRefresh);
+    const { error } = await updateDesignerOrder(order, changes, onRefresh, { isInvoiced: isCompleting });
     // Also after an error: if someone changed the order first, the person sees the new version.
     const current = await onRefresh(order.id);
     const problem = error ? getOrderActionError(error, failure, "designer-order-page") : "";
@@ -96,7 +103,6 @@ export default function DesignerOrderPage({
   const hasUnsaved = work.hasChanges || files.hasUnsaved || files.isUploading;
   useBeforeUnload(useCallback((event) => { if (hasUnsaved) event.preventDefault(); }, [hasUnsaved]));
 
-  const view = presentDesignerOrder(order, { actorId });
   // The page knows more than the list: what is being written, and a person who no longer works in an area.
   const gaps = {
     ...view.gaps,
@@ -122,7 +128,7 @@ export default function DesignerOrderPage({
 
   // Takes the person to a part and leaves the cursor on what it needs.
   const goTo = (key) => {
-    const part = { description: workRef, voucher: voucherRef, files: filesRef }[key].current;
+    const part = { invoice: invoiceRef, description: workRef, voucher: voucherRef, files: filesRef }[key].current;
     part?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     const target = part?.querySelector(".is-missing") || part?.querySelector("textarea, .of-drop__area") || part?.querySelector("button");
     target?.focus({ preventScroll: true });
@@ -163,6 +169,14 @@ export default function DesignerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
+      {(invoice || view.invoicing.canWrite) && (
+        <OrderInvoiceCard
+          partRef={invoiceRef}
+          invoice={invoice}
+          canWrite={view.invoicing.canWrite}
+          onOpen={() => void runAction({ key: "invoice" }, order)}
+        />
+      )}
       <DesignerOrderWork order={order} editable={canEdit} work={work} partRef={workRef} />
       <DesignerOrderVoucher order={order} editable={canEdit} onSave={saveVoucher} partRef={voucherRef} />
       <DesignerOrderFiles

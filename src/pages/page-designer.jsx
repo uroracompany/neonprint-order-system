@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import DesignerOrderPage from "../components/designer/DesignerOrderPage";
 import DesignerOrders from "../components/designer/DesignerOrders";
 import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
+import OrderInvoice from "../components/invoices/OrderInvoice";
 import MaterialWindow from "../components/materials/MaterialWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
@@ -18,10 +19,12 @@ import { useAuth } from "../hooks/useAuth";
 import { useClients } from "../hooks/useClients";
 import { useDesignerOrders } from "../hooks/useDesignerOrders";
 import { forgetKeptState } from "../hooks/useKeptState";
+import { useInvoicePage } from "../hooks/useInvoicePage";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import { useProfileName } from "../hooks/useProfileName";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
+import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import { useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useToast } from "../hooks/useToast";
@@ -58,6 +61,7 @@ export default function PageDesigner() {
   const reviews = useOrderEventReviews(userId);
   const returns = useOrderReturnHandoffs(userId);
   const newOrders = useNewOrderAssignments(userId, "design");
+  const invoices = useOrderInvoices(userId);
 
   const closeDialog = () => setDialog(null);
 
@@ -72,7 +76,9 @@ export default function PageDesigner() {
     },
     onMissing: () => showToast(LOST_ORDER, "error"),
   });
-  const isOverList = Boolean(openOrder) || (Boolean(openId) && loading);
+  const invoicePage = useInvoicePage({ findOrder: (id) => orders.find((order) => order.id === id), ready: loaded, invoices, actorId: userId });
+  const isInvoiceOpen = Boolean(invoicePage.order) || invoicePage.isOpening;
+  const isOverList = isInvoiceOpen || Boolean(openOrder) || (Boolean(openId) && loading);
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, patch, done, failure }) => {
@@ -90,7 +96,7 @@ export default function PageDesigner() {
     if (patch) patchOrder(order.id, patch);
     closeDialog();
     showToast(done);
-    void Promise.all([refresh(), returns.refresh()]);
+    void Promise.all([refresh(), returns.refresh(), invoices.refresh()]);
     return true;
   };
 
@@ -141,6 +147,7 @@ export default function PageDesigner() {
   const handleAction = (action, order) => {
     if (action.key === "view") viewOrder(order);
     else if (action.key === "files") viewOrder(order, "files");
+    else if (action.key === "invoice") invoicePage.open(order);
     else if (action.key === "copy_link") void copyLink(order);
     else setDialog({ key: action.key, order });
   };
@@ -213,6 +220,7 @@ export default function PageDesigner() {
       >
         <DesignerOrders
           orders={orders}
+          invoices={invoices}
           userId={userId}
           loading={loading}
           error={error}
@@ -225,8 +233,23 @@ export default function PageDesigner() {
           busy={saving}
         />
       </BoardPage>
-      {isOverList && (
-        <BoardPage key={openId} header={{ ...header, notifications: bell }}>
+      {isInvoiceOpen && (
+        <BoardPage key={`invoice-${invoicePage.order?.id}`} header={{ ...header, notifications: bell }}>
+          {invoicePage.order ? (
+            <OrderInvoice
+              order={invoicePage.order}
+              invoice={invoicePage.invoice}
+              canWrite={invoicePage.canWrite}
+              actorId={userId}
+              onBack={invoicePage.close}
+              onSaved={() => Promise.all([invoices.refresh(), refreshOrder(invoicePage.order.id), returns.refresh()])}
+              onMessage={showToast}
+            />
+          ) : <OrderPageLoading />}
+        </BoardPage>
+      )}
+      {(openOrder || (openId && loading)) && (
+        <BoardPage key={openId} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
           {openOrder ? (
             <DesignerOrderPage
               order={openOrder}
@@ -237,6 +260,8 @@ export default function PageDesigner() {
               onRefresh={refreshOrder}
               onMessage={showToast}
               busy={saving}
+              invoice={invoices.byOrder[openId] || null}
+              invoicesOn={invoices.enabled}
               handoff={handoff}
               returns={returns.historyByOrder[openId]}
               review={review}

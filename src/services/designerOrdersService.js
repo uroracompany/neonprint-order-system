@@ -3,6 +3,7 @@
 import { supabase } from "../../supabaseClient";
 import { ORDER_STATUS, PAYMENT_STATUS } from "../utils/constants";
 import { isOrderStale } from "../utils/orderStale";
+import { updateInvoicedOrder } from "./invoicesService";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
 export const sendOrderToQuote = (order, quoteUserId) => supabase.rpc("designer_send_order_to_quote_with_files", {
@@ -40,12 +41,14 @@ const saveOrder = (order, changes) => supabase.rpc("designer_update_full_order",
 
 // Saves some fields of an order in Diseño. The database refuses it if the order changed after it was read; when what
 // changed was something else (a file that finished uploading, for example) it saves over the version that `reload` brings.
-export async function updateDesignerOrder(order, changes, reload) {
-  const answer = await saveOrder(order, changes);
+// `isInvoiced`: Caja has it with its invoice, so only the work and the Voucher can change.
+export async function updateDesignerOrder(order, changes, reload, { isInvoiced = false } = {}) {
+  const save = isInvoiced ? updateInvoicedOrder : saveOrder;
+  const answer = await save(order, changes);
   if (!isOrderStale(answer.error)) return answer;
   const fresh = await reload(order.id);
   const isSame = (field) => JSON.stringify(fresh[field] ?? null) === JSON.stringify(order[field] ?? null);
-  return fresh && Object.keys(changes).every(isSame) ? saveOrder(fresh, changes) : answer;
+  return fresh && Object.keys(changes).every(isSame) ? save(fresh, changes) : answer;
 }
 
 const getVoucherUpload = (orderId, file, onProgress) => ({

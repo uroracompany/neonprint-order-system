@@ -11,6 +11,11 @@
 .op-name h2 { min-width: 0; font-size: var(--ob-size-5xl); font-weight: 800; line-height: 1.15; letter-spacing: -0.04em; overflow-wrap: anywhere; outline: none; }
 .op-tag { padding: 3px 12px; border: 1px solid var(--ob-blue); border-radius: var(--ob-radius-pill); background: var(--ob-blue-tint); color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; white-space: nowrap; }
 .op-tag.is-alert { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
+/* The states of an invoice */
+.op-tag.is-draft { border-color: var(--ob-border-strong); background: var(--ob-white); color: var(--ob-text); }
+.op-tag.is-partial { border-color: var(--ob-amber); background: var(--ob-amber-soft); color: var(--ob-amber-text); }
+.op-tag.is-paid { border-color: var(--ob-green); background: var(--ob-green-soft); color: var(--ob-green-text); }
+.op-tag.is-returned { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
 .op-actions { display: flex; gap: 8px; }
 .ob-root .op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1.5px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
 .ob-root .op-button:hover { background: var(--ob-soft); }

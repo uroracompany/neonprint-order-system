@@ -104,6 +104,8 @@ revoke all on public.invoice_flow_changes, public.order_invoices, public.order_i
   from public, anon, authenticated;
 grant select on public.invoice_flow_changes, public.order_invoices, public.order_invoice_items, public.order_invoice_payments
   to authenticated;
+-- The server of files asks whether an order has an invoice in Caja.
+grant select on public.order_invoices to service_role;
 
 create policy invoice_flow_changes_select_admin on public.invoice_flow_changes for select to authenticated
   using ((select public.current_profile_is_admin()));
@@ -860,3 +862,4 @@ grant execute on function
   public.return_order_invoice(uuid, integer, text), public.void_order_invoice(uuid, integer, text),
   public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid)
   to authenticated;
+grant execute on function public.invoice_flow_enabled() to service_role;

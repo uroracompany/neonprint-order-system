@@ -16,7 +16,7 @@ const shown = () => screen.queryAllByRole("button", { name: /^Ver .*(Aurora|Mare
 function setup(props = {}) {
   const spies = { onRetry: vi.fn(), onCreate: vi.fn(), onAction: vi.fn() };
   render(
-    <DesignerOrders orders={[ready, incomplete, returned]} userId={ME} loading={false} error={null} reviews={{}} newOrders={{}} edited={{}} busy={false} {...spies} {...props} />
+    <DesignerOrders orders={[ready, incomplete, returned]} invoices={{ byOrder: {}, enabled: false }} userId={ME} loading={false} error={null} reviews={{}} newOrders={{}} edited={{}} busy={false} {...spies} {...props} />
   );
   return spies;
 }

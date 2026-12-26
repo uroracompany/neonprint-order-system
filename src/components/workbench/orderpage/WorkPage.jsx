@@ -1,7 +1,7 @@
 // The frame of a page that opens over a list to work on one thing: its name, its buttons and what it brings inside. Goes inside
 // BoardPage.
-// - tags: [{ label, alert }], beside the name. backLabel: where it goes back to, for screen readers.
-// - actions: its buttons at the top; menu: the rest. `onAction(action, subject)`; `menuName`: what the menu belongs to.
+// - tags: [{ label, alert, tone }], beside the name; `tone`: the one of a payment. backLabel: where it goes back to, for screen readers.
+// - actions: its buttons at the top, `plain` for the ones in white; menu: the rest. `onAction(action, subject)`; `menuName`: what the menu belongs to.
 import { useEffect, useRef } from "react";
 import { OrderMenu } from "../orderboard/OrderActions";
 import BoardIcon from "../orderboard/BoardIcon";
@@ -34,13 +34,21 @@ export default function WorkPage({ title, tags = [], documentTitle, subject, act
       <header className="op-top">
         <div className="op-name">
           <h2 ref={titleRef} tabIndex={-1}>{title}</h2>
-          {tags.map((tag) => <span key={tag.label} className={`op-tag${tag.alert ? " is-alert" : ""}`}>{tag.label}</span>)}
+          {tags.map((tag) => <span key={tag.label} className={`op-tag${tag.alert ? " is-alert" : ""}${tag.tone ? ` is-${tag.tone}` : ""}`}>{tag.label}</span>)}
         </div>
         <div className="op-actions">
           <button type="button" className="op-button" aria-label={backLabel} onClick={onBack}><BoardIcon name="previous" size={17} strokeWidth={2.4} />Regresar</button>
           {actions.map((action) => (
-            <button key={action.key} type="button" className={`ob-quick__button ob-quick__button--${action.icon}`} aria-label={action.description} onClick={() => onAction(action, subject)}>
-              <BoardIcon name={action.icon} size={17} />{action.label}
+            <button
+              key={action.key}
+              type="button"
+              className={action.plain ? "op-button" : `ob-quick__button ob-quick__button--${action.icon}`}
+              aria-label={action.description}
+              disabled={action.disabled}
+              title={action.reason || undefined}
+              onClick={() => onAction(action, subject)}
+            >
+              {action.icon && <BoardIcon name={action.icon} size={17} />}{action.label}
             </button>
           ))}
           {menu.length > 0 && <OrderMenu items={menu} order={subject} name={menuName} onAction={onAction} />}

@@ -668,12 +668,30 @@ const requireAuthenticated = async (authHeader = "", env = process.env, { supaba
   return { authorized: true, supabaseAdmin, user, profile };
 };
 
+// Orders with an invoice (ADR 0009). Without its tables, as before the migration, no order has one.
+const hasInvoiceInCaja = async (supabaseAdmin, orderId) => {
+  const { data, error } = await supabaseAdmin
+    .from("order_invoices")
+    .select("id")
+    .eq("order_id", orderId)
+    .in("status", ["sent", "partial", "paid", "credit"])
+    .limit(1);
+  return !error && Array.isArray(data) && data.length > 0;
+};
+
+const isInvoiceFlowOn = async (supabaseAdmin) => {
+  const { data, error } = await supabaseAdmin.rpc("invoice_flow_enabled");
+  return !error && data === true;
+};
+
 const userCanAccessOrder = async ({ supabaseAdmin, order, userId, role }) => {
   if (!order?.id || !userId) return false;
   if (role === "admin") return true;
   if (role === "semi_admin") return true;
   if (ORDER_ASSIGNMENT_FIELDS.some((field) => order[field] === userId)) return true;
   if (role === "delivery" && ["in_Completed", "in_Delivered"].includes(order.status)) return true;
+  // An invoice waits for the whole Caja, not for one cashier.
+  if (role === "quote") return hasInvoiceInCaja(supabaseAdmin, order.id);
 
   const areaCode = PRODUCER_AREA_BY_ROLE[role];
   if (!areaCode) return false;
@@ -773,6 +791,27 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
     return jsonResponse(403, { error: "Debes ser participante de una etapa permitida para gestionar archivos de esta orden." });
   }
   return jsonResponse(403, { error: "Tu rol solo tiene acceso de lectura a los archivos de esta orden." });
+};
+
+// What an order with an invoice adds: whoever carries it brings the receipt the client sent, and its designer brings the voucher
+// while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that one said no.
+const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, category }) => {
+  if (order.is_archived || order.is_archived_admin || order.operational_status === "blocked") return false;
+  const isItsDesigner = ["designer", "semi_admin"].includes(role) && order.designer_id === userId && !order.is_archived_designer;
+  if (category === "payment") {
+    const isExternalCarrier = ["seller", "semi_admin"].includes(role)
+      && order.status === "Pending"
+      && order.order_design_type === "EXTERNAL_DESING"
+      && (order.seller_id || order.created_by) === userId;
+    const carries = isExternalCarrier || (isItsDesigner && order.status === "in_Design");
+    return carries && order.payment_status === "Pending_Payment" && isInvoiceFlowOn(supabaseAdmin);
+  }
+  return category === "preview" && isItsDesigner && order.status === "in_Quote" && hasInvoiceInCaja(supabaseAdmin, order.id);
+};
+
+export const authorizeOrderAssetWrite = async ({ supabaseAdmin, order, role, userId, category, action }) => {
+  const refusal = validateOrderAssetAction({ order, role, userId, category, action });
+  return refusal && await canWriteInvoicedOrderAsset({ supabaseAdmin, order, role, userId, category }) ? null : refusal;
 };
 
 const buildAssetReference = ({ provider, bucket, objectKey }) => (
@@ -1287,7 +1326,7 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
     return access.error;
   }
 
-  const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category, action: "initiate" });
+  const writeAccessError = await authorizeOrderAssetWrite({ supabaseAdmin, order: access.order, role: profile.role, userId: user.id, category, action: "initiate" });
   if (writeAccessError) return writeAccessError;
   if (uploadSelection.reason === "r2_required_but_unconfigured") return r2ConfigurationError();
 
@@ -1496,7 +1535,7 @@ export async function handleBindPreorderFileUpload(payload = {}, env = process.e
 
   const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role });
   if (access.error) return access.error;
-  const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category, action: "complete" });
+  const writeAccessError = await authorizeOrderAssetWrite({ supabaseAdmin, order: access.order, role: profile.role, userId: user.id, category, action: "complete" });
   if (writeAccessError) return writeAccessError;
 
   const reservation = await reserveOrderAsset({
@@ -1556,7 +1595,7 @@ export async function handleCompleteFileUpload(payload = {}, env = process.env) 
 
   const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role });
   if (access.error) return access.error;
-  const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category: fileRecord.category, action: "complete" });
+  const writeAccessError = await authorizeOrderAssetWrite({ supabaseAdmin, order: access.order, role: profile.role, userId: user.id, category: fileRecord.category, action: "complete" });
   if (writeAccessError) return writeAccessError;
 
   const completed = await finalizeOrderFileCompletion({

@@ -6,6 +6,7 @@ function getSearch(search, orderId = null) {
   const params = new URLSearchParams(search);
   params.delete("order");
   params.delete("orderId");
+  params.delete("invoice");
   if (orderId) params.set("orderId", orderId);
   return String(params);
 }
