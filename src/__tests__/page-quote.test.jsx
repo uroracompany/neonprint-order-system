@@ -326,3 +326,25 @@ describe("page of an order", () => {
     expect(screen.getByRole("status", { name: "Cargando la orden" })).toBeInTheDocument();
   });
 });
+
+describe("express invoices", () => {
+  const invoice = {
+    id: "f1", order_id: ORDER_ID, code: "F-1001", status: "sent", owner_id: "monica", owner_name: "Mónica Pérez", client_id: "c1", client_name: "Boutique Lía", client_phone: "8095550111",
+    total: 350, paid: 0, balance: 350, discount: 0, payment_plan: "full", planned_amount: null, client_location: "shop", payments: [], sent_at: "2026-12-25T18:00:00Z", version: 1,
+    items: [{ position: 1, description: "Logo", quantity: 1, unit_price: 350, amount: 350 }],
+    order: { id: ORDER_ID, status: "in_Quote", express: [{ name: "Logo", area: "digital", type: null }], is_ready: true },
+  };
+
+  it("collects one without leaving the list, and says where the order went", async () => {
+    mocks.invoices = { ...mocks.invoices, enabled: true, isInUse: true, invoices: [invoice], all: [invoice] };
+    mocks.invoiceService.collectInvoice.mockResolvedValue({ data: { ...invoice, status: "paid" }, error: null });
+    await open();
+    expect(screen.getByText("Express")).toBeInTheDocument();
+    await press("Cobrar");
+    fireEvent.change(screen.getByRole("textbox", { name: "Código de facturación" }), { target: { value: "B-1" } });
+    fireEvent.click(button("Efectivo"));
+    await act(async () => { fireEvent.submit(button("Cobrar RD$ 350").form); });
+    expect(mocks.invoiceService.collectInvoice).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }), expect.objectContaining({ mode: "full", code: "B-1", method: "cash" }));
+    expect(screen.getByText("Factura F-1001 cobrada. La orden pasó a Producción")).toBeInTheDocument();
+  });
+});

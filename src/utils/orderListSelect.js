@@ -54,6 +54,7 @@ const OPERATIONAL_ORDER_COLUMNS = [
   "commercial_review_required",
   "delivered_at",
   "delivery_note",
+  "express",
 ].join(",");
 
 // Producción works file by file. The database gives each person only the ones they may work on.

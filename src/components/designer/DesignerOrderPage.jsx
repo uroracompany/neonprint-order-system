@@ -43,6 +43,7 @@ export default function DesignerOrderPage({
   // Its invoice, or null, and whether new orders go to Caja with one.
   invoice = null,
   invoicesOn = false,
+  isUploading = false,
   handoff = null,
   returns,
   review = null,
@@ -56,7 +57,7 @@ export default function DesignerOrderPage({
   canArchive = true,
   canCollect = false,
 }) {
-  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn });
+  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, isUploading });
   const { isCompleting } = view.invoicing;
   const canEdit = canEditDesignerFullOrder(order, actorId) || isCompleting;
   const canChangeFiles = canChangeDesignerFiles(order, actorId);

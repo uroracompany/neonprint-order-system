@@ -37,10 +37,20 @@ vi.mock("../components/designer/DesignerOrderPage", () => ({
   ),
 }));
 vi.mock("../components/designer/DesignerOrderWindow", () => ({
-  default: ({ order, onSaved }) => <button type="button" onClick={() => onSaved(order || mocks.list.orders[0])}>{order ? "guardar edición" : "guardar nueva"}</button>,
+  default: ({ order, initialWork, onSaved }) => <button type="button" title={initialWork} onClick={() => onSaved(order || mocks.list.orders[0])}>{order ? "guardar edición" : "guardar nueva"}</button>,
 }));
 vi.mock("../components/ui/AssignModal", () => ({ AssignModal: ({ open, onConfirm }) => open && <button type="button" onClick={() => onConfirm("caja")}>confirmar Caja</button> }));
 vi.mock("../components/orders/ProductionAssignmentModal", () => ({ default: () => null }));
+vi.mock("../hooks/useExpressOrders", () => ({ useExpressOrders: () => mocks.express }));
+vi.mock("../components/express/ExpressWindow", () => ({
+  default: ({ onCreate, onFull }) => (
+    <>
+      <button type="button" onClick={() => onCreate("o2", "borrador")}>enviar express</button>
+      <button type="button" onClick={() => onFull({ client: { id: "c1" }, products: [{ description: "Logo", quantity: "2" }] })}>orden normal</button>
+    </>
+  ),
+}));
+vi.mock("../components/express/ExpressFilesWindow", () => ({ default: ({ missing, onSave }) => <button type="button" onClick={() => onSave(missing)}>guardar archivos</button> }));
 vi.mock("../utils/copyText", () => ({ copyText: mocks.copyText }));
 
 import PageDesigner from "../pages/page-designer";
@@ -63,6 +73,7 @@ beforeEach(() => {
   mocks.user = { id: ME, email: "sofia@example.com" };
   mocks.newOrderId = ORDER_ID;
   mocks.handoffs = {};
+  mocks.express = { uploading: {}, create: vi.fn(async () => ({})), upload: vi.fn() };
   mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
   mocks.list = {
     orders: [order], loaded: true, loading: false, error: null, edited: {},
@@ -174,6 +185,34 @@ describe("page of Diseño", () => {
     expect(screen.getByText("Orden creada")).toBeInTheDocument();
     await press("Subir archivos");
     expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("files");
+  });
+
+  it("makes an express invoice only where the invoices are in use, and closes its window once it is made", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: "Factura express" })).not.toBeInTheDocument();
+    cleanup();
+    mocks.invoices = { ...mocks.invoices, enabled: true };
+    mocks.express.create.mockResolvedValueOnce({ problem: "Sin conexión" });
+    await open();
+    await press("Factura express");
+    await press("enviar express");
+    expect(button("enviar express")).toBeInTheDocument();
+    await press("enviar express");
+    expect(mocks.express.create).toHaveBeenLastCalledWith("o2", "borrador");
+    expect(screen.queryByRole("button", { name: "enviar express" })).not.toBeInTheDocument();
+    await press("Factura express");
+    await press("orden normal");
+    expect(button("guardar nueva")).toHaveAttribute("title", "2 x Logo");
+  });
+
+  it("uploads the file that an express order waits for", async () => {
+    const express = [{ name: "Logo", area: "digital", type: null, person: "ana", file: null }];
+    mocks.list = { ...mocks.list, orders: [makeDesignerOrder({ status: "in_Quote", express }, [])] };
+    mocks.invoices = { ...mocks.invoices, enabled: true, byOrder: { [ORDER_ID]: { id: "f1", order_id: ORDER_ID, code: "F-1", status: "sent", owner_id: ME, client_location: "shop", payments: [], items: [] } } };
+    await open();
+    await press("Subir archivo");
+    await press("guardar archivos");
+    expect(mocks.express.upload).toHaveBeenCalledWith(ORDER_ID, [expect.objectContaining({ position: 0, name: "Logo" })]);
   });
 
   it("copies the link of the order, and says if it could not", async () => {

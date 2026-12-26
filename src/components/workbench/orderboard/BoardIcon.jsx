@@ -1,5 +1,6 @@
 // Line icons of the order board, drawn on the same 24px grid.
 const PATHS = {
+  bolt: "M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z",
   plus: "M12 5v14M5 12h14",
   dots: "M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4",
   eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",

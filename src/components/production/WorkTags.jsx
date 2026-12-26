@@ -1,6 +1,7 @@
 // Labels of one file: when it is delivered, what it is made with and what has to be known before starting.
 // `showPrinter`: the list has more than one printer. `short`: only what helps to share it.
 import { isTypeMissing } from "../../utils/productionWork";
+import ExpressTag from "../express/ExpressTag";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import "./WorkCard.css";
 
@@ -13,6 +14,7 @@ export default function WorkTags({ item, showPrinter = false, short = false }) {
   const kind = printer ? showPrinter && printer.name : type?.label;
   return (
     <div className="pw-tags">
+      {order.order.express && <ExpressTag />}
       <WorkTag tone={order.delivery.late ? "late" : item.isToday ? "today" : undefined}>
         Entrega {order.delivery.label}{order.delivery.late && <span className="ob-sr-only"> (atrasada)</span>}
       </WorkTag>
