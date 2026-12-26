@@ -105,3 +105,9 @@
   .iv-sheet__left { padding-top: 6px; border-top: 1px solid var(--ob-line); font-size: var(--ob-size-lg); font-weight: 800; }
   .iv-sheet > footer small { margin-top: 12px; }
 }
+
+/* The switch of Administración, over the list */
+.op.iv-flow-place { min-height: 0; margin-bottom: 20px; padding-bottom: 0; }
+.iv-flow { row-gap: 10px; }
+.iv-flow .op-foot-row p { display: grid; gap: 3px; font-size: var(--ob-size-md); }
+.iv-flow small { color: var(--ob-blue); font-size: var(--ob-size-xs); }

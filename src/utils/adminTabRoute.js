@@ -3,6 +3,7 @@ export const ADMIN_TAB_PARAM = "tab";
 const adminTabs = new Set([
   "overview",
   "orders",
+  "invoices",
   "credits",
   "clients",
   "materials",
@@ -16,6 +17,8 @@ export const getAdminTabFromSearch = (search = "") => {
 
 export const getAdminTabSearch = (search = "", tab = "overview") => {
   const params = new URLSearchParams(search);
+  // The invoice that is open belongs to its section.
+  if (tab !== "invoices") params.delete("invoice");
   if (tab === "overview" || !adminTabs.has(tab)) {
     params.delete(ADMIN_TAB_PARAM);
   } else {
