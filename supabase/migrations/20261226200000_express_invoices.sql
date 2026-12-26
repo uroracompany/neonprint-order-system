@@ -6,11 +6,12 @@
 -- order_production_files, once it is uploaded. Null: a normal order. It has no prices, because Producción reads it.
 alter table public.orders add column express jsonb check (jsonb_typeof(express) = 'array' and jsonb_array_length(express) between 1 and 2);
 
--- Changes one line of a function that stays as it is, whatever line endings it was saved with. Stops if the line is not there
+-- Changes one line of a function that stays as it is, whatever line endings it or this file were saved with. Stops if the line is not there
 -- exactly once.
 create function pg_temp.patch(p_function text, p_line text, p_new text) returns void language plpgsql as $$
 declare v_def text := replace(pg_get_functiondef(p_function::regprocedure), chr(13), '');
 begin
+  p_line := replace(p_line, chr(13), ''); p_new := replace(p_new, chr(13), '');
   if (length(v_def) - length(replace(v_def, p_line, ''))) / length(p_line) <> 1 then raise exception 'Could not patch %', p_function; end if;
   execute replace(v_def, p_line, p_new);
 end $$;
