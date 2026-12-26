@@ -24,6 +24,7 @@ import {
   isToAuthorize,
 } from "./quoteOrderRules";
 import { getOrderStepLabel } from "./orderStage";
+import { getNow } from "./serverTime";
 
 // Who prepares the files, and so who sends the order to Producción.
 const getFilesOwner = (order) => (isExternalDesign(order) ? "Ventas" : "Diseño");
@@ -72,7 +73,7 @@ function getPrimaryAction(order, { mode, returned }) {
   return blocked("Registrar pago", closed || (returned ? "Espera a que la devuelvan corregida" : "Se cobra cuando la orden llega a Caja"));
 }
 
-export function presentQuoteOrder(order, { actorId, now = new Date() } = {}) {
+export function presentQuoteOrder(order, { actorId, now = getNow() } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = isReturnedByQuote(order);
   const mode = getPaymentMode(order);

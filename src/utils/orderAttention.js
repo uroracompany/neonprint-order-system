@@ -1,14 +1,15 @@
 // When an order needs action, defined once: the server counts and filters with these rules (server/admin-order-attention.js)
 // and the admin screens describe each order with them.
 import { getOrderDeadlineState } from "./orderDeadline.js";
+import { getNow } from "./serverTime.js";
 
 export const IN_PROGRESS_STATUSES = ["Pending", "in_Design", "in_Quote", "in_Production", "in_Termination"];
 export const STALLED_AFTER_DAYS = 7;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const toNow = (value) => {
-  const now = value ? new Date(value) : new Date();
-  return Number.isNaN(now.getTime()) ? new Date() : now;
+  const now = value ? new Date(value) : getNow();
+  return Number.isNaN(now.getTime()) ? getNow() : now;
 };
 
 export const describeOrderAttention = (order, nowValue) => {

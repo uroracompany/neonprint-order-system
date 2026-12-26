@@ -44,6 +44,7 @@ import { isOrderOverdue } from "../utils/orderDeadline";
 import OrderVoucherPreview from "../components/orders/OrderVoucherPreview";
 import { getFileNameFromUrl, getOrderOriginLabel, toDisplayDate } from "../utils/constants";
 import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
+import { formatToday } from "../utils/serverTime";
 
 const PAYMENT_DELIVERY_BLOCKED_MESSAGE = "No se puede entregar la orden hasta que esté totalmente pagada o aprobada a crédito.";
 // F3-07: an order back in finishing (e.g. during a rework) stays visible to its Delivery owner, but cannot be delivered yet.
@@ -1370,7 +1371,7 @@ export default function PageDelivery() {
             <img src={Logo} alt="Logo NeonPrint" className="pd-header-logo" />
             <div>
               <div className="pd-page-title">Entrega — {user?.user_metadata?.display_name || "Equipo de Entrega"}</div>
-              <div className="pd-page-date">{new Date().toLocaleDateString("es-DO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
+              <div className="pd-page-date">{formatToday({ year: "numeric" })}</div>
             </div>
           </div>
           <div className="pd-topbar-right dlv-topbar-right">

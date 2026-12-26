@@ -6,6 +6,7 @@ import { hasDesignerGaps } from "./designerOrderRules";
 import { isReturnedDesignerOrder } from "./designerOrderEdits";
 import { getOrderDeadlineState } from "./orderDeadline";
 import { matchesDelivery, matchesOrderText, matchesPriority } from "./orderListFilters";
+import { getNow } from "./serverTime";
 
 // Where the order is for the designer. "Por producir" is an order in Caja that Caja already authorised.
 export const DESIGNER_STAGES = {
@@ -46,7 +47,7 @@ const matchesArchive = {
   returned: isReturned,
 };
 
-export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_FILTER_DEFAULTS, now = new Date() } = {}) {
+export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_FILTER_DEFAULTS, now = getNow() } = {}) {
   return orders.filter((order) => (
     matchesArchive[filters.archive](order)
     && (filters.stage === "all" || getDesignerStage(order) === filters.stage)

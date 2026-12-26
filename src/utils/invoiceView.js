@@ -4,6 +4,7 @@ import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable } from "./inv
 import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
 import { formatMoment, getMoment, getOrderCode, getOrderStage } from "./orderStage";
+import { getNow } from "./serverTime";
 
 const { DRAFT, SENT, PARTIAL, PAID, CREDIT, RETURNED, VOID } = INVOICE_STATUS;
 
@@ -143,7 +144,7 @@ function getNotice(invoice) {
 }
 
 /** One invoice for its card and its row. `order`, what the actions receive, is the invoice. `collects`: it is for Caja. */
-export function presentInvoice(invoice, { collects = false, now = new Date() } = {}) {
+export function presentInvoice(invoice, { collects = false, now = getNow() } = {}) {
   const { label, tone, stage } = getInvoiceStatus(invoice);
   const canCollect = collects && isInvoiceCollectable(invoice);
   const actions = { [SENT]: "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };

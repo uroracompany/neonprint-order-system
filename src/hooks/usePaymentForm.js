@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { checkPayment } from "../utils/quoteOrderRules";
+import { getNow } from "../utils/serverTime";
 
 // What the payment depends on: if someone else changes it, what was being written is no longer valid.
 const getVersion = (order) => [order.id, order.status, order.payment_status, order.invoice_number, order.production_authorized_at].join("|");
@@ -31,7 +32,7 @@ export function usePaymentForm({ order, onSave }) {
     setSaving(true);
     setState((current) => ({ ...current, problem: "" }));
     const { ok, problem = "", order: latest = order } = await onSave(order, state);
-    setState((current) => (ok ? { ...current, status: "", savedAt: new Date() } : { ...current, version: getVersion(latest), problem }));
+    setState((current) => (ok ? { ...current, status: "", savedAt: getNow() } : { ...current, version: getVersion(latest), problem }));
     setSaving(false);
     return ok;
   };

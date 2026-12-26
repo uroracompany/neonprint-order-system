@@ -1,4 +1,5 @@
 import { BUSINESS_TIME_ZONE } from './businessTimeZone.js'
+import { getNow } from './serverTime.js'
 
 /**
  * Utilidades para el módulo KPI - Business Intelligence Center
@@ -39,7 +40,7 @@ export function getTrendConfig(current, previous) {
 }
 
 export function getPeriodBounds(period, offsetMonths = 0) {
-  const now = new Date()
+  const now = getNow()
   now.setMonth(now.getMonth() - offsetMonths)
 
   let start, end
@@ -148,7 +149,7 @@ function materialBoundsFromMonths(months, now) {
   }
 }
 
-export function getMaterialPeriodBounds(mode = 'current', now = new Date()) {
+export function getMaterialPeriodBounds(mode = 'current', now = getNow()) {
   switch (mode) {
     case '2months':
       return materialBoundsFromMonths(2, now)
@@ -160,7 +161,7 @@ export function getMaterialPeriodBounds(mode = 'current', now = new Date()) {
   }
 }
 
-export function getMaterialGlobalBounds(now = new Date()) {
+export function getMaterialGlobalBounds(now = getNow()) {
   const parts = zonedParts(now)
   const tomorrow = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 1))
   const end = zonedMidnightToUtc({

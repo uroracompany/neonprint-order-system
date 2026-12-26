@@ -61,6 +61,7 @@ import {
   canCancelOrder,
   canSellerArchiveOrder,
 } from "../utils/sellerOrderRules";
+import { formatToday } from "../utils/serverTime";
 
 const SELLER_HIDDEN_NOTIFICATION_EVENTS = new Set([
   "admin_edited_order",
@@ -1020,7 +1021,7 @@ export default function PageSeller() {
   // The list goes from the newest to the oldest, so its first clients are the latest ones served.
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
   const sellerDisplayName = user?.displayName || user?.email?.split("@")[0] || (isSemiAdmin ? "Semi-Administrador" : "Vendedor");
-  const sellerTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" });
+  const sellerTodayLabel = formatToday();
   const header = {
     title: isSemiAdmin ? "Semi-Administrador" : "Ventas",
     person: sellerDisplayName,

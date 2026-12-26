@@ -90,6 +90,7 @@ import { toUserMessage } from "../utils/userFacingError";
 import "../css-components/page-seller.css";
 import "../css-components/page-admin.css";
 import { getOrderDescriptionText } from "../utils/orderCompletion";
+import { formatToday, getNow } from "../utils/serverTime";
 
 const MaterialDetailModal = lazy(() => import("../components/kpi/MaterialDetailModal"));
 const TerminationDetailModal = lazy(() => import("../components/kpi/TerminationDetailModal"));
@@ -99,7 +100,7 @@ const DEFAULT_CLIENT_FORM = { name: "", phone: "", email: "", address: "", notes
 const isOpenCreditReceivable = (item) => item?.status === "open";
 const formatCreditDate = (value) => (value ? formatDate(value) : "---");
 const getCreditIssuedAt = (item) => item?.issued_at || item?.created_at || item?.order?.created_at || null;
-const getCreditAlertPeriodKey = (date = new Date()) => {
+const getCreditAlertPeriodKey = (date = getNow()) => {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   return `${date.getFullYear()}-${month}`;
 };
@@ -2527,7 +2528,7 @@ export default function Dashboard() {
     handleAdminTabChange("orders");
   };
 
-  const adminTodayLabel = new Date().toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const adminTodayLabel = formatToday({ year: "numeric" });
 
   return (
     // Apartado principal totalmente flexible

@@ -26,6 +26,7 @@ import {
   canSellerSendExternalOrderToQuote,
   canSellerSendInternalOrderToDesign,
 } from "./sellerOrderRules.js";
+import { getNow } from "./serverTime.js";
 
 // Semi-Administrador: the server says what each order allows. The step forward is the main button, the rest go in the menu.
 const FORWARD_ACTIONS = new Set(["send_to_designer", "send_to_quote", "send_design_to_quote", "route_production"]);
@@ -78,7 +79,7 @@ function getEditReason(order, status, actor) {
 // `actor`: { actorId, isSemiAdmin }. `operationalActions`: what the server allows a Semi-Administrador on this order.
 // `invoice`: the one of the order, or null. `invoicesOn`: new orders go to Caja with one (ADR 0009); a Semi-Administrador only
 // reads them and sends the orders as always.
-export function presentSellerOrder(order, { actor = {}, operationalActions = [], now = new Date(), invoice = null, invoicesOn = false } = {}) {
+export function presentSellerOrder(order, { actor = {}, operationalActions = [], now = getNow(), invoice = null, invoicesOn = false } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = isOrderReturned(order);
   const forward = operationalActions.find((action) => FORWARD_ACTIONS.has(action.key));

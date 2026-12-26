@@ -73,6 +73,7 @@ import { getOrderDeadlineState, isOrderOverdue } from "../utils/orderDeadline";
 import { getProductionNextAction } from "../utils/productionNextAction";
 import { PRODUCTION_ORDER_SELECT } from "../utils/orderListSelect";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
+import { formatToday } from "../utils/serverTime";
 
 
 const METRIC_ACCENTS = [
@@ -1470,8 +1471,7 @@ export default function PageProduction() {
     return "";
   };
 
-  const today = new Date();
-  const dateStr = today.toLocaleDateString("es-DO", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const dateStr = formatToday({ year: "numeric" });
 
   return (
     <div className="pp-root">

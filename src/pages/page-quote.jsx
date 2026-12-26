@@ -36,6 +36,7 @@ import { INVOICE_LIST } from "../utils/invoiceView";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { canAuthorizeProduction } from "../utils/quoteOrderRules";
+import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
@@ -219,7 +220,7 @@ export default function PageQuote() {
   const header = {
     title: "Caja",
     person: profile?.name || "Caja",
-    dateLabel: new Date().toLocaleDateString("es-DO", { weekday: "long", month: "long", day: "numeric" }),
+    dateLabel: formatToday(),
     onLogout: async () => {
       await signOut();
       forgetKeptState();
