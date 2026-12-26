@@ -82,7 +82,7 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 
 Si Administración encendió **Trabajar con facturas**, a Caja va la factura en lugar de la orden:
 
-1. En la orden, pulsa **Crear factura**. Escribe qué se cobra, el precio y cómo va a pagar el cliente.
+1. En la orden, pulsa **Crear factura**. La descripción ya viene de la orden; escribe el precio y cómo va a pagar el cliente.
 2. Pulsa **Enviar a Caja**. Mientras Caja cobra puedes seguir subiendo archivos.
 3. Cuando veas **Factura autorizada** y la orden esté completa, pulsa **Enviar a Producción**.
 
