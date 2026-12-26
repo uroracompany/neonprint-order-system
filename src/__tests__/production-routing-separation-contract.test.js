@@ -11,9 +11,6 @@ describe("separación de Caja y Producción", () => {
   const seller = read("src/pages/pages-seller.jsx");
   const sellerView = read("src/utils/sellerOrderView.js");
   const handler = read("server/seller-order-actions-handler.js");
-  const adminActions = read("src/components/orders/AdminOrderActions.jsx");
-  const detailStyles = read("src/components/orders/OrderDetailModal.css");
-  const assignmentAction = read("src/components/orders/OrderAssignmentAction.jsx");
 
   it("mantiene centralizada la autorización sin gatear por metadata histórica", () => {
     const canSend = metadataMigration.slice(
@@ -55,13 +52,6 @@ describe("separación de Caja y Producción", () => {
     expect(sellerView).toContain("canSellerRouteExternalOrderToProduction");
     // Which orders show the button is tested in seller-order-view.test.js.
     expect(sellerView).toContain('{ key: "route_production", label: "Enviar a Producción" }');
-    expect(adminActions).toContain("onProduction && isReadyForProduction && isAuthorized");
-    expect(adminActions).toContain("onAuthorizeProduction && isReadyForProduction && !order.production_authorized_at");
-    expect(adminActions).toContain('label: "Enviar a producción"');
   });
 
-  it("reutiliza el contrato visual primario en acciones de detalle", () => {
-    expect(detailStyles).toContain(".pa-order-action-production");
-    expect(assignmentAction).toContain("pa-order-action pa-order-action-production");
-  });
 });

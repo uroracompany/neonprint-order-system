@@ -1,5 +1,6 @@
 // Facturas of the admin: the switch that decides how the orders reach Caja, every invoice and, in the page of one, the way to
 // void it or correct its billing code. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
+// `choice`: what goes over the list, to see something else.
 import { useState } from "react";
 import { useInvoiceAddress } from "../../hooks/useInvoiceAddress";
 import { useInvoiceList, useListedInvoice } from "../../hooks/useInvoiceList";
@@ -15,7 +16,7 @@ import InvoiceFlowCard from "./InvoiceFlowCard";
 
 const VOID_REASONS = ["El cliente canceló el pedido", "Hay un monto equivocado", "Se cobró en otra factura"];
 
-export default function AdminInvoicesModule({ userId, onMessage }) {
+export default function AdminInvoicesModule({ userId, choice, onMessage }) {
   const [filters, setFilters] = useState(INVOICE_LIST);
   // "void" or "code", over the page of the invoice.
   const [dialog, setDialog] = useState(null);
@@ -79,6 +80,7 @@ export default function AdminInvoicesModule({ userId, onMessage }) {
   }
   return (
     <>
+      {choice && <div className="ob-root ad-bar">{choice}</div>}
       {list.loaded && <div className="ob-root op iv-flow-place"><InvoiceFlowCard enabled={list.enabled} onChanged={list.refresh} onMessage={(text) => onMessage("success", text)} /></div>}
       <InvoiceBoard list={list} filters={filters} onFiltersChange={setFilters} userId={userId} screen="admin-invoices" onAction={(_action, chosen) => openInvoice(chosen.id)} />
     </>

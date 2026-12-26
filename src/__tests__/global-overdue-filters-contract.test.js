@@ -5,37 +5,12 @@ import { describe, expect, it } from "vitest";
 
 const readProjectFile = (relativePath) => fs.readFileSync(path.resolve(process.cwd(), relativePath), "utf8");
 
-const operationalLists = [
-  "src/pages/dashboard.jsx",
-  "src/pages/pages-seller.jsx",
-  "src/pages/page-designer.jsx",
-  "src/pages/page-quote.jsx",
-  "src/pages/page-production.jsx",
-  "src/pages/page-delivery.jsx",
-];
-
 describe("global overdue order filters contract", () => {
   it("keeps overdue as a predicate and removes the shared priority sorter", () => {
     const deadlineHelper = readProjectFile("src/utils/orderDeadline.js");
 
     expect(deadlineHelper).toContain("export const isOrderOverdue");
     expect(deadlineHelper).not.toContain("sortOrdersByDeadlinePriority");
-    operationalLists.forEach((file) => {
-      expect(readProjectFile(file)).not.toContain("sortOrdersByDeadlinePriority");
-    });
-  });
-
-  it("sends Administration's overdue filter to the server-side list", () => {
-    const filters = readProjectFile("src/hooks/useAdminOrderFilters.js");
-    const module = readProjectFile("src/components/admin-orders/AdminOrdersModule.jsx");
-    const handler = readProjectFile("server/admin-list-orders-handler.js");
-
-    expect(filters).toContain("view: filters.view");
-    expect(module).toContain('{ id: "overdue", label: "Atrasadas"');
-    // The filter runs before ordering and pagination; its rule is covered in admin-home-summary-handler.test.js.
-    expect(handler).toContain("const listQuery = applyOrderView(");
-    expect(handler.indexOf("const listQuery = applyOrderView(")).toBeLessThan(handler.indexOf('.order("created_at"'));
-    expect(handler.indexOf('.order("created_at"')).toBeLessThan(handler.indexOf('.range(from, to)'));
   });
 
   it("sends Sales overdue filtering to the authenticated server list and resets it with the toolbar", () => {

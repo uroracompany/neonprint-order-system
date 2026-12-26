@@ -33,16 +33,12 @@ describe("SemiAdmin file lifecycle contract", () => {
 
   it("allows asset-only edits in quote and completed states while preserving seller restrictions", () => {
     const handler = read("server/seller-order-actions-handler.js");
-    const modal = read("src/components/orders/EditOrderModal.jsx");
 
     expect(handler).toContain("const assetOperation = isSemiAdminProfile(auth.profile) && payload.asset_operation === \"manage_assets\";");
     expect(handler).toContain("SEMI_ADMIN_ASSET_FIELDS.has(field)");
     expect(handler).toContain("SEMI_ADMIN_ASSET_EDITABLE_STATUSES.has(normalizeText(order?.status))");
     expect(handler).toContain("const commandProductionFileRows = assetOperation");
     expect(handler).toContain("new_production_files: commandProductionFileRows");
-    expect(modal).toContain("SEMI_ADMIN_ASSET_EDITABLE_STATUSES");
-    expect(modal).toContain("SEMI_ADMIN_ACTIVE_FILE_LOCK_STATUSES");
-    expect(modal).toContain("canMutateExistingAsset");
   });
 
   it("keeps the participant fields and delivery catalogue gate aligned", () => {
@@ -59,13 +55,8 @@ describe("SemiAdmin file lifecycle contract", () => {
   });
 
   it("disables invalid standalone and area mutations before submit", () => {
-    const modal = read("src/components/orders/EditOrderModal.jsx");
     const detailsModal = read("src/components/orders/CreateOrderModal.jsx");
 
-    expect(modal).toContain("const existingPreviewLocked = Boolean");
-    expect(modal).toContain("disabled={existingPreviewLocked}");
-    expect(modal).toContain("disabled={!canMutateStandaloneAsset}");
-    expect(modal).toContain("lockArea={Boolean(selectedExistingDetailsFile");
     expect(detailsModal).toContain("lockArea = false");
     expect(detailsModal).toContain("disabled={!draft.publicLabel?.trim() || lockArea}");
   });

@@ -7,7 +7,6 @@ const read = (file) => readFileSync(resolve(file), "utf8");
 describe("Semi-Admin Caja/audit synchronization contract", () => {
   const migration = read("supabase/migrations/20260907110000_semi_admin_cash_audit_sync.sql");
   const handler = read("server/seller-order-actions-handler.js");
-  const editor = read("src/components/orders/EditOrderModal.jsx");
 
   it("keeps payment, responsibility and return behind the Caja-only RPC boundary", () => {
     expect(migration).toContain("if v_old.status <> 'in_Quote'");
@@ -34,11 +33,6 @@ describe("Semi-Admin Caja/audit synchronization contract", () => {
     expect(handler).toContain("semi_admin_operational_history");
     expect(handler).toContain(".limit(20)");
     expect(handler).toContain("from(\"order_events\")");
-  });
-
-  it("keeps the asset editor", () => {
-    expect(editor).toContain("keepOpenAfterAssetSave");
-    expect(editor).toContain("hideStripe={semiAdminVariant || designerLook}");
   });
 
   it("returns an order from Caja with its reason, through the audited command", () => {

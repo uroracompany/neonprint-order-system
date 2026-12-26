@@ -1,4 +1,4 @@
-// Chooses who continues with an order: Diseño, Caja or Entrega. A Semi-Administrador may also keep it
+// Chooses who has an order: in Ventas, Diseño, Caja or Entrega. A Semi-Administrador may also keep it
 // (`allowSelfAssignment`). The main button says the same as the title unless it gets a
 // `confirmLabel`.
 import { useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import BoardWindow from "../workbench/BoardWindow";
 import PersonPicker from "../workbench/PersonPicker";
 
 const ROLES = {
+  seller: { area: "Ventas", question: "¿Quién la va a atender?", nobody: "No hay vendedores activos." },
   designer: { area: "Diseño", question: "¿Quién la va a diseñar?", nobody: "No hay diseñadores activos." },
   quote: { area: "Caja", question: "¿Quién la va a cobrar?", nobody: "No hay nadie activo en Caja." },
   delivery: { area: "Entrega", question: "¿Quién la va a entregar?", nobody: "No hay nadie activo en Entrega." },

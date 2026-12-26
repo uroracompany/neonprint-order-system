@@ -95,34 +95,19 @@ describe("advanced admin order interventions", () => {
   });
 
   it("connects the Admin panel, filters and immediate review modal", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const settings = readProjectFile("src/components/admin-orders/AdminOrderControlPanel.jsx");
-    const actionModal = readProjectFile("src/components/orders/AdminAdvancedActionModal.jsx");
     const alert = readProjectFile("src/components/orders/AdminInterventionAlert.jsx");
     const hook = readProjectFile("src/hooks/useOrderEventReviews.js");
     const app = readProjectFile("src/App.jsx");
 
-    expect(dashboard).toContain("<AdminOrderControlPanel");
-    expect(settings).toContain('rpc("admin_get_order_command_catalog"');
-    expect(dashboard).toContain("executeAdminOrderCommand");
-    expect(settings).not.toContain("PaymentFormModal");
-    expect(actionModal).toContain("getAdminTargetSelector");
-    expect(actionModal).toContain("selectorConfig.label");
-    expect(actionModal).toContain("Sin asignar — Administración");
-    expect(dashboard).toContain("fetchAdvancedOrderForProduction");
-    expect(dashboard).toContain('.select("*, order_production_files(*)")');
     expect(hook).toContain('["admin_edited_order", "admin_intervention", "admin_intervention_notice"]');
     expect(alert).not.toContain("Revisar luego");
     expect(app).toContain("<AdminInterventionAlert />");
   });
 
   it("keeps advanced modal forms in a single-column layout", () => {
-    const actionModalCss = readProjectFile("src/components/orders/AdminAdvancedActionModal.css");
     const productionModal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
     const sharedModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
-    expect(actionModalCss).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(actionModalCss).not.toContain("grid-template-columns: 0.7fr 1.3fr");
     expect(productionModal).toContain('className="bw-rows"');
     expect(sharedModal).toContain('role="dialog"');
   });

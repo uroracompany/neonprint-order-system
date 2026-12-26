@@ -5,15 +5,9 @@ import { describe, expect, it } from 'vitest'
 
 const read = file => readFileSync(resolve(process.cwd(), file), 'utf8')
 const migration = read('supabase/migrations/20261011170000_kpi_terminations_analytics.sql')
-const handler = read('server/kpi-data-handler.js')
-const modal = read('src/components/kpi/TerminationDetailModal.jsx')
 
 describe('Analítica de terminaciones', () => {
   it('expone la RPC administrativa con el contrato de períodos', () => {
-    expect(handler).toContain("case 'terminations_analytics'")
-    expect(handler).toContain("supabase.rpc('kpi_terminations_analytics'")
-    expect(handler).toContain('p_termination_id: termination_id')
-    expect(handler).toContain('p_production_area_code: production_area_code')
     expect(migration).toContain('create or replace function public.kpi_terminations_analytics(')
     expect(migration).toContain('if not public.current_profile_is_admin() then')
     expect(migration).toContain('security invoker')
@@ -33,9 +27,4 @@ describe('Analítica de terminaciones', () => {
     expect(migration).toContain('having count(*) = 1')
   })
 
-  it('conecta el adaptador con la acción y la identidad correctas', () => {
-    expect(modal).toContain('analyticsAction="terminations_analytics"')
-    expect(modal).toContain('entityIdField="termination_id"')
-    expect(modal).toContain('entityType="termination"')
-  })
 })

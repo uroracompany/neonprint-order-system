@@ -15,16 +15,12 @@ const sellerActions = read("server/seller-order-actions-handler.js");
 const assignModal = read("src/components/ui/AssignModal.jsx");
 const app = read("src/App.jsx");
 const lobby = read("src/pages/lobby.jsx");
-const dashboard = read("src/pages/dashboard.jsx");
-const employeeModule = read("src/components/employees/AdminEmployeeModule.jsx");
 
 describe("Semi-Administrador authorization contract", () => {
   it("keeps the role separate from admin and exposes only the seller route", () => {
     expect(app).toContain('["seller", "semi_admin"]');
     expect(app).toContain('allowed={["admin"]}');
     expect(lobby).toContain('semi_admin: "/page-seller"');
-    expect(dashboard).toContain('value="semi_admin"');
-    expect(employeeModule).toContain('semi_admin: "Semi-Administrador"');
     expect(migration).toContain("role = 'semi_admin'");
     expect(migration).toContain("current_profile_is_order_operator");
     expect(migration).not.toContain("current_profile_is_admin() or public.current_profile_is_semi_admin()");

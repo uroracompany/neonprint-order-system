@@ -84,3 +84,6 @@ export const SEMI_ADMIN_ORDER_SELECT = [
   "order_files(id,order_id,provider,bucket,object_key,original_filename,content_type,size_bytes,category,status,deleted_at,uploaded_by,payment_image_verified_at)",
   HANDOVER_COLUMNS,
 ].join(",");
+
+// Administración also says for how long an order has not moved.
+export const ADMIN_ORDER_SELECT = `${SEMI_ADMIN_ORDER_SELECT},status_changed_at`;

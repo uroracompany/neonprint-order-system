@@ -1,6 +1,6 @@
 import { toUserMessage } from "./userFacingError";
 
-export const isOrderStale = (error) => String(error?.message || error?.code || "").includes("ORDER_STALE");
+export const isOrderStale = (error) => [error?.message, error?.code].some((text) => String(text).includes("ORDER_STALE"));
 
 // What to say when an action on an order fails, also when someone else changed it first.
 export const getOrderActionError = (error, fallback, context) => (

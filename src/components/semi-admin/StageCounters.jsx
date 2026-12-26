@@ -1,13 +1,13 @@
 // How many orders there are in each stage, and how many are late. Pressing one shows only those; pressing it again, all of them.
-// `stages`: summarizeSemiAdminOrders(…).stages, or null while they load.
+// `stages`: { [id]: { total, late } }, or null while they load. `doneNote`: since when the delivered ones are counted.
 import { SEMI_ADMIN_STAGES } from "../../utils/semiAdminOrderView";
 import "./SemiAdmin.css";
 
-export default function StageCounters({ stages, active, onToggle }) {
+export default function StageCounters({ stages, active, doneNote = "Hoy", onToggle }) {
   const getNote = (id) => {
     if (!stages) return "";
     const { late } = stages[id];
-    if (id === "done") return "Hoy";
+    if (id === "done") return doneNote;
     return late ? `${late} ${late === 1 ? "atrasada" : "atrasadas"}` : "Al día";
   };
   return (

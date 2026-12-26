@@ -1,6 +1,7 @@
-// One order of a Semi-Administrador: where it is, who has it and the one button it needs. `view`: presentSemiAdminOrder.
+// One order of everybody: where it is, who has it and the one button it needs. `view`: presentSemiAdminOrder, or presentAdminOrder,
+// that also says what is missing to collect.
 import { PrimaryAction } from "../workbench/orderboard/OrderActions";
-import { DeliveryDate, StageBar } from "../workbench/orderboard/OrderStatusParts";
+import { DeliveryDate, PaymentPill, StageBar } from "../workbench/orderboard/OrderStatusParts";
 import HolderAvatar from "./HolderAvatar";
 import "../workbench/orderboard/OrderBoard.css";
 import "./SemiAdmin.css";
@@ -26,6 +27,7 @@ export default function SemiAdminCard({ view, myName, badge = null, busy = false
       <div className={`sa-holder${holder.isMe ? " is-me" : ""}`} title={holder.text}>
         <HolderAvatar name={holder.isPerson ? holder.name : ""} isMe={holder.isMe} myName={myName} />
         <p><b>{holder.name}</b><small>{holder.text}</small></p>
+        {view.paymentTag && <PaymentPill tone={view.paymentTag.tone}>{view.paymentTag.label}</PaymentPill>}
       </div>
       <PrimaryAction action={view.primary} order={order} onAction={onAction} busy={busy} />
     </article>

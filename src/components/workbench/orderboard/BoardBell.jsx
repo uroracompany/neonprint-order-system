@@ -10,6 +10,7 @@ export default function BoardBell({
   orders,
   onOpenOrder,
   onOpenOrderId,
+  onOpenCredit,
 }) {
   return (
     <NotificationCenter
@@ -31,6 +32,7 @@ export default function BoardBell({
       orders={orders}
       onOpenOrder={onOpenOrder}
       onOpenOrderId={onOpenOrderId}
+      onOpenCredit={onOpenCredit}
     />
   );
 }

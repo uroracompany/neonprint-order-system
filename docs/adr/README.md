@@ -17,5 +17,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0009](0009-factura-de-la-orden.md) | La factura de la orden va a Caja y autoriza Producción | Vigente donde se encienda el interruptor |
 | [0010](0010-produccion-por-archivo-e-impresora.md) | Producción trabaja por archivo, y Ploteo reparte a una impresora | Vigente |
 | [0011](0011-quien-entrega-la-orden.md) | Entregan Entrega, Diseño y el Semi-Administrador, que trabaja con las pantallas de cada etapa | Vigente |
+| [0012](0012-administracion-para-el-dueno.md) | Administración es para el dueño: primero el negocio, después las órdenes | Vigente donde se enciendan las facturas, para el dinero |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

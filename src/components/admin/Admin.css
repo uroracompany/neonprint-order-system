@@ -1,0 +1,108 @@
+@import "../workbench/tokens.css";
+
+/* What the parts of Administración share: the parts, the month, and what goes in their windows */
+.ad-page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; }
+.ob-page__main:has(> .ad-page) { padding-top: 18px; }
+.ad-nav { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.ad-nav nav { display: flex; gap: 2px; padding: 4px; overflow-x: auto; border-radius: var(--ob-radius-pill); background: var(--ob-white); scrollbar-width: none; }
+
+.ob-root.ad-nav nav button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 42px; padding: 0 17px; border: 0; border-radius: var(--ob-radius-pill); background: none; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 700; }
+.ob-root.ad-nav nav button:hover { background: var(--ob-control); }
+.ob-root.ad-nav nav button[aria-current] { background: var(--ob-navy); color: var(--ob-white); }
+.ad-month { display: flex; flex: 0 0 auto; align-items: center; padding: 4px; border-radius: var(--ob-radius-pill); background: var(--ob-white); }
+.ad-month b { min-width: 142px; font-size: var(--ob-size-sm); font-weight: 800; text-align: center; }
+.ob-root .ad-month button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.ob-root .ad-month button:hover:enabled { background: var(--ob-control); }
+.ob-root .ad-month button:disabled { color: var(--ob-border-strong); cursor: default; }
+
+/* The bar over a list: what is seen of it, a short fact and its button */
+.ad-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
+.ad-bar > p { flex: 1; min-width: 0; font-weight: 700; }
+.sa-stages + .ad-bar { margin-top: 18px; }
+.ob-root .ad-bar .ob-search input { background: var(--ob-white); }
+.ob-root .ad-bar .ob-primary { gap: 8px; margin-left: auto; }
+.ob-root .ad-bar .bw-segments button { min-height: 44px; }
+
+/* Facts side by side in a window */
+.ad-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.ad-tiles > div { padding: 12px 15px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); }
+.ad-tiles dt { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+.ad-tiles dd { display: -webkit-box; margin: 0; overflow: hidden; font-size: var(--ob-size-sm); font-weight: 800; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ad-tiles .is-alert { color: var(--ob-red-text); }
+
+/* Clients or orders one under the other, each with its button */
+.ad-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.ad-rows li { display: flex; align-items: center; gap: 12px; min-height: 58px; }
+.ad-rows li + li { border-top: 1px solid var(--ob-line); }
+.ad-rows .po-avatar { flex-basis: 36px; width: 36px; height: 36px; font-size: var(--ob-size-xs); }
+
+.ad-rows p { flex: 1; min-width: 0; line-height: 1.35; }
+.ad-rows b { font-size: var(--ob-size-sm); font-weight: 700; }
+.ad-rows small { display: block; color: var(--ob-text); font-size: var(--ob-size-xs); }
+.ad-rows .ad-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ad-part h3 { font-size: var(--ob-size-md); font-weight: 800; }
+a.bw-button { box-sizing: border-box; text-decoration: none; }
+
+/* Once it is finished nothing goes beside what was collected */
+.op-work:has(> .op-card .dl-gallery) > .op-card.iv-card { grid-column: 1 / -1; order: 0; min-height: 0; }
+
+/* Everything that can be done to an order */
+.ad-actions { display: grid; margin: 0; padding: 0; list-style: none; }
+.ad-actions li + li { border-top: 1px solid var(--ob-line); }
+.ob-root .ad-actions button { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; padding: 8px 6px; border: 0; border-radius: var(--ob-radius-md); background: none; text-align: left; }
+.ob-root .ad-actions button:hover:enabled { background: var(--ob-blue-tint); }
+.ob-root .ad-actions button:disabled { cursor: default; }
+.ad-actions i { display: grid; flex: 0 0 38px; place-items: center; height: 38px; border-radius: 50%; background: var(--ob-blue-soft); color: var(--ob-blue); }
+.ad-actions span { flex: 1; min-width: 0; line-height: 1.35; }
+.ad-actions b { display: block; font-size: var(--ob-size-sm); font-weight: 700; }
+.ad-actions small { display: block; color: var(--ob-text); font-size: var(--ob-size-xs); }
+.ad-actions .is-danger b { color: var(--ob-red-text); }
+.ad-actions .is-danger i { background: var(--ob-red-soft); color: var(--ob-red-text); }
+.ad-actions button:disabled i { background: var(--ob-control); color: var(--ob-text-soft); }
+.ad-actions button:disabled b { color: var(--ob-text-soft); }
+
+/* Somebody of the team */
+.ob-card.ad-person { gap: 14px; }
+.ad-person__top { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.ad-person__top .po-avatar { flex-basis: 48px; width: 48px; height: 48px; }
+.ad-person__fact { display: grid; justify-items: start; align-content: start; flex: 1; gap: 3px; padding: 13px 16px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); }
+.ad-person__fact small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+.ad-person__fact strong { font-size: var(--ob-size-2xl); font-weight: 800; letter-spacing: -0.03em; }
+
+/* Who leads the area with printers */
+.ad-lead { display: flex; align-items: center; gap: 13px; margin-bottom: 16px; padding: 14px 20px; border-radius: var(--ob-radius-xl); background: var(--ob-white); }
+.ad-lead p { display: flex; flex: 1; align-items: center; gap: 13px; min-width: 0; }
+
+/* The answer about an order */
+.ad-look { display: flex; align-items: center; gap: 18px; }
+.ad-look .dl-strip .pw-art { flex-basis: 104px; height: 104px; border-radius: var(--ob-radius-md); }
+.ad-look p { margin: 3px 0 9px; font-size: var(--ob-size-4xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.035em; text-wrap: balance; }
+.ad-look small { padding: 4px 11px; border: 1px solid var(--ob-border); border-radius: var(--ob-radius-pill); font-size: var(--ob-size-xs); font-weight: 700; }
+.ad-look small.is-late { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
+.bw-body .op-steps { margin: 0; padding: 0; }
+
+@media (max-width: 1100px) {
+  .ad-nav { flex-wrap: wrap; }
+}
+@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
+  .ad-page { gap: 14px; }
+  .ob-page__main:has(> .ad-page) { padding-top: 14px; }
+  .ob-root.ad-nav nav button { min-height: 38px; padding: 0 14px; }
+  .ob-root .ad-month button { width: 38px; height: 38px; }
+  .ob-root .ad-bar .bw-segments button { min-height: 38px; font-size: var(--ob-size-sm); }
+  .ad-bar { margin-bottom: 14px; }
+}
+@media (max-width: 860px) {
+  .ad-page { gap: 12px; }
+  .ob-page__main:has(> .ad-page) { padding-top: 14px; }
+  .ad-nav nav { box-sizing: border-box; max-width: 100%; }
+  .ad-month { flex: 1; justify-content: space-between; }
+  .ad-bar .bw-segments { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
+  .ob-root .ad-bar .bw-segments button { flex: 1 0 auto; padding: 0 13px; }
+  .ob-root .ad-bar .ob-primary { flex: 1 1 100%; }
+  .ad-tiles { grid-template-columns: minmax(0, 1fr); }
+  .ad-look { align-items: flex-start; gap: 13px; }
+  .ad-look .dl-strip .pw-art { flex-basis: 76px; height: 76px; }
+  .ad-look p { font-size: var(--ob-size-2xl); }
+}

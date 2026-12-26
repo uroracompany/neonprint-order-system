@@ -189,36 +189,40 @@ Mientras Producción la corrige, la tarjeta puede decir **En terminación**: tod
 
 ## Administración
 
-**Tu trabajo:** ver cómo va todo el taller y destrabar lo que se detenga.
+**Tu trabajo:** saber cómo va el negocio, contestarle a quien pregunta por una orden y destrabar lo que se detenga.
+
+### ¿En qué va una orden?
+
+Escribe arriba, en el buscador, el nombre del cliente o el número de la orden. Contesta en una frase. Tócala para ver sus pasos y quién la tiene, y para enviarle esa respuesta al cliente.
 
 ### Inicio
 
-- Los cuatro números de arriba son botones: **En curso**, **Atrasadas**, **Sin moverse** (más de 7 días en la misma etapa) y **Por cobrar**. Tócalos para ver esas órdenes.
-- **Requieren tu atención** muestra primero las más urgentes. Pulsa **Resolver** para abrir la orden.
+- **El mes:** cuánto se facturó, cómo va contra la meta y contra el mes anterior a la misma fecha. Pulsa **Poner la meta del mes** para escribirla. Con las flechas ves otro mes.
+- **Lo que te deben**, según los días desde la factura.
+- **Para atender hoy:** lo que necesita cuidado, con el botón que te lleva a resolverlo.
+- **De dónde viene la venta**, quién compró y qué buenos clientes dejaron de pedir.
+- **Órdenes en curso** por etapa y las nuevas de cada semana.
 
-### Intervenir una orden
+El dinero cuenta desde que se encienden las facturas. No se muestra ganancia, porque el sistema no guarda los gastos.
 
-Abre la orden y entra en la pestaña **Gestión**. Solo aparece lo que se puede hacer en su etapa; si algo todavía no procede, dice por qué.
+### Órdenes
 
-| Módulo | Para qué sirve |
+Todas, por etapa y por lo que necesitan. Abre una y mira la ficha **Administrar**: solo aparece lo que se puede hacer ahora, y si algo no procede dice por qué.
+
+| Acción | Para qué sirve |
 |---|---|
-| Responsables | Cambiar al vendedor o a quien tiene la orden en su etapa |
-| Mover la orden | Enviarla a la etapa siguiente o regresarla a una anterior |
-| Pago | Registrar un pago completo o parcial, con el código de facturación |
-| Control | Cambiar la prioridad, bloquear, cancelar, reabrir o archivar |
+| Editar la orden | Cambiar el cliente, el trabajo, la fecha de entrega o la prioridad |
+| Mover a otra etapa | Enviarla adelante o regresarla, y elegir quién la recibe |
+| Registrar un pago | En las órdenes sin factura, con su código de facturación |
+| Autorizar la orden | Dejar que pase a Producción |
+| Bloquear o liberar | Detenerla sin sacarla de su etapa |
+| Cancelar o reabrir | Sacarla del trabajo, o traerla de vuelta a donde estaba |
 
-Cada cambio pide un motivo de al menos 10 letras y queda en el historial de la orden con tu nombre.
+Lo que hagas queda en el historial de la orden con tu nombre y el motivo. Una orden con pago parcial no se puede cancelar.
 
-Los créditos se saldan solo desde Caja. Una orden con pago parcial no se puede cancelar.
+### Clientes, Cobros, Equipo y Taller
 
-### Facturas
-
-En **Facturas** ves todas, con lo cobrado y lo pendiente, y puedes corregir su código de facturación o anular una que ya tiene pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)).
-
-### Créditos, Clientes, Materiales y Equipo
-
-- Las cuatro listas funcionan igual: busca arriba, elige una pestaña y pulsa la fila para ver el detalle.
-- En **Créditos** das seguimiento por cliente y creas recordatorios.
-- En **Clientes**, la flecha de cada fila permite crear una orden, ver todas sus órdenes o ir a su crédito.
-- En **Materiales**, el ojo muestra la actividad de cada material o terminación.
-- En **Equipo** creas empleados, los desactivas cuando se van y ves las estadísticas del equipo.
+- **Clientes:** cuánto compra y debe cada uno, y desde cuándo no pide.
+- **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí corriges un código de facturación o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). Cobrar y saldar un crédito se hace en Caja.
+- **Equipo:** agregas empleados, cambias dónde trabajan o su contraseña, y desactivas a quien se fue.
+- **Taller:** las impresoras y quién lidera Ploteo, los materiales y las terminaciones.

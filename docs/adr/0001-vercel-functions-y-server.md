@@ -20,8 +20,8 @@ usuarios).
 ## Consecuencias
 - (+) Handlers probables y reutilizables; secretos solo en el servidor.
 - (+) Menos funciones desplegadas (9 archivos en `api/`).
-- (−) Algunos handlers crecieron demasiado (`kpi-data-handler.js` ≈4 250 líneas,
-  `storage-gateway.js` ≈1 800); hay que dividirlos por dominio.
+- (−) Algunos handlers crecieron demasiado (`storage-gateway.js` ≈1 800
+  líneas); hay que dividirlos por dominio.
 - (−) El `rateLimit` es en memoria por instancia, así que el límite no es global entre
   instancias de Vercel.
 

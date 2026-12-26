@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 const read = (path) => readFileSync(path, "utf8");
 const migration = read("supabase/migrations/20260928125133_semi_admin_payment_exclusive_and_operational_routing.sql");
 const handler = read("server/seller-order-actions-handler.js");
-const adminDashboard = read("src/pages/dashboard.jsx");
-const adminActions = read("src/components/orders/AdminOrderActions.jsx");
 
 describe("Caja-only payment ownership and Semi-Admin production routing", () => {
   it("gates payment and credit RPCs by active assigned Caja with row lock and concurrency", () => {
@@ -36,9 +34,6 @@ describe("Caja-only payment ownership and Semi-Admin production routing", () => 
   });
 
   it("removes Admin and Semi-Admin payment affordances and rejects the old handler command", () => {
-    expect(adminDashboard).not.toContain("<PaymentFormModal");
-    expect(adminDashboard).not.toContain('supabase.rpc("settle_credit_orders"');
-    expect(adminActions).not.toContain('label: "Pago"');
     expect(handler).toContain("CASHIER_PAYMENT_OWNERSHIP_REQUIRED");
   });
 
