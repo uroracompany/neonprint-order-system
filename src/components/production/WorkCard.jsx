@@ -31,7 +31,7 @@ export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved
       {children || (
         <div className="pw-card__buttons">
           <button type="button" className="ob-quick__button ob-quick__button--file" aria-label={`Descargar ${item.name}`} onClick={() => onAction("download", item)}>
-            <BoardIcon name="download" />Archivo
+            <BoardIcon name="download" />Descargar
           </button>
           <button
             type="button"

@@ -89,7 +89,7 @@ export default function ProductionOrderPage({
   const actions = [
     ...(item.step === STEP.DONE && item.isOpen ? [{ key: "reopen", label: "Volver a terminación", icon: "back", plain: true, disabled: busy }] : []),
     ...(canTransfer ? [{ key: "transfer", label: "Transferir", icon: "user", plain: true, disabled: busy }] : []),
-    { key: "download", label: "Archivo", icon: "file", description: `Descargar ${item.name}` },
+    { key: "download", label: "Descargar archivo", icon: "download", description: `Descargar ${item.name}` },
   ];
   const run = (action) => (action.key === "back" ? onBack() : onAction(action.key, item));
 
