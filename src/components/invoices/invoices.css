@@ -44,6 +44,7 @@
 
 /* Its card in an order, the first one and the size of the Voucher */
 .op-work > .iv-card { order: -1; }
+.op-work:has(> .iv-card) { grid-auto-flow: dense; }
 .iv-facts { display: grid; margin: 0; }
 .iv-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 38px; border-bottom: 1px solid var(--ob-line); }
 .iv-facts dt { color: var(--ob-text-soft); }
@@ -54,6 +55,7 @@
 /* The list */
 .iv-amount { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
 .iv-amount strong { font-size: var(--ob-size-3xl); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.iv-how { color: var(--ob-text-soft); font-size: var(--ob-size-sm); font-weight: 600; }
 .iv-row { display: grid; gap: 1px; }
 .iv-row strong { font-size: var(--ob-size-md); font-weight: 800; white-space: nowrap; }
 .iv-row small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }

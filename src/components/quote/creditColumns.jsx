@@ -24,7 +24,7 @@ export const CREDIT_COLUMNS = [
     key: "stage",
     label: "Por cobrar",
     widths: ["minmax(190px, 0.8fr)", "180px", "170px"],
-    render: ({ view }) => <span className="cr-row"><strong>{view.title}</strong><CreditAge view={view} /></span>,
+    render: ({ view }) => <span className="cr-row"><strong>{view.debt || view.title}</strong><CreditAge view={view} /></span>,
   },
   {
     key: "reminder",

@@ -1,6 +1,7 @@
 // The credits of Caja: the list of clients, the page of one of them, its windows and the notices that open by themselves. It is
 // always mounted: with the orders in sight only the notices can show.
-// - credits: useQuoteCredits. address: useCreditsAddress. orders: the ones of this cashier.
+// - credits: useQuoteCredits. address: useCreditsAddress. orders: the ones that can be opened.
+// - balances: { [orderId]: amount } of the invoices with amounts.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page of a client, and its bell.
 // - covered: an order is open over it. quiet: something else is being done, so the notices wait.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,7 @@ import SettleWindow from "./SettleWindow";
 
 const getTarget = (group, items) => ({ client: group.client, items, orderIds: items.map((item) => item.order_id) });
 
-export default function QuoteCredits({ credits, address, userId, orders, header, covered, quiet, onViewOrder, onSettled, onMessage }) {
+export default function QuoteCredits({ credits, balances, address, userId, orders, header, covered, quiet, onViewOrder, onSettled, onMessage }) {
   const { groups, loading, dueReminders } = credits;
   const [list, setList] = useState(CREDIT_LIST);
   // { key, group | target | invoice, problem }
@@ -107,7 +108,7 @@ export default function QuoteCredits({ credits, address, userId, orders, header,
     <>
       {address.isOpen && (
         <BoardPage covered={covered || isClientOpen} header={{ ...header.list, notifications: !covered && !isClientOpen && header.bell }}>
-          <CreditClients credits={credits} userId={userId} list={list} onListChange={setList} onAction={handleAction} busy={saving} />
+          <CreditClients credits={credits} balances={balances} userId={userId} list={list} onListChange={setList} onAction={handleAction} busy={saving} />
         </BoardPage>
       )}
       {isClientOpen && (
@@ -115,6 +116,7 @@ export default function QuoteCredits({ credits, address, userId, orders, header,
           {group ? (
             <CreditClientPage
               group={group}
+              balances={balances}
               ready={credits.ready}
               problem={credits.staleProblem}
               remindersProblem={credits.remindersProblem}

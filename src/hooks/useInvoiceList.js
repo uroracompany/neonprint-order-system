@@ -3,7 +3,7 @@ import { isInvoiceFlowOn, listInvoices } from "../services/invoicesService";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 
 const NOTHING = [];
-const EMPTY = { enabled: false, invoices: NOTHING, collectedToday: 0, creditBalance: 0, loaded: false, failed: false };
+const EMPTY = { enabled: false, invoices: NOTHING, ownOrderIds: NOTHING, collectedToday: 0, creditBalance: 0, loaded: false, failed: false };
 const REALTIME_TABLES = ["orders"];
 const SEARCH_DELAY_MS = 300;
 const SEARCH_LENGTH = 3;
@@ -34,6 +34,7 @@ export function useInvoiceList(userId, search = "") {
     setState({
       enabled: flow.data === true,
       invoices: toList(list.data),
+      ownOrderIds: list.data.own_order_ids || NOTHING,
       collectedToday: Number(list.data.collected_today),
       creditBalance: Number(list.data.credit_balance),
       loaded: true,
@@ -59,7 +60,7 @@ export function useInvoiceList(userId, search = "") {
     }
     let current = true;
     const timer = setTimeout(async () => {
-      const { data, error } = await listInvoices(text);
+      const { data, error } = await listInvoices({ search: text });
       if (current && !error) setFound(toList(data));
     }, SEARCH_DELAY_MS);
     return () => {
@@ -83,4 +84,28 @@ export function useInvoiceList(userId, search = "") {
     loading: !state.loaded && !state.failed,
     refresh,
   };
+}
+
+/**
+ * One invoice of the list by its id, or null. The ones that are not in it, because they are older, are asked for.
+ * `onMissing()`: there is no such invoice.
+ */
+export function useListedInvoice({ all, loaded }, id, onMissing) {
+  const listed = (id && all.find((invoice) => invoice.id === id)) || null;
+  const [older, setOlder] = useState(null);
+  const missingRef = useRef(onMissing);
+  useEffect(() => { missingRef.current = onMissing; });
+  const isWanted = Boolean(id) && loaded && !listed;
+  useEffect(() => {
+    if (!isWanted) return undefined;
+    let current = true;
+    listInvoices({ id }).then(({ data, error }) => {
+      if (!current) return;
+      const [found] = error ? NOTHING : toList(data);
+      if (found) setOlder(found);
+      else missingRef.current();
+    });
+    return () => { current = false; };
+  }, [id, isWanted]);
+  return listed || (id && older?.id === id ? older : null);
 }

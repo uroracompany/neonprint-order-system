@@ -1,4 +1,5 @@
 // The words of an invoice for every section. The components only draw this.
+import { ORDER_STATUS } from "./constants";
 import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
@@ -44,6 +45,13 @@ export function getInvoiceTags(invoice, orderId) {
 }
 
 export const PRINT_ACTION = { key: "print", label: "Imprimir", icon: "print", plain: true };
+
+/** Sends it back to whoever wrote it: its designer, or Ventas when the client brought the design. */
+export const getReturnAction = (invoice) => ({
+  key: "return",
+  label: `Devolver a ${invoice.order?.designer_id === invoice.owner_id ? "Diseño" : "Ventas"}`,
+  icon: "back",
+});
 
 /** What Caja has to receive now, as it was agreed with the client. */
 export function getAgreedAmount(invoice) {
@@ -114,12 +122,13 @@ function getHow(invoice) {
 
 function getNotice(invoice) {
   const who = invoice.owner_name ? `La envió ${invoice.owner_name}` : "";
-  if (invoice.status === RETURNED) return invoice.return_reason || "Diseño la está corrigiendo";
+  if (invoice.status === RETURNED) return invoice.return_reason || "Espera su corrección";
   if (invoice.status === VOID) return invoice.void_reason || "Anulada";
   if (invoice.status === SENT) {
     const where = invoice.client_location === "whatsapp" ? `Por WhatsApp${invoice.receipt_reference ? ", con comprobante" : ""}` : "En el local";
     return [where, who].filter(Boolean).join(". ");
   }
+  if (invoice.order?.status === ORDER_STATUS.IN_QUOTE) return "Espera que la envíen a Producción";
   return invoice.order ? `Orden ${getOrderStage(invoice.order.status).title.toLowerCase()}` : "Su orden ya no está en el sistema";
 }
 
@@ -146,7 +155,7 @@ export function presentInvoice(invoice, { collects = false, now = new Date() } =
     canCollect,
     menu: [
       { key: "view", label: "Ver factura", icon: "eye" },
-      ...(collects && invoice.status === SENT ? [{ key: "return", label: "Devolver a Diseño", icon: "back" }] : []),
+      ...(collects && invoice.status === SENT ? [getReturnAction(invoice)] : []),
     ],
   };
 }

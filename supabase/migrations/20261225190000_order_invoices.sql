@@ -735,7 +735,7 @@ begin
           'id', o.id, 'status', o.status, 'order_type', o.order_type, 'delivery_date', o.delivery_date,
           'payment_status', o.payment_status, 'operational_status', o.operational_status, 'client_id', o.client_id,
           'is_archived', o.is_archived, 'is_archived_admin', o.is_archived_admin, 'is_archived_quote', o.is_archived_quote,
-          'seller_name', seller.name) end
+          'designer_id', o.designer_id, 'seller_name', seller.name) end
       ) data
       from public.order_invoices i
       left join public.orders o on o.id = i.order_id
@@ -751,9 +751,14 @@ begin
             or i.client_phone ilike '%' || replace(replace(v_search, '\', '\\'), '%', '\%') || '%'
           else i.status in ('sent', 'partial', 'credit', 'returned') or i.updated_at > now() - interval '30 days'
         end
-      order by coalesce(i.sent_at, i.created_at) desc
-      limit 500
-    ) card)
+      -- What is still open is never left out.
+      order by (i.status in ('sent', 'partial', 'credit', 'returned')) desc, coalesce(i.sent_at, i.created_at) desc
+      limit 600
+    ) card),
+    -- The orders of this cashier that are followed by their invoice, also the closed ones that are not in the list.
+    'own_order_ids', (select coalesce(jsonb_agg(i.order_id), '[]'::jsonb) from public.order_invoices i
+      join public.orders o on o.id = i.order_id
+      where o.quote_id = auth.uid() and i.status in ('sent', 'partial', 'paid', 'credit'))
   );
 end;
 $$;

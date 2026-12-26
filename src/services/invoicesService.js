@@ -53,11 +53,11 @@ export async function readInvoice(id) {
   };
 }
 
-// What is owed of each order on credit that has an invoice; the older ones have no amount.
-export const listCreditBalances = () => supabase.from("order_invoices").select("order_id, balance").eq("status", "credit");
-
-/** Caja and Administración: { collected_today, credit_balance, invoices }, with their people, lines and payments. */
-export const listInvoices = (search = "") => supabase.rpc("list_order_invoices", { p_search: search || null, p_invoice_id: null });
+/**
+ * Caja and Administración: { collected_today, credit_balance, invoices, own_order_ids }. The invoices come with their people,
+ * lines and payments. `search` looks in all of them, `id` brings only that one; `own_order_ids` are the orders of this cashier that follow their invoice.
+ */
+export const listInvoices = ({ search = "", id = null } = {}) => supabase.rpc("list_order_invoices", { p_search: search || null, p_invoice_id: id });
 
 /** `input`: toInvoiceInput. `invoice`: the saved one, if there is. `send`: it goes to Caja. */
 export const saveInvoice = ({ order, invoice, input, send }) => supabase.rpc("save_order_invoice", {
