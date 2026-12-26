@@ -19,5 +19,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0011](0011-quien-entrega-la-orden.md) | Entregan Entrega, Diseño y el Semi-Administrador, que trabaja con las pantallas de cada etapa | Vigente |
 | [0012](0012-administracion-para-el-dueno.md) | Administración es para el dueño: primero el negocio, después las órdenes | Vigente donde se enciendan las facturas, para el dinero |
 | [0013](0013-factura-express.md) | La factura express crea la orden, se cobra y pasa sola a Producción | Vigente donde se enciendan las facturas |
+| [0014](0014-analitica-del-negocio.md) | Analítica: cada orden deja una línea que no se borra, y el dueño escribe sus gastos | Vigente donde se enciendan las facturas, para el dinero |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

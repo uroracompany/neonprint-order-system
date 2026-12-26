@@ -11,7 +11,7 @@ Administración era la pantalla más grande del sistema y mostraba lo mismo que 
 3. **Un buscador siempre a la vista** contesta en qué va una orden con una frase que se puede enviar al cliente.
 4. **Seis partes**: Inicio, Órdenes, Clientes, Cobros, Equipo y Taller. Las direcciones anteriores (`?tab=`) siguen sirviendo.
 5. **Puede todo sobre una orden, por el camino de siempre**: `admin_order_action_policy` dice qué se puede y `admin_execute_order_command` lo hace, con el motivo en el historial.
-6. **No muestra ganancia**, porque el sistema no guarda gastos. El dinero cuenta desde que se encienden las facturas.
+6. **No muestra ganancia**, porque el sistema no guardaba gastos (desde el [ADR 0014](0014-analitica-del-negocio.md) sí, y la ganancia está en Analítica). El dinero cuenta desde que se encienden las facturas.
 
 ## Consecuencias
 

@@ -9,6 +9,7 @@ export const ADMIN_PARTS = [
   { id: "money", label: "Cobros", icon: "cash", tabs: ["credits", "invoices"] },
   { id: "team", label: "Equipo", icon: "team", tabs: ["users"] },
   { id: "shop", label: "Taller", icon: "print", tabs: ["production", "materials", "terminations"] },
+  { id: "analytics", label: "Analítica", icon: "chart", tabs: ["analytics"] },
 ];
 
 const adminTabs = new Set(ADMIN_PARTS.flatMap((part) => part.tabs));
