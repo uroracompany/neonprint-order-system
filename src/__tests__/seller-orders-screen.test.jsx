@@ -247,3 +247,43 @@ describe("styles of the order board", () => {
     expect(css).toContain("prefers-reduced-motion: reduce");
   });
 });
+
+describe("the order that Sales has just created", () => {
+  it.each(["cards", "table"])("is marked as new in %s, and the others are not", (viewMode) => {
+    const other = { ...order, id: "7be0c914-1111-4111-8111-111111111111", client_name: "Otro cliente" };
+    setup({ viewMode, orders: [order, other], createdId: order.id });
+    expect([...document.querySelectorAll("[data-item-id]:has(.np-new-order-marker)")].map((item) => item.dataset.itemId)).toEqual([order.id]);
+  });
+});
+
+describe("a list that receives an order", () => {
+  const other = { ...order, id: "7be0c914-1111-4111-8111-111111111111", client_name: "Otro cliente" };
+  const screenOf = (orders, inDesign, page = 1) => (
+    <SellerOrders
+      orders={orders} invoices={{ byOrder: {}, enabled: false }} total={40} page={page} totalPages={2}
+      summary={{ total: 38, complete: true, pending: 4, inDesign, inQuote: 6, returned: 2, unarchived: 32 }}
+      loaded loading={false} error={null} search="" appliedSearch="" filters={SELLER_FILTER_DEFAULTS}
+      viewMode="cards" clients={[]} reviews={{}} actor={actor} getOperationalActions={noActions} busy={false}
+    />
+  );
+  const slide = vi.fn();
+  afterEach(() => { delete Element.prototype.animate; slide.mockClear(); });
+
+  it("makes room for it, and raises only the counter that went up", () => {
+    Element.prototype.animate = slide;
+    const { rerender } = render(screenOf([other], 5));
+    expect(document.querySelector(".is-up")).toBeNull();
+    rerender(screenOf([order, other], 6));
+    expect(slide.mock.contexts.map((item) => item.dataset.itemId)).toEqual([other.id]);
+    expect([...document.querySelectorAll("strong .is-up")].map((number) => number.textContent)).toEqual(["6"]);
+  });
+
+  it("does not move anything when the page changes or an order leaves", () => {
+    Element.prototype.animate = slide;
+    const { rerender } = render(screenOf([order, other], 5));
+    rerender(screenOf([other], 4));
+    rerender(screenOf([order, other], 4, 2));
+    expect(slide).not.toHaveBeenCalled();
+    expect(document.querySelector(".is-up")).toBeNull();
+  });
+});

@@ -56,3 +56,15 @@ describe("migration of the billing code", () => {
     expect(codeReverse).toContain("receipt_file_id");
   });
 });
+
+describe("migration of the marks of a new invoice", () => {
+  const marks = readFileSync(resolve("supabase/migrations/20261226050000_new_invoice_receipts.sql"), "utf8");
+  const marksReverse = readFileSync(resolve("supabase/rollback/20261226050000_new_invoice_receipts.sql"), "utf8");
+
+  it("only adds, closed to the application, and has its reverse step", () => {
+    expect(marks).not.toMatch(/create or replace|^\s*drop /im);
+    expect(marks).toContain("security definer set search_path = ''");
+    expect(marks).toMatch(/revoke all on function private\.record_new_invoice_receipts\(\) from public, anon, authenticated/);
+    ["order_invoices_new_receipts", "record_new_invoice_receipts"].forEach((name) => expect(marksReverse).toContain(name));
+  });
+});

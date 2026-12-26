@@ -58,6 +58,8 @@ No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
 - **Fechas civiles:** `toDisplayDate` en `src/utils/constants.js` para valores `YYYY-MM-DD`.
 - **Estilos:** CSS por página en `src/css-components/` más Tailwind 4 desde `index.css`.
 
+**Lo nuevo es siempre verde.** Una orden o factura que esa persona no ha abierto se marca con `NewOrderBadge` (invisible; la carta o fila que lo contiene se pinta de verde en `OrderBoard.css`) y se apaga al abrirla. Con `at`, si acaba de llegar, además entra con su movimiento; las demás se corren (`useSlideOnArrival.js`) y el contador sube (`useRises.js`). Lo pendiente de abrir sale de `useNewOrderAssignments.js`; en Ventas es la orden recién creada, por 8 segundos. No se usa el color de la etapa para lo nuevo.
+
 **La hora es la del servidor.** Todo lo que decide con "ahora" o "hoy" usa `getNow()` (`src/utils/serverTime.js`), nunca `new Date()`: el reloj de una computadora puede estar mal. `AuthProvider` la pide al entrar y la renueva. La duración de la sesión se cuenta desde que llega (`resilientFetch.js`), y las fechas que se guardan y se comparan en la base de datos las pone ella. El día es el de Santo Domingo.
 
 ## 3. Backend (`api/` y `server/`)

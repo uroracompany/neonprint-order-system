@@ -9,6 +9,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import { useGridColumns } from "../../../hooks/useGridColumns";
 import { useItemIntent } from "../../../hooks/useItemIntent";
+import { useSlideOnArrival } from "../../../hooks/useSlideOnArrival";
 import BoardMessage from "./BoardMessage";
 import BoardPagination from "./BoardPagination";
 import CreateOrder from "./CreateOrder";
@@ -23,6 +24,7 @@ export default function OrderBoard({ views, viewMode, columns, loading = false, 
   const rulerRef = useRef(null);
   const shownPageRef = useRef(pagination.page);
   useGridColumns(rulerRef, onCardColumnsChange);
+  useSlideOnArrival(rootRef, loading ? "" : views.map(({ id }) => id).join(" "), `${viewMode}-${pagination.page}`);
   const intentHandlers = useItemIntent((id) => {
     const view = views.find((item) => item.id === id);
     if (view) onIntent?.(view.order);

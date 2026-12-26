@@ -69,7 +69,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
             userId={userId}
             screen="quote-invoices"
             collects
-            getBadge={(invoice) => invoice.status === INVOICE_STATUS.SENT && newOrders[invoice.order_id] && <NewOrderBadge />}
+            getBadge={(invoice) => invoice.status === INVOICE_STATUS.SENT && newOrders[invoice.order_id] && <NewOrderBadge at={newOrders[invoice.order_id].assigned_at} />}
             onAction={handleAction}
             busy={saving}
           />

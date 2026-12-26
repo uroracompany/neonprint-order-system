@@ -175,7 +175,7 @@ export default function QuoteOrders({ orders, userId, loading, error, names, pai
         onCardColumnsChange={changeCardColumns}
         getBadge={(order) => (
           <>
-            {newOrders[order.id] && <NewOrderBadge />}
+            {newOrders[order.id] && <NewOrderBadge at={newOrders[order.id].assigned_at} />}
             {answered[order.id] && <OrderReviewBadge review={{ label: "Corregida" }} />}
             {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
           </>

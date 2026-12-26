@@ -7,6 +7,7 @@ import { getOrderStage } from "../../utils/orderStage";
 import { getPageWindow } from "../../utils/pageWindow";
 import { presentSellerOrder } from "../../utils/sellerOrderView";
 import { SELLER_FILTER_DEFAULTS, getSellerPageOptions, hasSellerFilters } from "../../utils/sellerOrderFilters";
+import NewOrderBadge from "../orders/NewOrderBadge";
 import OrderReviewBadge from "../orders/OrderReviewBadge";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
@@ -63,7 +64,7 @@ const getActiveStat = (filters) => Object.keys(STAT_FILTERS).find((id) => (
 const NOTHING_RETURNED = { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." };
 const FIRST_ORDER = { title: "Aquí verás las órdenes que crees", text: "Solo necesitas el cliente, el tipo y la entrega." };
 
-/** `invoices`: useOrderInvoices. */
+/** `invoices`: useOrderInvoices. `createdId`: the order this person has just created. */
 export default function SellerOrders({
   orders,
   invoices,
@@ -90,6 +91,7 @@ export default function SellerOrders({
   onAction,
   clients,
   reviews,
+  createdId = null,
   actor,
   getOperationalActions,
   busy,
@@ -173,7 +175,12 @@ export default function SellerOrders({
         onIntent={(order) => prefetchSecureImage(order.preview_image)}
         busy={busy}
         onCardColumnsChange={onCardColumnsChange}
-        getBadge={(order) => (reviews[order.id] ? <OrderReviewBadge review={reviews[order.id]} /> : null)}
+        getBadge={(order) => (
+          <>
+            {order.id === createdId && <NewOrderBadge at={order.created_at} />}
+            {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
+          </>
+        )}
         pagination={{ page, totalPages, total, from: offset + 1, to: offset + orders.length, onPageChange }}
       />
     </div>
