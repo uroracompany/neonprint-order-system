@@ -21,7 +21,7 @@ export async function uploadDesignFile(orderId, file, onProgress) {
   return uploaded;
 }
 
-// `row`: the production file with its url. `settings`: { name, area, responsible }.
+// `row`: the production file with its url. `settings`: { name, area, type, responsible }.
 export const configureDesignFile = (orderId, row, settings) => call("designer_configure_order_file", {
   p_order_id: orderId,
   p_file_id: row.id,
@@ -29,6 +29,7 @@ export const configureDesignFile = (orderId, row, settings) => call("designer_co
   p_public_label: settings.name.trim() || null,
   p_area_code: settings.area || null,
   p_assigned_to: settings.responsible || null,
+  p_print_type: settings.type || null,
 });
 
 // Adds an uploaded file to the order. It enters without a name, so that the designer writes the one the client will see.
@@ -50,7 +51,7 @@ export async function attachDesignFile(orderId, fileId) {
     .eq("order_file_id", fileId)
     .single();
   if (error) throw error;
-  await configureDesignFile(orderId, row, { name: "", area: "", responsible: "" });
+  await configureDesignFile(orderId, row, { name: "", area: "", type: "", responsible: "" });
 }
 
 export const replaceDesignFile = (orderId, row, fileId, settings) => call("designer_mutate_order_file", {

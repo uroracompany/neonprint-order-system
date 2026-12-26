@@ -36,6 +36,7 @@ const picker = (view) => view.container.querySelector('.file-upload-zone input[t
 const drop = (target) => fireEvent.drop(target, { dataTransfer: { types: ["Files"], files: [pdf], items: [] } });
 const field = (what, file) => screen.getByLabelText(`${what} de ${file}`);
 const choose = (what, file, value) => fireEvent.change(field(what, file), { target: { value } });
+const press = (what, file, name) => fireEvent.click(within(field(what, file)).getByRole("button", { name }));
 const ready = (element) => waitFor(() => expect(element()).toBeEnabled());
 const fromMenu = (action, file = "banner.png") => {
   fireEvent.click(screen.getByRole("button", { name: `Más acciones de ${file}` }));
@@ -130,11 +131,11 @@ describe("preparing files", () => {
     expect(screen.getByRole("button", { name: "Ver logo.png" })).toBeInTheDocument();
     choose("Nombre", "logo.png", "Logo");
     fireEvent.blur(field("Nombre", "logo.png"));
-    choose("Área de producción", "logo.png", "digital");
+    press("Área de producción", "logo.png", "Gran formato");
     expect(service.configureDesignFile).not.toHaveBeenCalled();
     choose("Responsable", "logo.png", "luis");
     await waitFor(() => expect(service.configureDesignFile).toHaveBeenCalledExactlyOnceWith(
-      ORDER_ID, expect.objectContaining({ id: "pf-logo.png", url: blank.productionFile.url }), { name: "Logo", area: "digital", responsible: "luis" }
+      ORDER_ID, expect.objectContaining({ id: "pf-logo.png", url: blank.productionFile.url }), { name: "Logo", area: "digital", responsible: "luis", type: "" }
     ));
     await waitFor(() => expect(refresh).toHaveBeenCalledWith(ORDER_ID));
   });
@@ -151,11 +152,35 @@ describe("preparing files", () => {
   it("chooses the only person of an area, and respects who already has it", async () => {
     await setup({ files: [blank] });
     await ready(() => field("Nombre", "logo.png"));
-    choose("Área de producción", "logo.png", "dtf");
-    expect(field("Responsable", "logo.png")).toHaveValue("pedro");
-    choose("Área de producción", "logo.png", "digital");
-    expect(field("Responsable", "logo.png")).toHaveValue("ana");
-    expect(field("Responsable", "logo.png")).toBeDisabled();
+    press("Área de producción", "logo.png", "DTF textil");
+    expect(screen.getByText("Pedro Solano")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Responsable de logo.png")).not.toBeInTheDocument();
+    press("Área de producción", "logo.png", "Gran formato");
+    expect(screen.getByText("Ana Gil")).toBeInTheDocument();
+  });
+
+  it("asks what a file of DTF is, and forgets it when the area changes", async () => {
+    await setup({ files: [makeFile("logo.png", { public_label: "Logo", production_area_code: null })], order: { order_production_assignments: [] } });
+    await ready(() => field("Nombre", "logo.png"));
+    expect(screen.queryByLabelText("Tipo de logo.png")).not.toBeInTheDocument();
+    press("Área de producción", "logo.png", "DTF textil");
+    expect(screen.getByText("Falta tipo para guardarlo")).toBeInTheDocument();
+    expect(service.configureDesignFile).not.toHaveBeenCalled();
+    press("Área de producción", "logo.png", "Gran formato");
+    press("Área de producción", "logo.png", "DTF textil");
+    press("Tipo", "logo.png", "UV");
+    await waitFor(() => expect(service.configureDesignFile).toHaveBeenCalledExactlyOnceWith(
+      ORDER_ID, expect.objectContaining({ id: "pf-logo.png" }), { name: "Logo", area: "dtf", responsible: "pedro", type: "uv" }
+    ));
+  });
+
+  it("gives everything of an area with a leader to them", async () => {
+    team.areas.mockResolvedValue(TEAM.areas.map((area) => (area.code === "digital" ? { ...area, leaderId: "luis" } : area)));
+    await setup({ files: [blank], order: { order_production_assignments: [] } });
+    await ready(() => field("Nombre", "logo.png"));
+    press("Área de producción", "logo.png", "Gran formato");
+    expect(screen.getByText("Luis Cruz")).toBeInTheDocument();
+    expect(screen.getByText("Líder de Gran formato")).toBeInTheDocument();
   });
 
   it("asks for another person when the one it had no longer works there", async () => {
@@ -183,7 +208,7 @@ describe("preparing files", () => {
     await setup({ files: [makeFile("banner.png"), blank] });
     fireEvent.click(await screen.findByRole("button", { name: "Sí" }));
     await waitFor(() => expect(service.configureDesignFile).toHaveBeenCalledWith(
-      ORDER_ID, expect.objectContaining({ id: "pf-logo.png" }), { name: "Logo", area: "digital", responsible: "ana" }
+      ORDER_ID, expect.objectContaining({ id: "pf-logo.png" }), { name: "Logo", area: "digital", responsible: "ana", type: "" }
     ));
   });
 
@@ -201,7 +226,7 @@ describe("changing files", () => {
     await ready(() => field("Nombre", "banner.png"));
     fireEvent.change(view.container.querySelector('[aria-label="Reemplazar banner.png"]'), { target: { files: [pdf] } });
     await waitFor(() => expect(service.replaceDesignFile).toHaveBeenCalledWith(
-      ORDER_ID, expect.objectContaining({ id: "pf-banner.png" }), "f1", { name: "Banner", area: "digital", responsible: "ana" }
+      ORDER_ID, expect.objectContaining({ id: "pf-banner.png" }), "f1", { name: "Banner", area: "digital", responsible: "ana", type: "" }
     ));
   });
 

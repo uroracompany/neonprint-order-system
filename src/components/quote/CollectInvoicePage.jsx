@@ -5,10 +5,10 @@ import { useState } from "react";
 import { INVOICE_STATUS, MAX_BILLING_CODE, checkPaymentDraft, getCollectModes, getPaymentDraft, isInvoiceAuthorized, isInvoiceCollectable } from "../../utils/invoiceRules";
 import { METHOD_OPTIONS, PLAN_OPTIONS, getCodeAction, getInvoiceNote, isPaymentClaimed } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
-import ChoiceField from "../invoices/ChoiceField";
+import ChoiceField from "../workbench/ChoiceField";
 import InvoicePage from "../invoices/InvoicePage";
 import ReceiptField from "../invoices/ReceiptField";
-import TextField from "../invoices/TextField";
+import TextField from "../workbench/TextField";
 import BoardNote from "../workbench/BoardNote";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 

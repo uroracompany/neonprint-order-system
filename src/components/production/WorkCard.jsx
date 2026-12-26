@@ -1,0 +1,49 @@
+// One file of Producción as a card: its picture, whose it is and what to do with it. `children`: what goes instead of its
+// two buttons, for whoever shares the work.
+import { getStepAction } from "../../utils/productionWork";
+import NewOrderBadge from "../orders/NewOrderBadge";
+import BoardIcon from "../workbench/orderboard/BoardIcon";
+import WorkArt from "./WorkArt";
+import WorkTags from "./WorkTags";
+import "../workbench/orderboard/OrderBoard.css";
+import "./WorkCard.css";
+
+export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved = false, busy = false, onAction, children }) {
+  const { order } = item;
+  return (
+    <article className={`ob-card pw-card${isMoved ? " is-moved" : ""}`} data-stage="production" data-item-id={item.id}>
+      <div className="pw-card__top">
+        <span className="pw-art"><WorkArt file={item.file} thumbnails={thumbnails} /></span>
+        <div className="pw-card__copy">
+          <button type="button" className="ob-card__open" onClick={() => onAction("view", item)}>
+            <span className="ob-card__meta">
+              <span className="ob-sr-only">Ver</span>{" "}
+              <span className="ob-code">{order.code}</span>{item.place && ` · ${item.place}`}
+              {order.urgent && <span className="ob-urgent">911</span>}
+              {item.isNew && <NewOrderBadge at={item.arrivedAt} />}
+            </span>
+            <span className="pw-card__name" title={item.name}>{item.name}</span>
+          </button>
+          <span className="pw-card__client">{order.client}</span>
+        </div>
+      </div>
+      <WorkTags item={item} showPrinter={showPrinter} short={short} />
+      {children || (
+        <div className="pw-card__buttons">
+          <button type="button" className="ob-quick__button ob-quick__button--file" aria-label={`Descargar ${item.name}`} onClick={() => onAction("download", item)}>
+            <BoardIcon name="download" />Archivo
+          </button>
+          <button
+            type="button"
+            className="ob-primary"
+            disabled={busy || item.isBlocked}
+            title={item.isBlocked ? "Administración bloqueó esta orden" : undefined}
+            onClick={() => onAction("next", item)}
+          >
+            {getStepAction(item.step)}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}

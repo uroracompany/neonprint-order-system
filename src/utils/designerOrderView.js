@@ -79,7 +79,7 @@ function getProductionReason(order, status, actorId, ruling) {
   if (ruling && !isInvoiceAuthorized(ruling)) return "Caja todavía no cobra la factura";
   if (!isPaymentProductionEligible(order.payment_status)) return "Caja todavía no registra el pago";
   if (!(order.production_authorized_at && order.production_authorized_by)) return "Caja todavía no autoriza Producción";
-  return "Falta elegir el área de un archivo";
+  return "Falta elegir el área o el tipo de un archivo";
 }
 
 function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing }) {

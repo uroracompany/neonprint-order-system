@@ -36,7 +36,7 @@ const DESIGNER_ORDER_SELECT = [
   "is_archived_designer",
   "quote_id",
   "quantity",
-  "order_production_files(id, order_id, order_file_id, url, filename, public_label, production_area_code, material_names, termination_name, design_asset_role)",
+  "order_production_files(id, order_id, order_file_id, url, filename, public_label, production_area_code, print_type, material_names, termination_name, design_asset_role)",
   "order_production_assignments(production_area_code, assigned_to)",
   "order_files(id, order_id, provider, bucket, object_key, original_filename, content_type, size_bytes, category, status, deleted_at, uploaded_by)",
 ].join(", ");

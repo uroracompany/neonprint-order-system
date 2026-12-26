@@ -75,6 +75,11 @@
 .op-summary li button:hover span { text-decoration: underline; }
 .op-summary li i { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ob-on-navy-border); border-radius: 50%; }
 .op-summary .is-done i { border-color: var(--ob-white); background: var(--ob-white); color: var(--ob-navy); }
+.op-summary ol { margin: 14px 0 0; padding: 0; list-style: none; }
+.op-summary ol li { display: flex; align-items: center; gap: 11px; min-height: 36px; border: 0; color: var(--ob-on-navy); font-weight: 600; }
+.op-summary ol li:is(.is-done, .is-current) { color: var(--ob-white); }
+.op-summary ol .is-current { font-weight: 800; }
+.op-summary ol .is-current i { border-color: var(--ob-white); background: var(--ob-white); box-shadow: inset 0 0 0 4px var(--ob-navy); }
 .op-tile { margin-top: 12px; padding: 11px 15px; border-radius: var(--ob-radius-md); background: var(--ob-on-navy-button); overflow-wrap: anywhere; white-space: pre-line; }
 .op-summary p.op-tile { margin-top: 12px; color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 500; }
 .op-tile small { display: block; }

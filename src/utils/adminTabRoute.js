@@ -7,6 +7,7 @@ const adminTabs = new Set([
   "credits",
   "clients",
   "materials",
+  "production",
   "users",
 ]);
 

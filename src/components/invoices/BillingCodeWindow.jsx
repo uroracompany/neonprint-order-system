@@ -6,7 +6,7 @@ import { MAX_BILLING_CODE } from "../../utils/invoiceRules";
 import { getCodeAction, getInvoiceName } from "../../utils/invoiceView";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
-import TextField from "./TextField";
+import TextField from "../workbench/TextField";
 
 export default function BillingCodeWindow({ invoice, onSaved, onMessage, onClose }) {
   const [code, setCode] = useState(invoice.billing_code || "");

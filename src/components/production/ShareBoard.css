@@ -1,0 +1,27 @@
+/* Who leads an area shares its work (ShareBoard.jsx) */
+.pw-share { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; gap: 22px; }
+.pw-share__title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 24px; }
+.pw-share__title h2 { font-size: var(--ob-size-3xl); font-weight: 800; letter-spacing: -0.035em; }
+.pw-share__title p { color: var(--ob-text-soft); font-size: var(--ob-size-sm); }
+.pw-share .pw-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr)); }
+.pw-card .bw-segments { position: relative; z-index: 1; align-self: stretch; margin-top: auto; }
+.ob-root .pw-card .bw-segments button { flex: 1; min-height: 38px; padding: 0 10px; font-size: var(--ob-size-sm); }
+.pw-send { position: relative; z-index: 1; display: grid; gap: 7px; }
+.pw-send :is(span, p) { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; }
+.pw-send div { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
+.ob-root .pw-send button { display: grid; align-content: center; min-height: 46px; padding: 3px 6px; border: 1.5px solid var(--ob-navy); border-radius: var(--ob-radius-md); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-sm); font-weight: 700; line-height: 1.25; }
+.ob-root .pw-send small { font-size: var(--ob-size-2xs); font-weight: 600; }
+.ob-root .pw-send button:hover:enabled { background: var(--ob-soft); }
+.ob-root .pw-send button.is-best { background: var(--ob-navy); color: var(--ob-white); }
+.ob-root .pw-send button.is-best:hover:enabled { background: var(--ob-navy-hover); }
+.ob-root .pw-send button:disabled { cursor: default; }
+
+@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
+  .pw-share { grid-template-columns: minmax(0, 1fr) 356px; }
+  .pw-share .pw-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+  .pw-share__title { margin-bottom: 20px; }
+}
+@media (max-width: 860px) {
+  .pw-share { grid-template-columns: minmax(0, 1fr); }
+  .pw-share__title { flex-wrap: wrap; gap: 0 10px; }
+}

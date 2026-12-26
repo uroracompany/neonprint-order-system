@@ -70,11 +70,10 @@ describe("new order assignments", () => {
   });
 
   it("connects the operational pages to the persistent assignment queue", () => {
-    ["page-production.jsx", "page-delivery.jsx"].forEach((page) => {
-      const content = readProjectFile(`src/pages/${page}`);
-      expect(content).toContain("useNewOrderAssignments");
-      expect(content).toContain("NewOrderBadge");
-      expect(content).toContain("acknowledgeOrder(order.id)");
-    });
+    const delivery = readProjectFile("src/pages/page-delivery.jsx");
+    expect(delivery).toContain("useNewOrderAssignments");
+    expect(delivery).toContain("NewOrderBadge");
+    expect(delivery).toContain("acknowledgeOrder(order.id)");
+    expect(readProjectFile("src/hooks/useProductionNews.js")).toContain('useNewOrderAssignments(userId, "production")');
   });
 });

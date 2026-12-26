@@ -9,11 +9,9 @@ describe("order origin label (F1-11 / F2)", () => {
     expect(getOrderOriginLabel(null)).toBe("Creada por");
   });
 
-  it("is used by the Entrega and Production cards and details", () => {
+  it("is used by the cards and details of Entrega", () => {
     const delivery = readFileSync("src/pages/page-delivery.jsx", "utf8");
-    const production = readFileSync("src/pages/page-production.jsx", "utf8");
     expect(delivery.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(2);
-    expect(production.match(/\{getOrderOriginLabel\(order\)\}/g)).toHaveLength(1);
     expect(delivery).not.toContain("<dt>Vendedor</dt>");
   });
 });

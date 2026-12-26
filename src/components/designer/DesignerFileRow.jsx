@@ -1,20 +1,26 @@
-// One design file: the shared card, with how it goes and, below, its name, its area and who produces it.
+// One design file: the shared card, with how it goes and, below, its name, its area, what it is made with and who produces it.
 // DesignerOrderFiles.jsx draws the list.
 import { useRef } from "react";
-import { getProductionAreaLabel } from "../../utils/constants";
-import { getAreaOwner, getAreaProducers, describeMissingSettings } from "../../utils/designerFileSettings";
+import { getPrintTypes } from "../../utils/constants";
+import { getAreaProducers, getAreaReceiver, describeMissingSettings } from "../../utils/designerFileSettings";
+import { describeWorkPlace } from "../../utils/productionWork";
 import { getAcceptForMode } from "../../utils/fileValidation";
 import { formatFileSize } from "../../utils/uploadOrderAsset";
 import { OrderMenu } from "../workbench/orderboard/OrderActions";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
+import { PersonLabel } from "../workbench/PersonOption";
+import Segments from "../workbench/Segments";
 import OrderFileCard from "../workbench/orderpage/OrderFileCard";
 import DesignerFileThumb from "./DesignerFileThumb";
 
-function Choice({ label, value, isMissing, disabled, options, onChange }) {
+// Who receives it: a name when there is nothing to choose, or the people of the area.
+function Responsible({ label, person, note, value, people, disabled, onChange }) {
+  if (person) return <span className="df-person"><PersonLabel name={person.name || person.email} detail={note} /></span>;
   return (
     <span className="bw-select">
-      <select className={`bw-input${isMissing ? " is-missing" : ""}`} aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      <select className="bw-input" aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{people.length || disabled ? "Elegir persona" : "Nadie en el área"}</option>
+        {people.map((option) => <option key={option.id} value={option.id}>{option.name || option.email}</option>)}
       </select>
       <BoardIcon name="chevron" size={16} />
     </span>
@@ -39,9 +45,12 @@ function getStatus({ file, error, isSaving, isDirty, missing, canEdit }, team, e
 export default function DesignerFileRow({ item, team, assignments, editable, thumbnail, onThumbnail, onView, onChange, onCommit, onDiscard, onReplace, onRemove }) {
   const inputRef = useRef(null);
   const { file, settings, missing, canEdit, canChange, isDirty, isSaving } = item;
-  const owner = getAreaOwner(settings.area, team, assignments);
+  const area = team.areas.find((option) => option.code === settings.area);
   const people = getAreaProducers(settings.area, team);
-  const isKnownArea = team.areas.some((area) => area.code === settings.area);
+  const types = getPrintTypes(settings.area);
+  // An area has one person in the whole order: the one it already had, whoever leads it, or the only one who works in it.
+  const receiver = getAreaReceiver(settings.area, team, assignments) || (people.length === 1 ? people[0] : null);
+  const responsible = people.find((person) => person.id === settings.responsible) || null;
   const isMissing = (field) => canEdit && missing.includes(field);
   const status = getStatus(item, team, editable);
   const size = file.orderFile?.size_bytes ? formatFileSize(file.orderFile.size_bytes) : "";
@@ -66,8 +75,8 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
   };
 
   if (!editable) {
-    const who = owner || people.find((person) => person.id === settings.responsible);
-    const place = [settings.area && getProductionAreaLabel(settings.area), who?.name].filter(Boolean).join(" · ");
+    const where = settings.area && describeWorkPlace({ production_area_code: settings.area, print_type: settings.type });
+    const place = [where, (responsible || receiver)?.name].filter(Boolean).join(" · ");
     return (
       <OrderFileCard
         {...card}
@@ -108,30 +117,42 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
           onBlur={onCommit}
           onKeyDown={(event) => { if (event.key === "Enter") onCommit(); }}
         />
-        <Choice
-          label={`Área de producción de ${file.name}`}
-          value={settings.area}
-          isMissing={isMissing("area")}
-          disabled={!canEdit}
-          options={[
-            { value: "", label: "Elegir área" },
-            ...(settings.area && !isKnownArea ? [{ value: settings.area, label: getProductionAreaLabel(settings.area) }] : []),
-            ...team.areas.map((area) => ({ value: area.code, label: area.label })),
-          ]}
-          onChange={(value) => onChange("area", value)}
-        />
-        <Choice
-          label={`Responsable de ${file.name}`}
-          value={owner?.id || settings.responsible}
-          isMissing={Boolean(settings.area) && isMissing("responsible")}
-          // An area has one person in the whole order; it changes from Producción.
-          disabled={!canEdit || !settings.area || Boolean(owner)}
-          options={[
-            { value: "", label: settings.area && canEdit && !people.length ? "Nadie en el área" : "Responsable" },
-            ...people.map((person) => ({ value: person.id, label: person.name || person.email })),
-          ]}
-          onChange={(value) => onChange("responsible", value)}
-        />
+        <div className={`df-field${isMissing("area") ? " is-missing" : ""}`}>
+          <small>Área</small>
+          <Segments
+            label={`Área de producción de ${file.name}`}
+            value={settings.area}
+            disabled={!canEdit}
+            options={team.areas.map((option) => ({ value: option.code, label: option.label }))}
+            onChange={(value) => onChange("area", value)}
+          />
+        </div>
+        {types.length > 0 && (
+          <div className={`df-field${isMissing("type") ? " is-missing" : ""}`}>
+            <small>Tipo</small>
+            <Segments
+              label={`Tipo de ${file.name}`}
+              value={settings.type}
+              disabled={!canEdit}
+              options={types.map((type) => ({ value: type.code, label: type.shortLabel, icon: type.code }))}
+              onChange={(value) => onChange("type", value)}
+            />
+          </div>
+        )}
+        {settings.area && (
+          <div className={`df-field${isMissing("responsible") ? " is-missing" : ""}`}>
+            <small>Lo recibe</small>
+            <Responsible
+              label={`Responsable de ${file.name}`}
+              person={receiver?.id === settings.responsible ? receiver : null}
+              note={receiver?.id === area?.leaderId ? `Líder de ${area?.label}` : undefined}
+              value={settings.responsible}
+              people={receiver ? [receiver] : people}
+              disabled={!canEdit}
+              onChange={(value) => onChange("responsible", value)}
+            />
+          </div>
+        )}
       </div>
       {canChange && (
         <input

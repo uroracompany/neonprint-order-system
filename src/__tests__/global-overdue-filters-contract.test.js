@@ -38,26 +38,12 @@ describe("global overdue order filters contract", () => {
     expect(handler.indexOf('.order("created_at"')).toBeLessThan(handler.indexOf('.range(from, to)'));
   });
 
-  it("adds a conjunctive overdue filter and page reset to the lists of Producción and Entrega", () => {
-    [
-      "src/pages/page-production.jsx",
-      "src/pages/page-delivery.jsx",
-    ].forEach((file) => {
-      const source = readProjectFile(file);
-      expect(source).toContain('const [filterOverdue, setFilterOverdue] = useState("all")');
-      expect(source).toContain('filterOverdue === "all" || isOrderOverdue(order)');
-      expect(source).toContain('{ value: "overdue", label: "Atrasadas" }');
-    });
-
+  it("adds a conjunctive overdue filter and page reset to the list of Entrega", () => {
     const delivery = readProjectFile("src/pages/page-delivery.jsx");
+    expect(delivery).toContain('const [filterOverdue, setFilterOverdue] = useState("all")');
+    expect(delivery).toContain('filterOverdue === "all" || isOrderOverdue(order)');
+    expect(delivery).toContain('{ value: "overdue", label: "Atrasadas" }');
     expect(delivery).toContain("[search, filterStatus, filterClient, filterArchive, filterOverdue]");
-
-    [
-      "src/pages/page-production.jsx",
-    ].forEach((file) => {
-      expect(readProjectFile(file)).toContain("setFilterOverdue(");
-      expect(readProjectFile(file)).toContain("setPage(1)");
-    });
   });
 
   it("sends Sales overdue filtering to the authenticated server list and resets it with the toolbar", () => {

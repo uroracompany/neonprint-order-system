@@ -130,7 +130,7 @@ describe("files of an order", () => {
     await attachDesignFile(ORDER_ID, "f1");
     expect(rpc.mock.calls[0]).toEqual(["designer_mutate_order_file", expect.objectContaining({ p_action: "add", p_order_file_id: "f1", p_public_label: "" })]);
     expect(rpc.mock.calls[1]).toEqual(["designer_configure_order_file", {
-      p_order_id: ORDER_ID, p_file_id: "p1", p_expected_url: "r2://x", p_public_label: null, p_area_code: null, p_assigned_to: null,
+      p_order_id: ORDER_ID, p_file_id: "p1", p_expected_url: "r2://x", p_public_label: null, p_area_code: null, p_assigned_to: null, p_print_type: null,
     }]);
   });
 
@@ -140,9 +140,9 @@ describe("files of an order", () => {
   });
 
   it("always names the version of the file it changes", async () => {
-    const settings = { name: " Banner ", area: "digital", responsible: "ana" };
+    const settings = { name: " Banner ", area: "ploteo", responsible: "ana", type: "roland" };
     await configureDesignFile(ORDER_ID, row, settings);
-    expect(rpc).toHaveBeenLastCalledWith("designer_configure_order_file", expect.objectContaining({ p_expected_url: row.url, p_public_label: "Banner", p_area_code: "digital", p_assigned_to: "ana" }));
+    expect(rpc).toHaveBeenLastCalledWith("designer_configure_order_file", expect.objectContaining({ p_expected_url: row.url, p_public_label: "Banner", p_area_code: "ploteo", p_assigned_to: "ana", p_print_type: "roland" }));
     await replaceDesignFile(ORDER_ID, row, "f2", settings);
     expect(rpc).toHaveBeenLastCalledWith("designer_mutate_order_file", expect.objectContaining({ p_action: "replace", p_file_id: row.id, p_order_file_id: "f2", p_expected_url: row.url }));
     await removeDesignFile(ORDER_ID, { url: row.url, productionFile: row, orderFile });
@@ -156,7 +156,7 @@ describe("files of an order", () => {
 
   it("says when the database refuses a change", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "no" } });
-    await expect(configureDesignFile(ORDER_ID, row, { name: "a", area: "", responsible: "" })).rejects.toEqual({ message: "no" });
+    await expect(configureDesignFile(ORDER_ID, row, { name: "a", area: "", responsible: "", type: "" })).rejects.toEqual({ message: "no" });
   });
 });
 
@@ -186,7 +186,7 @@ describe("form of an order", () => {
 });
 
 describe("name, area and person of a file", () => {
-  const EMPTY = { name: "", area: "", responsible: "" };
+  const EMPTY = { name: "", area: "", responsible: "", type: "" };
   const assignments = [{ production_area_code: "digital", assigned_to: "ana" }];
 
   it("keeps whoever already has the area in the order", () => {
@@ -200,7 +200,7 @@ describe("name, area and person of a file", () => {
 
   it("asks again when the person no longer works in the area", () => {
     const saved = getSavedSettings({ public_label: "Banner", production_area_code: "digital" }, TEAM, [{ production_area_code: "digital", assigned_to: "ya-no-esta" }]);
-    expect(saved).toEqual({ name: "Banner", area: "digital", responsible: "" });
+    expect(saved).toEqual({ name: "Banner", area: "digital", responsible: "", type: "" });
     expect(describeMissingSettings(getMissingSettings(saved, TEAM))).toBe("Falta responsable");
     expect(describeMissingSettings(getMissingSettings(EMPTY, TEAM))).toBe("Falta nombre, área y responsable");
   });

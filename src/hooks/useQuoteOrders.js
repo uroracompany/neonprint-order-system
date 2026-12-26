@@ -1,34 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listPaidOrders } from "../services/quoteOrdersService";
-import { listProfileNames } from "../services/profilesService";
 import { isPaymentPaid } from "../utils/constants";
 import { QUOTE_ORDER_SELECT } from "../utils/orderListSelect";
 import { getSellerId } from "../utils/quoteOrderRules";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { useOwnOrders } from "./useOwnOrders";
+import { usePeopleNames } from "./usePeopleNames";
 import { getStartOfToday } from "../utils/deliveryDate";
 
 const REALTIME_TABLES = ["orders", "order_production_files", "order_events"];
-const NOBODY = {};
 const NOTHING_PAID = new Set();
-
-// { [profileId]: name } of whoever sold or designed these orders. Only the ones not known yet are asked for.
-function usePeopleNames(orders) {
-  const [names, setNames] = useState(NOBODY);
-  useEffect(() => {
-    const ids = [...new Set(orders.flatMap((order) => [getSellerId(order), order.designer_id]))].filter((id) => id && !(id in names));
-    if (!ids.length) return undefined;
-    let current = true;
-    listProfileNames(ids).then(({ data }) => {
-      if (!current || !data) return;
-      // Someone who cannot be found is not asked for again.
-      const found = Object.fromEntries(data.map((person) => [person.id, person.name || ""]));
-      setNames((known) => ({ ...known, ...Object.fromEntries(ids.map((id) => [id, found[id] || ""])) }));
-    }, (error) => console.warn("No se pudieron leer los nombres de las órdenes de Caja:", error?.message || error));
-    return () => { current = false; };
-  }, [names, orders]);
-  return names;
-}
 
 // The ids of the orders that were paid today; null if it could not be read.
 function usePaidToday(orders) {
@@ -60,7 +41,9 @@ function usePaidToday(orders) {
  */
 export function useQuoteOrders(userId) {
   const { refresh: readOrders, ...own } = useOwnOrders({ userId, column: "quote_id", select: QUOTE_ORDER_SELECT, section: "Caja" });
-  const names = usePeopleNames(own.orders);
+  // Whoever sold or designed them.
+  const people = useMemo(() => own.orders.flatMap((order) => [getSellerId(order), order.designer_id]), [own.orders]);
+  const names = usePeopleNames(people);
   const [paidToday, readPaidToday] = usePaidToday(own.orders);
 
   const refresh = useCallback((changes) => {

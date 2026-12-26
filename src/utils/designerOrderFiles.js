@@ -1,6 +1,6 @@
 // The files a designer works with, whichever way each order stored them, and how many are ready for Caja.
 import { supabase } from "../../supabaseClient";
-import { getFileNameFromUrl } from "./constants";
+import { getFileNameFromUrl, getPrintTypes } from "./constants";
 
 const parseOrderFileUrls = (value) => {
   if (!value) return [];
@@ -123,18 +123,22 @@ export function getDesignerFileRecords(order) {
   }));
 }
 
+// Some areas make more than one thing, and then the file says which.
+export const hasPrintType = (row) => Boolean(row.print_type) || !getPrintTypes(row.production_area_code).length;
+
 const isFileReady = (file, order) => {
   const row = (order.order_production_files || []).find((candidate) => candidate.order_id === order.id && candidate.url === file.url);
   return Boolean(
     String(row?.public_label || "").trim()
     && row.production_area_code
+    && hasPrintType(row)
     && (order.order_production_assignments || []).some((assignment) => (
       assignment.production_area_code === row.production_area_code && assignment.assigned_to
     ))
   );
 };
 
-// `ready`: files with their name, area and person responsible. `unregistered`: files of an old order that the file
+// `ready`: files with their name, area, type and person responsible. `unregistered`: files of an old order that the file
 // catalogue does not know; they have to be uploaded again.
 export function getDesignerFileProgress(order) {
   const files = getDesignerFilesFromOrder(order);

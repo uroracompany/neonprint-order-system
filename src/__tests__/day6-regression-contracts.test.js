@@ -22,14 +22,6 @@ describe("Day 6 regression contracts", () => {
     expect(delivery).toMatch(/<dt>Descripción del trabajo<\/dt>\s*<dd>\{order\.description\?\.trim\(\) \|\| "Sin descripción del trabajo"\}<\/dd>/);
   });
 
-  it("finishes a first production completion in one window (F1-09)", () => {
-    const production = read("src/pages/page-production.jsx");
-    expect(production).toContain("if (!reworkHandoffsReady || reworkHandoff?.returning_delivery_id) setShowLastFileConfirm(true);");
-    expect(production).toContain("else setAssignDeliveryOpen(true);");
-    expect(production).toContain('confirmLabel="Completar y enviar a Entrega"');
-    expect(production).toMatch(/role="dialog" aria-modal="true" aria-labelledby="pp-last-file-confirm-title"/);
-  });
-
   it("names each rework checkbox after the file's reference name and area (F3-03)", () => {
     const delivery = read("src/pages/page-delivery.jsx");
     expect(delivery).toContain("aria-label={`Devolver ${referenceName || rawName} (${areaLabel})`}");

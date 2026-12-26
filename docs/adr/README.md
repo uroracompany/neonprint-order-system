@@ -15,5 +15,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0007](0007-cartera-creditos-compartida-caja.md) | Cartera compartida y comandos específicos de crédito para Caja | Vigente; el 0009 reemplaza "sin montos" en las órdenes con factura |
 | [0008](0008-interfaz-por-componentes-reutilizables.md) | Interfaz por componentes reutilizables que se adaptan a cada apartado | Vigente; migración por etapas |
 | [0009](0009-factura-de-la-orden.md) | La factura de la orden va a Caja y autoriza Producción | Vigente donde se encienda el interruptor |
+| [0010](0010-produccion-por-archivo-e-impresora.md) | Producción trabaja por archivo, y Ploteo reparte a una impresora | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

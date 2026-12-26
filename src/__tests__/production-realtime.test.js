@@ -21,22 +21,12 @@ describe("realtime de produccion", () => {
     expect(migration).toContain("alter publication supabase_realtime add table public.order_production_user_archives");
   });
 
-  it("centraliza la reconciliacion de produccion en eventos reales", () => {
-    const source = readProjectFile("src/pages/page-production.jsx");
+  it("vuelve a leer los trabajos cuando cambia una orden o un archivo", () => {
+    const source = readProjectFile("src/hooks/useProductionOrders.js");
     const sharedHook = readProjectFile("src/hooks/useOrdersRealtimeSync.js");
 
-    expect(source).toContain("refreshProductionOrdersSilently");
-    expect(source).toContain("refreshProductionState");
-    expect(source).toContain("refreshProductionState = useCallback((changeSet)");
-    expect(source).toContain("refreshProductionOrdersSilently(changeSet)");
-    expect(source).toContain("reconcileSelection: true");
-    expect(source).toContain("preserveMissingOpenOrders: true");
-    expect(source).toContain("setOrders((currentOrders) => currentOrders.map(patchOrder))");
-    expect(source).toContain("setSelectedOrder(patchOrder)");
-    expect(source).toContain("onFileStatusCommitted={handleFileStatusCommitted}");
-    expect(source).toContain("useOrdersRealtimeSync({");
-    expect(source).toContain('tables: ["orders", "order_files", "order_production_files", "order_production_assignments", "order_production_user_archives"]');
-    expect(source).toContain("setTeamRefreshKey((value) => value + 1)");
+    expect(source).toContain("useOrdersRealtimeSync({ userId, scope: \"production\", refreshOrders: refresh, tables: REALTIME_TABLES })");
+    expect(source).toContain('const REALTIME_TABLES = ["orders", "order_files", "order_production_files"];');
     expect(sharedHook).toContain("registerRealtimeListener");
     expect(sharedHook).not.toContain('addEventListener("focus"');
   });
