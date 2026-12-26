@@ -42,6 +42,9 @@ create table private.order_history_works (
 );
 create index on private.order_history_works (finished_at);
 
+alter table private.order_history enable row level security;
+alter table private.order_history_stages enable row level security;
+alter table private.order_history_works enable row level security;
 revoke all on private.order_history, private.order_history_stages, private.order_history_works from public, anon, authenticated;
 
 create function private.is_stage(p_status text) returns boolean language sql immutable set search_path = '' as $$
