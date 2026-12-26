@@ -1,4 +1,4 @@
--- Reverse of supabase/migrations/20261225190000_order_invoices.sql.
+-- Reverse of the three migrations supabase/migrations/202612251900*_order_invoices_*.sql.
 --
 -- To go back to the current flow this is NOT needed: turn off "Trabajar con facturas" in Administración.
 -- This removes the invoices, their amounts and their payments for good. Export the three tables first, and finish or void
