@@ -3,15 +3,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { handleAdminCreateUser } from './server/admin-create-user-handler.js'
 import { handleAdminUpdateUser } from './server/admin-update-user-handler.js'
-import { handleAdminListOrders } from './server/admin-list-orders-handler.js'
 import { handleAdminListUsers } from './server/admin-list-users-handler.js'
 import { handleAdminSetUserStatus } from './server/admin-set-user-status-handler.js'
-import { handleAdminEmployeeDetail } from './server/admin-employee-detail-handler.js'
-import { handleAdminEmployeeTeamPerformance } from './server/admin-employee-team-performance-handler.js'
 import { handleAdminRetireClient, handleAdminRetireUser, handleAdminRestoreClient, handleAdminRestoreUser, handleAdminUserRetirementPreflight } from './server/admin-retirement-handler.js'
 import { handleGetUserEmail } from './server/get-user-email-handler.js'
 import { handleChangeUserPassword } from './server/change-user-password-handler.js'
-import { handleKpiData } from './server/kpi-data-handler.js'
 import { handleSellerProfile } from './server/seller-profile-handler.js'
 import { handleDesignerProfile } from './server/designer-profile-handler.js'
 import { handleQuoteProfile } from './server/quote-profile-handler.js'
@@ -28,7 +24,7 @@ import {
   handleInitiateFileUpload,
   handleResolveOrderAssetDownload,
 } from './server/storage-gateway.js'
-function createApiHandler(path, handler, { timeoutMs = 20000 } = {}) {
+function createApiHandler(path, handler) {
   return {
     name: `api-handler-${path}`,
     configureServer(server) {
@@ -57,7 +53,7 @@ function createApiHandler(path, handler, { timeoutMs = 20000 } = {}) {
             }
             const body = rawBody ? JSON.parse(rawBody) : {};
             const authHeader = req.headers["authorization"] || "";
-            const HANDLER_TIMEOUT_MS = timeoutMs;
+            const HANDLER_TIMEOUT_MS = 20000;
 
             const result = await Promise.race([
               handler(body, { ...env, authHeader }),
@@ -86,13 +82,10 @@ function createApiHandler(path, handler, { timeoutMs = 20000 } = {}) {
 }
 
 const ADMIN_ACTIONS = {
-  "list-orders": handleAdminListOrders,
   "list-users": handleAdminListUsers,
   "create-user": handleAdminCreateUser,
   "update-user": handleAdminUpdateUser,
   "set-user-status": handleAdminSetUserStatus,
-  "employee-detail": handleAdminEmployeeDetail,
-  "employee-team-performance": handleAdminEmployeeTeamPerformance,
   "retirement-preflight": handleAdminUserRetirementPreflight,
   "retire-user": handleAdminRetireUser,
   "restore-user": handleAdminRestoreUser,
@@ -196,7 +189,6 @@ return {
       tailwindcss(),
       createConsolidatedAdminHandler(),
       createConsolidatedFilesHandler(),
-      createApiHandler("/api/admin-list-orders", handleAdminListOrders),
       createApiHandler("/api/admin-list-users", handleAdminListUsers),
       createApiHandler("/api/admin-create-user", handleAdminCreateUser),
       createApiHandler("/api/admin-update-user", handleAdminUpdateUser),
@@ -206,7 +198,6 @@ return {
       // The executive KPI aggregates several independent analytics sources.
       // Keep the normal API guardrail for all endpoints, while allowing this
       // one complete local request to finish instead of being cut off at 20s.
-      createApiHandler("/api/kpi-data", handleKpiData, { timeoutMs: 60000 }),
       createApiHandler("/api/seller-profile", handleSellerProfile),
       createApiHandler("/api/designer-profile", handleDesignerProfile),
       createApiHandler("/api/quote-profile", handleQuoteProfile),

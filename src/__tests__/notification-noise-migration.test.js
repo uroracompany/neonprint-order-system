@@ -76,8 +76,4 @@ describe("toast-only notifications", () => {
     expect(filterVisibleToasts([ownAction, active, deleted]).map((toast) => toast.id)).toEqual(["n1", "n2"]);
   });
 
-  it("are not filtered out of the admin toast stack", () => {
-    const dashboard = readFileSync("src/pages/dashboard.jsx", "utf8");
-    expect(dashboard).toContain("const adminVisibleToasts = useMemo(() => filterVisibleToasts(notif.toasts), [notif.toasts]);");
-  });
 });

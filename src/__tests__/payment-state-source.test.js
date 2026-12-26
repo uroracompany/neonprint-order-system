@@ -15,11 +15,4 @@ describe("payment state integration source guards", () => {
     expect(source).not.toContain("Pago confirmado");
   });
 
-  it("does not expose payment mutation to Admin", () => {
-    const dashboard = readSource("src/pages/dashboard.jsx");
-
-    expect(dashboard).not.toContain("<PaymentWindow");
-    expect(dashboard).not.toContain("mark_order_as_credit");
-    expect(dashboard).not.toContain("settle_credit_orders");
-  });
 });

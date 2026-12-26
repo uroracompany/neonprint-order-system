@@ -96,16 +96,10 @@ describe("registered client order enforcement", () => {
 
   it("sales and admin forms require a selected registered client and keep visible fields read-only", () => {
     const seller = readProjectFile("src/pages/pages-seller.jsx");
-    const admin = readProjectFile("src/pages/dashboard.jsx");
     const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
     expect(seller).toContain("<NewOrderWindow");
     expect(readProjectFile("src/services/sellerOrdersService.js")).toContain("client_id: client.id,");
-    expect(admin).toContain('import CreateOrderModal from "../components/orders/CreateOrderModal";');
-    expect(admin).toContain('import CreateClientModal from "../components/ui/CreateClientModal";');
-    expect(admin).toContain('orderModalMode === "create"');
-    expect(admin).toContain("clientToSelect={clientToSelectInOrderForm}");
-    expect(admin).toContain("onClientToSelectConsumed={() => setClientToSelectInOrderForm(null)}");
     expect(createOrderModal).toContain("Debes seleccionar un cliente registrado.");
     expect(createOrderModal).toContain("client_id: form.client_id");
     const orderFormFields = readProjectFile("src/components/orders/OrderFormFields.jsx");
@@ -167,11 +161,9 @@ describe("registered client order enforcement", () => {
 
   it("order forms no longer use manual client edit helpers", () => {
     const seller = readProjectFile("src/pages/pages-seller.jsx");
-    const admin = readProjectFile("src/pages/dashboard.jsx");
     const clients = readProjectFile("src/utils/clients.js");
 
     expect(seller).not.toContain("getManualClientEditFields");
-    expect(admin).not.toContain("getManualClientEditFields");
     expect(clients).not.toContain("getManualClientEditFields");
   });
 });

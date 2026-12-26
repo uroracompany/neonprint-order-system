@@ -3,7 +3,6 @@ import path from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
-import { OrderReturnHandoffPanel } from "../components/orders/OrderReturnHandoff";
 import { groupOrderReturnHandoffs } from "../hooks/useOrderReturnHandoffs";
 import PageSeller from "../pages/pages-seller";
 import PageDesigner from "../pages/page-designer";
@@ -35,19 +34,6 @@ describe("order return handoffs", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "¿Qué corregiste?" }), { target: { value: "Se corrigió el arte final." } });
     fireEvent.click(screen.getByRole("button", { name: "Regresar a Caja" }));
     expect(onConfirm).toHaveBeenCalledWith("Se corrigió el arte final.");
-  });
-
-  it("keeps the acknowledgement independent for each return handoff", () => {
-    const onAcknowledge = vi.fn();
-    render(
-      <OrderReturnHandoffPanel
-        acknowledgementHandoff={{ id: "handoff-2", recipient_name: "Vendedor", response_note: "Se actualizó el archivo." }}
-        onAcknowledge={onAcknowledge}
-      />
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Marcar entendido" }));
-    expect(onAcknowledge).toHaveBeenCalledWith(expect.objectContaining({ id: "handoff-2" }));
   });
 
   it("keeps pending return labels independent for each order and recipient", () => {

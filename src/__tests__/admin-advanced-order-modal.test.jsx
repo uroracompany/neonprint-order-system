@@ -70,7 +70,7 @@ describe("AdminManageFilesModal", () => {
   it("guides administration to the valid stage instead of offering asset edits in production", async () => {
     mockDataSources({ files: [{ id: "f1", public_label: "File", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "ts" }] });
 
-    render(<AdminManageFilesModal open order={productionOrder} profiles={[]} onClose={vi.fn()} capabilities={[]} nextSafeStep="Devuelve la orden a Caja y luego a Ventas." />);
+    render(<AdminManageFilesModal open order={productionOrder} onClose={vi.fn()} capabilities={[]} nextSafeStep="Devuelve la orden a Caja y luego a Ventas." />);
 
     expect(await screen.findByText(/devuelve la orden a Caja y luego a Ventas/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Anadir archivo/i })).not.toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("AdminManageFilesModal", () => {
     mockDataSources({
       files: [{ id: "file-1", public_label: "Frente", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "file-server-1" }],
     });
-    render(<AdminManageFilesModal open order={productionOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={productionOrder} onClose={vi.fn()} />);
 
     expect(await screen.findByText("Frente")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar cambio" })).not.toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("AdminManageFilesModal", () => {
     const file = { id: "file-1", public_label: "Frente", status: "in_termination", production_area_code: "digital", assigned_to: "producer-1", updated_at: "file-server-1" };
     mockDataSources({
       files: [file],
-      profiles: [{ id: "delivery-1", name: "Delivery Uno", role: "delivery", employment_status: true }],
+      productionUsers: [{ id: "delivery-1", name: "Delivery Uno", role: "delivery", employment_status: true }],
     });
     rpc.mockImplementation((name, params) => {
       if (name !== "admin_update_production_file_status") return Promise.resolve({ data: null, error: null });
@@ -103,7 +103,7 @@ describe("AdminManageFilesModal", () => {
     });
 
     const user = userEvent.setup();
-    render(<AdminManageFilesModal open order={productionOrder} profiles={[{ id: "delivery-1", name: "Delivery Uno", role: "delivery", employment_status: true }]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={productionOrder} onClose={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByLabelText("Cambiar estado")).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText("Cambiar estado"), "completed");
@@ -136,7 +136,7 @@ describe("AdminManageFilesModal", () => {
       files: [{ id: "file-1", public_label: "Frente", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "file-server-1" }],
     });
 
-    render(<AdminManageFilesModal open order={productionOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={productionOrder} onClose={vi.fn()} />);
 
     const statusSelect = await screen.findByLabelText("Cambiar estado");
     expect(screen.getByRole("option", { name: "Pendiente" })).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("AdminManageFilesModal", () => {
       : Promise.resolve({ data: null, error: null }));
 
     const user = userEvent.setup();
-    render(<AdminManageFilesModal open order={productionOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={productionOrder} onClose={vi.fn()} />);
 
     await waitFor(() => expect(screen.getByLabelText("Nueva area")).toBeInTheDocument());
     await user.selectOptions(screen.getByLabelText("Nueva area"), "dtf");
@@ -185,7 +185,7 @@ describe("AdminManageFilesModal", () => {
       files: [{ id: "file-1", public_label: "Frente", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "file-server-1" }],
       areas: [{ code: "digital", label: "Digital", producer_role: "production" }],
     });
-    render(<AdminManageFilesModal open order={editableExternalDesignOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={editableExternalDesignOrder} onClose={vi.fn()} />);
 
     const addBtn = await screen.findByRole("button", { name: /Anadir archivo/i });
     expect(addBtn).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe("AdminManageFilesModal", () => {
       terminations: [{ name: "Mate", production_area_code: "digital" }],
     });
     const user = userEvent.setup({ applyAccept: false });
-    render(<AdminManageFilesModal open order={editableExternalDesignOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={editableExternalDesignOrder} onClose={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: /Anadir archivo/i }));
     const fileInput = screen.getByLabelText("Archivo");
     await user.upload(fileInput, new File(["bad"], "script.exe", { type: "application/octet-stream" }));
@@ -253,7 +253,7 @@ describe("AdminManageFilesModal", () => {
         { id: "file-2", public_label: "Dorso", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "file-server-2" },
       ],
     });
-    render(<AdminManageFilesModal open order={editableExternalDesignOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={editableExternalDesignOrder} onClose={vi.fn()} />);
 
     await waitFor(() => {
       const deleteButtons = screen.getAllByTitle("Eliminar archivo");
@@ -265,7 +265,7 @@ describe("AdminManageFilesModal", () => {
     const quoteOrder = { ...sampleOrder, status: "in_Quote", payment_status: "pagado", id: "quote-paid-1" };
     mockDataSources({ files: [{ id: "f1", public_label: "File", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "ts" }] });
 
-    render(<AdminManageFilesModal open order={quoteOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={quoteOrder} onClose={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByText(/pago esta completo/i)).toBeInTheDocument();
@@ -276,7 +276,7 @@ describe("AdminManageFilesModal", () => {
 
   it("hides delete button on the last file from in_Quote onwards", async () => {
     mockDataSources({ files: [{ id: "f1", public_label: "Unico", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "ts" }] });
-    render(<AdminManageFilesModal open order={productionOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={productionOrder} onClose={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByText("Unico")).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe("AdminManageFilesModal", () => {
     const designOrder = { ...editableExternalDesignOrder, id: "design-order-1" };
     mockDataSources({ files: [{ id: "f1", public_label: "Unico", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "ts" }] });
 
-    render(<AdminManageFilesModal open order={designOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={designOrder} onClose={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByTitle("Eliminar archivo")).toBeInTheDocument();
@@ -299,7 +299,7 @@ describe("AdminManageFilesModal", () => {
     const quoteOrder = { ...sampleOrder, status: "in_Quote", preview_image: "https://example.com/preview.jpg", id: "quote-preview-1" };
     mockDataSources({ files: [{ id: "f1", public_label: "File", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "ts" }] });
 
-    render(<AdminManageFilesModal open order={quoteOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={quoteOrder} onClose={vi.fn()} />);
     await waitFor(() => {
       expect(screen.queryByTitle("Quitar imagen de orden de trabajo")).not.toBeInTheDocument();
     });
@@ -309,7 +309,7 @@ describe("AdminManageFilesModal", () => {
     const designOrder = { ...editableExternalDesignOrder, preview_image: "https://example.com/preview.jpg", id: "design-preview-1" };
     mockDataSources({ files: [{ id: "f1", public_label: "File", status: "pending", production_area_code: "digital", assigned_to: null, updated_at: "ts" }] });
 
-    render(<AdminManageFilesModal open order={designOrder} profiles={[]} onClose={vi.fn()} />);
+    render(<AdminManageFilesModal open order={designOrder} onClose={vi.fn()} />);
     await waitFor(() => {
       expect(screen.getByTitle("Quitar imagen de orden de trabajo")).toBeInTheDocument();
     });

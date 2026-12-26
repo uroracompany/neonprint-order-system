@@ -5,7 +5,7 @@ import { ORDER_STATUS, isOrderStatus, isPaymentCredit, isPaymentPaid } from "./c
 import { getHandover } from "./handover";
 import { getRulingInvoice } from "./invoiceRules";
 import { formatMoney } from "./money";
-import { describeOrderAttention } from "./orderAttention";
+import { getDaysStalled } from "./orderAttention";
 import { getLinkReason, isExternalDesign, presentOrder } from "./orderPresentation";
 import { formatMoment, getOrderCode, isOrderReturned } from "./orderStage";
 import { buildOrderTrackingUrl } from "./orderTrackingUrl";
@@ -91,7 +91,6 @@ export function presentAdminOrder(order, { names = {}, invoice = null, now = get
   const base = presentOrder(order, { returned, now });
   const isOver = !step || step === "done";
   const { owes, amount } = getDebt(order, step, invoice);
-  const { daysStalled } = describeOrderAttention(order, now);
   const view = {
     ...base,
     step,
@@ -102,7 +101,7 @@ export function presentAdminOrder(order, { names = {}, invoice = null, now = get
     debt: amount,
     // The state of the payment is only worth a tag when something is missing.
     paymentTag: owes ? base.payment : null,
-    isStalled: daysStalled > 0,
+    isStalled: getDaysStalled(order, now) > 0,
     isBlocked: isBlocked(order),
     answer: getOrderAnswer(order, now),
     work: getOrderWork(order),

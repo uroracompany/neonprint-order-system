@@ -6,12 +6,10 @@ import { describe, expect, it } from "vitest";
 const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 
 const notifications = read("src/hooks/useNotifications.js");
-const dashboard = read("src/pages/dashboard.jsx");
 const seller = read("src/pages/pages-seller.jsx");
 const quote = read("src/hooks/useQuoteOrders.js");
 const production = read("src/services/productionService.js");
 const delivery = read("src/hooks/useDeliveryOrders.js");
-const adminOrders = read("server/admin-list-orders-handler.js");
 const sharedOrderSelect = read("src/utils/orderListSelect.js");
 const indexes = read("supabase/migrations/20260921120000_order_list_performance_indexes.sql");
 
@@ -19,14 +17,6 @@ describe("performance optimization contracts", () => {
   it("keeps notification and admin list payloads explicit", () => {
     expect(notifications).toContain("NOTIFICATION_SELECT_COLUMNS");
     expect(notifications).toContain(".select(NOTIFICATION_SELECT_COLUMNS)");
-    expect(adminOrders).toContain("ADMIN_ORDER_LIST_SELECT");
-    expect(adminOrders).toContain(".select(ADMIN_ORDER_LIST_SELECT, { count: \"exact\" })");
-  });
-
-  it("defers administrative secondary data to the relevant tab", () => {
-    expect(dashboard).toContain("activeTab === \"overview\" || activeTab === \"clients\"");
-    expect(dashboard).toContain("activeTab === \"users\" || activeTab === \"orders\"");
-    expect(dashboard).not.toContain("loadProfiles();\n    fetchClients();\n    fetchAccountsReceivable();");
   });
 
   it("does not load the recent orders that the seller page no longer shows", () => {

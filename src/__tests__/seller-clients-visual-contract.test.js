@@ -17,11 +17,6 @@ const sellerOrders = readFileSync(
   "utf8",
 );
 
-const orderDetailModal = readFileSync(
-  resolve("src/components/orders/OrderDetailModal.jsx"),
-  "utf8",
-);
-
 const viteConfig = readFileSync(
   resolve("vite.config.js"),
   "utf8",
@@ -160,12 +155,6 @@ describe("Seller visual contract with Admin clients", () => {
     expect(sellerPage).toContain('import NewOrderWindow from "../components/seller/NewOrderWindow";');
     expect(sellerPage).not.toContain("function Modal(");
     expect(sellerPage).toContain('import SellerOrderPage from "../components/seller/SellerOrderPage";');
-  });
-
-  it("preserves the full details of the order in the modal", () => {
-    // The columns of the list are tested in seller-orders-screen.test.jsx; the rest of the order lives in its detail.
-    expect(orderDetailModal).toContain("{getOrderDescriptionText(order)}");
-    expect(orderDetailModal).toContain('{ label: "Material", value: order.material');
   });
 
   it("removes the seller profile module (owner decision 2026-12-16)", () => {

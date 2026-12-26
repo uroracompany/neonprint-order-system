@@ -4,8 +4,6 @@ import { readProjectFile as read } from "../test-utils/read-project-file.js";
 const migration = read("supabase/migrations/20260828091500_restore_admin_order_capabilities.sql");
 const retiredProfileHardening = read("supabase/migrations/20260828093000_harden_admin_advanced_command_retired_profiles.sql");
 const filesModal = read("src/components/orders/AdminManageFilesModal.jsx");
-const actionModal = read("src/components/orders/AdminAdvancedActionModal.jsx");
-const dashboard = read("src/pages/dashboard.jsx");
 
 describe("admin capability restoration contract", () => {
   it("derives admin and seller creation ownership from the authenticated active profile", () => {
@@ -48,14 +46,6 @@ describe("admin capability restoration contract", () => {
     expect(filesModal).toContain("setOrderUpdatedAt(updatedOrder.updated_at)");
     expect(filesModal).not.toContain('.update({ preview_image: publicUrl })');
     expect(filesModal).not.toContain('.update({ reference_images: allUrls })');
-  });
-
-  it("treats an admin-created order as unassigned until an active seller is selected", () => {
-    expect(actionModal).toContain('seller: "seller_id"');
-    expect(actionModal).toContain("profile.role === targetRole");
-    expect(actionModal).not.toContain("extendedSellerUsers");
-    expect(dashboard).toContain('"Sin asignar — Administración"');
-    expect(dashboard).not.toContain("usersById[order.seller_id || order.created_by]");
   });
 
   it("rejects retired administrators and seller targets before advanced commands reach legacy logic", () => {

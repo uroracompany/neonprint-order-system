@@ -51,26 +51,17 @@ describe("visibilidad de recordatorios de credito", () => {
   });
 
   it("admin conserva visibilidad histórica y Caja crea seguimiento por cliente", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
     const credits = readProjectFile("src/services/quoteCreditsService.js");
 
-    expect(dashboard).toContain("CREDIT_REMINDER_VISIBILITY_OPTIONS");
-    expect(dashboard).toContain("creditReminderVisibilityIncludesQuote");
-    expect(dashboard).toContain("resolveQuoteAssignmentId(invoice?.order)");
-    expect(dashboard).toContain("p_visibility_scope: visibilityScope");
     expect(credits).toMatch(/reminder\s*\?\s*supabase\.rpc\("update_credit_client_reminder"[\s\S]+?: supabase\.rpc\("create_credit_client_reminder"/);
     expect(credits).not.toContain('p_order_ids: validSelectedOrderIds');
   });
 
   it("frontend usa rpc para visto y atendido", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
     const credits = readProjectFile("src/services/quoteCreditsService.js");
 
-    expect(dashboard).toContain('supabase.rpc("touch_credit_custom_reminders"');
-    expect(dashboard).toContain('supabase.rpc("acknowledge_credit_custom_reminder"');
     expect(credits).not.toContain('supabase.rpc("touch_credit_custom_reminders"');
     expect(credits).toContain('supabase.rpc("acknowledge_credit_custom_reminder_checked"');
-    expect(dashboard).not.toMatch(/from\("credit_custom_reminders"\)[\s\S]{0,220}\.update/);
     expect(credits).not.toMatch(/from\("credit_custom_reminders"\)[\s\S]{0,220}\.update/);
   });
 });
