@@ -877,7 +877,8 @@ end;
 $$;
 
 create trigger trg_sync_order_invoice after update of status, payment_status, invoice_number on public.orders
-  for each row when (old.status is distinct from new.status or old.payment_status is distinct from new.payment_status)
+  for each row when (old.status is distinct from new.status or old.payment_status is distinct from new.payment_status
+    or old.invoice_number is distinct from new.invoice_number)
   execute function private.sync_order_invoice();
 
 -- Tells the screens that show an invoice to read it again. Never carries amounts.

@@ -82,6 +82,8 @@ begin
   select * into ord from public.orders where id = o;
   perform pg_temp.ok('sent moves the order to Caja', i.status = 'sent' and i.code = 'F-' || i.number and ord.status = 'in_Quote'
     and ord.quote_id is null and ord.invoice_number = i.code and i.planned_amount = 400);
+  perform set_config('app.neonprint_order_command', 'on', true);
+  perform pg_temp.refuses('its number is the one of the invoice', format('update public.orders set invoice_number = %L where id = %L', 'A-1', o), 'es el de su factura');
   perform pg_temp.ok('Caja is told once', (select count(*) from public.notifications where order_id = o and user_id = caja and title = 'Nueva factura por cobrar') = 1);
   perform pg_temp.be(admin);
   perform pg_temp.refuses('admin does not collect', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'Solo Caja');
@@ -115,6 +117,12 @@ begin
   perform pg_temp.refuses('a voucher of another order', format('select public.update_invoiced_order_work(%L, %L, %L)', o, ord.updated_at, '{"preview_image":"r2://order-previews/orders/x/preview/v.png"}'), 'voucher');
   insert into public.order_production_files(order_id, url, filename, public_label, production_area_code, design_asset_role)
     values (o, 'r2://order-docs/orders/' || o || '/files/a.pdf', 'a.pdf', 'Arte', 'digital', 'internal_deliverable');
+  insert into public.order_files(order_id, provider, bucket, object_key, category, status, uploaded_by)
+    values (o, 'r2', 'order-docs', 'orders/' || o || '/files/a.pdf', 'design', 'uploaded', designer);
+  -- Caja was the last one to touch the order: the designer still chooses the area and the person of a file.
+  ord := public.designer_configure_order_file(o, (select id from public.order_production_files where order_id = o),
+    'r2://order-docs/orders/' || o || '/files/a.pdf', 'Arte final', 'digital', producer);
+  perform pg_temp.be(designer);
   ord := public.update_invoiced_order_work(o, ord.updated_at, jsonb_build_object('preview_image', 'r2://order-previews/orders/' || o || '/preview/v.png'));
   perform pg_temp.refuses('not to Producción without Trabajo', format('select public.send_order_to_production(%L, %L)', o, json_build_object('digital', producer)), 'descripción del trabajo');
   select updated_at into ord.updated_at from public.orders where id = o;

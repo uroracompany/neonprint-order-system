@@ -78,6 +78,16 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 2. Cuando Caja registra el pago y autoriza, te llega el aviso "Orden autorizada para Producción".
 3. Abre la orden y pulsa **Enviar a Producción**. Los responsables de cada área ya vienen elegidos; revisa y confirma.
 
+### Con facturas
+
+Si Administración encendió **Trabajar con facturas**, a Caja va la factura en lugar de la orden:
+
+1. En la orden, pulsa **Crear factura**. Escribe qué se cobra, el precio y cómo va a pagar el cliente.
+2. Pulsa **Enviar a Caja**. Mientras Caja cobra puedes seguir subiendo archivos.
+3. Cuando veas **Factura autorizada** y la orden esté completa, pulsa **Enviar a Producción**.
+
+Si el cliente paga por WhatsApp, elige **Por WhatsApp** y adjunta su comprobante. Si el cliente trajo su diseño, la factura la hace Ventas.
+
 ### Si Caja te devuelve la orden
 
 Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
@@ -100,6 +110,16 @@ Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja:
 5. Pulsa **Autorizar Producción**. El diseñador recibe el aviso para enviarla a Producción.
 
 También puedes cobrar sin abrir la orden: en la lista, cada una trae su botón **Registrar pago**, **Autorizar Producción** o **Completar pago**.
+
+### Cobrar con facturas
+
+Si Administración encendió **Trabajar con facturas**, tu lista principal es **Facturas**:
+
+1. Abre la factura y revisa qué se cobra. Si es por WhatsApp, comprueba primero que el dinero llegó.
+2. Elige si paga **Todo**, **Una parte** o **A crédito**, y la forma de pago.
+3. Pulsa **Registrar pago y autorizar**. Diseño recibe el aviso para enviar la orden a Producción.
+
+Si algo está mal, usa **Devolver a Diseño** en el menú de los tres puntos. En **Órdenes** quedan las que llegaron sin factura.
 
 ### Devolver una orden a Diseño
 
@@ -184,6 +204,10 @@ Abre la orden y entra en la pestaña **Gestión**. Solo aparece lo que se puede 
 Cada cambio pide un motivo de al menos 10 letras y queda en el historial de la orden con tu nombre.
 
 Los créditos se saldan solo desde Caja. Una orden con pago parcial no se puede cancelar.
+
+### Facturas
+
+En **Facturas** ves todas, con lo cobrado y lo pendiente, y puedes anular una que ya tiene pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)).
 
 ### Créditos, Clientes, Materiales y Equipo
 
