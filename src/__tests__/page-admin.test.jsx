@@ -1,0 +1,156 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), list: {}, invoices: {}, summary: null, catalog: null }));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc: mocks.rpc, from: vi.fn() } }));
+vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "yo", email: "rosa@food.test", user_metadata: { display_name: "Rosa Gil" } }, profile: { role: "admin" }, signOut: vi.fn() }) }));
+vi.mock("../hooks/useAdminOrders", () => ({ useAdminOrders: () => mocks.list }));
+vi.mock("../hooks/useClients", () => ({ useClients: () => ({ clients: [], clientsLoading: false, addClient: vi.fn(), search: vi.fn() }) }));
+vi.mock("../hooks/useOrderInvoices", () => ({ useOrderInvoices: () => ({ byOrder: mocks.invoices, enabled: false, loaded: true, refresh: vi.fn() }) }));
+vi.mock("../hooks/useOrdersRealtimeSync", () => ({ default: vi.fn() }));
+vi.mock("../hooks/useNotifications", () => ({ default: () => ({ notifications: [], toasts: [], unreadCount: 0, refresh: vi.fn() }) }));
+vi.mock("../hooks/useProductionThumbnails", () => ({ useProductionThumbnails: () => ({ get: () => null, add: () => {}, ready: false }) }));
+vi.mock("../hooks/useSecureFileUrl", () => ({ useSecureFileUrl: () => ({ url: "", loading: false, error: null }), prefetchSecureImage: vi.fn() }));
+vi.mock("../services/profilesService", () => ({ listActiveProfilesByRoles: vi.fn(async () => ({ data: [{ id: "julia", name: "Julia Mota" }, { id: "eva", name: "Eva Sosa" }], error: null })) }));
+vi.mock("../components/NotificationCenter", () => ({ default: () => null }));
+vi.mock("../components/workbench/orderpage/OrderHistoryCard", () => ({ default: () => null }));
+
+import PageAdmin from "../pages/page-admin";
+import { makeEmptySummary, makeSummary } from "../test-utils/business-summary";
+import { ORDER_ID, makeQuoteOrder } from "../test-utils/quote-orders";
+
+const button = (name, where = screen) => where.getByRole("button", { name });
+const press = (name, where) => act(async () => { fireEvent.click(button(name, where)); });
+const open = (path = "/dashboard") => act(async () => { render(<MemoryRouter initialEntries={[path]}><PageAdmin /></MemoryRouter>); });
+const dialog = () => within(screen.getByRole("dialog"));
+const available = (key, extra) => ({ key, available: true, ...extra });
+const command = (action, payload, category, detail, version = "v1") => ["admin_execute_order_command", expect.objectContaining({ p_order_id: ORDER_ID, p_action: action, p_payload: payload, p_reason_category: category, p_reason_detail: detail, p_expected_updated_at: version })];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  mocks.summary = makeSummary();
+  mocks.catalog = {
+    actions: [available("return_to_design"), available("route_quote", { requirements: { target_required: true } }), available("block_order"), available("cancel_order")],
+    unavailable_actions: [],
+    internal_actions: [{ key: "edit_order" }],
+  };
+  mocks.answers = {};
+  mocks.rpc.mockImplementation(async (name) => {
+    if (mocks.answers[name]) return mocks.answers[name].shift() || { data: null, error: null };
+    return { data: { admin_business_summary: mocks.summary, admin_get_order_command_catalog: mocks.catalog }[name] ?? null, error: null };
+  });
+  mocks.invoices = {};
+  mocks.list = {
+    orders: [makeQuoteOrder({ status: "in_Design" })], isReady: true, loading: false, isSearching: false, error: null, names: { yo: "Rosa Gil", monica: "Mónica Pérez", carla: "Carla Ruiz" },
+    refresh: vi.fn(async () => true), refreshOrder: vi.fn(async (id) => mocks.list.orders.find((order) => order.id === id) || null),
+  };
+});
+
+describe("Inicio", () => {
+  it("opens on the money of the month and its goal", async () => {
+    await open();
+    expect(screen.getByRole("region", { name: "Facturado en diciembre" })).toHaveTextContent("RD$ 120,000");
+    expect(screen.getByText("60%")).toBeInTheDocument();
+    expect(button(/^Diciembre 2026: facturado RD\$ 120,000, cobrado RD\$ 90,000/)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("reads another month when one is pressed", async () => {
+    await open();
+    await press(/^Noviembre 2026/);
+    expect(mocks.rpc).toHaveBeenCalledWith("admin_business_summary", { p_month: "2026-11-01" });
+  });
+
+  it("saves the goal that is written, and says what went wrong", async () => {
+    mocks.answers.admin_set_business_goal = [{ data: null, error: { message: "sin red" } }, { data: null, error: null }];
+    await open();
+    await press("Cambiar la meta");
+    fireEvent.change(dialog().getByRole("textbox"), { target: { value: "250,000" } });
+    await press("Guardar meta", dialog());
+    expect(dialog().getByRole("alert")).toBeInTheDocument();
+    await press("Guardar meta", dialog());
+    expect(mocks.rpc).toHaveBeenCalledWith("admin_set_business_goal", { p_month: "2026-12-01", p_amount: 250000 });
+    expect(screen.getByText("Meta guardada")).toBeInTheDocument();
+  });
+
+  it("leads from what needs care to the list with it", async () => {
+    mocks.list.orders = [makeQuoteOrder({ client_name: "La atrasada", delivery_date: "2020-01-10" }), makeQuoteOrder({ id: "otra", client_name: "La que va bien", delivery_date: "2099-01-10" })];
+    await open();
+    await press("Ver atrasadas");
+    expect(screen.getByText("La atrasada")).toBeInTheDocument();
+    expect(screen.queryByText("La que va bien")).not.toBeInTheDocument();
+  });
+
+  it("explains itself while there are no invoices", async () => {
+    mocks.summary = makeEmptySummary();
+    await open();
+    expect(screen.getByText("El dinero empieza a contar con la primera factura que llegue a Caja.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /meta/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("¿En qué va una orden?", () => {
+  const search = (value) => act(async () => { fireEvent.change(screen.getByRole("searchbox", { name: /Buscar una orden/ }), { target: { value } }); });
+
+  it("answers in one sentence, and opens it with Enter", async () => {
+    await open();
+    await search("aurora");
+    expect(screen.getByText("Se está diseñando.")).toBeInTheDocument();
+    await act(async () => { fireEvent.keyDown(screen.getByRole("searchbox", { name: /Buscar una orden/ }), { key: "Enter" }); });
+    expect(dialog().getByText("Mónica Pérez")).toBeInTheDocument();
+    expect(dialog().getByRole("link", { name: "Decírselo al cliente" })).toHaveAttribute("href", expect.stringContaining("18095550112"));
+    await press("Abrir la orden", dialog());
+    expect(screen.getByRole("heading", { name: "Administrar" })).toBeInTheDocument();
+  });
+
+  it("says so when there is none", async () => {
+    await open();
+    await search("nadie");
+    expect(screen.getByText("No hay ninguna orden con «nadie».")).toBeInTheDocument();
+  });
+});
+
+describe("the open order", () => {
+  const openOrder = () => open(`/dashboard?tab=orders&orderId=${ORDER_ID}`);
+
+  it("moves it with who receives it and the reason", async () => {
+    await openOrder();
+    await press(/^Mover a otra etapa/);
+    await press("Caja", dialog());
+    await press("Ya puede avanzar", dialog());
+    expect(button("Mover orden", dialog())).toBeDisabled();
+    await press(/Julia Mota/, dialog());
+    await press("Mover orden", dialog());
+    expect(mocks.rpc).toHaveBeenCalledWith(...command("route_quote", expect.objectContaining({ target_user_id: "julia" }), "workflow_correction", "Ya puede avanzar"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("blocks it with a reason", async () => {
+    await openOrder();
+    await press(/^Bloquear/);
+    await press("Falta material", dialog());
+    await press("Bloquear orden", dialog());
+    expect(mocks.rpc).toHaveBeenCalledWith(...command("block_order", {}, "operational_priority", "Falta material"));
+    expect(screen.getByText("Orden bloqueada")).toBeInTheDocument();
+  });
+
+  it("keeps the window, over the newest version, when somebody changed the order first", async () => {
+    mocks.answers.admin_execute_order_command = [{ data: null, error: { message: "La orden cambió mientras trabajabas." } }];
+    await openOrder();
+    await press(/^Bloquear/);
+    await press("Falta material", dialog());
+    mocks.list.refreshOrder.mockResolvedValueOnce(makeQuoteOrder({ status: "in_Design", updated_at: "v2" }));
+    await press("Bloquear orden", dialog());
+    expect(screen.getByText(/Alguien cambió esta orden antes que tú/)).toBeInTheDocument();
+    await press("Bloquear orden", dialog());
+    expect(mocks.rpc).toHaveBeenLastCalledWith(...command("block_order", {}, "operational_priority", "Falta material", "v2"));
+  });
+
+  it("frees a blocked one with one press", async () => {
+    mocks.list.orders = [makeQuoteOrder({ status: "in_Design", operational_status: "blocked" })];
+    await openOrder();
+    await press(/^Liberar la orden/);
+    expect(mocks.rpc).toHaveBeenCalledWith(...command("resume_order", {}, "operational_priority", "Liberada por Administración"));
+  });
+});
