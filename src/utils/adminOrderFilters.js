@@ -11,6 +11,7 @@ export const RECENT_DAYS = 30;
 
 export const ADMIN_SCOPES = [
   { value: "run", label: "En curso" },
+  { value: "mine", label: "Las mías" },
   { value: "late", label: "Atrasadas" },
   { value: "stuck", label: "Sin moverse" },
   { value: "owes", label: "Por cobrar" },
@@ -23,6 +24,7 @@ export const ALL_ORDERS = { scope: "all", stage: "", search: "" };
 const isOver = (view) => !view.step || view.step === "done";
 const SCOPE_RULES = {
   run: (view) => !isOver(view),
+  mine: (view) => view.isMine && !isOver(view),
   late: (view) => view.delivery.late,
   stuck: (view) => view.isStalled,
   owes: (view) => view.owes,

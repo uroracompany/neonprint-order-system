@@ -84,8 +84,11 @@ function getDebt(order, stage, invoice) {
   return { owes: ["production", "delivery", "done"].includes(stage) && !isPaymentPaid(order.payment_status), amount: null };
 }
 
-/** `context`: { names, invoice }: { [profileId]: name } and the invoice of the order, or null. */
-export function presentAdminOrder(order, { names = {}, invoice = null, now = getNow() } = {}) {
+/**
+ * `context`: { names, invoice, userId }: { [profileId]: name }, the invoice of the order, or null, and who looks. `isMine`: they
+ * have it now or carry it, as whoever designs it or, without one, whoever sells it.
+ */
+export function presentAdminOrder(order, { names = {}, invoice = null, userId = null, now = getNow() } = {}) {
   const step = getSemiAdminStage(order);
   const returned = isOrderReturned(order);
   const base = presentOrder(order, { returned, now });
@@ -97,6 +100,7 @@ export function presentAdminOrder(order, { names = {}, invoice = null, now = get
     title: returned ? "Devuelta" : STAGE_OF[step]?.title || base.title,
     delivery: isOver ? { ...base.delivery, late: false } : base.delivery,
     holder: getHolder(order, step, { names, now }),
+    isMine: Boolean(userId) && [getHolderId(order), order.designer_id || order.seller_id].includes(userId),
     owes,
     debt: amount,
     // The state of the payment is only worth a tag when something is missing.
@@ -134,17 +138,19 @@ export function getTellAction(view) {
 // ---------------------------------------------------------------------------------------------------------------------
 const CHANGES = { sales: "assign_seller", design: "set_designer_assignee", quote: "set_quote_assignee", production: "reassign_production", delivery: "set_delivery_assignee" };
 
-/** The people of the order, for HoldersCard. `keys`: the actions that can be done now, a Set. */
-export function getAdminHolders(view, names, keys) {
+/** The people of the order, for HoldersCard. `keys`: getPossibleActions. `userId`: who looks. `now`: who has the next step. */
+export function getAdminHolders(view, names, keys, { userId, now = view.step } = {}) {
   const { order, step, holder } = view;
   const people = Object.entries(getHolderIds(order))
     .filter(([key, id]) => key !== "design" || id || !isExternalDesign(order))
-    .map(([key, id]) => ({ key, name: id ? names[id] || STAGE_OF[key].area : "", isNow: key === step }));
-  if (step === "production") people.splice(-1, 0, { key: "production", name: holder.isPerson ? holder.name : "", isNow: true });
+    .map(([key, id]) => {
+      const isMe = Boolean(id) && id === userId;
+      return { key, isMe, name: isMe ? "Tú" : id ? names[id] || STAGE_OF[key].area : "", isNow: key === now };
+    });
+  if (step === "production") people.splice(-1, 0, { key: "production", isMe: false, name: holder.isPerson ? holder.name : "", isNow: true });
   return people.map((person) => ({
     ...person,
     area: STAGE_OF[person.key].area,
-    isMe: false,
     action: keys.has(CHANGES[person.key]) ? { key: CHANGES[person.key], label: "Cambiar" } : null,
   }));
 }

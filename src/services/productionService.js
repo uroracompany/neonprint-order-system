@@ -31,7 +31,7 @@ export const listProductionAreas = () => supabase.from("production_areas").selec
 /** What the shop still has to make, one row for each file. */
 export const listOpenWork = () => supabase
   .from("order_production_files")
-  .select("production_area_code,print_type,printer_id,assigned_to,order:orders!inner(status)")
+  .select("id,status,production_area_code,print_type,printer_id,machine_started_at,assigned_to,order:orders!inner(status)")
   .eq("order.status", "in_Production")
   .in("status", ["pending", "in_production"]);
 

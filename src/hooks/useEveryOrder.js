@@ -15,6 +15,7 @@ const getPeople = (order) => [
   order.quote_id,
   order.delivery_id,
   ...(order.order_production_assignments || []).map((item) => item.assigned_to),
+  ...(order.order_production_files || []).map((file) => file.assigned_to),
 ];
 
 // The ones that match the search, also the ones that are over.

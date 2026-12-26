@@ -33,6 +33,8 @@ export default function QuoteOrderPage({
   onAcknowledgeReview,
   acknowledging = false,
   reviewError = "",
+  // For Administración: a card under the summary. It has its own archive.
+  people = null,
 }) {
   const paymentRef = useRef(null);
   const form = usePaymentForm({ order, onSave: onSavePayment });
@@ -55,7 +57,7 @@ export default function QuoteOrderPage({
       view={view}
       layout="rows"
       actions={actions}
-      menu={menu}
+      menu={people ? menu.filter((action) => action.key !== "archive") : menu}
       onAction={onAction}
       onBack={onBack}
       notice={(
@@ -80,14 +82,17 @@ export default function QuoteOrderPage({
         />
       )}
       side={(
-        <OrderClientCard
-          order={order}
-          hasReferences={false}
-          facts={[
-            [order.seller_id ? "Vendió" : "La creó", seller && order.seller_id ? `${seller}, de Ventas` : seller],
-            ["Diseñó", order.designer_id !== order.created_by || order.seller_id ? names[order.designer_id] : ""],
-          ]}
-        />
+        <>
+          {people}
+          <OrderClientCard
+            order={order}
+            hasReferences={false}
+            facts={people ? [] : [
+              [order.seller_id ? "Vendió" : "La creó", seller && order.seller_id ? `${seller}, de Ventas` : seller],
+              ["Diseñó", order.designer_id !== order.created_by || order.seller_id ? names[order.designer_id] : ""],
+            ]}
+          />
+        </>
       )}
     >
       <PaymentCard

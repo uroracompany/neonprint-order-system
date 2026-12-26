@@ -52,13 +52,13 @@ export const groupOrderEventReviews = (reviews = [], actorNames = {}) => {
     const actorId = review.metadata?.actor_id || null;
     const enrichedReview = {
       ...review,
-      actor_name: actorNames[actorId] || "Administrador",
+      actor_name: actorNames[actorId] || "Administración",
     };
 
     if (!grouped[review.order_id]) {
       grouped[review.order_id] = {
         order_id: review.order_id,
-        label: review.label || "Editada por Admin",
+        label: review.label || "Cambió Administración",
         count: 0,
         reviews: [],
       };
@@ -120,7 +120,7 @@ export default function useOrderEventReviews(userId) {
       if (refreshVersion !== refreshVersionRef.current) return;
 
       setActorNames((profiles || []).reduce((acc, profile) => {
-        acc[profile.id] = profile.name || profile.email || "Administrador";
+        acc[profile.id] = profile.name || profile.email || "Administración";
         return acc;
       }, {}));
     } else {

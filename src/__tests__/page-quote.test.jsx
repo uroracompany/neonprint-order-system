@@ -130,9 +130,9 @@ describe("list of Caja", () => {
 
   it("marks what is new, what was changed and what came back", async () => {
     mocks.answered = { [ORDER_ID]: { id: "h1" } };
-    mocks.reviews = { [ORDER_ID]: { label: "Editada" } };
+    mocks.reviews = { [ORDER_ID]: { reviews: [] } };
     await open();
-    for (const label of ["Orden nueva", "Corregida", "Editada"]) expect(screen.getByText(label)).toBeInTheDocument();
+    for (const label of ["Orden nueva", "Corregida", "Cambió Administración"]) expect(screen.getByText(label)).toBeInTheDocument();
   });
 
   it("says so if something could not be updated", async () => {

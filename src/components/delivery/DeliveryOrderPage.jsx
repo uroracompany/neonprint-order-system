@@ -25,9 +25,11 @@ export default function DeliveryOrderPage({
   onAcknowledgeReview,
   acknowledging = false,
   reviewError = "",
+  // For Administración: a card under the summary. It has the right to undo any delivery, and nothing to acknowledge.
+  people = null,
 }) {
   const view = presentDeliveryOrder(order, { correction });
-  const { summary, checks, facts, primary, actions } = getDeliveryPage(view, names);
+  const { summary, checks, facts, primary, actions } = getDeliveryPage(view, names, { isAdmin: Boolean(people) });
   const files = order.order_production_files;
   const thumbnails = useProductionThumbnails(useMemo(() => (files || []).map((file) => file.order_file_id).filter(Boolean), [files]));
 
@@ -40,11 +42,14 @@ export default function DeliveryOrderPage({
       notice={<OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />}
       summary={<OrderSummary summary={summary} checks={checks} facts={facts} primary={primary} onPrimary={(action) => onAction(action, order)} busy={busy} />}
       side={(
-        <OrderClientCard
-          order={order}
-          hasReferences={false}
-          facts={[["Vendió", names[order.seller_id || order.created_by]], ["Diseñó", names[order.designer_id]]]}
-        />
+        <>
+          {people}
+          <OrderClientCard
+            order={order}
+            hasReferences={false}
+            facts={people ? [] : [["Vendió", names[order.seller_id || order.created_by]], ["Diseñó", names[order.designer_id]]]}
+          />
+        </>
       )}
     >
       <HandoverGallery files={view.files} thumbnails={thumbnails} />

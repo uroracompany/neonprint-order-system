@@ -42,7 +42,7 @@ export function getDeliverSummary(order, detail = "") {
   return { eyebrow: "Todavía no se entrega", title: reason, detail: isPaymentDeliveryEligible(order.payment_status) ? "" : "Cuando Caja lo registre, aquí se activa el botón." };
 }
 
-const SECTIONS = { assigned_delivery: ", de Entrega", designer: ", de Diseño", semi_admin: ", Semi-Administrador" };
+const SECTIONS = { assigned_delivery: ", de Entrega", designer: ", de Diseño", semi_admin: ", Semi-Administrador", admin: ", Administración" };
 
 /**
  * What was written when it was handed over: { name, who, receiver, comment, at, moment, byId, isOutsider, seen }; null if nobody wrote it.

@@ -90,8 +90,8 @@ begin
     from public.order_assignment_receipts r where r.order_id = o and r.assignment_module = 'quote' and r.seen_at is null));
   perform pg_temp.be(caja);
   perform pg_temp.ok('until each one opens it', public.mark_order_assignment_receipts_seen(o, 'quote') = 1);
-  perform pg_temp.be(admin);
-  perform pg_temp.refuses('admin does not collect', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'Solo Caja');
+  perform pg_temp.be(seller);
+  perform pg_temp.refuses('Ventas does not collect', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'Solo Caja');
   perform pg_temp.be(caja);
   perform pg_temp.refuses('a reason is needed', format('select public.return_order_invoice(%L, %s, %L)', i.id, i.version, ' '), 'motivo');
   i := public.return_order_invoice(i.id, i.version, 'Falta un producto');

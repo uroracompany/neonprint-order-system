@@ -1,7 +1,8 @@
 // One invoice, to read, for every section: what it charges, its payments and the client, and beside them the dark card. Goes
 // inside BoardPage. The section brings its actions:
 // - actions, menu, onAction, primary: as in OrderPage. summary, facts: what the dark card says, when it is not the usual.
-// - children: between the lines and the payments, where Caja collects. clientFacts: as in OrderClientCard.
+// - children: between the lines and the payments, where Caja collects. clientFacts: as in OrderClientCard. people: a card under
+//   the dark one.
 import { formatPhoneForDisplay } from "../../utils/clients";
 import { PRINT_ACTION, getInvoiceName, getInvoiceNote, getInvoiceTags, getMethodLabel } from "../../utils/invoiceView";
 import { INVOICE_STATUS } from "../../utils/invoiceRules";
@@ -27,7 +28,7 @@ const ReceiptCard = ({ title, reference }) => (
   </OrderPageCard>
 );
 
-export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = [], onAction, onBack, backLabel, summary, facts, primary = null, onPrimary, busy = false, clientFacts = [], notice, children }) {
+export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = [], onAction, onBack, backLabel, summary, facts, primary = null, onPrimary, busy = false, clientFacts = [], people = null, notice, children }) {
   const isVoid = invoice.status === INVOICE_STATUS.VOID;
   const name = getInvoiceName(invoice);
   const run = (action) => {
@@ -81,6 +82,7 @@ export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = 
             onPrimary={onPrimary}
             busy={busy}
           />
+          {people}
           <OrderClientCard
             order={{ client_contact: formatPhoneForDisplay(invoice.client_phone) }}
             hasReferences={false}

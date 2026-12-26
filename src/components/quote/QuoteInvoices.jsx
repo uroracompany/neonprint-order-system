@@ -1,8 +1,9 @@
 // The invoices of Caja: the list, the page of the one that is open and the windows that send one back or correct its code. It is always mounted,
 // because an invoice also opens from Créditos and from the bell.
-// - list: useInvoiceList. open: the invoice that is open, or null. isShown: its list is the one in sight.
+// - list: useInvoiceList, or nothing when only one is opened (CollectOrderInvoice). open: the invoice that is open, or null. isShown: its list is the one in sight.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
-// - canCredit, backLabel: as in CollectInvoicePage. - onSaved(): something changed. onMessage: showToast.
+// - canCredit, people, backLabel: as in CollectInvoicePage. bar: goes over the open invoice. onReturned(): it was sent back.
+// - onSaved(): something changed. onMessage: showToast.
 import { useState } from "react";
 import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
 import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
@@ -24,11 +25,11 @@ function getAuthorizedMessage({ code, order }) {
   return order.is_ready ? `Factura ${code} cobrada. La orden pasó a Producción` : `Factura ${code} cobrada. Diseño completa lo que falta`;
 }
 
-export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCredit, backLabel }) {
+export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCredit, people, backLabel, bar = null, onReturned = onClose }) {
   const [returning, setReturning] = useState(null);
   // The express invoice that is collected over the list, and what the list says about it now.
   const [collectingId, setCollectingId] = useState(null);
-  const collecting = list.all.find((invoice) => invoice.id === collectingId && isExpressToCollect(invoice));
+  const collecting = list?.all.find((invoice) => invoice.id === collectingId && isExpressToCollect(invoice));
   const [isCoding, setIsCoding] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -55,7 +56,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
       return;
     }
     onMessage(`Factura ${returning.code} devuelta`);
-    if (open) onClose();
+    if (open) onReturned();
   };
   const handleAction = (action, invoice) => {
     if (action.key === "return") setReturning(invoice);
@@ -93,6 +94,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
       )}
       {(open || isOpening) && (
         <BoardPage key={open?.id || "opening"} header={{ ...header.page, notifications: header.bell }}>
+          {bar}
           {open ? (
             <CollectInvoicePage
               invoice={open}
@@ -104,6 +106,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
               onBack={onClose}
               backLabel={backLabel}
               canCredit={canCredit}
+              people={people}
             />
           ) : <OrderPageLoading />}
         </BoardPage>

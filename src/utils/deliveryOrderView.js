@@ -102,24 +102,26 @@ function getSummary(view) {
   return getDeliverSummary(order);
 }
 
-/** What the page of an order of Entrega shows around its content: the dark card, its facts and the buttons. `names`: { [profileId]: name }. */
-export function getDeliveryPage(view, names) {
+/** What the page of an order of Entrega shows around its content: the dark card, its facts and the buttons. `names`: { [profileId]: name }. `isAdmin`: Administración has the role of Entrega. */
+export function getDeliveryPage(view, names, { isAdmin = false } = {}) {
   const { order, step, delivery, handover } = view;
   const isWaiting = step === READY || step === UNPAID;
   const isOver = step === OTHER || step === DONE;
   const plain = (key, label) => ({ key, label, icon: "back", plain: true });
+  // Administración collects it with the role of Caja, without waiting for anybody.
+  const isToCollect = isAdmin && step === UNPAID;
   return {
-    summary: getSummary(view),
+    summary: { ...getSummary(view), ...(isToCollect ? { detail: "Cóbralo con el rol de Caja y podrás entregarla." } : {}) },
     checks: isWaiting ? [
       { key: "work", label: "Producción", done: true, state: "Terminó" },
       { key: "payment", label: isPaymentCredit(order.payment_status) ? "Crédito" : "Pago", done: step === READY, state: step === READY ? "Listo" : "Falta" },
     ] : [],
     facts: isOver ? getHandoverFacts(order, { names }) : [{ label: "Entrega", value: delivery.longLabel, late: delivery.late }],
-    primary: isWaiting ? { ...view.primary, label: "Entregar" } : step === OTHER ? view.primary : null,
+    primary: isToCollect ? { key: "collect", label: "Cobrar lo que falta" } : isWaiting ? { ...view.primary, label: "Entregar" } : step === OTHER && !isAdmin ? view.primary : null,
     actions: [
       ...(isWaiting ? [plain("return", "Devolver a Producción")] : []),
       // Only what Entrega wrote itself, whoever took it.
-      ...(step === DONE && (!handover || handover.byId === order.delivery_id) ? [plain("undo", "Deshacer la entrega")] : []),
+      ...((isAdmin && isOver) || (step === DONE && (!handover || handover.byId === order.delivery_id)) ? [plain("undo", "Deshacer la entrega")] : []),
     ],
   };
 }

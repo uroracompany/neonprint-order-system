@@ -64,7 +64,7 @@ const getActiveStat = (filters) => Object.keys(STAT_FILTERS).find((id) => (
 const NOTHING_RETURNED = { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." };
 const FIRST_ORDER = { title: "Aquí verás las órdenes que crees", text: "Solo necesitas el cliente, el tipo y la entrega." };
 
-/** `invoices`: useOrderInvoices. `createdId`: the order this person has just created. */
+/** `invoices`: useOrderInvoices. `createdId`: the order this person has just created; `newOrders`: the ones Administración gave them. */
 export default function SellerOrders({
   orders,
   invoices,
@@ -91,6 +91,7 @@ export default function SellerOrders({
   onAction,
   clients,
   reviews,
+  newOrders,
   createdId = null,
   actor,
   busy,
@@ -176,8 +177,8 @@ export default function SellerOrders({
         onCardColumnsChange={onCardColumnsChange}
         getBadge={(order) => (
           <>
-            {order.id === createdId && <NewOrderBadge at={order.created_at} />}
-            {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
+            {(newOrders[order.id] || order.id === createdId) && <NewOrderBadge at={newOrders[order.id]?.assigned_at || order.created_at} />}
+            {reviews[order.id] && <OrderReviewBadge />}
           </>
         )}
         pagination={{ page, totalPages, total, from: offset + 1, to: offset + orders.length, onPageChange }}

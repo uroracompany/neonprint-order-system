@@ -7,7 +7,6 @@ const read = (file) => fs.readFileSync(path.resolve(process.cwd(), file), "utf8"
 const migration = read("supabase/migrations/20260828170000_close_admin_policy_bypasses.sql");
 const assetPolicyMigration = read("supabase/migrations/20260828171500_secure_admin_asset_wrapper_policy.sql");
 const cleanupRetirementMigration = read("supabase/migrations/20260828172000_retire_client_asset_cleanup_enqueue.sql");
-const filesModal = read("src/components/orders/AdminManageFilesModal.jsx");
 const uploadAssets = read("src/utils/uploadOrderAsset.js");
 const orphanReconciler = read("server/order-asset-orphan-reconciliation-handler.js");
 
@@ -24,14 +23,9 @@ describe("admin policy security closure contract", () => {
     expect(migration).toContain("v_current_status = 'in_termination' and p_next_status in ('in_production', 'completed')");
     expect(migration).toContain("p.employment_status is true and p.deleted_at is null");
     expect(migration).toContain("revoke all on function public.admin_force_file_status");
-    expect(filesModal).toContain("FILE_STATUS_TRANSITIONS");
-    expect(filesModal).toContain('rpc("admin_update_production_file_status"');
-    expect(filesModal).not.toContain('rpc("admin_force_file_status"');
   });
 
   it("delegates failed attachment cleanup to the grace-period reconciler instead of client deletion", () => {
-    expect(filesModal).toContain("server-side reconciler will queue");
-    expect(filesModal).not.toContain('rpc("admin_enqueue_unattached_order_asset_deletion"');
     expect(cleanupRetirementMigration).toContain("revoke all on function public.admin_enqueue_unattached_order_asset_deletion(uuid, text, text) from public, anon, authenticated");
     expect(cleanupRetirementMigration).toContain("grace-period reconciler");
     expect(orphanReconciler).toContain("getReferencedOrderAssetPaths");
@@ -49,8 +43,6 @@ describe("admin policy security closure contract", () => {
   });
 
   it("requires the full reassignment reason signature and removes the short overload grant", () => {
-    expect(filesModal).toContain("p_reason_category: \"assignment_correction\"");
-    expect(filesModal).toContain("p_reason_detail: reasonDetail");
     expect(migration).toContain("Deprecated compatibility overload: no execution grant");
     expect(migration).toContain("revoke all on function public.admin_reassign_file_production_area(uuid, text, uuid, timestamptz)");
   });

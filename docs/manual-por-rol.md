@@ -233,18 +233,28 @@ La ganancia y lo que viene son estimados. Donde falta historia no se inventa un 
 
 ### Órdenes
 
-Todas, por etapa y por lo que necesitan. Abre una y mira la ficha **Administrar**: solo aparece lo que se puede hacer ahora, y si algo no procede dice por qué.
+Todas, por etapa y por lo que necesitan. **Las mías** son las que llevas tú.
+
+Abre una y entras con el **rol de quien tiene el siguiente paso**, la tenga quien la tenga: ves y haces lo mismo que esa persona. La orden sigue siendo suya.
+
+- **Cambiar rol** te lleva a un rol anterior para corregir lo suyo, sin devolver la orden. Por ejemplo, el cliente con Ventas o la descripción con Diseño.
+- **Hasta cuándo se corrige:** el cliente, hasta que se cobra la factura; la fecha, la prioridad, la descripción y el Voucher, hasta entregar; los archivos, hasta que pasa a Entrega.
+- **Quien la tiene ve qué cambiaste**, con una etiqueta verde, antes y después.
+- **Nueva orden:** eliges si empieza en Ventas o en Diseño, y si la llevas tú u otra persona.
+
+Lo que se le pide a cada rol también se te pide a ti: la factura para Caja, el código para cobrar, el pago o el crédito para Producción y para entregar.
+
+El botón **Administrar** tiene lo que no es trabajo de ningún rol:
 
 | Acción | Para qué sirve |
 |---|---|
-| Editar la orden | Cambiar el cliente, el trabajo, la fecha de entrega o la prioridad |
 | Mover a otra etapa | Enviarla adelante o regresarla, y elegir quién la recibe |
-| Registrar un pago | En las órdenes sin factura, con su código de facturación |
-| Autorizar la orden | Dejar que pase a Producción |
-| Bloquear o liberar | Detenerla sin sacarla de su etapa |
+| Corregir el pago | En las órdenes sin factura, si se registró mal |
+| Bloquear o liberar | Detenerla sin sacarla de su etapa. Bloqueada, nadie la trabaja, tampoco tú |
 | Cancelar o reabrir | Sacarla del trabajo, o traerla de vuelta a donde estaba |
+| Archivar | Sacarla de tu lista |
 
-Lo que hagas queda en el historial de la orden con tu nombre y el motivo. Una orden con pago parcial no se puede cancelar.
+Lo que hagas queda en el historial de la orden con tu nombre. Una orden con pago parcial no se puede cancelar.
 
 ### Clientes, Cobros, Equipo y Taller
 

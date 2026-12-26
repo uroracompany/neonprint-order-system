@@ -37,6 +37,8 @@ export default function InvoiceEditorPage({ order, invoice = null, busy = false,
   const draft = written || initial;
   const receipt = draft.receipt === undefined ? invoice?.receipt_reference || null : draft.receipt;
   const isReturned = invoice?.status === INVOICE_STATUS.RETURNED;
+  // Caja already has it, so there is no draft: what is saved is what Caja collects.
+  const isSent = invoice?.status === INVOICE_STATUS.SENT;
 
   const change = (patch) => {
     setProblem("");
@@ -65,15 +67,15 @@ export default function InvoiceEditorPage({ order, invoice = null, busy = false,
     }
   };
 
-  const reason = uploading ? "Espera a que suba el comprobante" : check.problem;
+  const reason = uploading ? "Espera a que suba el comprobante" : check.problem || (isSent && !written ? "Todavía no cambias nada" : "");
   return (
     <WorkPage
       title={getInvoiceName(invoice)}
       tags={getTags(order, invoice)}
       documentTitle={`${getInvoiceName(invoice)} · ${order.client_name}`}
       subject={invoice}
-      actions={[{ ...SAVE_ACTION, label: isReturned ? "Guardar cambios" : SAVE_ACTION.label, disabled: busy || uploading || (!written && Boolean(invoice)) }]}
-      menu={invoice || written ? [{ key: "discard", label: isReturned ? "Anular factura" : "Descartar borrador", icon: "cancel", danger: true }] : []}
+      actions={isSent ? [] : [{ ...SAVE_ACTION, label: isReturned ? "Guardar cambios" : SAVE_ACTION.label, disabled: busy || uploading || (!written && Boolean(invoice)) }]}
+      menu={invoice || written ? [{ key: "discard", label: isReturned || isSent ? "Anular factura" : "Descartar borrador", icon: "cancel", danger: true }] : []}
       menuName="la factura"
       onAction={(action) => (action.key === "save" ? void save(false) : discard())}
       backLabel="Regresar a la orden"
@@ -111,7 +113,7 @@ export default function InvoiceEditorPage({ order, invoice = null, busy = false,
             facts={isRemote
               ? [{ label: "Pagó por WhatsApp", value: formatMoney(check.now) }, { label: "Queda pendiente", value: formatMoney(check.left) }]
               : [{ label: "Cobra", value: "Caja, en el local" }]}
-            primary={{ key: "send", label: "Enviar a Caja", disabled: Boolean(reason), reason }}
+            primary={{ key: "send", label: isSent ? "Guardar cambios" : "Enviar a Caja", disabled: Boolean(reason), reason }}
             onPrimary={() => void save(true)}
             busy={busy}
           />

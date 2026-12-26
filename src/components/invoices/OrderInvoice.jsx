@@ -1,12 +1,13 @@
 // The invoice of an order for whoever has the order (Diseño, or Ventas when the client brought the design): writes it while it
 // can, and then only shows it. Mount it with the order's id as key, inside BoardPage.
 // - invoice: the one of useOrderInvoices, or null. canWrite: canWriteInvoice. onSaved(): the order and its invoice changed.
-// - share: Ventas sends it to its client by WhatsApp.
+// - share: Ventas sends it to its client by WhatsApp. isAdmin: Administración also corrects the one that Caja has not collected, and
+//   voids one with payments.
 import { useState } from "react";
 import { useInvoiceDetail } from "../../hooks/useOrderInvoices";
 import { getInvoiceError, isInvoiceStale, saveInvoice, uploadReceipt, voidInvoice } from "../../services/invoicesService";
 import { buildClientWhatsAppUrl } from "../../utils/clientWhatsApp";
-import { INVOICE_STATUS, canVoidInvoice } from "../../utils/invoiceRules";
+import { INVOICE_STATUS, canAdminVoidInvoice, canVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
 import { PRINT_ACTION, getInvoiceMessage } from "../../utils/invoiceView";
 import BoardNote from "../workbench/BoardNote";
 import ConfirmWindow from "../workbench/ConfirmWindow";
@@ -18,7 +19,7 @@ import InvoicePage from "./InvoicePage";
 const VOID_REASONS = ["El cliente cambió el pedido", "Hay un precio equivocado", "Se hizo para otra orden"];
 const SHARE_ACTION = { key: "share", label: "Enviar por WhatsApp", icon: "whatsapp", plain: true };
 
-export default function OrderInvoice({ order, invoice, actorId, canWrite, share = false, onBack, onSaved, onMessage }) {
+export default function OrderInvoice({ order, invoice, actorId, canWrite, share = false, isAdmin = false, onBack, onSaved, onMessage }) {
   const { invoice: detail, isLatest, failed, retry } = useInvoiceDetail(invoice);
   const [busy, setBusy] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -38,7 +39,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
   const save = async (input, send) => {
     const { data, problem } = await run(() => saveInvoice({ order, invoice, input, send }), send ? "No se pudo enviar la factura a Caja." : "No se pudo guardar la factura.");
     if (problem) return { problem };
-    onMessage(send ? `Factura ${data.code} enviada a Caja` : "Factura guardada");
+    onMessage(send ? `Factura ${data.code} ${invoice?.status === INVOICE_STATUS.SENT ? "corregida" : "enviada a Caja"}` : "Factura guardada");
     if (send) onBack();
     return {};
   };
@@ -58,7 +59,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
   }
   if (invoice && !detail) return <OrderPageLoading />;
 
-  const canVoid = canVoidInvoice(invoice, { actorId, canWrite });
+  const canVoid = canVoidInvoice(invoice, { actorId, canWrite }) || (isAdmin && canAdminVoidInvoice(invoice && { ...invoice, order }));
   const isDraft = invoice?.status === INVOICE_STATUS.DRAFT;
   const whatsApp = share && detail && buildClientWhatsAppUrl(detail.client_phone);
   return (
@@ -98,7 +99,9 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
           title={`Anular la factura ${invoice.code}`}
           question="¿Por qué la anulas?"
           reasons={VOID_REASONS}
-          hint="La orden queda contigo para hacerle otra factura. Esta se conserva en el historial."
+          hint={isInvoiceAuthorized(invoice)
+            ? "Ya tiene un pago registrado: acuerda con el cliente qué hacer con ese dinero. La orden regresa a quien la lleva para hacerle otra factura."
+            : "La orden regresa a quien la lleva para hacerle otra factura. Esta se conserva en el historial."}
           confirmLabel="Anular factura"
           busyLabel="Anulando…"
           danger

@@ -168,7 +168,7 @@ describe("work of the order", () => {
     fireEvent.blur(work());
     expect(mocks.updateDesignerOrder).not.toHaveBeenCalled();
     await press("Guardar cambios");
-    expect(mocks.updateDesignerOrder).toHaveBeenCalledExactlyOnceWith(order, { description: "Letrero de 60 x 90" }, onRefresh, { isInvoiced: false });
+    expect(mocks.updateDesignerOrder).toHaveBeenCalledExactlyOnceWith(order, { description: "Letrero de 60 x 90" }, onRefresh, { isInvoiced: false, isAdmin: false });
     expect(onRefresh).toHaveBeenCalledWith(ORDER_ID);
     expect(onMessage).toHaveBeenCalledWith("Cambios guardados");
   });
@@ -219,7 +219,7 @@ describe("work of the order", () => {
     const { unmount } = await setup();
     await write("Otro texto");
     await act(async () => unmount());
-    expect(mocks.updateDesignerOrder).toHaveBeenCalledExactlyOnceWith(expect.anything(), { description: "Otro texto" }, expect.any(Function), { isInvoiced: false });
+    expect(mocks.updateDesignerOrder).toHaveBeenCalledExactlyOnceWith(expect.anything(), { description: "Otro texto" }, expect.any(Function), { isInvoiced: false, isAdmin: false });
   });
 
   it("is not saved twice if the person comes back while it is being saved", async () => {
@@ -276,7 +276,7 @@ describe("voucher of the order", () => {
     const { onMessage, order } = await setup({ preview_image: null });
     await chooseVoucher();
     expect(mocks.uploadVoucher).toHaveBeenCalledWith(ORDER_ID, image, expect.any(Function));
-    expect(mocks.updateDesignerOrder).toHaveBeenCalledWith(order, { preview_image: "r2://order-previews/nuevo.png" }, expect.any(Function), { isInvoiced: false });
+    expect(mocks.updateDesignerOrder).toHaveBeenCalledWith(order, { preview_image: "r2://order-previews/nuevo.png" }, expect.any(Function), { isInvoiced: false, isAdmin: false });
     expect(onMessage).toHaveBeenCalledWith("Voucher guardado");
   });
 

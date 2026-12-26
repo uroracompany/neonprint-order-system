@@ -76,9 +76,15 @@ describe("the list", () => {
     expect(ids({ scope: "run", stage: "design" })).toEqual(["tarde"]);
   });
 
+  it("keeps apart the ones whoever looks has now", () => {
+    const mine = [see({ id: "suya", quote_id: "yo" }, { userId: "yo" }), see({ id: "de otro", quote_id: "julia" }, { userId: "yo" }), see({ id: "ya entregada", quote_id: "yo", status: "in_Delivered" }, { userId: "yo" })];
+    expect(filterAdminOrders(mine, { scope: "mine" }).map((view) => view.id)).toEqual(["suya"]);
+    expect(summarizeAdminOrders(mine, "mine").scopes.mine).toBe(1);
+  });
+
   it("counts the stages of what is chosen, with the delivered ones always", () => {
     const { scopes, stages } = summarizeAdminOrders(views, "run");
-    expect(scopes).toEqual({ run: 4, late: 1, stuck: 1, owes: 0, all: 5 });
+    expect(scopes).toEqual({ run: 4, mine: 0, late: 1, stuck: 1, owes: 0, all: 5 });
     expect(stages.quote).toEqual({ total: 3, late: 0 });
     expect(stages.done.total).toBe(1);
   });
@@ -103,13 +109,15 @@ describe("what can be done", () => {
 
   it("orders the actions and says why one is not possible", () => {
     const actions = getAdminActions(see(), { catalog, invoice: null });
-    expect(actions.map((action) => action.key)).toEqual(["edit", "move", "pay", "block_order", "cancel_order"]);
+    expect(actions.map((action) => action.key)).toEqual(["move", "block_order", "cancel_order"]);
     expect(actions.at(-1)).toMatchObject({ disabled: true, hint: "Ya se imprimió" });
     expect(getAdminActions(see(), { catalog: null })).toEqual([]);
   });
 
   it("leaves the payment to the invoice when there is one", () => {
-    expect(keysOf(see(), { catalog, invoice: invoice() })).not.toContain("pay");
+    const paid = see({ payment_status: "parcial" });
+    expect(keysOf(paid, { catalog, invoice: null })).toContain("pay");
+    expect(keysOf(paid, { catalog, invoice: invoice() })).not.toContain("pay");
   });
 
   it("asks to free a blocked order first", () => {

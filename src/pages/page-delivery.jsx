@@ -1,12 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import DeliverOrderWindow from "../components/delivery/DeliverOrderWindow";
 import DeliveryOrderPage from "../components/delivery/DeliveryOrderPage";
 import DeliveryOrders from "../components/delivery/DeliveryOrders";
-import { HandoverStrip } from "../components/delivery/HandoverFiles";
-import ReturnToProductionWindow from "../components/delivery/ReturnToProductionWindow";
+import DeliveryWindows from "../components/delivery/DeliveryWindows";
 import BoardToast from "../components/workbench/BoardToast";
-import ConfirmWindow from "../components/workbench/ConfirmWindow";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
 import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading";
@@ -17,12 +14,10 @@ import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderPage } from "../hooks/useOrderPage";
-import { useProductionThumbnails } from "../hooks/useProductionThumbnails";
 import { useToast } from "../hooks/useToast";
 import { acknowledgeCorrected, acknowledgeHandover, deliverOrder, returnToProduction, undoDelivery } from "../services/deliveryService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { copyText } from "../utils/copyText";
-import { getHandoverFiles } from "../utils/deliveryOrderView";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { formatToday } from "../utils/serverTime";
@@ -122,8 +117,6 @@ export default function PageDelivery() {
 
   // The window always shows the newest version of its order.
   const dialogOrder = dialog && (orders.find((order) => order.id === dialog.order.id) || dialog.order);
-  const dialogFiles = useMemo(() => (dialogOrder ? getHandoverFiles(dialogOrder) : []), [dialogOrder]);
-  const thumbnails = useProductionThumbnails(useMemo(() => dialogFiles.map(({ file }) => file.order_file_id).filter(Boolean), [dialogFiles]));
 
   const header = {
     title: "Entrega",
@@ -182,31 +175,7 @@ export default function PageDelivery() {
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
-      {dialog?.key === "deliver" && (
-        <DeliverOrderWindow
-          order={dialogOrder}
-          picture={<HandoverStrip files={dialogFiles} thumbnails={thumbnails} />}
-          canNameOther
-          busy={saving}
-          onClose={() => setDialog(null)}
-          onConfirm={deliver}
-        />
-      )}
-      {dialog?.key === "return" && (
-        <ReturnToProductionWindow order={dialogOrder} files={dialogFiles} thumbnails={thumbnails} busy={saving} onClose={() => setDialog(null)} onConfirm={sendBack} />
-      )}
-      {dialog?.key === "undo" && (
-        <ConfirmWindow
-          title="Deshacer la entrega"
-          confirmLabel="Deshacer la entrega"
-          busyLabel="Guardando…"
-          busy={saving}
-          onClose={() => setDialog(null)}
-          onConfirm={undo}
-        >
-          <p>La orden de {dialogOrder.client_name || "este cliente"} vuelve a Para entregar y se borra quién la recibió.</p>
-        </ConfirmWindow>
-      )}
+      {dialog && <DeliveryWindows action={dialog.key} order={dialogOrder} busy={saving} onClose={() => setDialog(null)} onDeliver={deliver} onReturn={sendBack} onUndo={undo} />}
       <BoardToast toast={toast} aside={Boolean(openOrder)} />
     </div>
   );

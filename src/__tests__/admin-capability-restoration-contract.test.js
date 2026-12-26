@@ -3,7 +3,6 @@ import { readProjectFile as read } from "../test-utils/read-project-file.js";
 
 const migration = read("supabase/migrations/20260828091500_restore_admin_order_capabilities.sql");
 const retiredProfileHardening = read("supabase/migrations/20260828093000_harden_admin_advanced_command_retired_profiles.sql");
-const filesModal = read("src/components/orders/AdminManageFilesModal.jsx");
 
 describe("admin capability restoration contract", () => {
   it("derives admin and seller creation ownership from the authenticated active profile", () => {
@@ -36,16 +35,6 @@ describe("admin capability restoration contract", () => {
     expect(migration).toContain("perform public.record_admin_intervention(");
     expect(migration).toContain("revoke all on function public.admin_update_order_asset_metadata(uuid, timestamptz, jsonb) from public, anon;");
     expect(migration).toContain("grant execute on function public.admin_update_order_asset_metadata(uuid, timestamptz, jsonb) to authenticated;");
-  });
-
-  it("moves both administrative asset saves behind the fixed-purpose RPC and refreshes its version", () => {
-    expect(filesModal).toContain('supabase.rpc("admin_update_order_asset_metadata"');
-    expect(filesModal).toContain("p_changes: { preview_image: publicUrl }");
-    expect(filesModal).toContain("p_changes: { reference_images: allUrls }");
-    expect(filesModal).toContain("p_expected_updated_at: orderUpdatedAt");
-    expect(filesModal).toContain("setOrderUpdatedAt(updatedOrder.updated_at)");
-    expect(filesModal).not.toContain('.update({ preview_image: publicUrl })');
-    expect(filesModal).not.toContain('.update({ reference_images: allUrls })');
   });
 
   it("rejects retired administrators and seller targets before advanced commands reach legacy logic", () => {

@@ -87,7 +87,7 @@ export default function SemiAdminOrders({ orders, getContext, userId, myName, lo
         getBadge={(order) => (
           <>
             {((created.isNew && order.id === created.id) || newOrders[order.id]) && <NewOrderBadge at={newOrders[order.id]?.assigned_at || order.created_at} />}
-            {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
+            {reviews[order.id] && <OrderReviewBadge />}
           </>
         )}
         pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: shown.offset + 1, to: shown.offset + visible.length, onPageChange: setPage }}

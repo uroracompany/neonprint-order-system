@@ -2,6 +2,7 @@
 // `showPrinter`: the list has more than one printer. `short`: only what helps to share it.
 import { isTypeMissing } from "../../utils/productionWork";
 import ExpressTag from "../express/ExpressTag";
+import OrderReviewBadge from "../orders/OrderReviewBadge";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import "./WorkCard.css";
 
@@ -20,7 +21,7 @@ export default function WorkTags({ item, showPrinter = false, short = false }) {
       </WorkTag>
       {item.returned && <WorkTag tone="late">Devuelta por Entrega</WorkTag>}
       {item.isBlocked && <WorkTag tone="late">Bloqueada</WorkTag>}
-      {item.isChanged && <WorkTag tone="today">Cambió la orden</WorkTag>}
+      {item.isChanged && <OrderReviewBadge />}
       {!short && kind && <WorkTag tone="kind" icon={type?.code}>{kind}</WorkTag>}
       {!short && isTypeMissing(item) && <WorkTag tone="today">Sin tipo</WorkTag>}
       {item.by && <WorkTag icon="user">{item.by}</WorkTag>}
