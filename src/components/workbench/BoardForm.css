@@ -29,6 +29,11 @@
 /* A question with its two answers: as wide as their text, on the right */
 .bw-foot:has(> .bw-buttons--end) { margin-top: 20px; padding-top: 16px; border-top: 1.5px solid var(--ob-line); }
 .bw-buttons--end { justify-content: flex-end; }
+@media (max-width: 640px) {
+  /* Three do not always fit in one row of a phone. */
+  .bw-buttons--end:has(> :nth-child(3)) { flex-wrap: wrap; }
+  .ob-root .bw-buttons--end:has(> :nth-child(3)) .bw-button { flex: 1 1 auto; width: auto; }
+}
 
 /* A soft notice with its border, as in the cards */
 .bw-note { display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 16px; border: 1.5px solid var(--ob-tone-border); border-radius: var(--ob-radius-lg); background: var(--ob-tone-bg); color: var(--ob-tone-text); font-size: var(--ob-size-sm); font-weight: 600; }

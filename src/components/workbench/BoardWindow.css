@@ -1,6 +1,6 @@
 /* Window of the order boards (BoardWindow.jsx). It sits under the older windows, which use 1000 and up; `bw--top` goes over
    their side panels and under the messages (1200). */
-.bw { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; overflow: auto; --bw-edge: 28px; padding: var(--bw-edge) 20px; background: rgb(9 17 39 / 0.52); }
+.bw { position: fixed; inset: 0; z-index: 900; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: auto; --bw-edge: 28px; padding: var(--bw-edge) 20px; background: rgb(9 17 39 / 0.52); }
 /* Over the detail of Caja (1200), under the file viewer (1300). */
 .bw--top { z-index: 1250; }
 .bw-window { position: relative; width: 100%; max-width: 468px; border-radius: var(--ob-radius-2xl); background: var(--ob-white); box-shadow: 0 40px 90px -30px rgb(9 17 39 / 0.6); outline: none; animation: bw-rise 0.18s ease-out; transition: max-width 0.2s ease; }

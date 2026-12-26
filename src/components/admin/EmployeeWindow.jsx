@@ -35,15 +35,25 @@ export default function EmployeeWindow({ person, isMe = false, onSaved, onClose 
   };
 
   return (
-    <BoardWindow title={person ? "Editar empleado" : "Agregar empleado"} busy={busy} closeOnBackdrop={false} onClose={onClose}>
-      <form className="bw-form" noValidate onSubmit={save}>
+    <BoardWindow
+      title={person ? "Editar empleado" : "Agregar empleado"}
+      busy={busy}
+      closeOnBackdrop={false}
+      onClose={onClose}
+      footer={(
+        <div className="bw-buttons bw-buttons--end">
+          <button type="button" className="bw-button bw-button--soft" disabled={busy} onClick={onClose}>Volver</button>
+          <button type="submit" form="ad-employee" className="bw-button" disabled={busy || !isComplete || isSame}>{busy ? "Guardando…" : person ? "Guardar cambios" : "Agregar empleado"}</button>
+        </div>
+      )}
+    >
+      <form id="ad-employee" className="bw-form" noValidate onSubmit={save}>
         <TextField label="Nombre" value={form.name} disabled={busy} onChange={change("name")} />
         <TextField label="Correo" type="email" placeholder="Con este correo entra al sistema" value={form.email} disabled={busy} onChange={change("email")} />
         {!isMe && <PillField label="¿Dónde trabaja?" options={getRoleOptions(person?.role)} value={form.role} disabled={busy} onChange={change("role")} />}
         {/* It is written in sight: whoever creates it gives it to the employee. */}
         <TextField label={person ? "Contraseña nueva" : "Contraseña"} autoComplete="new-password" placeholder={person ? "Vacía si sigue igual" : "Más de 12 letras o números"} value={form.password} disabled={busy} onChange={change("password")} />
         {problem && <BoardNote>{problem}</BoardNote>}
-        <button type="submit" className="bw-button" disabled={busy || !isComplete || isSame}>{busy ? "Guardando…" : person ? "Guardar cambios" : "Agregar empleado"}</button>
       </form>
     </BoardWindow>
   );

@@ -1,7 +1,7 @@
 // The windows of what Administración does with one order. The page runs each step.
 // - dialog: { key, order, move }, the action that opened it; `move`: the way chosen when it goes to Producción. catalog: readOrderCatalog.
 // - onCommand(action, { payload, reason, done, failure }): runs one of the catalogue. onDialog(dialog): goes on to another window.
-import { AUTOMATIC_REASONS, ADMIN_MIN_REASON_LENGTH, REASON_WINDOWS, getCatalogItems, getPaymentOptions, toReason } from "../../utils/adminOrderActions";
+import { AUTOMATIC_REASONS, ADMIN_MIN_REASON_LENGTH, REASON_WINDOWS, getBlockPayload, getCatalogItems, getPaymentOptions, toReason } from "../../utils/adminOrderActions";
 import { getOrderStage } from "../../utils/orderStage";
 import AdminManageFilesModal from "../orders/AdminManageFilesModal";
 import ArchiveOrderWindow from "../orders/ArchiveOrderWindow";
@@ -28,7 +28,8 @@ export default function AdminOrderWindows({ dialog, catalog, busy, clientFields,
 
   if (REASON_WINDOWS[key]) {
     const { done, failure, ...words } = REASON_WINDOWS[key];
-    return <ReasonWindow {...frame} {...words} stage={stage} minLength={ADMIN_MIN_REASON_LENGTH} onConfirm={(detail) => onCommand(key, { reason: toReason(detail), done, failure })} />;
+    const payload = key === "block_order" ? getBlockPayload(order, clientFields.userId) : {};
+    return <ReasonWindow {...frame} {...words} stage={stage} minLength={ADMIN_MIN_REASON_LENGTH} onConfirm={(detail) => onCommand(key, { payload, reason: toReason(detail), done, failure })} />;
   }
   if (PEOPLE[key]) {
     const { role, area, field } = PEOPLE[key];

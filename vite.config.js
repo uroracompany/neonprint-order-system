@@ -195,9 +195,6 @@ return {
       createApiHandler("/api/admin-set-user-status", handleAdminSetUserStatus),
       createApiHandler("/api/get-user-email", handleGetUserEmail),
       createApiHandler("/api/change-user-password", handleChangeUserPassword),
-      // The executive KPI aggregates several independent analytics sources.
-      // Keep the normal API guardrail for all endpoints, while allowing this
-      // one complete local request to finish instead of being cut off at 20s.
       createApiHandler("/api/seller-profile", handleSellerProfile),
       createApiHandler("/api/designer-profile", handleDesignerProfile),
       createApiHandler("/api/quote-profile", handleQuoteProfile),

@@ -112,6 +112,7 @@ describe("¿En qué va una orden?", () => {
 });
 
 describe("the open order", () => {
+  const BLOCK = { owner_id: "yo", expected_resolution_at: "2026-12-29" };
   const openOrder = () => open(`/dashboard?tab=orders&orderId=${ORDER_ID}`);
 
   it("moves it with who receives it and the reason", async () => {
@@ -131,7 +132,7 @@ describe("the open order", () => {
     await press(/^Bloquear/);
     await press("Falta material", dialog());
     await press("Bloquear orden", dialog());
-    expect(mocks.rpc).toHaveBeenCalledWith(...command("block_order", {}, "operational_priority", "Falta material"));
+    expect(mocks.rpc).toHaveBeenCalledWith(...command("block_order", BLOCK, "operational_priority", "Falta material"));
     expect(screen.getByText("Orden bloqueada")).toBeInTheDocument();
   });
 
@@ -144,7 +145,7 @@ describe("the open order", () => {
     await press("Bloquear orden", dialog());
     expect(screen.getByText(/Alguien cambió esta orden antes que tú/)).toBeInTheDocument();
     await press("Bloquear orden", dialog());
-    expect(mocks.rpc).toHaveBeenLastCalledWith(...command("block_order", {}, "operational_priority", "Falta material", "v2"));
+    expect(mocks.rpc).toHaveBeenLastCalledWith(...command("block_order", BLOCK, "operational_priority", "Falta material", "v2"));
   });
 
   it("frees a blocked one with one press", async () => {

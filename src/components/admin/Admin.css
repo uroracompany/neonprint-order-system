@@ -31,7 +31,7 @@
 .ad-tiles .is-alert { color: var(--ob-red-text); }
 
 /* Clients or orders one under the other, each with its button */
-.ad-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.ad-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .ad-rows li { display: flex; align-items: center; gap: 12px; min-height: 58px; }
 .ad-rows li + li { border-top: 1px solid var(--ob-line); }
 .ad-rows .po-avatar { flex-basis: 36px; width: 36px; height: 36px; font-size: var(--ob-size-xs); }
@@ -40,7 +40,7 @@
 .ad-rows b { font-size: var(--ob-size-sm); font-weight: 700; }
 .ad-rows small { display: block; color: var(--ob-text); font-size: var(--ob-size-xs); }
 .ad-rows .ad-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ad-part { display: grid; gap: 10px; }
+.ad-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ad-part h3 { font-size: var(--ob-size-md); font-weight: 800; }
 a.bw-button { box-sizing: border-box; text-decoration: none; }
 
