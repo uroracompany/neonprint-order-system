@@ -21,6 +21,12 @@ const getFacts = (invoice) => [
   { label: "Queda pendiente", value: formatMoney(invoice.balance) },
 ];
 
+const ReceiptCard = ({ title, reference }) => (
+  <OrderPageCard title={title} className="op-wide">
+    <OrderVoucherPreview order={{ preview_image: reference }} title={title} className="op-voucher iv-receipt" bare />
+  </OrderPageCard>
+);
+
 export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = [], onAction, onBack, backLabel, summary, facts, primary = null, onPrimary, busy = false, clientFacts = [], notice, children }) {
   const isVoid = invoice.status === INVOICE_STATUS.VOID;
   const name = getInvoiceName(invoice);
@@ -48,11 +54,7 @@ export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = 
             <InvoiceTable invoice={invoice} />
             {invoice.note && <p className="iv-note"><b>{invoice.owner_name ? `Nota de ${invoice.owner_name}:` : "Nota:"}</b> {invoice.note}</p>}
           </OrderPageCard>
-          {invoice.receipt_reference && (
-            <OrderPageCard title="Comprobante de la transferencia" className="op-wide">
-              <OrderVoucherPreview order={{ preview_image: invoice.receipt_reference }} title="Comprobante de la transferencia" className="op-voucher iv-receipt" bare />
-            </OrderPageCard>
-          )}
+          {invoice.receipt_reference && <ReceiptCard title="Comprobante de pago" reference={invoice.receipt_reference} />}
           {children}
           {invoice.payments.length > 0 && (
             <OrderPageCard title="Pagos recibidos" className="op-wide">
@@ -67,6 +69,9 @@ export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = 
               </ul>
             </OrderPageCard>
           )}
+          {invoice.payments.filter((payment) => payment.receipt_reference).map((payment) => (
+            <ReceiptCard key={payment.id} title={`Comprobante del pago de ${formatMoney(payment.amount)}`} reference={payment.receipt_reference} />
+          ))}
         </div>
         <aside className="op-side">
           <OrderSummary
@@ -79,7 +84,7 @@ export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = 
           <OrderClientCard
             order={{ client_contact: formatPhoneForDisplay(invoice.client_phone) }}
             hasReferences={false}
-            facts={[["Nombre", invoice.client_name], ...clientFacts, ["Comprobante fiscal", invoice.fiscal_number]]}
+            facts={[["Nombre", invoice.client_name], ...clientFacts, ["Código de facturación", invoice.billing_code]]}
           />
         </aside>
       </div>

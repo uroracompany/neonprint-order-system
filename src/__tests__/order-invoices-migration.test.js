@@ -7,6 +7,8 @@ const read = (folder) => readdirSync(resolve(`supabase/${folder}`)).filter((name
   .map((name) => readFileSync(resolve(`supabase/${folder}`, name), "utf8")).join("\n");
 const migration = read("migrations");
 const reverse = read("rollback");
+const codeMigration = readFileSync(resolve("supabase/migrations/20261226041000_invoice_billing_code.sql"), "utf8");
+const codeReverse = readFileSync(resolve("supabase/rollback/20261226041000_invoice_billing_code.sql"), "utf8");
 const namesOf = (sql, pattern) => [...sql.matchAll(pattern)].map((match) => match[1]);
 
 describe("migration of the invoices", () => {
@@ -33,5 +35,24 @@ describe("migration of the invoices", () => {
   it("has a reverse step that takes away everything it added", () => {
     namesOf(migration, /create table (public\.\w+)/g).forEach((table) => expect(reverse).toContain(table));
     namesOf(migration, /create function ((?:public|private)\.\w+)/g).forEach((name) => expect(reverse).toContain(name));
+  });
+});
+
+describe("migration of the billing code", () => {
+  const FUNCTION = /create (?:or replace )?function ((?:public|private)\.\w+)/g;
+
+  it("collects only with the code, and sends what was paid by WhatsApp only with its photo", () => {
+    expect(codeMigration).toMatch(/if v_code is null then raise exception/);
+    expect(codeMigration).toMatch(/create trigger trg_require_invoice_receipt/);
+  });
+
+  it("fixes the search_path of every function, and closes the new ones to who has not signed in", () => {
+    codeMigration.split(FUNCTION).filter((_, index) => index && index % 2 === 0).forEach((text) => expect(text.slice(0, text.indexOf("as $$"))).toMatch(/set search_path = '(public)?'/));
+    ["collect_order_invoice", "change_invoice_billing_code", "settle_invoiced_credits"].forEach((name) => expect(codeMigration).toMatch(new RegExp(`revoke [^;]*public\\.${name}\\([^;]*from public, anon`)));
+  });
+
+  it("has a reverse step for everything it changed", () => {
+    namesOf(codeMigration, FUNCTION).forEach((name) => expect(codeReverse).toContain(name.split(".")[1]));
+    expect(codeReverse).toContain("receipt_file_id");
   });
 });

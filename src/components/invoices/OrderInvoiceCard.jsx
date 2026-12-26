@@ -21,6 +21,7 @@ export default function OrderInvoiceCard({ invoice, canWrite = false, partRef, o
   const isDraft = invoice.status === INVOICE_STATUS.DRAFT;
   const rows = [
     ["Número", invoice.code ? <span key="code" className="op-tag">{invoice.code}</span> : "Al enviarla"],
+    ...(invoice.billing_code ? [["Código de facturación", <b key="billing">{invoice.billing_code}</b>]] : []),
     ["Total", formatMoney(invoice.total)],
     ["Pagado", formatMoney(invoice.paid)],
     ["Queda", formatMoney(invoice.balance)],

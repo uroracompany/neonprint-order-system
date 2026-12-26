@@ -35,18 +35,23 @@ export async function listCreditReminders() {
   }
 }
 
-/** Marks the invoices as paid. It is saved only if they are still as they were seen: `items`, rows of listCredits. */
-export async function settleCredits(items, notes) {
+/**
+ * Marks the invoices as paid. It is saved only if they are still as they were seen: `items`, rows of listCredits. `method`: how
+ * the client paid, for the ones that have amounts.
+ */
+export async function settleCredits(items, { notes, method }) {
   const orderIds = items.map((item) => item.order_id);
-  const { data, error } = await supabase.rpc("settle_credit_orders_checked", {
+  const params = {
     p_order_ids: orderIds,
     p_expected_versions: Object.fromEntries(items.map((item) => [item.order_id, {
       receivable_updated_at: item.updated_at,
       order_updated_at: item.order?.updated_at,
     }])),
-    p_receipt_url: null,
     p_notes: notes || null,
-  });
+  };
+  const { data, error } = await (method
+    ? supabase.rpc("settle_invoiced_credits", { ...params, p_method: method })
+    : supabase.rpc("settle_credit_orders_checked", { ...params, p_receipt_url: null }));
   if (error) return { data: null, error };
   const resolved = new Set(data?.resolved_order_ids || []);
   if (Number(data?.resolved_count) !== orderIds.length || !orderIds.every((id) => resolved.has(id))) {

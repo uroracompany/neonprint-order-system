@@ -13,7 +13,7 @@ export default function InvoiceSheet({ invoice }) {
   const facts = [
     ["Fecha", formatPaperDate(invoice.sent_at || invoice.created_at)],
     ["Orden", invoice.order_id && getOrderCode({ id: invoice.order_id })],
-    ["Comprobante fiscal", invoice.fiscal_number],
+    ["Código de facturación", invoice.billing_code],
     ["Estado", getInvoiceStatus(invoice).label],
   ].filter(([, value]) => value);
   return createPortal(
@@ -33,7 +33,7 @@ export default function InvoiceSheet({ invoice }) {
           <p key={payment.id}><span>Pago, {formatPaperDate(payment.received_at)}, {getMethodLabel(payment.method).toLowerCase()}</span><b>{formatMoney(payment.amount)}</b></p>
         ))}
         <p className="iv-sheet__left"><span>Queda por pagar</span><b>{formatMoney(invoice.balance)}</b></p>
-        {!invoice.fiscal_number && <small>Documento interno, sin valor fiscal.</small>}
+        <small>Documento interno, sin valor fiscal.</small>
       </footer>
     </div>,
     document.body

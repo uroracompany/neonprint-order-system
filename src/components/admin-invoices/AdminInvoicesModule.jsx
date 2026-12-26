@@ -1,11 +1,12 @@
 // Facturas of the admin: the switch that decides how the orders reach Caja, every invoice and, in the page of one, the way to
-// void it. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
+// void it or correct its billing code. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
 import { useState } from "react";
 import { useInvoiceAddress } from "../../hooks/useInvoiceAddress";
 import { useInvoiceList, useListedInvoice } from "../../hooks/useInvoiceList";
 import { getInvoiceError, isInvoiceStale, voidInvoice } from "../../services/invoicesService";
-import { canAdminVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
-import { INVOICE_LIST, PRINT_ACTION } from "../../utils/invoiceView";
+import { canAdminVoidInvoice, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { INVOICE_LIST, PRINT_ACTION, getCodeAction } from "../../utils/invoiceView";
+import BillingCodeWindow from "../invoices/BillingCodeWindow";
 import InvoiceBoard from "../invoices/InvoiceBoard";
 import InvoicePage from "../invoices/InvoicePage";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
@@ -16,7 +17,8 @@ const VOID_REASONS = ["El cliente canceló el pedido", "Hay un monto equivocado"
 
 export default function AdminInvoicesModule({ userId, onMessage }) {
   const [filters, setFilters] = useState(INVOICE_LIST);
-  const [isVoiding, setIsVoiding] = useState(false);
+  // "void" or "code", over the page of the invoice.
+  const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const list = useInvoiceList(userId, filters.search);
   const { id, open: openInvoice, close, leave } = useInvoiceAddress();
@@ -31,7 +33,7 @@ export default function AdminInvoicesModule({ userId, onMessage }) {
     // Also after an error: if someone changed it first, the person sees the new version.
     await list.refresh();
     setBusy(false);
-    if (!error || isInvoiceStale(error)) setIsVoiding(false);
+    if (!error || isInvoiceStale(error)) setDialog(null);
     if (error) onMessage("error", getInvoiceError(error, "No se pudo anular la factura.", "admin-invoices"));
     else onMessage("success", `Factura ${invoice.code} anulada`);
   };
@@ -44,13 +46,17 @@ export default function AdminInvoicesModule({ userId, onMessage }) {
           key={id}
           invoice={invoice}
           actions={[PRINT_ACTION]}
-          menu={canAdminVoidInvoice(invoice) ? [{ key: "void", label: "Anular factura", icon: "cancel", danger: true }] : []}
-          onAction={() => setIsVoiding(true)}
+          menu={[
+            ...(canChangeBillingCode(invoice) ? [getCodeAction(invoice)] : []),
+            ...(canAdminVoidInvoice(invoice) ? [{ key: "void", label: "Anular factura", icon: "cancel", danger: true }] : []),
+          ]}
+          onAction={(action) => setDialog(action.key)}
           backLabel="Regresar a las facturas"
           onBack={close}
           clientFacts={[["La hizo", invoice.owner_name], ["La autorizó", invoice.authorized_by_name]]}
         />
-        {isVoiding && (
+        {dialog === "code" && <BillingCodeWindow invoice={invoice} onSaved={list.refresh} onMessage={(text, tone = "success") => onMessage(tone, text)} onClose={() => setDialog(null)} />}
+        {dialog === "void" && (
           <ReasonWindow
             order={{ id: invoice.order_id, client_name: invoice.client_name }}
             title={`Anular la factura ${invoice.code}`}
@@ -64,7 +70,7 @@ export default function AdminInvoicesModule({ userId, onMessage }) {
             danger
             onTop
             busy={busy}
-            onClose={() => setIsVoiding(false)}
+            onClose={() => setDialog(null)}
             onConfirm={sendVoid}
           />
         )}

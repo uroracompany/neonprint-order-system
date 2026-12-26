@@ -52,6 +52,13 @@ export const canAdminVoidInvoice = (invoice) => {
   return !isInvoiceAuthorized(invoice) || (Boolean(invoice.order) && isOrderStatus(invoice.order.status, ORDER_STATUS.IN_QUOTE));
 };
 
+// The billing code is written with the first payment; afterwards Caja or Administración can only correct it.
+export const canChangeBillingCode = isInvoiceAuthorized;
+export const MAX_BILLING_CODE = 40;
+
+// Paid by WhatsApp: whoever attends the client says how much and brings the photo. In the shop only Caja knows.
+export const isPaidRemotely = (location) => location === "whatsapp";
+
 // The assigned designer finishes the work while Caja collects.
 export const canCompleteInvoicedOrder = (order, invoice, actorId) => Boolean(
   actorId
@@ -74,7 +81,8 @@ export const newInvoiceLine = (line = {}) => {
 
 // The work of the order in one line, as long as the database takes it.
 export const MAX_LINE_TEXT = 300;
-const getWorkLine = (order) => String(order?.description || "").split("\n").map((text) => text.trim()).filter(Boolean).join(", ").slice(0, MAX_LINE_TEXT);
+const getWorkLine = (order) => String(order?.description || "").split("\n").map((text) => text.trim()).filter(Boolean)
+  .reduce((all, text) => (all ? `${all}${/[.,;:!?]$/.test(all) ? " " : ", "}${text}` : text), "").slice(0, MAX_LINE_TEXT);
 
 /** What the form starts with. `invoice`: the saved one, with its items; null for a new one, which starts with the work of `order`. */
 export function getInvoiceDraft(invoice, order) {
@@ -104,47 +112,55 @@ export function getLineAmount(line) {
 
 /**
  * The amounts of what is written and what is missing to send it: { total, subtotal, discount, now, left, problem, field }.
- * `badNumber`: something written is not an amount, so not even a draft can be saved.
+ * `badNumber`: something written is not an amount, so not even a draft can be saved. `hasReceipt`: the photo of the payment.
  */
-export function checkInvoiceDraft(draft, { hasClient }) {
+export function checkInvoiceDraft(draft, { hasClient, hasReceipt = false }) {
   const lines = draft.lines.filter((line) => !isBlankLine(line));
   const amounts = lines.map(getLineAmount);
   const discount = parseMoney(draft.discount);
-  const planned = draft.plan === "full" ? 0 : parseMoney(draft.amount);
+  const { plan } = draft;
+  const isRemote = isPaidRemotely(draft.location);
+  const saysAmount = isRemote && plan === "partial";
+  const planned = saysAmount ? parseMoney(draft.amount) : 0;
   const subtotal = roundMoney(amounts.reduce((sum, amount) => sum + (amount || 0), 0));
   const total = Math.max(roundMoney(subtotal - (discount || 0)), 0);
-  const now = draft.plan === "full" ? total : Math.min(planned || 0, total);
+  const now = isRemote && plan === "full" ? total : Math.min(planned || 0, total);
   const amountsOf = { subtotal, discount: discount || 0, total, now, left: roundMoney(total - now) };
   const answer = (field, problem, badNumber = false) => ({ ...amountsOf, field, problem, badNumber });
 
   if (amounts.includes(null)) return answer("lines", "Revisa las cantidades y los precios", true);
   if (discount === null) return answer("discount", "Revisa el descuento", true);
-  if (planned === null) return answer("amount", "Revisa el monto que paga ahora", true);
+  if (planned === null) return answer("amount", "Revisa el monto que pagó", true);
   if (!lines.length) return answer("lines", "Agrega lo que se va a cobrar");
   if (lines.some((line) => !line.description.trim())) return answer("lines", "Falta la descripción de una línea");
   if (lines.some((line) => !parseMoney(line.quantity))) return answer("lines", "Falta la cantidad de una línea");
   if (subtotal === 0) return answer("lines", "Falta el precio");
   if (discount >= subtotal) return answer("discount", "El descuento no puede ser mayor que los productos");
-  if (draft.plan === "partial" && (!planned || planned >= total)) return answer("amount", planned ? "Lo que paga ahora debe ser menor que el total" : "Falta el monto que paga ahora");
-  if (draft.plan === "credit" && planned >= total) return answer("amount", "Lo que paga ahora debe ser menor que el total");
-  if (draft.plan === "credit" && !hasClient) return answer("plan", "Para dar crédito, la orden necesita un cliente registrado");
+  if (!isRemote) return answer("", "");
+  if (saysAmount && (!planned || planned >= total)) return answer("amount", planned ? "Si pagó todo, elige Todo" : "Falta el monto que pagó");
+  if (plan === "credit" && !hasClient) return answer("plan", "Para pedir crédito, la orden necesita un cliente registrado");
+  if (plan !== "credit" && !hasReceipt) return answer("receipt", "Falta la foto del comprobante de pago");
   return answer("", "");
 }
 
-/** What the database receives. */
-export const toInvoiceInput = (draft) => ({
-  items: draft.lines.filter((line) => !isBlankLine(line)).map((line) => ({
-    description: line.description.trim(),
-    quantity: parseMoney(line.quantity),
-    unit_price: parseMoney(line.price),
-  })),
-  discount: parseMoney(draft.discount),
-  payment_plan: draft.plan,
-  planned_amount: draft.plan === "full" ? null : parseMoney(draft.amount) || null,
-  client_location: draft.location,
-  note: draft.note.trim() || null,
-  receipt_file_id: draft.location === "whatsapp" ? draft.receiptId : null,
-});
+/** What the database receives. Nothing about the payment of a client that pays in the shop. */
+export function toInvoiceInput(draft) {
+  const isRemote = isPaidRemotely(draft.location);
+  const plan = isRemote ? draft.plan : "full";
+  return {
+    items: draft.lines.filter((line) => !isBlankLine(line)).map((line) => ({
+      description: line.description.trim(),
+      quantity: parseMoney(line.quantity),
+      unit_price: parseMoney(line.price),
+    })),
+    discount: parseMoney(draft.discount),
+    payment_plan: plan,
+    planned_amount: plan === "partial" ? parseMoney(draft.amount) || null : null,
+    client_location: draft.location,
+    note: draft.note.trim() || null,
+    receipt_file_id: isRemote && plan !== "credit" ? draft.receiptId : null,
+  };
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The payment while Caja writes it
@@ -157,27 +173,42 @@ export function getCollectModes(invoice) {
   return invoice.status === PARTIAL && isBeingMade ? ["full", "partial", "credit"] : ["full", "partial"];
 }
 
+/** In the shop nothing is chosen for Caja; by WhatsApp it starts with what the client said to have paid. */
 export function getPaymentDraft(invoice) {
   const isFirst = invoice.status === SENT;
+  const isRemote = isPaidRemotely(invoice.client_location);
   return {
-    mode: isFirst ? invoice.payment_plan : "full",
+    code: "",
+    mode: isFirst && isRemote ? invoice.payment_plan : "",
     amount: isFirst && Number(invoice.planned_amount) ? formatAmount(Number(invoice.planned_amount)) : "",
-    method: invoice.client_location === "whatsapp" ? "transfer" : "cash",
+    method: isFirst && isRemote ? "transfer" : "",
     reference: "",
-    fiscal: invoice.fiscal_number || "",
+    receipt: null,
   };
 }
 
-/** { receives, left, problem, needsClient, needsMethod } of the payment that is written. */
+/**
+ * { receives, left, problem, badAmount, needsClient, needsCode, needsMethod, needsReceipt } of the payment that is written.
+ * What a client pays by WhatsApp always has its photo; the one of the first payment comes with the invoice.
+ */
 export function checkPaymentDraft(invoice, draft) {
   const balance = Number(invoice.balance);
   const written = draft.mode === "full" ? balance : parseMoney(draft.amount);
   const receives = Math.min(written || 0, balance);
   const needsClient = draft.mode === "credit" && !(invoice.client_id || invoice.order?.client_id);
+  const needsCode = invoice.status === SENT;
+  const needsMethod = draft.mode !== "credit" || receives > 0;
+  const needsReceipt = needsMethod && draft.method === "transfer" && isPaidRemotely(invoice.client_location) && !(needsCode && invoice.receipt_file_id);
   let problem = "";
-  if (written === null) problem = "Revisa el monto recibido";
+  if (needsCode && !draft.code.trim()) problem = "Escribe el código de facturación";
+  else if (!needsCode && !invoice.billing_code) problem = "Agrega primero el código de facturación";
+  else if (!draft.mode) problem = "Elige cuánto paga";
+  else if (written === null) problem = "Revisa el monto recibido";
   else if (draft.mode === "partial" && !written) problem = "Escribe el monto recibido";
   else if (draft.mode !== "full" && written >= balance) problem = "Si paga todo lo que queda, elige Todo";
   else if (needsClient) problem = "Para dar crédito, la orden necesita un cliente registrado";
-  return { receives, left: roundMoney(balance - receives), problem, needsClient, needsMethod: draft.mode !== "credit" || receives > 0 };
+  else if (needsMethod && !draft.method) problem = "Elige la forma de pago";
+  else if (needsReceipt && !draft.receipt) problem = "Falta la foto del comprobante de pago";
+  const badAmount = ["partial", "credit"].includes(draft.mode) && (written === null || written >= balance);
+  return { receives, left: roundMoney(balance - receives), problem, badAmount, needsClient, needsCode, needsMethod, needsReceipt };
 }

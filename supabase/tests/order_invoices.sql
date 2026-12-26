@@ -98,13 +98,15 @@ begin
 
   -- Collect a part: authorizes, and the order can be completed meanwhile
   perform pg_temp.be(caja);
-  perform pg_temp.refuses('more than the total', format('select public.collect_order_invoice(%L, %s, %L, 1000, %L)', i.id, i.version, 'partial', 'cash'), 'menor');
-  perform pg_temp.refuses('needs a method', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'forma de pago');
+  perform pg_temp.refuses('more than the total', format('select public.collect_order_invoice(%L, %s, %L, 1000, %L, null, %L)', i.id, i.version, 'partial', 'cash', 'B-100'), 'menor');
+  perform pg_temp.refuses('needs a method', format('select public.collect_order_invoice(%L, %s, %L, null, null, null, %L)', i.id, i.version, 'full', 'B-100'), 'forma de pago');
+  perform pg_temp.refuses('needs the billing code', format('select public.collect_order_invoice(%L, %s, %L, 400, %L)', i.id, i.version, 'partial', 'cash'), 'código de facturación');
   n := i.version;
-  i := public.collect_order_invoice(i.id, i.version, 'partial', 400, 'cash');
+  i := public.collect_order_invoice(i.id, i.version, 'partial', 400, 'cash', null, ' B-100 ');
   select * into ord from public.orders where id = o;
   perform pg_temp.ok('partial authorizes', i.status = 'partial' and i.paid = 400 and i.balance = 600 and ord.payment_status = 'parcial'
     and ord.production_authorized_at is not null and ord.quote_id = caja and ord.status = 'in_Quote');
+  perform pg_temp.ok('the order shows the billing code', i.billing_code = 'B-100' and ord.invoice_number = 'B-100');
   perform pg_temp.refuses('not collected twice', format('select public.collect_order_invoice(%L, %s, %L, 400, %L)', i.id, n, 'partial', 'cash'), 'INVOICE_STALE');
   perform pg_temp.refuses('no return after a payment', format('select public.return_order_invoice(%L, %s, %L)', i.id, i.version, 'x'), 'no se ha cobrado');
   perform pg_temp.ok('Diseño is told', (select count(*) from public.notifications where order_id = o and user_id = designer and title = 'Factura autorizada') = 1);
@@ -134,6 +136,11 @@ begin
   perform pg_temp.be(caja);
   i := public.collect_order_invoice(i.id, i.version, 'credit');
   perform pg_temp.ok('the rest to credit', i.status = 'credit' and i.paid = 400 and exists (select 1 from public.accounts_receivable where order_id = o and status = 'open'));
+  i := public.change_invoice_billing_code(i.id, i.version, 'B-101');
+  perform pg_temp.ok('the code of a credit is corrected in the three places', i.billing_code = 'B-101'
+    and (select invoice_number from public.orders where id = o) = 'B-101' and (select invoice_number from public.accounts_receivable where order_id = o) = 'B-101');
+  perform set_config('app.neonprint_order_command', 'on', true);
+  perform pg_temp.refuses('and not by hand', format('update public.orders set invoice_number = %L where id = %L', 'A-1', o), 'crédito pendiente');
   i := public.collect_order_invoice(i.id, i.version, 'partial', 100.55, 'transfer', 'TR-1');
   perform pg_temp.ok('payment of a credit', i.status = 'credit' and i.balance = 499.45);
   perform pg_temp.a_minute_later(o);
@@ -155,7 +162,12 @@ begin
   first_number := i.number;
   perform pg_temp.be(caja);
   perform pg_temp.refuses('the current flow cannot charge it', format('select public.quote_save_cashier_payment(%L, %L, %L, (select updated_at from public.orders where id = %L))', o, i.code, 'pagado', o), 'responsable');
-  i := public.collect_order_invoice(i.id, i.version, 'full', null, 'transfer');
+  i := public.collect_order_invoice(i.id, i.version, 'full', null, 'transfer', null, 'B-102');
+  perform pg_temp.be(designer);
+  perform pg_temp.refuses('Diseño does not touch the code', format('select public.change_invoice_billing_code(%L, %s, %L)', i.id, i.version, 'B-103'), 'Solo Caja');
+  perform pg_temp.be(caja);
+  i := public.change_invoice_billing_code(i.id, i.version, 'B-103');
+  perform pg_temp.ok('the code of a paid order is corrected', (select invoice_number || payment_status from public.orders where id = o) = 'B-103pagado');
   select * into ord from public.orders where id = o;
   perform pg_temp.ok('paid in full', i.status = 'paid' and ord.payment_status = 'pagado' and ord.production_authorized_at is not null);
   perform pg_temp.be(admin);
@@ -174,15 +186,26 @@ begin
   perform pg_temp.be(seller);
   i := public.save_order_invoice(o, pg_temp.lines(200, '{"client_location":"whatsapp","payment_plan":"credit"}'), null, true);
   perform pg_temp.be(caja);
-  i := public.collect_order_invoice(i.id, i.version, 'credit');
+  i := public.collect_order_invoice(i.id, i.version, 'credit', null, null, null, 'B-104');
+  perform pg_temp.refuses('a payment by WhatsApp needs its photo', format('select public.collect_order_invoice(%L, %s, %L, 50, %L)', i.id, i.version, 'partial', 'transfer'), 'foto del comprobante');
   perform pg_temp.ok('on credit', i.status = 'credit' and i.paid = 0 and (select payment_status from public.orders where id = o) = 'credito');
   perform pg_temp.be(admin);
   perform pg_temp.refuses('a credit is not voided', format('select public.void_order_invoice(%L, %s, %L)', i.id, i.version, 'x'), 'cancela la orden');
   perform pg_temp.be(caja); perform pg_temp.a_minute_later(o);
-  perform public.settle_credit_orders_checked(array[o], (select jsonb_build_object(o::text, jsonb_build_object('receivable_updated_at', ar.updated_at, 'order_updated_at', x.updated_at))
-    from public.accounts_receivable ar join public.orders x on x.id = ar.order_id where ar.order_id = o), null, null);
+  perform pg_temp.refuses('settling asks how it was paid', format('select public.settle_invoiced_credits(array[%L]::uuid[], %L, null)', o, '{}'), 'forma de pago');
+  perform public.settle_invoiced_credits(array[o], (select jsonb_build_object(o::text, jsonb_build_object('receivable_updated_at', ar.updated_at, 'order_updated_at', x.updated_at))
+    from public.accounts_receivable ar join public.orders x on x.id = ar.order_id where ar.order_id = o), 'transfer', 'Pagó hoy');
   select * into i from public.order_invoices where id = i.id;
-  perform pg_temp.ok('Créditos closes the invoice too', i.status = 'paid' and i.balance = 0 and (select method from public.order_invoice_payments where invoice_id = i.id) = 'other');
+  perform pg_temp.ok('Créditos closes the invoice too', i.status = 'paid' and i.balance = 0 and (select method from public.order_invoice_payments where invoice_id = i.id) = 'transfer');
+
+  -- Paid by WhatsApp: not without its photo
+  o := pg_temp.new_order('INTERNAL_DESING', designer, null, designer);
+  perform pg_temp.be(designer);
+  perform pg_temp.refuses('no photo, not to Caja', format('select public.save_order_invoice(%L, %L, null, true)', o, pg_temp.lines(20, '{"client_location":"whatsapp"}')), 'foto del comprobante');
+  insert into public.order_files(order_id, provider, bucket, object_key, category, status, uploaded_by, payment_image_verified_at)
+    values (o, 'r2', 'payment-invoice', 'orders/' || o || '/payment-a.png', 'payment', 'uploaded', designer, now()) returning id into files;
+  i := public.save_order_invoice(o, pg_temp.lines(20, jsonb_build_object('client_location', 'whatsapp', 'receipt_file_id', files)), null, true);
+  perform pg_temp.ok('with its photo it goes', i.status = 'sent' and i.receipt_file_id = files);
 
   -- Returned with the switch off: the order follows the current flow
   o := pg_temp.new_order('EXTERNAL_DESING', seller, seller, null);

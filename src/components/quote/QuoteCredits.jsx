@@ -47,10 +47,10 @@ export default function QuoteCredits({ credits, balances, address, userId, order
   const canNotify = !quiet && !dialog && !isClientOpen;
   const showsPending = canNotify && pending.isDue && owing.length > 0;
 
-  const settle = async (note) => {
+  const settle = async (payment) => {
     const { target } = dialog;
     setSaving(true);
-    const answer = await credits.settle(target, note);
+    const answer = await credits.settle(target, payment);
     setSaving(false);
     if (!answer.ok) {
       if (answer.problem) setDialog((current) => current && { ...current, target: answer.target || target, problem: answer.problem });
@@ -135,7 +135,7 @@ export default function QuoteCredits({ credits, balances, address, userId, order
         </BoardPage>
       )}
       {dialog?.key === "settle" && (
-        <SettleWindow key={`settle-${dialog.target.client.id}`} target={dialog.target} saving={saving} problem={dialog.problem} onClose={closeDialog} onConfirm={settle} />
+        <SettleWindow key={`settle-${dialog.target.client.id}`} target={dialog.target} asksMethod={dialog.target.items.some((item) => item.order_id in balances)} saving={saving} problem={dialog.problem} onClose={closeDialog} onConfirm={settle} />
       )}
       {dialog?.key === "remind" && (
         <ReminderWindow

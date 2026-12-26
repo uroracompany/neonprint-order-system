@@ -1,6 +1,6 @@
 // The words of an invoice for every section. The components only draw this.
 import { ORDER_STATUS } from "./constants";
-import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable } from "./invoiceRules";
+import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable, isPaidRemotely } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
 import { formatMoment, getMoment, getOrderCode, getOrderStage } from "./orderStage";
@@ -18,13 +18,18 @@ const STATUSES = {
   [RETURNED]: { label: "Devuelta", tone: "returned", stage: "returned" },
   [VOID]: { label: "Anulada", tone: "draft", stage: "cancelled" },
 };
-export const getInvoiceStatus = (invoice) => STATUSES[invoice.status] || STATUSES[DRAFT];
+// The client says it is already paid: Caja checks that the money arrived.
+const CLAIMED = { ...STATUSES[SENT], label: "Por confirmar" };
+export const isPaymentClaimed = (invoice) => invoice.status === SENT && isPaidRemotely(invoice.client_location) && invoice.payment_plan !== "credit";
+export const getInvoiceStatus = (invoice) => (isPaymentClaimed(invoice) ? CLAIMED : STATUSES[invoice.status] || STATUSES[DRAFT]);
 
 export const PLAN_OPTIONS = [
   { value: "full", label: "Todo" },
   { value: "partial", label: "Una parte" },
   { value: "credit", label: "A crédito" },
 ];
+// What a client that pays by WhatsApp has already done.
+export const CLAIM_OPTIONS = [...PLAN_OPTIONS.slice(0, 2), { value: "credit", label: "Pide crédito" }];
 export const LOCATION_OPTIONS = [
   { value: "shop", label: "En el local" },
   { value: "whatsapp", label: "Por WhatsApp" },
@@ -47,6 +52,9 @@ export function getInvoiceTags(invoice, orderId) {
 
 export const PRINT_ACTION = { key: "print", label: "Imprimir", icon: "print", plain: true };
 
+/** Caja and Administración correct the billing code, or add the one an older invoice does not have. */
+export const getCodeAction = (invoice) => ({ key: "code", label: invoice.billing_code ? "Corregir código" : "Agregar código", icon: "edit" });
+
 /** Sends it back to whoever wrote it: its designer, or Ventas when the client brought the design. */
 export const getReturnAction = (invoice) => ({
   key: "return",
@@ -57,7 +65,7 @@ export const getReturnAction = (invoice) => ({
 /** What Caja has to receive now, as it was agreed with the client. */
 export function getAgreedAmount(invoice) {
   if (invoice.status !== SENT) return Number(invoice.balance);
-  if (invoice.payment_plan === "full") return Number(invoice.total);
+  if (invoice.payment_plan === "full" || !isPaidRemotely(invoice.client_location)) return Number(invoice.total);
   return Number(invoice.planned_amount) || 0;
 }
 
@@ -101,7 +109,7 @@ export const INVOICE_LIST = { search: "", category: "all" };
 
 export const filterInvoices = (invoices, { search = "", category = "all" }) => invoices.filter((invoice) => (
   CATEGORIES[category](invoice)
-  && (!search || matchesText(search, [invoice.client_name, invoice.code, invoice.order_id], invoice.client_phone || ""))
+  && (!search || matchesText(search, [invoice.client_name, invoice.code, invoice.billing_code, invoice.order_id], invoice.client_phone || ""))
 ));
 
 export function summarizeInvoices(invoices) {
@@ -119,9 +127,9 @@ function getHow(invoice) {
   const last = invoice.payments.at(-1);
   switch (invoice.status) {
     case SENT: {
-      if (invoice.payment_plan === "partial") return `Una parte de ${total}`;
-      if (invoice.payment_plan === "credit") return Number(invoice.planned_amount) ? `Pide crédito, paga una parte de ${total}` : "Pide crédito";
-      return "Paga todo";
+      if (!isPaidRemotely(invoice.client_location)) return "Paga en Caja";
+      if (invoice.payment_plan === "partial") return `Pagó una parte de ${total}`;
+      return invoice.payment_plan === "credit" ? "Pide crédito" : "Pagó todo";
     }
     case PARTIAL: return `Queda de ${total}`;
     case CREDIT: return `Debe de ${total}`;
@@ -147,8 +155,8 @@ function getNotice(invoice) {
 export function presentInvoice(invoice, { collects = false, now = getNow() } = {}) {
   const { label, tone, stage } = getInvoiceStatus(invoice);
   const canCollect = collects && isInvoiceCollectable(invoice);
-  const actions = { [SENT]: "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };
-  const asksCredit = invoice.status === SENT && invoice.payment_plan === "credit" && !Number(invoice.planned_amount);
+  const actions = { [SENT]: isPaymentClaimed(invoice) ? "Confirmar pago" : "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };
+  const asksCredit = invoice.status === SENT && !getAgreedAmount(invoice);
   return {
     id: invoice.id,
     order: invoice,
@@ -181,5 +189,5 @@ export function getInvoiceMessage(invoice) {
   if (Number(invoice.discount)) amounts.unshift(`Descuento: ${formatMoney(invoice.discount)}`);
   if (Number(invoice.paid)) amounts.push(`Pagado: ${formatMoney(invoice.paid)}`);
   if (Number(invoice.paid) && Number(invoice.balance)) amounts.push(`Queda: ${formatMoney(invoice.balance)}`);
-  return [`Hola, ${invoice.client_name}. Esta es tu factura ${invoice.code} de Neon Print:`, "", ...lines, "", ...amounts].join("\n");
+  return [`Hola, ${invoice.client_name}. Esta es tu factura ${invoice.billing_code || invoice.code} de Neon Print:`, "", ...lines, "", ...amounts].join("\n");
 }

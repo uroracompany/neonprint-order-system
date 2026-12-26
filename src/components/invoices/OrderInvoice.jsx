@@ -42,13 +42,6 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
     if (send) onBack();
     return {};
   };
-  const upload = async (file, onProgress) => {
-    try {
-      return { receipt: await uploadReceipt(order.id, file, onProgress) };
-    } catch (error) {
-      return { problem: getInvoiceError(error, "No se pudo subir el comprobante.", "invoice-receipt") };
-    }
-  };
   const leave = async (reason) => {
     const { problem } = await run(() => voidInvoice(invoice, reason), "No se pudo anular la factura.");
     if (problem) {
@@ -78,7 +71,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
           invoice={detail}
           busy={busy || (Boolean(invoice) && !isLatest)}
           onSave={save}
-          onUploadReceipt={upload}
+          onUploadReceipt={(file, onProgress) => uploadReceipt(order.id, file, onProgress)}
           onDiscard={() => setIsLeaving(true)}
           onBack={onBack}
         />

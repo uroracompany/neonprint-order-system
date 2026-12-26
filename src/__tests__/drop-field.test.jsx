@@ -54,6 +54,14 @@ describe("where files are put", () => {
     expect(onFiles).toHaveBeenCalledOnce();
   });
 
+  it("leaves what is pasted for the page that is on top", () => {
+    const [below, above] = [vi.fn(), vi.fn()];
+    render(<><div inert><DropField kind="voucher" takesPaste onFiles={below} /></div><DropField kind="receipt" takesPaste onFiles={above} /></>);
+    fireEvent.paste(document.body, { clipboardData: { files: [image] } });
+    expect(below).not.toHaveBeenCalled();
+    expect(above).toHaveBeenCalledOnce();
+  });
+
   it("lights up with a file over the window and takes it once", () => {
     const { onFiles } = setup({ wholeWindow: true });
     fireEvent.dragEnter(screen.getByText("descripción"), dragged);

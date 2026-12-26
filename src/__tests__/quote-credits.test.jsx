@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   localStorage.clear();
-  props = {};
+  props = { balances: {} };
   mocks.time = async () => ok(NOW);
   mocks.service.dispatchDueReminders.mockResolvedValue(ok(null));
   mocks.service.isPendingAlertDue.mockResolvedValue(ok(false));
@@ -120,12 +120,22 @@ describe("settling invoices", () => {
     expect(dialog().getByText(/No se puede deshacer/)).toBeInTheDocument();
     fireEvent.change(dialog().getByRole("textbox"), { target: { value: " Pagó en efectivo " } });
     await press("Saldar 1 factura", dialog());
-    const [[items, note]] = mocks.service.settleCredits.mock.calls;
+    const [[items, payment]] = mocks.service.settleCredits.mock.calls;
     expect(items).toEqual([expect.objectContaining({ order_id: "o-2", updated_at: "cobro-2" })]);
-    expect(note).toBe("Pagó en efectivo");
+    expect(payment).toEqual({ notes: "Pagó en efectivo", method: null });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(onMessage).toHaveBeenCalledWith("Factura saldada");
     expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("asks how the client paid when an invoice has amounts", async () => {
+    props = { balances: { "o-3": 6000 } };
+    await open();
+    await press(/^Saldar/, card("Hotel Marea"));
+    expect(button(/^Saldar/, dialog())).toBeDisabled();
+    await press("Transferencia", dialog());
+    await press(/^Saldar/, dialog());
+    expect(mocks.service.settleCredits.mock.calls[0][1]).toEqual({ notes: "", method: "transfer" });
   });
 
   it("asks again, with the ones that are left, if one of them changed", async () => {
