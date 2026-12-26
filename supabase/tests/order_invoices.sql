@@ -239,7 +239,7 @@ begin
   update public.orders set status = 'cancelled', cancellation_reason = 'El cliente desistió' where id = o;
   perform pg_temp.ok('cancelled voids it', (select status || void_reason from public.order_invoices where id = i.id) = 'voidEl cliente desistió');
 
-  perform set_config('test.order', (select order_id::text from public.order_invoices where status = 'paid' order by number limit 1), true);
+  perform set_config('test.order', (select order_id::text from public.order_invoices where status = 'paid' and created_at = now() order by number limit 1), true);
 end $$;
 
 -- Who reads what, as the application does (role authenticated)
