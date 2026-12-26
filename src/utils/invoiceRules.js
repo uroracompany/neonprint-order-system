@@ -41,9 +41,9 @@ export function canWriteInvoice(order, invoice, { enabled, actorId }) {
     && (order.seller_id || order.created_by) === actorId;
 }
 
-// Caja has it and has not collected anything: whoever wrote it can still take it back.
-export const canVoidInvoice = (invoice, actorId) => Boolean(actorId) && (
-  (isOneOf(invoice, [SENT]) && invoice.owner_id === actorId) || isOneOf(invoice, [DRAFT, RETURNED])
+// While Caja has not collected anything, whoever wrote it, or has the order now (`canWrite`), can still take it back.
+export const canVoidInvoice = (invoice, { actorId, canWrite }) => (
+  isOneOf(invoice, [DRAFT, SENT, RETURNED]) && Boolean(canWrite || (actorId && invoice.owner_id === actorId))
 );
 
 // Administración also voids one with payments, while the order is still in Caja.

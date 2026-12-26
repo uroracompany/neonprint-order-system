@@ -12,7 +12,8 @@ drop function if exists
   public.collect_order_invoice(uuid, integer, text, numeric, text, text, text),
   public.save_order_invoice(uuid, jsonb, integer, boolean),
   public.return_order_invoice(uuid, integer, text), public.void_order_invoice(uuid, integer, text),
-  public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid);
+  public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid),
+  public.get_order_invoice_timeline(uuid);
 
 drop table if exists public.order_invoice_payments, public.order_invoice_items, public.order_invoices, public.invoice_flow_changes;
 

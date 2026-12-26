@@ -17,6 +17,7 @@ import {
   getRulingInvoice,
   isInvoiceAuthorized,
 } from "./invoiceRules";
+import { getCollectingNotice, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
 import {
   STAGE_NOTICES,
   STAGE_PLACES,
@@ -60,11 +61,10 @@ export function describeFilesReady({ total, ready }) {
 
 function getNotice(order, status, { returned, gapsText, invoicing }) {
   if (returned) return order.return_reason.trim();
-  if (invoicing.canWrite) return invoicing.invoice ? "Su factura está en borrador" : "Falta su factura";
+  if (invoicing.canWrite) return getWritingNotice(invoicing.invoice);
   if (status === ORDER_STATUS.IN_DESIGN) return gapsText || "Lista para enviar a Caja";
   if (status === ORDER_STATUS.IN_QUOTE && invoicing.ruling) {
-    if (!isInvoiceAuthorized(invoicing.ruling)) return `Caja cobra la factura ${invoicing.ruling.code}`;
-    return gapsText || "Factura autorizada";
+    return (isInvoiceAuthorized(invoicing.ruling) && gapsText) || getCollectingNotice(invoicing.ruling);
   }
   if (status === ORDER_STATUS.IN_QUOTE) return getQuoteNotice(order);
   return STAGE_NOTICES[status] || "Ventas la está preparando";
@@ -80,10 +80,6 @@ function getProductionReason(order, status, actorId, ruling) {
   if (!(order.production_authorized_at && order.production_authorized_by)) return "Caja todavía no autoriza Producción";
   return "Falta elegir el área de un archivo";
 }
-
-// The step of an order that goes to Caja with its invoice.
-const INVOICE_STEPS = { [INVOICE_STATUS.DRAFT]: "Completar factura", [INVOICE_STATUS.RETURNED]: "Corregir factura" };
-const getInvoiceStep = (invoice) => ({ key: "invoice", label: INVOICE_STEPS[invoice?.status] || "Crear factura" });
 
 function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing }) {
   if (invoicing.canWrite) return getInvoiceStep(invoicing.invoice);
@@ -204,7 +200,7 @@ const countMissing = (count) => (count === 1 ? "Falta 1 cosa" : `Faltan ${count}
 // While the order goes with an invoice: { eyebrow, title, detail }.
 function getInvoiceSummary({ invoice, canWrite, ruling }, checks) {
   if (canWrite) {
-    return { eyebrow: "Para enviarla a Caja", title: invoice ? "Termina la factura" : "Crea la factura", detail: "Lo demás lo puedes completar mientras Caja cobra." };
+    return { eyebrow: "Para enviarla a Caja", title: getWritingTitle(invoice), detail: "Lo demás lo puedes completar mientras Caja cobra." };
   }
   const missing = checks.filter((check) => !check.done && check.key !== "invoice").length;
   if (isInvoiceAuthorized(ruling)) {

@@ -59,6 +59,9 @@ export async function readInvoice(id) {
  */
 export const listInvoices = ({ search = "", id = null } = {}) => supabase.rpc("list_order_invoices", { p_search: search || null, p_invoice_id: id });
 
+/** The steps of the invoices of an order, for its history. */
+export const listInvoiceSteps = (orderId) => supabase.rpc("get_order_invoice_timeline", { p_order_id: orderId });
+
 /** `input`: toInvoiceInput. `invoice`: the saved one, if there is. `send`: it goes to Caja. */
 export const saveInvoice = ({ order, invoice, input, send }) => supabase.rpc("save_order_invoice", {
   p_order_id: order.id,

@@ -764,6 +764,47 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- The steps of the invoices of an order, with the words and the shape of get_order_participation_timeline.
+-- ---------------------------------------------------------------------------------------------------------------------
+create function public.get_order_invoice_timeline(p_order_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_role text := private.invoice_actor_role();
+begin
+  if v_role is null or not exists (
+    select 1 from public.orders o where o.id = p_order_id
+      and (v_role in ('admin', 'semi_admin') or (v_role in ('designer', 'seller') and auth.uid() in (o.created_by, o.seller_id, o.designer_id)))
+  ) then
+    return '[]'::jsonb;
+  end if;
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'action', case e.event_type
+        when 'invoice_sent' then 'Factura ' || (e.changes->>'invoice_number') || ' enviada a Caja'
+        when 'invoice_returned' then 'Factura ' || (e.changes->>'invoice_number') || ' devuelta'
+        when 'invoice_voided' then 'Factura ' || (e.changes->>'invoice_number') || ' anulada'
+        when 'production_authorized' then 'Factura ' || (e.changes->>'invoice_number') || ' autorizada'
+        when 'credit_granted' then 'El resto de la factura ' || (e.changes->>'invoice_number') || ' pasó a crédito'
+        else 'Nuevo pago de la factura ' || (e.changes->>'invoice_number') end,
+      'user_name', coalesce(p.name, 'Usuario'),
+      'timestamp', e.created_at,
+      'metadata', jsonb_strip_nulls(jsonb_build_object('reason', e.changes->>'reason'))
+    ) order by e.created_at), '[]'::jsonb)
+    from public.order_events e left join public.profiles p on p.id = e.actor_id
+    where e.order_id = p_order_id and e.changes ? 'invoice_id'
+      and (
+        e.event_type in ('invoice_sent', 'invoice_returned', 'invoice_voided', 'production_authorized', 'invoice_payment_added')
+        -- The first payment is already told by the authorization.
+        or (e.event_type in ('payment_confirmed', 'credit_granted') and not exists (
+          select 1 from public.order_events a
+          where a.order_id = e.order_id and a.event_type = 'production_authorized' and a.created_at = e.created_at))
+      )
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- The order and its invoice never disagree, even if the order moves from the screens of the current flow.
 -- ---------------------------------------------------------------------------------------------------------------------
 create function private.sync_order_invoice() returns trigger
@@ -785,6 +826,10 @@ begin
     return new;
   end if;
 
+  if new.invoice_number is distinct from old.invoice_number and new.invoice_number is distinct from v_invoice.code then
+    raise exception 'El número de esta orden es el de su factura %.', v_invoice.code;
+  end if;
+
   if new.payment_status is distinct from old.payment_status then
     if v_invoice.status = 'sent' or new.payment_status = 'Pending_Payment' then
       raise exception 'Esta orden se cobra con su factura %.', v_invoice.code;
@@ -802,7 +847,9 @@ begin
   end if;
 
   if new.status is distinct from old.status then
+    -- The designer could send the invoice before finishing the order; one whose client brought the design never needed it.
     if new.status = 'in_Production' and old.status = 'in_Quote'
+       and private.invoice_order_owner(new) is not distinct from new.designer_id
        and nullif(btrim(coalesce(new.description, '')), '') is null then
       raise exception 'Agrega la descripción del trabajo antes de enviar a Producción.';
     end if;
@@ -817,7 +864,7 @@ begin
 end;
 $$;
 
-create trigger trg_sync_order_invoice after update of status, payment_status on public.orders
+create trigger trg_sync_order_invoice after update of status, payment_status, invoice_number on public.orders
   for each row when (old.status is distinct from new.status or old.payment_status is distinct from new.payment_status)
   execute function private.sync_order_invoice();
 
@@ -858,13 +905,15 @@ revoke all on function
   public.save_order_invoice(uuid, jsonb, integer, boolean),
   public.collect_order_invoice(uuid, integer, text, numeric, text, text, text),
   public.return_order_invoice(uuid, integer, text), public.void_order_invoice(uuid, integer, text),
-  public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid)
+  public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid),
+  public.get_order_invoice_timeline(uuid)
   from public, anon;
 grant execute on function
   public.invoice_flow_enabled(), public.set_invoice_flow(boolean),
   public.save_order_invoice(uuid, jsonb, integer, boolean),
   public.collect_order_invoice(uuid, integer, text, numeric, text, text, text),
   public.return_order_invoice(uuid, integer, text), public.void_order_invoice(uuid, integer, text),
-  public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid)
+  public.update_invoiced_order_work(uuid, timestamptz, jsonb), public.list_order_invoices(text, uuid),
+  public.get_order_invoice_timeline(uuid)
   to authenticated;
 grant execute on function public.invoice_flow_enabled() to service_role;

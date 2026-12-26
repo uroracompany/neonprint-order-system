@@ -3,6 +3,7 @@
 import { useProfileName } from "../../hooks/useProfileName";
 import { isExternalDesign } from "../../utils/orderPresentation";
 import { getSellerPage, presentSellerOrder } from "../../utils/sellerOrderView";
+import OrderInvoiceCard from "../invoices/OrderInvoiceCard";
 import OrderReviewCard from "../orders/OrderReviewCard";
 import { PaymentPill } from "../workbench/orderboard/OrderStatusParts";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
@@ -34,6 +35,9 @@ export default function SellerOrderPage({
   // Reads the order again.
   onRetry,
   busy = false,
+  // Its invoice, or null, and whether new orders go to Caja with one.
+  invoice = null,
+  invoicesOn = false,
   handoff = null,
   returns,
   review = null,
@@ -44,9 +48,9 @@ export default function SellerOrderPage({
   management = null,
 }) {
   const designerName = useProfileName(order.designer_id, order.designer_profile?.name);
-  const view = presentSellerOrder(designerName ? { ...order, designer_profile: { name: designerName } } : order, { actor, operationalActions });
+  const view = presentSellerOrder(designerName ? { ...order, designer_profile: { name: designerName } } : order, { actor, operationalActions, invoice, invoicesOn });
   const { summary, primary, actions, menu } = getSellerPage(view, { handoff, isSemiAdmin: actor.isSemiAdmin });
-  const { payment } = view;
+  const { payment, invoicing } = view;
   // Diseño completes it; an order whose client brought the design never goes there.
   const missing = !isExternalDesign(order) && ["sales", "design"].includes(view.stage) ? DESIGN_BRINGS : MISSING;
 
@@ -76,12 +80,15 @@ export default function SellerOrderPage({
           facts={[
             ["Pago", <PaymentPill key="payment" tone={payment.tone}>{payment.label}</PaymentPill>],
             ["Diseñador", order.designer_id && (designerName || "Asignado")],
-            ["Factura", order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
+            ["Factura", !invoicing.invoice && order.invoice_number && <PaymentPill key="invoice" tone="partial">{order.invoice_number}</PaymentPill>],
           ]}
         />
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
+      {(invoicing.invoice || invoicing.canWrite) && (
+        <OrderInvoiceCard invoice={invoicing.invoice} canWrite={invoicing.canWrite} onOpen={() => onAction({ key: "invoice" }, order)} />
+      )}
       <OrderWorkCard
         order={order}
         readOnly

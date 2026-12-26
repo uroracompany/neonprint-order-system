@@ -2,12 +2,13 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ updateDesignerOrder: vi.fn(), uploadVoucher: vi.fn(), validateImage: vi.fn(), files: null, filesProps: null }));
+const mocks = vi.hoisted(() => ({ updateDesignerOrder: vi.fn(), uploadVoucher: vi.fn(), validateImage: vi.fn(), files: null, filesProps: null, timeline: [{ action: "Creó la orden", user_name: "Laura Núñez", timestamp: "2026-12-23T12:00:00Z" }] }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
 vi.mock("../services/designerOrdersService", () => ({ updateDesignerOrder: mocks.updateDesignerOrder, uploadVoucher: mocks.uploadVoucher }));
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
 vi.mock("../hooks/useDesignerFiles", () => ({ useDesignerFiles: () => mocks.files }));
-vi.mock("../hooks/useOrderParticipation", () => ({ useOrderParticipation: () => ({ timeline: [{ action: "Creó la orden", user_name: "Laura Núñez", timestamp: "2026-12-23T12:00:00Z" }], loading: false, error: null }) }));
+vi.mock("../services/invoicesService", () => ({ listInvoiceSteps: async () => ({ data: mocks.invoiceSteps || [], error: null }) }));
+vi.mock("../hooks/useOrderParticipation", () => ({ useOrderParticipation: () => ({ timeline: mocks.timeline, loading: false, error: null }) }));
 vi.mock("../components/orders/OrderVoucherPreview", () => ({ default: () => <div>voucher guardado</div> }));
 vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ name }) => <i>{name}</i> }));
 vi.mock("../components/designer/DesignerOrderFiles", () => ({

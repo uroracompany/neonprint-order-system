@@ -14,6 +14,8 @@ import LeaveQuestion from "../workbench/orderforms/LeaveQuestion";
 export default function EditOrderWindow({
   order: openedOrder,
   actor,
+  // The number of the order is the one of its invoice, so it is not written here.
+  hasInvoice = false,
   onClose,
   // Gets the order as it was opened and the changes; rejects when they could not be saved.
   onSave,
@@ -119,7 +121,7 @@ export default function EditOrderWindow({
         onClientSaved={onClientSaved}
       />
       {client && <DeliveryPicker value={deliveryDate} onChange={update(setDeliveryDate)} disabled={saving} allowsUndecided={!currentDate} startRef={dateRef} />}
-      {client && canSellerEditInvoice(order, actor) && (
+      {client && !hasInvoice && canSellerEditInvoice(order, actor) && (
         <label className="bw-field">
           <span className="bw-label">Factura</span>
           <input className="bw-input" autoComplete="off" placeholder="Número de factura" value={invoice} disabled={saving} onChange={(event) => update(setInvoice)(event.target.value)} />

@@ -215,6 +215,8 @@ begin
     select count(*) into v_b from public.order_invoice_payments p join public.order_invoices i on i.id = p.invoice_id
       where i.order_id = current_setting('test.order')::uuid;
     insert into seen values (r, v_a, v_b);
+    perform pg_temp.ok('the history of its steps: ' || r,
+      (jsonb_array_length(public.get_order_invoice_timeline(current_setting('test.order')::uuid)) > 0) = (r in ('admin', 'designer', 'seller')));
     if r = 'digital_producer' then
       perform pg_temp.refuses('Producción does not list invoices', 'select public.list_order_invoices()', 'Solo Caja');
     end if;
@@ -230,7 +232,8 @@ begin
   perform pg_temp.be(pg_temp.person('quote'));
   set local role authenticated;
   perform pg_temp.ok('Caja lists them', jsonb_array_length(public.list_order_invoices()->'invoices') >= 5
-    and (public.list_order_invoices()->>'collected_today')::numeric > 0);
+    and (public.list_order_invoices()->>'collected_today')::numeric > 0
+    and jsonb_array_length(public.list_order_invoices()->'own_order_ids') > 0);
   reset role;
 end $$;
 

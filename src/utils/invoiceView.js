@@ -61,6 +61,16 @@ export function getAgreedAmount(invoice) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// An order that goes to Caja with its invoice, for whoever carries it. `canWrite`: canWriteInvoice.
+// ---------------------------------------------------------------------------------------------------------------------
+const STEPS = { [DRAFT]: "Completar factura", [RETURNED]: "Corregir factura" };
+export const getInvoiceStep = (invoice) => ({ key: "invoice", label: STEPS[invoice?.status] || "Crear factura" });
+
+export const getWritingNotice = (invoice) => (invoice ? "Su factura está en borrador" : "Falta su factura");
+export const getWritingTitle = (invoice) => (invoice ? "Termina la factura" : "Crea la factura");
+export const getCollectingNotice = (invoice) => (isInvoiceAuthorized(invoice) ? "Factura autorizada" : `Caja cobra la factura ${invoice.code}`);
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The card of the invoice in an order
 // ---------------------------------------------------------------------------------------------------------------------
 /** What happened last with it, in a line. */

@@ -27,7 +27,7 @@ function setup(props = {}) {
   ].map((name) => [name, vi.fn()]));
   render(
     <SellerOrders
-      orders={[order]} total={1} page={1} totalPages={1}
+      orders={[order]} invoices={{ byOrder: {}, enabled: false }} total={1} page={1} totalPages={1}
       summary={{ total: 38, complete: true, pending: 4, inDesign: 5, inQuote: 6, returned: 2, unarchived: 32 }}
       loaded loading={false} error={null} search="" appliedSearch="" filters={SELLER_FILTER_DEFAULTS}
       viewMode="cards" clients={[]} reviews={{}} actor={actor} getOperationalActions={noActions} busy={false}

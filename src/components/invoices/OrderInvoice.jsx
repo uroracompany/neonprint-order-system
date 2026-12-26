@@ -65,7 +65,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
   }
   if (invoice && !detail) return <OrderPageLoading />;
 
-  const canVoid = invoice && canVoidInvoice(invoice, actorId);
+  const canVoid = canVoidInvoice(invoice, { actorId, canWrite });
   const isDraft = invoice?.status === INVOICE_STATUS.DRAFT;
   const whatsApp = share && detail && buildClientWhatsAppUrl(detail.client_phone);
   return (

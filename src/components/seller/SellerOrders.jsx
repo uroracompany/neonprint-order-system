@@ -63,8 +63,10 @@ const getActiveStat = (filters) => Object.keys(STAT_FILTERS).find((id) => (
 const NOTHING_RETURNED = { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." };
 const FIRST_ORDER = { title: "Aquí verás las órdenes que crees", text: "Solo necesitas el cliente, el tipo y la entrega." };
 
+/** `invoices`: useOrderInvoices. */
 export default function SellerOrders({
   orders,
+  invoices,
   total,
   page,
   totalPages,
@@ -92,9 +94,10 @@ export default function SellerOrders({
   getOperationalActions,
   busy,
 }) {
+  const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
   const views = useMemo(
-    () => orders.map((order) => presentSellerOrder(order, { actor, operationalActions: getOperationalActions(order) })),
-    [actor, getOperationalActions, orders]
+    () => orders.map((order) => presentSellerOrder(order, { actor, operationalActions: getOperationalActions(order), invoice: invoiceByOrder[order.id], invoicesOn })),
+    [actor, getOperationalActions, invoiceByOrder, invoicesOn, orders]
   );
   const waiting = loading && !loaded;
   const count = (value) => (loaded && !error && summary.complete !== false ? value ?? "—" : "—");
