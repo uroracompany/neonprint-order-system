@@ -864,6 +864,7 @@ const reserveOrderAsset = async ({ supabaseAdmin, orderId, provider, bucket, obj
 // A pre-order object has no order_files row yet.  Reserve it in its own
 // server-only table before issuing a signed URL so it remains bound to both
 // the authenticated actor and the creation idempotency key.
+// Only the database dates it and says when it expired: the clock of this machine can be wrong.
 const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, provider, bucket, objectKey, fileName, contentType, sizeBytes, category, userId }) => {
   const { data: existing, error: existingError } = await supabaseAdmin
     .from("order_asset_preupload_reservations")
@@ -874,8 +875,7 @@ const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, pr
     .maybeSingle();
   if (existingError) return { error: existingError };
   if (existing) {
-    const stillValid = existing.status === "reserved" && new Date(existing.expires_at).getTime() > Date.now();
-    if (!stillValid || existing.actor_id !== userId || existing.order_id !== orderId || existing.idempotency_key !== idempotencyKey) {
+    if (existing.status !== "reserved" || existing.actor_id !== userId || existing.order_id !== orderId || existing.idempotency_key !== idempotencyKey) {
       return { conflict: true };
     }
     return { reservation: existing };
@@ -894,7 +894,6 @@ const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, pr
       size_bytes: Number.isFinite(sizeBytes) ? sizeBytes : null,
       category,
       status: "reserved",
-      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     })
     .select("*")
     .single();

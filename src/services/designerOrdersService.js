@@ -77,6 +77,9 @@ export async function uploadNewOrderVoucher(orderId, file, onProgress) {
   };
 }
 
+// The uploaded Voucher waited for its order longer than the database allows.
+export const isVoucherExpired = (error) => /reserva del archivo previo/i.test(error?.message || "");
+
 // `orderId` is also the key of the command: a retry with the same one never creates the order twice.
 export const createDesignerOrder = ({ orderId, values, voucher, userId }) => supabase.rpc("designer_create_order_with_voucher", {
   p_idempotency_key: orderId,
