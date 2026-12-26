@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -6,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   storageFrom: vi.fn(),
   createSignedUploadUrl: vi.fn(),
   fromTables: [],
+  reserved: vi.fn(),
   profileRole: "seller",
 }));
 
@@ -31,8 +33,9 @@ const makeQuery = (tableName) => {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
-    insert: vi.fn(() => {
+    insert: vi.fn((row) => {
       insertAttempted = true;
+      if (tableName === "order_asset_preupload_reservations") mocks.reserved(row);
       return query;
     }),
     single: vi.fn(async () => {
@@ -100,6 +103,22 @@ describe("pre-order payment upload guard", () => {
     expect(result.body.preorder.category).toBe("design");
     expect(mocks.fromTables).toContain("order_asset_preupload_reservations");
     expect(mocks.createSignedUploadUrl).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the expiry to the database, because the clock of the server's computer can be wrong", async () => {
+    await handleInitiateFileUpload({
+      orderId: ORDER_ID,
+      bucket: "order-previews",
+      path: `orders/${ORDER_ID}/preview/voucher.png`,
+      fileName: "voucher.png",
+      contentType: "image/png",
+      sizeBytes: 1024,
+      idempotencyKey: ORDER_ID,
+    }, baseEnv);
+    expect(mocks.reserved).toHaveBeenCalledOnce();
+    expect(mocks.reserved.mock.calls[0][0]).not.toHaveProperty("expires_at");
+    const migration = readFileSync("supabase/migrations/20261226030500_preupload_reservation_expiry_default.sql", "utf8");
+    expect(migration).toContain("alter column expires_at set default (now() + interval '30 minutes')");
   });
 
   it("rejects an encoded traversal path before reserving or signing an upload", async () => {

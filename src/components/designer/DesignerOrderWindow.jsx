@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   createDesignerOrder,
+  isVoucherExpired,
   updateDesignerOrder,
   uploadNewOrderVoucher,
   uploadVoucher,
@@ -84,8 +85,15 @@ export default function DesignerOrderWindow({
   const create = async () => {
     const request = requestRef.current;
     request.orderId ||= crypto.randomUUID();
-    request.voucher ||= await uploadNewOrderVoucher(request.orderId, voucher);
-    return createDesignerOrder({ orderId: request.orderId, values, voucher: request.voucher, userId });
+    const send = async () => {
+      request.voucher ||= await uploadNewOrderVoucher(request.orderId, voucher);
+      return createDesignerOrder({ orderId: request.orderId, values, voucher: request.voucher, userId });
+    };
+    const answer = await send();
+    if (!isVoucherExpired(answer.error)) return answer;
+    // It was uploaded in an earlier try and waited too long: nothing was created, so it goes up again.
+    request.voucher = null;
+    return send();
   };
   const update = async () => {
     const request = requestRef.current;

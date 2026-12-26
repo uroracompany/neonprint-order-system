@@ -76,6 +76,16 @@ describe("new order of Diseño", () => {
     expect(onSaved).toHaveBeenCalledOnce();
   });
 
+  it("uploads the voucher again when the one of an earlier try waited too long", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "La reserva del archivo previo no es válida o expiró" } });
+    const { onSaved } = openForm({ initialClient: clients[0] });
+    fireEvent.change(work(), { target: { value: "Letrero" } });
+    await choose(picker("Voucher"), image());
+    await press("Crear orden");
+    expect(mocks.upload).toHaveBeenCalledTimes(2);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith({ id: "nueva" });
+  });
+
   it("does not take a damaged image", async () => {
     openForm({ initialClient: clients[0] });
     await choose(picker("Voucher"), image("mala.png"));
