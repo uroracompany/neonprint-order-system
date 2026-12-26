@@ -278,7 +278,7 @@ begin
       from generate_series(date_trunc('week', v_end - interval '1 second') - interval '15 weeks', v_end - interval '1 second', interval '7 days') w
       cross join lateral (select percentile_cont(0.5) within group (order by lead) as half, percentile_cont(0.9) within group (order by lead) as most
         from orders where delivered_at >= w and delivered_at < least(w + interval '7 days', v_end)) x),
-    'busy', (select coalesce(jsonb_agg(jsonb_build_array(day, hour, orders)), '[]'::jsonb) from (
+    'busy', (select coalesce(jsonb_agg(jsonb_build_array(day, hour, orders) order by day, hour), '[]'::jsonb) from (
       select extract(isodow from at)::int as day, extract(hour from at)::int as hour, count(*) as orders
       from orders where at >= v_end - interval '120 days' and at < v_end group by 1, 2) x),
     'printers', (select coalesce(jsonb_agg(jsonb_build_object('name', printer, 'area', area, 'weeks', weeks) order by printer), '[]'::jsonb) from (
