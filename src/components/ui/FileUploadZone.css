@@ -157,3 +157,13 @@
   display: block;
   width: 100%;
 }
+
+/* Without a look of its own: the children bring it (workbench/orderforms/DropField.jsx) */
+.file-upload-zone.file-upload-zone--plain {
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { mapWithConcurrency } from "../utils/async";
 
@@ -57,20 +56,5 @@ describe("mapWithConcurrency", () => {
     first.resolve();
     await expect(result).rejects.toBe(failure);
     expect(calls).toEqual([0, 1]);
-  });
-
-  it("uploads each file immediately, shows progress, then registers it through the versioned RPC", () => {
-    const source = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
-    const upload = source.indexOf("uploadOrderAsset({");
-    const mutation = source.indexOf('rpc("designer_mutate_order_file", { p_order_id: orderId, p_action: "add"');
-
-    expect(source).toContain("for (const job of jobs) {");
-    expect(source).toContain("onProgress: (progress) => setUploading(");
-    expect(upload).toBeGreaterThan(-1);
-    expect(mutation).toBeGreaterThan(upload);
-    expect(source).toContain("p_order_file_id: uploaded.fileId");
-    expect(source).toContain('p_action: "remove"');
-    expect(source).toContain('p_action: "replace"');
-    expect(source).toContain("Reemplazar archivo");
   });
 });

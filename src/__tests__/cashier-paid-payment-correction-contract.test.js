@@ -6,8 +6,6 @@ const readProjectFile = (path) => readFileSync(resolve(path), "utf8");
 
 describe("Caja paid payment correction contract", () => {
   const migration = readProjectFile("supabase/migrations/20261003133518_allow_cashier_paid_payment_correction.sql");
-  const quotePage = readProjectFile("src/pages/page-quote.jsx");
-  const paymentModal = readProjectFile("src/components/ui/PaymentFormModal.jsx");
 
   it("allows only the assigned cashier to correct paid to pending or partial before authorization", () => {
     expect(migration).toContain("p.role = 'quote'");
@@ -31,20 +29,5 @@ describe("Caja paid payment correction contract", () => {
   it("blocks direct financial writes after an existing or newly persisted production authorization", () => {
     expect(migration).toContain("old.production_authorized_at is not null or old.production_authorized_by is not null");
     expect(migration).toContain("new.production_authorized_at is not null or new.production_authorized_by is not null");
-  });
-
-  it("exposes a correction-only UI mode with pending/partial choices and read-only billing code, without receipt UI", () => {
-    expect(quotePage).toContain("const canCorrectPaidPayment =");
-    expect(quotePage).toContain("correctionMode={Boolean(paymentModalOrder && canCorrectPaidPayment");
-    expect(paymentModal).toContain("{ value: PAYMENT_STATUS.PENDING, label: \"Pendiente\" }");
-    expect(paymentModal).toContain("{ value: PAYMENT_STATUS.PARTIAL, label: \"Pago parcial\" }");
-    expect(paymentModal).toContain("isPaymentCorrection: correctionMode");
-    expect(paymentModal).toContain("Guardar corrección");
-    expect(paymentModal).toContain("readOnly={!invoiceEditable || versionConflict}");
-    expect(paymentModal).toContain('id="pfm-invoice-number"');
-    expect(paymentModal).toContain('id="pfm-payment-status"');
-    expect(quotePage).toContain("showReceipt={false}");
-    expect(paymentModal).toContain("{showReceipt && paymentStatus === PAYMENT_STATUS.PAID");
-    expect(paymentModal).toContain("{showReceipt && correctionMode && existingReceiptUrl && (");
   });
 });

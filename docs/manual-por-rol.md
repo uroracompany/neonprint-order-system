@@ -78,6 +78,31 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 2. Cuando Caja registra el pago y autoriza, te llega el aviso "Orden autorizada para Producción".
 3. Abre la orden y pulsa **Enviar a Producción**. Los responsables de cada área ya vienen elegidos; revisa y confirma.
 
+### Con facturas
+
+Si Administración encendió **Trabajar con facturas**, a Caja va la factura en lugar de la orden:
+
+1. En la orden, pulsa **Crear factura**. La descripción ya viene de la orden; escribe el precio y dónde paga el cliente.
+2. Pulsa **Enviar a Caja**. Mientras Caja cobra puedes seguir subiendo archivos.
+3. Cuando veas **Factura autorizada** y la orden esté completa, pulsa **Enviar a Producción**.
+
+- **En el local:** no escribes nada del pago. El cliente paga en Caja y Caja lo registra.
+- **Por WhatsApp:** di cuánto pagó (**Todo**, **Una parte** o **Pide crédito**) y agrega la foto del comprobante. Sin la foto no se puede enviar, salvo que pida crédito.
+
+Si el cliente trajo su diseño, la factura la hace Ventas.
+
+### Factura express
+
+Para algo simple que el cliente espera. Está donde se trabaja con facturas:
+
+1. Pulsa **Factura express** y elige el cliente.
+2. Escribe qué se hace y su precio, y elige el departamento, el tipo y quién lo hace. Puedes agregar un segundo producto, del mismo departamento o de otro.
+3. Agrega el archivo, o súbelo después con **Subir archivo** en la carta de la orden.
+4. Di dónde paga. Por WhatsApp hace falta la foto del comprobante.
+5. Pulsa **Enviar a Caja**.
+
+Cuando Caja la cobra y cada producto tiene su archivo, la orden **pasa sola a Producción**. No lleva voucher y se entrega el mismo día. Si lleva más de dos productos, usa **Hacer una orden normal**: el cliente y lo que escribiste se conservan.
+
 ### Si Caja te devuelve la orden
 
 Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
@@ -92,20 +117,37 @@ Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja:
 
 1. Abre la orden desde la campana ("Nueva orden en Caja") o desde la lista.
 2. Revisa la descripción del trabajo, la fecha de entrega y el voucher.
-3. Pulsa **Gestionar pagos**, escribe el **código de facturación** tal como aparece en la factura y elige el estado:
+3. En **Cobro**, escribe el **código de facturación** tal como aparece en la factura y elige el estado:
    - **Pagado:** el cliente pagó todo.
-   - **Pago parcial:** pagó una parte. La orden puede producirse, pero no se entrega hasta completar el pago.
-   - **Pago a crédito:** se entrega y se cobra después (sección **Créditos**).
-4. Pulsa **Guardar cambios**.
-5. Pulsa **Autorizar para Producción**. El diseñador recibe el aviso para enviarla a Producción.
+   - **Parcial:** pagó una parte. La orden puede producirse, pero no se entrega hasta completar el pago.
+   - **Crédito:** se entrega y se cobra después (sección **Créditos**). El cliente debe estar registrado; si no lo está, pulsa **Elegir cliente**.
+4. Pulsa **Guardar pago**.
+5. Pulsa **Autorizar Producción**. El diseñador recibe el aviso para enviarla a Producción.
+
+También puedes cobrar sin abrir la orden: en la lista, cada una trae su botón **Registrar pago**, **Autorizar Producción** o **Completar pago**.
+
+### Cobrar con facturas
+
+Si Administración encendió **Trabajar con facturas**, tu lista principal es **Facturas**:
+
+1. Abre la factura y revisa qué se cobra. **Por confirmar** quiere decir que el cliente pagó por WhatsApp: mira la foto y comprueba que el dinero llegó.
+2. Escribe el **código de facturación**. Sin él no se registra el pago ni se autoriza la orden.
+3. Elige si paga **Todo**, **Una parte** o **A crédito**, y la forma de pago.
+4. Pulsa **Registrar pago y autorizar** (o **Confirmar pago y autorizar**). Diseño recibe el aviso para enviar la orden a Producción.
+
+El resto se cobra desde la misma factura, sin repetir el código. Si es por WhatsApp y con transferencia, agrega su foto. Si escribiste mal el código, usa **Corregir código** en el menú de los tres puntos; queda registrado quién lo cambió.
+
+Las que dicen **Express** se cobran sin salir de la lista: pulsa **Cobrar**, escribe el código, elige la forma de pago y confirma. La orden pasa sola a Producción. Si el cliente paga una parte o a crédito, usa **Abrir la factura completa**.
+
+Si algo está mal, usa **Devolver a Diseño** en el menú de los tres puntos. En **Órdenes** quedan las que llegaron sin factura.
 
 ### Devolver una orden a Diseño
 
-Si falta algo (voucher equivocado, datos incompletos), pulsa **Devolver al Diseñador** y escribe el motivo. Cuando la corrijan, vuelve a ti.
+Si falta algo (voucher equivocado, datos incompletos), abre el menú de los tres puntos, pulsa **Devolver a Diseño** y escribe el motivo. Cuando la corrijan, vuelve a ti.
 
 ### Créditos
 
-En **Créditos** ves lo que cada cliente debe. Cuando pague, registra el cobro ahí.
+En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **Ver facturas**, deja marcadas las que pagó y pulsa **Saldar**. Si la factura tiene monto, elige también la forma de pago. Con **Recordatorio** el sistema te avisa el día que toca llamarlo.
 
 ---
 
@@ -161,32 +203,52 @@ Mientras Producción la corrige, la tarjeta puede decir **En terminación**: tod
 
 ## Administración
 
-**Tu trabajo:** ver cómo va todo el taller y destrabar lo que se detenga.
+**Tu trabajo:** saber cómo va el negocio, contestarle a quien pregunta por una orden y destrabar lo que se detenga.
+
+### ¿En qué va una orden?
+
+Escribe arriba, en el buscador, el nombre del cliente o el número de la orden. Contesta en una frase. Tócala para ver sus pasos y quién la tiene, y para enviarle esa respuesta al cliente.
 
 ### Inicio
 
-- Los cuatro números de arriba son botones: **En curso**, **Atrasadas**, **Sin moverse** (más de 7 días en la misma etapa) y **Por cobrar**. Tócalos para ver esas órdenes.
-- **Requieren tu atención** muestra primero las más urgentes. Pulsa **Resolver** para abrir la orden.
+- **El mes:** cuánto se facturó, cómo va contra la meta y contra el mes anterior a la misma fecha. Pulsa **Poner la meta del mes** para escribirla. Con las flechas ves otro mes.
+- **Lo que te deben**, según los días desde la factura.
+- **Para atender hoy:** lo que necesita cuidado, con el botón que te lleva a resolverlo.
+- **De dónde viene la venta**, quién compró y qué buenos clientes dejaron de pedir.
+- **Órdenes en curso** por etapa y las nuevas de cada semana.
 
-### Intervenir una orden
+El dinero cuenta desde que se encienden las facturas. La ganancia está en **Analítica**.
 
-Abre la orden y entra en la pestaña **Gestión**. Solo aparece lo que se puede hacer en su etapa; si algo todavía no procede, dice por qué.
+### Analítica
 
-| Módulo | Para qué sirve |
+El negocio por semana, mes, trimestre o año, siempre contra el periodo anterior a la misma altura.
+
+- **Resumen:** seis señales que dicen Va bien, Cuidar o Atender, y lo que más mueve el negocio ahora.
+- **Dinero:** lo que vendes, lo que cobras, lo que te deben y lo que te queda. Pulsa **Escribir los gastos** una vez; sirven para los meses siguientes hasta que los cambies.
+- **Operación:** cuánto tarda cada etapa, dónde se detiene el trabajo, cuánto usas cada impresora y lo que termina cada persona.
+- **Clientes:** los nuevos, los que vuelven, de quién dependes y a quién estás perdiendo.
+- **Proyección:** cómo cierra el mes y el año, lo que viene, y qué pasaría con más órdenes o mejor precio.
+
+La ganancia y lo que viene son estimados. Donde falta historia no se inventa un número: dice cuántos días faltan.
+
+### Órdenes
+
+Todas, por etapa y por lo que necesitan. Abre una y mira la ficha **Administrar**: solo aparece lo que se puede hacer ahora, y si algo no procede dice por qué.
+
+| Acción | Para qué sirve |
 |---|---|
-| Responsables | Cambiar al vendedor o a quien tiene la orden en su etapa |
-| Mover la orden | Enviarla a la etapa siguiente o regresarla a una anterior |
-| Pago | Registrar un pago completo o parcial, con el código de facturación |
-| Control | Cambiar la prioridad, bloquear, cancelar, reabrir o archivar |
+| Editar la orden | Cambiar el cliente, el trabajo, la fecha de entrega o la prioridad |
+| Mover a otra etapa | Enviarla adelante o regresarla, y elegir quién la recibe |
+| Registrar un pago | En las órdenes sin factura, con su código de facturación |
+| Autorizar la orden | Dejar que pase a Producción |
+| Bloquear o liberar | Detenerla sin sacarla de su etapa |
+| Cancelar o reabrir | Sacarla del trabajo, o traerla de vuelta a donde estaba |
 
-Cada cambio pide un motivo de al menos 10 letras y queda en el historial de la orden con tu nombre.
+Lo que hagas queda en el historial de la orden con tu nombre y el motivo. Una orden con pago parcial no se puede cancelar.
 
-Los créditos se saldan solo desde Caja. Una orden con pago parcial no se puede cancelar.
+### Clientes, Cobros, Equipo y Taller
 
-### Créditos, Clientes, Materiales y Equipo
-
-- Las cuatro listas funcionan igual: busca arriba, elige una pestaña y pulsa la fila para ver el detalle.
-- En **Créditos** das seguimiento por cliente y creas recordatorios.
-- En **Clientes**, la flecha de cada fila permite crear una orden, ver todas sus órdenes o ir a su crédito.
-- En **Materiales**, el ojo muestra la actividad de cada material o terminación.
-- En **Equipo** creas empleados, los desactivas cuando se van y ves las estadísticas del equipo.
+- **Clientes:** cuánto compra y debe cada uno, y desde cuándo no pide.
+- **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí corriges un código de facturación o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). Cobrar y saldar un crédito se hace en Caja.
+- **Equipo:** agregas empleados, cambias dónde trabajan o su contraseña, y desactivas a quien se fue.
+- **Taller:** los departamentos (Ploteo, DTF y Digital), los materiales y las terminaciones. En Ploteo y DTF están sus impresoras, lo que tiene cada una y quién lidera; en Digital, sus personas y lo que tiene cada una.

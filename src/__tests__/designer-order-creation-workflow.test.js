@@ -11,9 +11,6 @@ const authoritativeDateMigrationNames = readdirSync(resolve("supabase/migrations
 const authoritativeDateMigration = authoritativeDateMigrationNames.length === 1
   ? readFileSync(resolve("supabase/migrations", authoritativeDateMigrationNames[0]), "utf8")
   : "";
-const createModal = readFileSync(resolve("src/components/orders/CreateOrderModal.jsx"), "utf8");
-const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
-const createModalStyles = readFileSync(resolve("src/css-components/page-seller.css"), "utf8");
 
 describe("designer order creation workflow", () => {
   it("serves the Asuncion business date only to active designer profiles", () => {
@@ -65,26 +62,6 @@ describe("designer order creation workflow", () => {
     expect(migration).toContain("v_order.order_design_type = 'EXTERNAL_DESING' and v_order.created_by = v_actor");
     expect(migration).toContain("v_order.designer_id = v_actor");
     expect(migration).toContain("v_order.production_authorized_at is null");
-  });
-
-  it("connects the shared modal and designer page without changing Sales defaults", () => {
-    expect(createModal).toContain('creationMode = "seller"');
-    expect(createModal).toContain('creationMode === "designer" || cashierInvoiceOnly ? "cashier" : "seller"');
-    expect(createModal).toContain('"designer_create_order_with_voucher"');
-    expect(createModal).toContain('creationMode === "designer" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING');
-    expect(createModal).toContain('design_type: creationMode === "designer" || internalDesignOnly ? "INTERNAL_DESING" : ""');
-    // Owner decision 2026-12-16: Sales only creates internal-design orders and does not see the design-type choice.
-    expect(createModal).toContain("showDesignType={!isDesignerCreate && !internalDesignOnly}");
-    expect(createModal).toContain('designerVoucher={isDesignerCreate ? (');
-    expect(createModal).toContain('showReferenceImages={!isDesignerCreate && !salesMinimalCreate}');
-    expect(createModalStyles).toContain(".ps-create-order-modal.pd-create-order-modal");
-    expect(createModalStyles).not.toContain("min-height: min(700px, calc(100dvh - 40px))");
-    expect(designerPage).toContain('creationMode="designer"');
-    // Stage 1A: the "Nueva orden" button is rendered by the shared top bar, wired by the page.
-    expect(readFileSync(resolve("src/components/workbench/WorkbenchTopbar.jsx"), "utf8")).toContain('aria-label="Nueva orden"');
-    expect(designerPage).toContain("onNewOrder={() => setShowCreate(true)}");
-    expect(designerPage).toContain("<WorkbenchCreateTile onCreate={() => setShowCreate(true)} />");
-    expect(designerPage).toContain('onAddNewClient={(name) => openNewClientModal(name)}');
   });
 
   it("extends client insertion only to active designer profiles through the existing policy", () => {

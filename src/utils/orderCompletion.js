@@ -17,7 +17,8 @@ export const getOrderDescriptionText = (order, fallback = MISSING_DESCRIPTION_LA
 // a "Por definir" delivery date is only a reminder (owner decision D4).
 export const getOrderCompletionGaps = (order) => {
   const missingDescription = !hasText(order?.description);
-  const missingVoucher = !hasText(order?.preview_image);
+  // An express order goes without it: its file is the work (ADR 0013).
+  const missingVoucher = !order?.express && !hasText(order?.preview_image);
   const deliveryDatePending = !hasText(order?.delivery_date ? String(order.delivery_date) : "");
   const blocking = [];
   if (missingDescription) blocking.push("descripción");
@@ -31,11 +32,3 @@ export const getOrderCompletionGaps = (order) => {
   };
 };
 
-// "agrega la descripción y el voucher" / "agrega la descripción" / "agrega el voucher".
-export const describeCompletionGaps = (gaps) => {
-  const parts = [];
-  if (gaps?.missingDescription) parts.push("la descripción");
-  if (gaps?.missingVoucher) parts.push("el voucher");
-  if (parts.length === 0) return "";
-  return `agrega ${parts.join(" y ")}`;
-};

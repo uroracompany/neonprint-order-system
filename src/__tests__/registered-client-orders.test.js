@@ -96,16 +96,10 @@ describe("registered client order enforcement", () => {
 
   it("sales and admin forms require a selected registered client and keep visible fields read-only", () => {
     const seller = readProjectFile("src/pages/pages-seller.jsx");
-    const admin = readProjectFile("src/pages/dashboard.jsx");
     const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
-    expect(seller).toMatch(/import\s+(?:SharedCreateOrderModal(?:\s*,\s*\{[^}]*\})?|\{[\s\S]*?default\s+as\s+SharedCreateOrderModal[\s\S]*?\})\s+from\s+["']\.\.\/components\/orders\/CreateOrderModal["'];/);
-    expect(seller).toContain("<SharedCreateOrderModal");
-    expect(admin).toContain('import CreateOrderModal from "../components/orders/CreateOrderModal";');
-    expect(admin).toContain('import CreateClientModal from "../components/ui/CreateClientModal";');
-    expect(admin).toContain('orderModalMode === "create"');
-    expect(admin).toContain("clientToSelect={clientToSelectInOrderForm}");
-    expect(admin).toContain("onClientToSelectConsumed={() => setClientToSelectInOrderForm(null)}");
+    expect(seller).toContain("<NewOrderWindow");
+    expect(readProjectFile("src/services/sellerOrdersService.js")).toContain("client_id: client.id,");
     expect(createOrderModal).toContain("Debes seleccionar un cliente registrado.");
     expect(createOrderModal).toContain("client_id: form.client_id");
     const orderFormFields = readProjectFile("src/components/orders/OrderFormFields.jsx");
@@ -119,15 +113,13 @@ describe("registered client order enforcement", () => {
 
     expect(createOrderModal).toContain("const orderId = createRequestIdRef.current || crypto.randomUUID();");
     expect(createOrderModal).toContain("path: `orders/${orderId}/files/${fileName}`");
-    expect(createOrderModal).toContain('creationMode === "designer"');
-    expect(createOrderModal).toContain('"create_seller_order_with_file_specifications"');
-    expect(createOrderModal).toContain('.rpc(createCommand, {');
+    expect(createOrderModal).toContain('.rpc("create_seller_order_with_file_specifications", {');
     expect(createOrderModal).toContain('p_idempotency_key: orderId');
     expect(createOrderModal).toContain('p_production_files: productionRows');
     expect(createOrderModal).not.toContain('.from("order_production_files")');
     expect(createOrderModal).toContain('payment_status: "Pending_Payment"');
-    expect(createOrderModal).toContain("status: creationMode === \"designer\" ? ORDER_STATUS.IN_DESIGN : ORDER_STATUS.PENDING");
-    expect(createOrderModal).toContain("seller_id: creationMode === \"designer\" ? null : userId,");
+    expect(createOrderModal).toContain("status: ORDER_STATUS.PENDING");
+    expect(createOrderModal).toContain("seller_id: userId,");
     expect(createOrderModal).toContain("created_by: userId,");
     expect(atomicCreationMigration).toContain("v_actor uuid := auth.uid();");
     expect(atomicCreationMigration).toMatch(
@@ -169,22 +161,9 @@ describe("registered client order enforcement", () => {
 
   it("order forms no longer use manual client edit helpers", () => {
     const seller = readProjectFile("src/pages/pages-seller.jsx");
-    const admin = readProjectFile("src/pages/dashboard.jsx");
     const clients = readProjectFile("src/utils/clients.js");
 
     expect(seller).not.toContain("getManualClientEditFields");
-    expect(admin).not.toContain("getManualClientEditFields");
     expect(clients).not.toContain("getManualClientEditFields");
-  });
-
-  it("quote links legacy orders to an existing registered client instead of promoting manual creation", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-
-    expect(quote).toContain("function RegisteredClientLinkModal");
-    expect(quote).toContain("Vincular cliente registrado");
-    expect(quote).toContain("client_id: clientLinkSelection.id");
-    expect(quote).not.toContain('Registrar Cliente {order.client_name || "sin nombre"}');
-    expect(quote).not.toContain("setClientInitialValues");
-    expect(quote).not.toContain("creditPendingOrder");
   });
 });

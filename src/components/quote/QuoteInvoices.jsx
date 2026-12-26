@@ -1,0 +1,144 @@
+// The invoices of Caja: the list, the page of the one that is open and the windows that send one back or correct its code. It is always mounted,
+// because an invoice also opens from Créditos and from the bell.
+// - list: useInvoiceList. open: the invoice that is open, or null. isShown: its list is the one in sight.
+// - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
+// - canCredit, backLabel: as in CollectInvoicePage. - onSaved(): something changed. onMessage: showToast.
+import { useState } from "react";
+import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
+import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { getCodeAction, getInvoiceName, getReturnAction, isExpressToCollect } from "../../utils/invoiceView";
+import CollectExpressWindow from "../express/CollectExpressWindow";
+import ExpressTag from "../express/ExpressTag";
+import NewOrderBadge from "../orders/NewOrderBadge";
+import BillingCodeWindow from "../invoices/BillingCodeWindow";
+import InvoiceBoard from "../invoices/InvoiceBoard";
+import BoardPage from "../workbench/orderboard/BoardPage";
+import ReasonWindow from "../workbench/orderforms/ReasonWindow";
+import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
+import CollectInvoicePage from "./CollectInvoicePage";
+
+const RETURN_REASONS = ["El pago no ha llegado", "El monto no coincide", "Falta el comprobante"];
+
+function getAuthorizedMessage({ code, order }) {
+  if (!order?.express) return `Factura ${code} autorizada`;
+  return order.is_ready ? `Factura ${code} cobrada. La orden pasó a Producción` : `Factura ${code} cobrada. Diseño completa lo que falta`;
+}
+
+export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCredit, backLabel }) {
+  const [returning, setReturning] = useState(null);
+  // The express invoice that is collected over the list, and what the list says about it now.
+  const [collectingId, setCollectingId] = useState(null);
+  const collecting = list.all.find((invoice) => invoice.id === collectingId && isExpressToCollect(invoice));
+  const [isCoding, setIsCoding] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Runs one step; "" or why it was not saved.
+  const run = async (request, failure) => {
+    setSaving(true);
+    const { error } = await request();
+    // Also after an error: if someone changed it first, the person sees the new version.
+    await onSaved();
+    setSaving(false);
+    return error ? { problem: getInvoiceError(error, failure, "quote-invoices"), isStale: isInvoiceStale(error) } : { problem: "" };
+  };
+  const collect = async (invoice, payment) => {
+    const isFirst = invoice.status === INVOICE_STATUS.SENT;
+    const answer = await run(() => collectInvoice(invoice, payment), "No se pudo registrar el pago.");
+    if (!answer.problem) onMessage(isFirst ? getAuthorizedMessage(invoice) : "Pago registrado");
+    return answer;
+  };
+  const sendBack = async (reason) => {
+    const { problem, isStale } = await run(() => returnInvoice(returning, reason), "No se pudo devolver la factura.");
+    if (!problem || isStale) setReturning(null);
+    if (problem) {
+      onMessage(problem, "error");
+      return;
+    }
+    onMessage(`Factura ${returning.code} devuelta`);
+    if (open) onClose();
+  };
+  const handleAction = (action, invoice) => {
+    if (action.key === "return") setReturning(invoice);
+    else if (action.key === "code") setIsCoding(true);
+    else if (action.key === "collect") setCollectingId(invoice.id);
+    else onOpen(invoice);
+  };
+  const getMenu = (invoice) => [
+    ...(invoice.status === INVOICE_STATUS.SENT ? [getReturnAction(invoice)] : []),
+    ...(canChangeBillingCode(invoice) ? [getCodeAction(invoice)] : []),
+  ];
+
+  const returnAction = returning && getReturnAction(returning);
+  return (
+    <>
+      {isShown && (
+        <BoardPage covered={covered} header={{ ...header.list, notifications: !covered && header.bell }}>
+          <InvoiceBoard
+            list={list}
+            filters={filters}
+            onFiltersChange={onFiltersChange}
+            userId={userId}
+            screen="quote-invoices"
+            collects
+            getBadge={(invoice) => (
+              <>
+                {invoice.status === INVOICE_STATUS.SENT && newOrders[invoice.order_id] && <NewOrderBadge at={newOrders[invoice.order_id].assigned_at} />}
+                {invoice.order?.express && <>{" "}<ExpressTag /></>}
+              </>
+            )}
+            onAction={handleAction}
+            busy={saving}
+          />
+        </BoardPage>
+      )}
+      {(open || isOpening) && (
+        <BoardPage key={open?.id || "opening"} header={{ ...header.page, notifications: header.bell }}>
+          {open ? (
+            <CollectInvoicePage
+              invoice={open}
+              menu={getMenu(open)}
+              busy={saving}
+              onAction={handleAction}
+              onCollect={(payment) => collect(open, payment)}
+              onUploadReceipt={(file, onProgress) => uploadReceipt(open.order_id, file, onProgress)}
+              onBack={onClose}
+              backLabel={backLabel}
+              canCredit={canCredit}
+            />
+          ) : <OrderPageLoading />}
+        </BoardPage>
+      )}
+      {open && isCoding && <BillingCodeWindow invoice={open} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCoding(false)} />}
+      {collecting && (
+        <CollectExpressWindow
+          key={collecting.id}
+          invoice={collecting}
+          busy={saving}
+          onClose={() => setCollectingId(null)}
+          onCollect={(payment) => collect(collecting, payment)}
+          onReturn={() => setReturning(collecting)}
+          onOpen={() => {
+            setCollectingId(null);
+            onOpen(collecting);
+          }}
+        />
+      )}
+      {returning && !isInvoiceAuthorized(returning) && (
+        <ReasonWindow
+          order={{ id: returning.order_id, client_name: returning.client_name }}
+          title={`${returnAction.label}: ${getInvoiceName(returning).toLowerCase()}`}
+          question="¿Qué hace falta?"
+          reasons={RETURN_REASONS}
+          hint={`La factura y su orden regresan a ${returning.owner_name || "quien la envió"} con este motivo. No se cobra nada.`}
+          confirmLabel={returnAction.label}
+          busyLabel="Devolviendo…"
+          stage="quote"
+          onTop
+          busy={saving}
+          onClose={() => setReturning(null)}
+          onConfirm={sendBack}
+        />
+      )}
+    </>
+  );
+}

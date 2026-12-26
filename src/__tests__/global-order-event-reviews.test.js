@@ -41,14 +41,15 @@ describe("global order event reviews", () => {
 
   it("connects seller UI badges to pending order reviews", () => {
     const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
-    const detailModal = readProjectFile("src/components/orders/OrderDetailModal.jsx");
+    const sellerOrders = readProjectFile("src/components/seller/SellerOrders.jsx");
     const reviewCard = readProjectFile("src/components/orders/OrderReviewCard.jsx");
     const sellerCss = readProjectFile("src/css-components/page-seller.css");
 
     expect(sellerPage).toContain("useOrderEventReviews");
-    expect(sellerPage).toContain("OrderReviewBadge");
-    expect(sellerPage).toContain("pendingReview={selectedOrderReview}");
-    expect(detailModal).toContain("pendingReview = null");
+    expect(sellerPage).toContain("reviews={pendingOrderReviews}");
+    expect(sellerOrders).toContain("<OrderReviewBadge review={reviews[order.id]} />");
+    expect(sellerPage).toContain("review={selectedOrderReview}");
+    expect(readProjectFile("src/components/seller/SellerOrderPage.jsx")).toContain("<OrderReviewCard pendingReview={review}");
     expect(reviewCard).toContain("Cambios pendientes");
     expect(reviewCard).toContain("Entendido");
     expect(sellerCss).not.toContain(".ps-order-review-badge"); // the badge renders .order-review-badge

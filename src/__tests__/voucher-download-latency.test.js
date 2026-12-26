@@ -35,6 +35,7 @@ const makeQuery = (result, log, table) => {
     eq: vi.fn(() => query),
     is: vi.fn(() => query),
     limit: vi.fn(() => query),
+    in: vi.fn(() => query),
     single: vi.fn(async () => { log.push(`${table}:read`); return result; }),
     then: (resolve, reject) => { log.push(`${table}:read`); return Promise.resolve(result).then(resolve, reject); },
   };

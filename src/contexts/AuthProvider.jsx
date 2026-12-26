@@ -15,6 +15,7 @@ import {
 import { AUTH_NOTICE, getLoginErrorCode } from "../utils/authFeedback";
 import { getAuthProfile } from "../utils/authProfile";
 import { getAuthMfaState } from "../utils/authMfa";
+import { keepServerTime } from "../services/serverTimeService";
 
 export function AuthProvider({ children }) {
   const activeRef = useRef(true);
@@ -325,6 +326,9 @@ export function AuthProvider({ children }) {
       supabase.removeChannel(profileChannel);
     };
   }, [updateProfile, user?.id]);
+
+  // Before the pages open, so that they already know what day it is in the shop.
+  useEffect(() => (user?.id ? keepServerTime() : undefined), [user?.id]);
 
   const value = useMemo(() => ({
     session,

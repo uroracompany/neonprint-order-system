@@ -40,6 +40,17 @@ export const PRODUCTION_AREA_LABELS = PRODUCTION_AREAS.reduce((acc, area) => {
   return acc;
 }, {});
 
+// What each file is, in the areas that make more than one thing. The database keeps the code (order_production_files.print_type).
+export const PRINT_TYPES = [
+  { code: "textil", area: "dtf", label: "DTF Textil", shortLabel: "Textil" },
+  { code: "uv", area: "dtf", label: "DTF UV", shortLabel: "UV" },
+  { code: "sticker", area: "dtf", label: "DTF Stickers", shortLabel: "Stickers" },
+  { code: "estandar", area: "ploteo", label: "Estándar", shortLabel: "Estándar" },
+  { code: "roland", area: "ploteo", label: "Roland", shortLabel: "Roland" },
+];
+export const getPrintTypes = (areaCode) => PRINT_TYPES.filter((type) => type.area === areaCode);
+export const getPrintType = (code) => PRINT_TYPES.find((type) => type.code === code) || null;
+
 export const PRODUCTION_FILE_STATUS = {
   PENDING: "pending",
   IN_PRODUCTION: "in_production",
@@ -337,6 +348,8 @@ export const parseFileUrls = (value) => {
 // Serializa URLs de archivos a JSON string
 export const serializeFileUrls = (value) => JSON.stringify(parseFileUrls(value));
 // Extrae el nombre de archivo de una URL (sin parámetros de query)
+export const isUrgentOrder = (order) => String(order?.order_type || "").toLowerCase().includes("911");
+
 export const getFileNameFromUrl = (value) => {
   if (!value) return "Archivo";
   try {

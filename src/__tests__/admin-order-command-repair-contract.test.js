@@ -8,9 +8,6 @@ const read = (file) => fs.readFileSync(path.resolve(process.cwd(), file), "utf8"
 const migration = read("supabase/migrations/20260828123000_secure_admin_order_edit_and_lifecycle_commands.sql");
 const policyMigration = read("supabase/migrations/20260828160000_admin_advanced_action_policy.sql");
 const hardeningMigration = read("supabase/migrations/20260828170000_close_admin_policy_bypasses.sql");
-const editModal = read("src/components/orders/EditOrderModal.jsx");
-const orderActions = read("src/components/orders/AdminOrderActions.jsx");
-const controlPanel = read("src/components/admin-orders/AdminOrderControlPanel.jsx");
 const manageFilesModal = read("src/components/orders/AdminManageFilesModal.jsx");
 
 describe("secure administrative order command repair", () => {
@@ -58,21 +55,6 @@ describe("secure administrative order command repair", () => {
     expect(migration).toContain("revoke insert, update, delete on public.order_production_files from public, anon, authenticated;");
     expect(migration).toContain("create or replace function public.admin_add_production_file(");
     expect(migration).toContain("create or replace function public.admin_remove_production_file(");
-  });
-
-  it("does not leave administrative browser DML or client-side cleanup after an edit", () => {
-    expect(editModal).toContain('supabase.rpc("admin_edit_order_with_file_specifications"');
-    expect(editModal).not.toContain('.from("order_production_files")');
-    const adminCleanupStart = editModal.indexOf("if (isSellerEdit) {");
-    expect(adminCleanupStart).toBeGreaterThan(-1);
-    expect(editModal.slice(adminCleanupStart)).not.toContain("removeOrderAssetByPublicUrl");
-  });
-
-  it("keeps terminal, blocked, and payment controls aligned with the shared availability contract", () => {
-    // Payment and cancellation need a reason, so they only exist in the detail panel, fed by the database catalogue.
-    expect(orderActions).not.toMatch(/register_payment|cancel_order/);
-    expect(controlPanel).toContain('rpc("admin_get_order_command_catalog"');
-    expect(controlPanel).not.toMatch(/register_payment|cancel_order/);
   });
 
   it("does not offer administrative asset changes outside the design stage that owns them", () => {

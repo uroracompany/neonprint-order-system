@@ -51,11 +51,6 @@ describe("production file specifications", () => {
 
   it("uses transaction-safe wrappers instead of a follow-up client specification save", () => {
     const atomicMigration = readFileSync("supabase/migrations/20260831021500_atomic_production_file_specifications.sql", "utf8");
-    const atomicSources = [
-      "src/components/orders/CreateOrderModal.jsx",
-      "src/components/orders/EditOrderModal.jsx",
-      "src/components/orders/AdminManageFilesModal.jsx",
-    ].map((file) => readFileSync(file, "utf8"));
     const designerSource = readFileSync("src/pages/page-designer.jsx", "utf8");
 
     expect(atomicMigration).toContain("create_seller_order_with_file_specifications");
@@ -64,11 +59,10 @@ describe("production file specifications", () => {
     expect(atomicMigration).toContain("designer_update_order_with_file_specifications");
     expect(atomicMigration).toContain("admin_add_production_file_with_specifications");
     expect(atomicMigration).toContain("save_order_production_file_specifications");
-    expect(atomicSources.join("\n")).not.toContain('rpc("save_order_production_file_specifications"');
     // The Designer drawer autosaves each file through its own guarded RPC instead of a follow-up spec save.
-    const designerFilesSource = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
+    const designerFilesSource = readFileSync("src/services/designerFilesService.js", "utf8");
     expect(designerSource).not.toContain('rpc("save_order_production_file_specifications"');
-    expect(designerFilesSource).toContain('rpc("designer_configure_order_file"');
+    expect(designerFilesSource).toContain('call("designer_configure_order_file"');
   });
 
   it("keeps Designer-to-Caja validation on label, preview and active production area", () => {

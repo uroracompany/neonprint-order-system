@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { toUserMessage } from "../utils/userFacingError";
 import { createPortal } from "react-dom";
 import { Icons } from "../utils/icons";
-import { formatDate, formatUiTerms } from "../utils/constants";
+import { formatUiTerms } from "../utils/constants";
+import { formatMoment } from "../utils/orderStage";
 import { filterActiveNotifications, findNotificationOrder, isCreditNotification, NOTIFICATION_ORDER_UNAVAILABLE_MESSAGE } from "../utils/notifications";
 import { describePushUnsupportedReason } from "../hooks/useBrowserPush";
 import "./NotificationCenter.css";
@@ -163,6 +164,7 @@ export default function NotificationCenter({
   notifications = [],
   unreadCount = 0,
   toasts = [],
+  toastClassName = "",
   onMarkAsRead,
   onMarkAllAsRead,
   onArchive,
@@ -178,6 +180,7 @@ export default function NotificationCenter({
   onDisablePush,
   orders,
   onOpenOrder,
+  onOpenOrderId,
   onOpenCredit,
 }) {
   const [open, setOpen] = useState(false);
@@ -195,6 +198,8 @@ export default function NotificationCenter({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // It rings with each notice that pops up.
+  const newestToast = toasts[0]?.id;
   const activeNotifications = filterActiveNotifications(notifications);
   const pushCopy = {
     active: "Recibirás alertas incluso cuando NeonPrint no esté abierto.",
@@ -234,12 +239,19 @@ export default function NotificationCenter({
   };
   // F5-02: a notification about an order opens that order. The page passes its own list (what this user may see) and
   // its usual "view order" handler; an order no longer in that list explains why instead of doing nothing.
-  const canOpenOrders = typeof onOpenOrder === "function";
+  // A page whose list comes in pages takes the id instead (`onOpenOrderId`), and reads the order itself.
+  const canOpenOrders = typeof onOpenOrder === "function" || typeof onOpenOrderId === "function";
   const handleOpenNotificationOrder = (notification) => {
     if (!notification.is_read) {
       Promise.resolve()
         .then(() => onMarkAsRead?.(notification.id))
         .catch(() => {});
+    }
+    if (onOpenOrderId) {
+      setActionError("");
+      setOpen(false);
+      onOpenOrderId(notification.order_id);
+      return;
     }
     const order = findNotificationOrder(notification, orders);
     if (!order) {
@@ -263,7 +275,7 @@ export default function NotificationCenter({
   };
   const toastRoot = typeof document !== "undefined" ? document.body : null;
   const toastStack = toasts.length > 0 && (
-    <div className="nc-toast-stack">
+    <div className={`nc-toast-stack ${toastClassName}`.trimEnd()}>
       {toasts.map((n) => (
         <NotificationToast key={n.id} notification={n} onDismiss={onDismissToast} />
       ))}
@@ -278,7 +290,7 @@ export default function NotificationCenter({
           onClick={() => setOpen((prev) => !prev)}
           aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ""}`}
         >
-          <Icons.Bell />
+          <span key={newestToast} className={`nc-bell-icon${newestToast ? " is-ringing" : ""}`}><Icons.Bell /></span>
           {unreadCount > 0 && <span className="nc-bell-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </button>
 
@@ -350,9 +362,9 @@ export default function NotificationCenter({
                       </span>
                       <span className="nc-item-msg">{formatUiTerms(n.message)}</span>
                       <span className="nc-item-time">
-                        {formatDate(n.created_at)}
-                        {opensOrder && <span className="nc-item-open-hint" aria-hidden="true">Ver orden</span>}
-                        {opensCredit && <span className="nc-item-open-hint" aria-hidden="true">Ver crédito</span>}
+                        <span className="nc-item-moment">{formatMoment(n.created_at)}</span>
+                        {opensOrder && <span className="nc-item-open-hint">Ver orden</span>}
+                        {opensCredit && <span className="nc-item-open-hint">Ver crédito</span>}
                       </span>
                     </>
                   );
@@ -364,7 +376,6 @@ export default function NotificationCenter({
                         type="button"
                         className="nc-item-body nc-item-open"
                         onClick={() => (opensCredit ? handleOpenCredit(n) : handleOpenNotificationOrder(n))}
-                        aria-label={opensCredit ? `Ver crédito: ${title}` : `Ver orden ${orderCode}: ${title}`}
                       >
                         {content}
                       </button>

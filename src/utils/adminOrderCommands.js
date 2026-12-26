@@ -25,24 +25,3 @@ export async function executeAdminOrderCommand(supabase, {
   if (error) throw new Error(error.message || "No se pudo ejecutar la acción administrativa.");
   return data;
 }
-
-export async function executeAdminOrderBatch(supabase, {
-  orderIds,
-  action,
-  payload = {},
-  reasonCategory,
-  reasonDetail,
-  idempotencyKey = createIdempotencyKey(),
-}) {
-  const { data, error } = await supabase.rpc("admin_execute_order_batch", {
-    p_order_ids: orderIds,
-    p_action: action,
-    p_payload: payload,
-    p_reason_category: reasonCategory,
-    p_reason_detail: reasonDetail,
-    p_idempotency_key: idempotencyKey,
-  });
-
-  if (error) throw new Error(error.message || "No se pudo ejecutar el lote administrativo.");
-  return data;
-}

@@ -1,6 +1,7 @@
 import { requireAuthenticated } from "./auth-middleware.js";
 import { applyProfilePeriod, isInProfilePeriod, resolveProfilePeriod } from "./profile-period-utils.js";
 import { isOrderOverdue } from "../src/utils/orderDeadline.js";
+import { isOrderReturned } from "../src/utils/orderStage.js";
 
 const COMPLETED_STATUSES = new Set(["completed", "in_completed"]);
 const DELIVERED_STATUSES = new Set(["delivered", "in_delivered"]);
@@ -35,11 +36,6 @@ const applySellerOwnerFilter = (query, userId) => query.or(`seller_id.eq.${userI
 const isActiveOrder = (order) => {
   const status = normalizeStatus(order.status);
   return !order.is_archived && !DELIVERED_STATUSES.has(status) && !CANCELLED_STATUSES.has(status);
-};
-const isReturnedOrder = (order) => {
-  if (!String(order.return_reason || "").trim()) return false;
-  const returnedStatus = order.order_design_type === "EXTERNAL_DESING" ? "pending" : "in_design";
-  return normalizeStatus(order.status) === returnedStatus;
 };
 
 const parseDate = (value) => {
@@ -203,7 +199,7 @@ const createStatusSummary = (orders, nowValue) => {
     if (COMPLETED_STATUSES.has(status)) summary.completed += 1;
     if (PENDING_STATUSES.has(status)) summary.pending += 1;
     if (CANCELLED_STATUSES.has(status)) summary.cancelled += 1;
-    if (isReturnedOrder(order)) summary.returned += 1;
+    if (isOrderReturned(order)) summary.returned += 1;
 
     if (isOrderOverdue(order, now)) {
       summary.overdue += 1;

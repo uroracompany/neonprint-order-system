@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { loadSharp } from "./lazy-sharp.js";
 import { createClient } from "@supabase/supabase-js";
-import { requireAdmin } from "./auth-middleware.js";
+import { readUnverifiedTokenSubject, requireAdmin } from "./auth-middleware.js";
 import { getEnvValue, getSupabaseAdminEnv, internalError, jsonResponse } from "./admin-user-utils.js";
 import { isAllowedImageFile, validateUploadPolicy } from "../src/utils/fileValidation.js";
 import {
@@ -617,20 +617,6 @@ export const listR2OrderObjects = async ({
   return { objects, nextContinuationToken: nextContinuationToken || null };
 };
 
-// The token's claimed subject, read without verification. It is only used to start the profile read early; the
-// profile is used only after auth.getUser() has verified the token and returned that same user id.
-const readUnverifiedTokenSubject = (accessToken) => {
-  try {
-    const payload = accessToken.split(".")[1];
-    if (!payload) return null;
-    const json = Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
-    const sub = JSON.parse(json)?.sub;
-    return typeof sub === "string" && sub ? sub : null;
-  } catch {
-    return null;
-  }
-};
-
 const readProfile = (supabaseAdmin, userId) => supabaseAdmin
   .from("profiles")
   .select("id,name,email,role,employment_status,deleted_at")
@@ -682,12 +668,30 @@ const requireAuthenticated = async (authHeader = "", env = process.env, { supaba
   return { authorized: true, supabaseAdmin, user, profile };
 };
 
+// Orders with an invoice (ADR 0009). Without its tables, as before the migration, no order has one.
+const hasInvoiceInCaja = async (supabaseAdmin, orderId) => {
+  const { data, error } = await supabaseAdmin
+    .from("order_invoices")
+    .select("id")
+    .eq("order_id", orderId)
+    .in("status", ["sent", "partial", "paid", "credit"])
+    .limit(1);
+  return !error && Array.isArray(data) && data.length > 0;
+};
+
+const isInvoiceFlowOn = async (supabaseAdmin) => {
+  const { data, error } = await supabaseAdmin.rpc("invoice_flow_enabled");
+  return !error && data === true;
+};
+
 const userCanAccessOrder = async ({ supabaseAdmin, order, userId, role }) => {
   if (!order?.id || !userId) return false;
   if (role === "admin") return true;
   if (role === "semi_admin") return true;
   if (ORDER_ASSIGNMENT_FIELDS.some((field) => order[field] === userId)) return true;
   if (role === "delivery" && ["in_Completed", "in_Delivered"].includes(order.status)) return true;
+  // An invoice waits for the whole Caja, not for one cashier.
+  if (role === "quote") return hasInvoiceInCaja(supabaseAdmin, order.id);
 
   const areaCode = PRODUCER_AREA_BY_ROLE[role];
   if (!areaCode) return false;
@@ -789,6 +793,30 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
   return jsonResponse(403, { error: "Tu rol solo tiene acceso de lectura a los archivos de esta orden." });
 };
 
+// What an order with an invoice adds: whoever carries it brings the photo of the payment, Caja the one of the next payments, and
+// its designer the voucher while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that one said no.
+const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, category }) => {
+  if (order.operational_status === "blocked") return false;
+  // A credit can be paid long after its order was closed and archived.
+  if (role === "quote") return category === "payment" && order.status !== "cancelled" && hasInvoiceInCaja(supabaseAdmin, order.id);
+  if (order.is_archived || order.is_archived_admin) return false;
+  const isItsDesigner = ["designer", "semi_admin"].includes(role) && order.designer_id === userId && !order.is_archived_designer;
+  if (category === "payment") {
+    const isExternalCarrier = ["seller", "semi_admin"].includes(role)
+      && order.status === "Pending"
+      && order.order_design_type === "EXTERNAL_DESING"
+      && (order.seller_id || order.created_by) === userId;
+    const carries = isExternalCarrier || (isItsDesigner && order.status === "in_Design");
+    return carries && order.payment_status === "Pending_Payment" && isInvoiceFlowOn(supabaseAdmin);
+  }
+  return category === "preview" && isItsDesigner && order.status === "in_Quote" && hasInvoiceInCaja(supabaseAdmin, order.id);
+};
+
+export const authorizeOrderAssetWrite = async ({ supabaseAdmin, order, role, userId, category, action }) => {
+  const refusal = validateOrderAssetAction({ order, role, userId, category, action });
+  return refusal && await canWriteInvoicedOrderAsset({ supabaseAdmin, order, role, userId, category }) ? null : refusal;
+};
+
 const buildAssetReference = ({ provider, bucket, objectKey }) => (
   provider === "r2" ? buildR2Url({ bucket, key: objectKey }) : buildSupabaseAssetRef({ bucket, key: objectKey })
 );
@@ -839,6 +867,7 @@ const reserveOrderAsset = async ({ supabaseAdmin, orderId, provider, bucket, obj
 // A pre-order object has no order_files row yet.  Reserve it in its own
 // server-only table before issuing a signed URL so it remains bound to both
 // the authenticated actor and the creation idempotency key.
+// Only the database dates it and says when it expired: the clock of this machine can be wrong.
 const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, provider, bucket, objectKey, fileName, contentType, sizeBytes, category, userId }) => {
   const { data: existing, error: existingError } = await supabaseAdmin
     .from("order_asset_preupload_reservations")
@@ -849,8 +878,7 @@ const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, pr
     .maybeSingle();
   if (existingError) return { error: existingError };
   if (existing) {
-    const stillValid = existing.status === "reserved" && new Date(existing.expires_at).getTime() > Date.now();
-    if (!stillValid || existing.actor_id !== userId || existing.order_id !== orderId || existing.idempotency_key !== idempotencyKey) {
+    if (existing.status !== "reserved" || existing.actor_id !== userId || existing.order_id !== orderId || existing.idempotency_key !== idempotencyKey) {
       return { conflict: true };
     }
     return { reservation: existing };
@@ -869,7 +897,6 @@ const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, pr
       size_bytes: Number.isFinite(sizeBytes) ? sizeBytes : null,
       category,
       status: "reserved",
-      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     })
     .select("*")
     .single();
@@ -919,7 +946,7 @@ const collectLegacyR2Targets = (order) => {
 const getPreviewCleanupPath = ({ provider, bucket, objectKey }) => {
   const orderId = getOrderIdFromPath(objectKey);
   if (
-    (provider === "supabase" && bucket !== "order-docs")
+    (provider === "supabase" && !["order-docs", "order-previews"].includes(bucket))
     || !orderId
     || !String(objectKey || "").startsWith(`orders/${orderId}/`)
     || isDesignerPreviewObjectPath({ orderId, objectKey })
@@ -1301,7 +1328,7 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
     return access.error;
   }
 
-  const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category, action: "initiate" });
+  const writeAccessError = await authorizeOrderAssetWrite({ supabaseAdmin, order: access.order, role: profile.role, userId: user.id, category, action: "initiate" });
   if (writeAccessError) return writeAccessError;
   if (uploadSelection.reason === "r2_required_but_unconfigured") return r2ConfigurationError();
 
@@ -1510,7 +1537,7 @@ export async function handleBindPreorderFileUpload(payload = {}, env = process.e
 
   const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role });
   if (access.error) return access.error;
-  const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category, action: "complete" });
+  const writeAccessError = await authorizeOrderAssetWrite({ supabaseAdmin, order: access.order, role: profile.role, userId: user.id, category, action: "complete" });
   if (writeAccessError) return writeAccessError;
 
   const reservation = await reserveOrderAsset({
@@ -1570,7 +1597,7 @@ export async function handleCompleteFileUpload(payload = {}, env = process.env) 
 
   const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role });
   if (access.error) return access.error;
-  const writeAccessError = validateOrderAssetAction({ order: access.order, role: profile.role, userId: user.id, category: fileRecord.category, action: "complete" });
+  const writeAccessError = await authorizeOrderAssetWrite({ supabaseAdmin, order: access.order, role: profile.role, userId: user.id, category: fileRecord.category, action: "complete" });
   if (writeAccessError) return writeAccessError;
 
   const completed = await finalizeOrderFileCompletion({
@@ -1719,12 +1746,22 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
   let objectKey = fileRecord.object_key;
   let contentType = fileRecord.content_type || fileRecord.mime_type || "";
   let downloadName = fileRecord.original_filename || fileRecord.object_key.split("/").pop() || "archivo";
+  const signSupabaseUrl = (key) => supabaseAdmin.storage
+    .from(fileRecord.bucket)
+    .createSignedUrl(key, expiresIn, { download: payload?.download === true });
+  let signed = null;
 
   if (variant === "preview") {
     if (isDesignerPreviewableRaster(fileRecord)) {
+      // Storage only signs what exists: when the light variant is already there, asking for its link is enough.
+      if (fileRecord.provider === "supabase") {
+        const { data } = await signSupabaseUrl(getDesignerPreviewObjectPath({
+          orderId, provider: fileRecord.provider, bucket: fileRecord.bucket, objectKey: fileRecord.object_key,
+        }));
+        signed = data?.signedUrl ? data : null;
+      }
       try {
-        const preview = await ensureDesignerPreviewStored({ supabaseAdmin, fileRecord, env });
-        objectKey = preview.objectKey;
+        if (!signed) ({ objectKey } = await ensureDesignerPreviewStored({ supabaseAdmin, fileRecord, env }));
         contentType = "image/webp";
         downloadName = `${downloadName}.webp`;
       } catch (previewError) {
@@ -1735,16 +1772,14 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
         });
       }
     }
-    // Files without a light variant (PDF, vouchers, production files, formats such as AI or PSD) are served as the
-    // original. Viewers already fall back to the original, so answering 415 only cost an extra request and a red
-    // console error on an expected situation.
+    // Files without a light variant (PDF, payment receipts, formats such as AI or PSD) are served as the original.
+    // Viewers already fall back to it, so answering 415 only cost an extra request and a red console error on an
+    // expected situation.
   }
 
   if (fileRecord.provider === "supabase") {
-    const { data: signed, error: signedError } = await supabaseAdmin.storage
-      .from(fileRecord.bucket)
-      .createSignedUrl(objectKey, expiresIn, { download: payload?.download === true });
-    if (signedError || !signed?.signedUrl) return internalError("No se pudo generar el enlace temporal.", "SIGNED_DOWNLOAD_CREATE_FAILED");
+    if (!signed) ({ data: signed } = await signSupabaseUrl(objectKey));
+    if (!signed?.signedUrl) return internalError("No se pudo generar el enlace temporal.", "SIGNED_DOWNLOAD_CREATE_FAILED");
     return jsonResponse(200, { url: signed.signedUrl, expiresIn, assetRef: buildSupabaseAssetRef({ bucket: fileRecord.bucket, key: fileRecord.object_key }) });
   }
 

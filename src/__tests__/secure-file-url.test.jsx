@@ -16,7 +16,7 @@ vi.mock("../utils/uploadOrderAsset", () => ({
   getStoragePathFromPublicUrl: vi.fn(),
 }));
 
-import { clearSecureUrlCache, getSecureUrlRefreshDelay, resolveBatchSecureUrls, useSecureFileUrl } from "../hooks/useSecureFileUrl";
+import { clearSecureUrlCache, getSecureUrlRefreshDelay, prefetchSecureImage, resolveBatchSecureUrls, useSecureFileUrl } from "../hooks/useSecureFileUrl";
 
 describe("secure file URL cache", () => {
   beforeEach(() => {
@@ -60,6 +60,21 @@ describe("secure file URL cache", () => {
     expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(1);
     act(() => { result.current.refresh(); });
     await waitFor(() => expect(result.current.resolvedUrl).toBe("https://signed.example.com/second"));
+    expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens a prefetched image without asking for its link again, and survives a prefetch that failed", async () => {
+    vi.useRealTimers();
+    const assetRef = "supabase://order-previews/orders/order-1/preview/voucher.png";
+    resolveOrderAssetUrl.mockRejectedValueOnce(new Error("offline")).mockResolvedValue("https://signed.example.com/voucher.webp");
+    await expect(prefetchSecureImage(assetRef)).resolves.toBeUndefined();
+    await prefetchSecureImage(assetRef);
+    await prefetchSecureImage(assetRef);
+    await prefetchSecureImage(null);
+    expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2);
+
+    const { result } = renderHook(() => useSecureFileUrl(assetRef, { variant: "preview", download: false }));
+    await waitFor(() => expect(result.current.resolvedUrl).toBe("https://signed.example.com/voucher.webp"));
     expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2);
   });
 

@@ -54,12 +54,6 @@ function mediaBlocks(maxWidth) {
   return blocks;
 }
 
-function paddingsInMedia(maxWidth) {
-  return mediaBlocks(maxWidth).flatMap((block) =>
-    cssRules(".pd-main-content", block).map((rule) => declaration(rule, "padding"))
-  );
-}
-
 function metricGridsInMedia(maxWidth) {
   return mediaBlocks(maxWidth).flatMap((block) =>
     cssRules(".pd-metrics", block).map((rule) => declaration(rule, "grid-template-columns"))
@@ -67,22 +61,6 @@ function metricGridsInMedia(maxWidth) {
 }
 
 describe("Designer header-to-metrics spacing contract", () => {
-  it("adds 54px above the metrics while keeping desktop side and bottom padding at 26px", () => {
-    const padding = declaration(cssRule(".pd-main-content"), "padding");
-    expect(padding).toBe("54px 26px 26px 26px");
-  });
-
-  it("uses 54px top padding in the max-width 1100px override", () => {
-    expect(paddingsInMedia(1100)).toEqual(["54px 20px 20px"]);
-  });
-
-  it("uses 54px in the later, effective max-width 768px rule and keeps the earlier 18px rule untouched", () => {
-    const paddings = paddingsInMedia(768);
-
-    // Cascade edge case: both 768px declarations exist, and the later one wins.
-    expect(paddings).toEqual(["18px", "54px 18px 20px"]);
-    expect(paddings.at(-1)).toBe("54px 18px 20px");
-  });
 
   it("keeps the 54px metrics-to-filters gap (28px + 26px) unchanged", () => {
     const metricsGap = Number.parseInt(declaration(cssRule(".pd-metrics"), "margin-bottom"), 10);
@@ -91,12 +69,6 @@ describe("Designer header-to-metrics spacing contract", () => {
     expect(metricsGap).toBe(28);
     expect(filtersGap).toBe(26);
     expect(metricsGap + filtersGap).toBe(54);
-  });
-
-  it("does not regress to the previous 28px header gap or the old mobile top padding", () => {
-    expect(declaration(cssRule(".pd-main-content"), "padding")).not.toMatch(/^28px\b/);
-    expect(paddingsInMedia(768).at(-1)).not.toBe("22px 18px 20px");
-    expect(paddingsInMedia(768).at(-1)).toMatch(/^54px\b/);
   });
 });
 

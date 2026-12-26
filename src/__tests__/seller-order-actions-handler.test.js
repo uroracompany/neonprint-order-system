@@ -222,6 +222,30 @@ describe("handleSellerOrderAction", () => {
     expect(currentClient.getUser).not.toHaveBeenCalled();
   });
 
+  it("reads the profile while the session is checked, but trusts only the verified user", async () => {
+    const claims = (sub) => `Bearer x.${btoa(JSON.stringify({ sub }))}.x`;
+    const orders = [{ id: "o1", seller_id: "seller-1", status: "Pending" }];
+    currentClient = makeSellerOrderClient({ orders });
+    let verify;
+    currentClient.getUser.mockImplementation(() => new Promise((resolve) => { verify = () => resolve({ data: { user: { id: "seller-1" } }, error: null }); }));
+    const pending = handleSellerOrderAction({ action: "detail", order_id: "o1" }, { ...env, authHeader: claims("seller-1") });
+    expect(currentClient.from.mock.calls).toEqual([["profiles"]]);
+    verify();
+    expect((await pending).status).toBe(200);
+    expect(currentClient.from.mock.calls.filter(([table]) => table === "profiles")).toHaveLength(1);
+
+    // A token that claims to be an administrator gets the profile of who it really is.
+    currentClient = makeSellerOrderClient({ orders: [{ id: "o2", seller_id: "seller-2", status: "Pending" }], profiles: [{ id: "admin-1", role: "admin", employment_status: true }] });
+    expect((await handleSellerOrderAction({ action: "detail", order_id: "o2" }, { ...env, authHeader: claims("admin-1") })).status).toBe(403);
+  });
+
+  it("brings in the list what the detail shows first", async () => {
+    currentClient = makeSellerOrderClient();
+    await handleSellerOrderAction({ action: "list" }, env);
+    const columns = currentClient.from.mock.results.flatMap(({ value }) => value.select.mock.calls.map(([select]) => select)).join(" ");
+    for (const column of ["description", "material", "termination_type", "preview_image"]) expect(columns).toContain(column);
+  });
+
   it("rejects paginated list requests without a token", async () => {
     currentClient = makeSellerOrderClient();
 
@@ -271,7 +295,7 @@ describe("handleSellerOrderAction", () => {
     });
   });
 
-  it("uses responsive semi-admin windows, exact totals, and clamped ranges", async () => {
+  it("leaves the first place of page 1 free, with exact totals and clamped ranges", async () => {
     const onOrderPage = vi.fn();
     const orders = Array.from({ length: 13 }, (_, index) => ({
       id: `o${index + 1}`,
@@ -289,9 +313,9 @@ describe("handleSellerOrderAction", () => {
 
     const result = await handleSellerOrderAction({
       action: "list",
-      responsiveCardPagination: true,
       page: 9,
-      columns: 3,
+      pageSize: 12,
+      reserveFirstSlot: true,
       includeDashboard: false,
     }, env);
 
@@ -299,50 +323,28 @@ describe("handleSellerOrderAction", () => {
     expect(result.body.page).toBe(2);
     expect(result.body.pageSize).toBe(12);
     expect(result.body.total).toBe(13);
+    // Asked for page 9: one try there and one on the last page that exists.
+    expect(onOrderPage).toHaveBeenCalledTimes(2);
     expect(result.body.totalPages).toBe(2);
     expect(result.body.orders).toHaveLength(2);
   });
 
-  it("rejects invalid responsive metadata and rejects it for regular Sellers", async () => {
-    currentClient = makeSellerOrderClient();
-    const invalid = await handleSellerOrderAction({
-      action: "list",
-      responsiveCardPagination: true,
-      page: 1,
-      columns: 26,
-    }, env);
-    expect(invalid.status).toBe(403);
-
-    currentClient = makeSellerOrderClient({
-      tokenUserId: "seller-1",
-      currentProfile: { id: "seller-1", role: "seller", employment_status: true },
-    });
-    const invalidPage = await handleSellerOrderAction({
-      action: "list",
-      responsiveCardPagination: true,
-      page: 1.5,
-      columns: 3,
-    }, env);
-    expect(invalidPage.status).toBe(403);
-
-    currentClient = makeSellerOrderClient({
-      tokenUserId: "semi-1",
-      currentProfile: { id: "semi-1", role: "semi_admin", employment_status: true },
-    });
-    const invalidColumns = await handleSellerOrderAction({
-      action: "list",
-      responsiveCardPagination: true,
-      page: 1,
-      columns: 0,
-    }, env);
-    expect(invalidColumns.status).toBe(400);
+  it("bounds invalid pages and sizes instead of trusting them", async () => {
+    currentClient = makeSellerOrderClient({ orders: [{ id: "o1", seller_id: "seller-1", status: "Pending", created_at: "2026-12-01T10:00:00.000Z" }] });
+    for (const [page, pageSize, expectedSize] of [["x", 5000, 100], [-2, 0, 1], [1.5, "abc", 15], [null, null, 15]]) {
+      const result = await handleSellerOrderAction({ action: "list", page, pageSize, includeDashboard: false }, env);
+      expect(result.status).toBe(200);
+      expect(result.body.page).toBe(1);
+      expect(result.body.pageSize).toBe(expectedSize);
+    }
   });
 
-  it("applies the returned predicate before exact count and responsive range", async () => {
+  it("applies the returned predicate before exact count and range", async () => {
     const orders = [
       { id: "match-1", created_by: "semi-1", return_reason: "Cambio", order_design_type: "EXTERNAL_DESING", status: "pending", created_at: "2026-12-17T10:00:00Z" },
-      { id: "wrong-status", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "Pending", created_at: "2026-12-16T10:00:00Z" },
+      { id: "match-from-design", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "Pending", created_at: "2026-12-16T10:00:00Z" },
       { id: "match-2", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "IN_DESIGN", created_at: "2026-12-15T10:00:00Z" },
+      { id: "wrong-status", created_by: "semi-1", return_reason: "Cambio", order_design_type: "INTERNAL_DESING", status: "in_Quote", created_at: "2026-12-14T11:00:00Z" },
       { id: "no-reason", created_by: "semi-1", return_reason: null, order_design_type: "EXTERNAL_DESING", status: "Pending", created_at: "2026-12-14T10:00:00Z" },
       { id: "match-3", created_by: "semi-1", return_reason: "Cambio", order_design_type: null, status: "in_design", created_at: "2026-12-13T10:00:00Z" },
       { id: "wrong-external-status", created_by: "semi-1", return_reason: "Cambio", order_design_type: "EXTERNAL_DESING", status: "in_Design", created_at: "2026-12-12T10:00:00Z" },
@@ -359,9 +361,9 @@ describe("handleSellerOrderAction", () => {
       });
       const result = await handleSellerOrderAction({
         action: "list",
-        responsiveCardPagination: true,
         page,
-        columns: 1,
+        pageSize: 4,
+        reserveFirstSlot: true,
         returned: true,
         includeDashboard: false,
       }, env);
@@ -371,7 +373,7 @@ describe("handleSellerOrderAction", () => {
       expect(filters).toContainEqual({ type: "not", field: "return_reason", operator: "is", value: null });
       expect(filters).toContainEqual({ type: "neq", field: "return_reason", value: "" });
       const returnedStatusFilter = filters.find((filter) => filter.type === "or" && filter.expression.includes("order_design_type"));
-      expect(returnedStatusFilter?.expression).toContain("order_design_type.eq.EXTERNAL_DESING,status.ilike.pending");
+      expect(returnedStatusFilter?.expression).toContain("status.ilike.pending");
       expect(returnedStatusFilter?.expression).toContain("order_design_type.is.null,status.ilike.in\\_Design");
       expect(returnedStatusFilter?.expression).toContain("order_design_type.neq.EXTERNAL_DESING,status.ilike.in\\_Design");
       return result;
@@ -384,12 +386,12 @@ describe("handleSellerOrderAction", () => {
 
     expect(firstPage.status).toBe(200);
     expect(secondPage.status).toBe(200);
-    expect(firstPage.body).toMatchObject({ page: 1, pageSize: 3, total: 5, totalPages: 2 });
-    expect(secondPage.body).toMatchObject({ page: 2, pageSize: 4, total: 5, totalPages: 2 });
+    expect(firstPage.body).toMatchObject({ page: 1, pageSize: 4, total: 6, totalPages: 2 });
+    expect(secondPage.body).toMatchObject({ page: 2, pageSize: 4, total: 6, totalPages: 2 });
     expect(firstIds).toHaveLength(3);
-    expect(secondIds).toHaveLength(2);
+    expect(secondIds).toHaveLength(3);
     expect(firstIds.every((id) => !secondIds.includes(id))).toBe(true);
-    expect([...firstIds, ...secondIds].sort()).toEqual(["match-1", "match-2", "match-3", "match-4", "match-5"]);
+    expect([...firstIds, ...secondIds].sort()).toEqual(["match-1", "match-2", "match-3", "match-4", "match-5", "match-from-design"]);
   });
 
   it("preserves regular seller ownership and the 10-card/15-table fallback", async () => {

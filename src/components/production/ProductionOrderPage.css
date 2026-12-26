@@ -1,0 +1,22 @@
+/* The page of one file of Producción (ProductionOrderPage.jsx), over the page of an order */
+.op-card > header:has(> .pw-tags) { flex-wrap: wrap; }
+.op-card > header > .pw-tags { justify-content: flex-end; }
+.ob-root .pw-picture { position: relative; display: block; width: 100%; height: 330px; overflow: hidden; padding: 0; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-lg); background: var(--ob-soft); cursor: zoom-in; transition: border-color 0.15s ease; }
+.ob-root .pw-picture:hover { border-color: var(--ob-blue); }
+.pw-picture .designer-file-thumbnail { position: absolute; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; background: none; }
+.pw-picture .designer-file-thumbnail img { background: none; }
+.pw-picture .designer-file-type { color: var(--ob-text); font-size: var(--ob-size-3xl); font-weight: 800; letter-spacing: 0; }
+
+.pw-others { margin: 0; padding: 0; list-style: none; }
+.pw-others li { display: flex; align-items: center; gap: 13px; min-height: 60px; padding: 8px 0; }
+.pw-others li + li { border-top: 1px solid var(--ob-line); }
+.pw-others i { display: grid; flex: 0 0 40px; place-items: center; height: 40px; border-radius: 50%; background: var(--ob-control); color: var(--ob-text); }
+.pw-others div { flex: 1; min-width: 0; }
+.pw-others :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-others b { font-size: var(--ob-size-md); font-weight: 700; }
+.pw-others small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+.pw-others .op-button { min-height: 38px; }
+@media (max-width: 860px) {
+  .pw-others :is(b, small) { overflow: visible; white-space: normal; }
+  .ob-root .pw-picture { height: 230px; }
+}

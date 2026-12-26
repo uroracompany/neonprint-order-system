@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  describeCompletionGaps,
   getOrderCompletionGaps,
   getOrderDescriptionText,
   MISSING_DESCRIPTION_LABEL,
@@ -17,20 +16,17 @@ describe("order completion (Ventas crea, Diseño completa)", () => {
       needsCompletion: true,
     });
     expect(gaps.blocking).toEqual(["descripción", "voucher"]);
-    expect(describeCompletionGaps(gaps)).toBe("agrega la descripción y el voucher");
   });
 
   it("treats a blank description as missing and a pending date only as a reminder", () => {
     const gaps = getOrderCompletionGaps({ description: "   ", preview_image: "r2://order-previews/a.png", delivery_date: null });
     expect(gaps.blocking).toEqual(["descripción"]);
     expect(gaps.deliveryDatePending).toBe(true);
-    expect(describeCompletionGaps(gaps)).toBe("agrega la descripción");
   });
 
   it("is complete once description and Voucher exist, even with a 'Por definir' date", () => {
     const gaps = getOrderCompletionGaps({ description: "Letrero", preview_image: "r2://order-previews/a.png", delivery_date: null });
     expect(gaps.needsCompletion).toBe(false);
-    expect(describeCompletionGaps(gaps)).toBe("");
   });
 
   it("never shows an empty description", () => {

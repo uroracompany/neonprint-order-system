@@ -10,6 +10,8 @@ import ProfilePeriodControl from "../profile/ProfilePeriodControl";
 import PaginatedProgressList from "../profile/PaginatedProgressList";
 import { TERMINATION_COLOR } from "../../utils/constants";
 import { toUserMessage } from "../../utils/userFacingError";
+import "../clients/AdminClientsModule.css";
+import "./ProductionProfileModule.css";
 
 const EMPTY_METRICS = {
   orders_completed: 0,

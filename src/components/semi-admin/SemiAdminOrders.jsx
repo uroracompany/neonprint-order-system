@@ -1,0 +1,97 @@
+// Orders screen of a Semi-Administrador: what they have to do, their orders or the ones of everybody, by stage. The page owns the
+// orders and runs the actions.
+// - created: { id, isNew }, the order they have just made.
+// - getContext(order): what presentSemiAdminOrder needs to know. search: the page has it, because it also asks the server.
+import { useDeferredValue, useMemo, useState } from "react";
+import { useBoardLayout } from "../../hooks/useBoardLayout";
+import { getPlainPageOptions } from "../../utils/boardPageOptions";
+import { getPageWindow } from "../../utils/pageWindow";
+import { SEMI_ADMIN_SCOPES, filterSemiAdminOrders, summarizeSemiAdminOrders } from "../../utils/semiAdminOrderFilters";
+import { presentSemiAdminOrder } from "../../utils/semiAdminOrderView";
+import NewOrderBadge from "../orders/NewOrderBadge";
+import OrderReviewBadge from "../orders/OrderReviewBadge";
+import BoardIcon from "../workbench/orderboard/BoardIcon";
+import { getBoardMessage } from "../workbench/orderboard/boardMessages";
+import OrderBoard from "../workbench/orderboard/OrderBoard";
+import Segments from "../workbench/Segments";
+import SemiAdminCard from "./SemiAdminCard";
+import StageCounters from "./StageCounters";
+import "./SemiAdmin.css";
+
+// This list only has cards.
+const getCardOptions = (layout) => getPlainPageOptions({ ...layout, viewMode: "cards" });
+
+export default function SemiAdminOrders({ orders, getContext, userId, myName, loading, error, search, onSearchChange, isSearching, newOrders, created, reviews, onRetry, onAction, busy }) {
+  const [scope, setScope] = useState("mine");
+  const [stage, setStage] = useState("");
+  const appliedSearch = useDeferredValue(search).trim();
+  const { page, setPage, changeCardColumns, pageOptions } = useBoardLayout("semi-admin-orders", userId, getCardOptions);
+
+  const views = useMemo(() => orders.map((order) => presentSemiAdminOrder(order, getContext(order))), [getContext, orders]);
+  const summary = useMemo(() => summarizeSemiAdminOrders(views, { scope, actorId: userId }), [scope, userId, views]);
+  const matching = useMemo(() => filterSemiAdminOrders(views, { search: appliedSearch, scope, stage, actorId: userId, firstId: created.id }), [appliedSearch, created.id, scope, stage, userId, views]);
+  const shown = getPageWindow({ ...pageOptions, page, total: matching.length });
+  const visible = matching.slice(shown.offset, shown.offset + shown.limit);
+  const isKnown = !loading && !error;
+
+  const change = (setValue, value) => {
+    setValue(value);
+    setPage(1);
+  };
+  const show = (nextScope, nextStage) => {
+    onSearchChange("");
+    setStage(nextStage);
+    change(setScope, nextScope);
+  };
+  const seeAll = scope === "all" && !stage ? [] : [{ label: "Ver todas", onClick: () => show("all", "") }];
+  const empty = {
+    icon: "check",
+    tone: "delivery",
+    title: scope === "mine" ? "No tienes nada pendiente aquí" : "No hay órdenes en esta etapa",
+    text: scope === "all" ? "Cuando haya una, la verás aquí." : "Mira Todas para ver lo que tienen los demás.",
+    actions: seeAll,
+  };
+  const isWaiting = Boolean(appliedSearch) && isSearching && !matching.length;
+
+  return (
+    <div className="ob-root sa">
+      <StageCounters
+        stages={isKnown ? summary.stages : null}
+        active={appliedSearch ? "" : stage}
+        onToggle={(id) => show(scope, !appliedSearch && stage === id ? "" : id)}
+      />
+      <section className="ob-toolbar" aria-label="Buscar y filtrar">
+        <div className="ob-toolbar__row">
+          <label className="ob-search">
+            <BoardIcon name="search" size={20} />
+            <input type="search" aria-label="Buscar órdenes" placeholder="Buscar por cliente, teléfono o número" value={search} onChange={(event) => { onSearchChange(event.target.value); setPage(1); }} />
+          </label>
+          <Segments
+            label="Qué órdenes ver"
+            value={appliedSearch ? "" : scope}
+            options={SEMI_ADMIN_SCOPES.map((option) => ({ ...option, count: isKnown ? summary.scopes[option.value] : undefined }))}
+            onChange={(value) => show(value, "")}
+          />
+        </div>
+      </section>
+      <OrderBoard
+        views={visible}
+        viewMode="cards"
+        loading={loading || isWaiting}
+        skeletonCount={pageOptions.pageSize}
+        message={error || (isKnown && !matching.length) ? getBoardMessage({ error, search: appliedSearch, empty, onRetry, onClearSearch: () => onSearchChange("") }) : null}
+        onAction={onAction}
+        busy={busy}
+        onCardColumnsChange={changeCardColumns}
+        renderCard={(props) => <SemiAdminCard {...props} myName={myName} />}
+        getBadge={(order) => (
+          <>
+            {((created.isNew && order.id === created.id) || newOrders[order.id]) && <NewOrderBadge at={newOrders[order.id]?.assigned_at || order.created_at} />}
+            {reviews[order.id] && <OrderReviewBadge review={reviews[order.id]} />}
+          </>
+        )}
+        pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: shown.offset + 1, to: shown.offset + visible.length, onPageChange: setPage }}
+      />
+    </div>
+  );
+}

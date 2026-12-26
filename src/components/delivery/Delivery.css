@@ -1,0 +1,45 @@
+/* What Entrega adds to the shared pieces: its card, on the one of a file of Producción (WorkCard.css), and the pictures of what
+   is handed over (HandoverFiles.jsx, ReturnToProductionWindow.jsx) */
+.dl-cards .ob-cards { --ob-card-min: 330px; }
+.ob-root .dl-card .pw-card__name { -webkit-line-clamp: 1; font-size: var(--ob-size-xl); }
+.dl-card .pw-art > b { position: absolute; right: 5px; bottom: 5px; padding: 1px 8px; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-2xs); font-weight: 800; }
+.dl-card .pw-art > i { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(9 17 39 / 0.62); color: var(--ob-white); }
+.dl-card a.ob-quick__button { text-decoration: none; }
+
+.dl-card .ob-status { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 26px; padding: 2px 10px; }
+
+/* Somebody else handed it over: dark, unlike the others, and never green, which is what is new */
+.ob-card.dl-card.is-handed { background: var(--ob-navy); color: var(--ob-white); }
+.dl-card.is-handed :is(.ob-card__meta, .pw-card__client) { color: var(--ob-on-navy); }
+.dl-card.is-handed .ob-code { padding: 2px 9px; border-radius: var(--ob-radius-pill); background: var(--ob-blue); color: var(--ob-white); }
+.dl-card.is-handed .pw-art { border-color: var(--ob-on-navy-border); }
+.dl-card__who { display: grid; gap: 1px; padding: 9px 14px; border-radius: var(--ob-radius-md); background: var(--ob-on-navy-button); }
+.dl-card__who b { font-size: var(--ob-size-sm); font-weight: 800; }
+.dl-card__who span { color: var(--ob-on-navy); font-size: var(--ob-size-xs); font-weight: 600; }
+.ob-root .dl-card.is-handed .ob-primary { background: var(--ob-white); color: var(--ob-navy); }
+.ob-root .dl-card.is-handed .ob-primary:hover:enabled { background: var(--ob-control-hover); }
+
+/* The pictures */
+.dl-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 14px; margin: 4px 0 0; padding: 0; list-style: none; }
+.dl-gallery li { min-width: 0; }
+.ob-root .dl-gallery button { display: block; box-sizing: border-box; width: 100%; padding: 0 0 11px; overflow: hidden; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: left; }
+.ob-root .dl-gallery button:hover { border-color: var(--ob-blue-strong); }
+.dl-gallery .pw-art { display: block; height: 132px; margin-bottom: 9px; border: 0; border-bottom: 1.5px solid var(--ob-line); border-radius: 0; }
+.dl-gallery :is(b, small) { display: block; overflow: hidden; padding: 0 13px; text-overflow: ellipsis; white-space: nowrap; }
+.dl-gallery b { font-size: var(--ob-size-sm); font-weight: 700; }
+.dl-gallery small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+.dl-strip { display: flex; flex: 0 0 auto; gap: 6px; }
+.dl-strip .pw-art { flex: 0 0 44px; height: 44px; border-radius: var(--ob-radius-sm); }
+.dl-pick { display: grid; gap: 8px; }
+.ob-root .dl-pick button { display: flex; align-items: center; gap: 13px; width: 100%; padding: 8px 12px 8px 8px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: left; }
+.ob-root .dl-pick .is-selected { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+.dl-pick .pw-art { flex-basis: 48px; height: 48px; }
+.dl-pick button > span:nth-child(2) { flex: 1; min-width: 0; }
+.dl-pick b { display: block; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.dl-pick small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+
+@media (max-width: 860px) {
+  .dl-cards .ob-cards { --ob-card-min: 260px; }
+  .dl-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dl-gallery .pw-art { height: 108px; }
+}

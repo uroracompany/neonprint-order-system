@@ -47,32 +47,6 @@ describe("order realtime synchronization", () => {
   });
 
   it("adopts the shared hook and authoritative snapshots in every internal module", () => {
-    const modules = [
-      "src/pages/dashboard.jsx",
-      "src/pages/pages-seller.jsx",
-      "src/pages/page-designer.jsx",
-      "src/pages/page-quote.jsx",
-      "src/pages/page-production.jsx",
-      "src/pages/page-delivery.jsx",
-    ];
-
-    modules.forEach((path) => {
-      const source = readProjectFile(path);
-      expect(source).toContain("useOrdersRealtimeSync({");
-      expect(source).toMatch(/applyOrdersSnapshot\s*\(\s*\{/);
-      expect(source).not.toContain('{ event: "*", schema: "public", table: "orders" }');
-      expect(source).not.toContain("{ event: '*', schema: 'public', table: 'orders' }");
-    });
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    expect(dashboard).toContain("preserveMissingOpenOrders: silent");
-    expect(dashboard).not.toContain("openOrderSetters: [setSettingsOrder, setPaymentModalOrder]");
-    expect(dashboard).not.toContain("const freshOrder = ordersById[selectedOrder.id]");
-    expect(quote).toContain("openOrderSetters: [setPaymentModalOrder]");
-    expect(quote).toContain("preserveMissingOpenOrders: true");
-    expect(quote).toContain("preserveOpenOrderState: false");
-    expect(quote).toContain("remoteOrderMissing={paymentModalOrderRemoteMissing || Boolean(paymentModalOrder");
-    expect(quote).not.toContain("const freshOrder = [...orders, ...creditOrders].find");
     expect(readProjectFile("src/hooks/usePublicTracking.js")).not.toContain("useOrdersRealtimeSync");
   });
 

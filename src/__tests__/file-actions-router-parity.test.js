@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import filesHandler from "../../api/files.js";
 
 const viteConfig = readFileSync(resolve("vite.config.js"), "utf8");
 const filesApi = readFileSync(resolve("api/files.js"), "utf8");
@@ -30,6 +31,21 @@ describe("file actions router parity", () => {
     expect(filesApi).toContain("handleResolveOrderAssetDownload");
     expect(localActions["resolve-download"]).toBe("handleResolveOrderAssetDownload");
     expect(productionActions["resolve-download"]).toBe("handleResolveOrderAssetDownload");
+  });
+
+  it("lets a whole shop open files from one address, and keeps the short limit of the uploads", async () => {
+    const call = async (action) => {
+      const res = { status: vi.fn(() => res), setHeader: vi.fn(), json: vi.fn(() => res) };
+      await filesHandler({ method: "POST", headers: { "x-vercel-forwarded-for": "203.0.113.7" }, body: { action } }, res);
+      return res.status.mock.calls[0][0];
+    };
+    const countAllowed = async (action) => {
+      let allowed = 0;
+      while (await call(action) !== 429) allowed += 1;
+      return allowed;
+    };
+    expect(await countAllowed("resolve-download")).toBe(120);
+    expect(await countAllowed("initiate-upload")).toBe(20);
   });
 
   it("keeps unknown actions rejected by both routers", () => {

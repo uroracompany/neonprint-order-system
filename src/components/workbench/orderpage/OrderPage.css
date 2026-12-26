@@ -1,0 +1,203 @@
+/* The page of one order (OrderPage.jsx): white cards, a yellow one for the work and a dark one for
+   what it needs. Fields, buttons of the windows and notices
+   are in BoardForm.css. The sizes follow the board: a laptop first, and more room on a large monitor. */
+.ob-root.op { container-type: normal; --op-gap: 16px; --op-pad: 20px 22px; --op-frame: 166px; font-size: var(--ob-size-sm); }
+/* More air at the sides than the list, which needs the width for its cards. The header follows it. */
+.ob-page:has(> .ob-page__main > .op) { --ob-page-side: clamp(40px, calc(72px + (100vw - 1270px) * 0.2), 480px); }
+.ob-page__main:has(> .op) { padding-top: 20px; }
+
+.op-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.op-name { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.op-name h2 { min-width: 0; font-size: var(--ob-size-5xl); font-weight: 800; line-height: 1.15; letter-spacing: -0.04em; overflow-wrap: anywhere; outline: none; }
+.op-tag { padding: 3px 12px; border: 1px solid var(--ob-blue); border-radius: var(--ob-radius-pill); background: var(--ob-blue-tint); color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; white-space: nowrap; }
+.op-tag.is-alert { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
+/* The states of an invoice */
+.op-tag.is-draft { border-color: var(--ob-border-strong); background: var(--ob-white); color: var(--ob-text); }
+.op-tag.is-partial { border-color: var(--ob-amber); background: var(--ob-amber-soft); color: var(--ob-amber-text); }
+.op-tag.is-paid { border-color: var(--ob-green); background: var(--ob-green-soft); color: var(--ob-green-text); }
+.op-tag.is-returned { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
+.op-actions { display: flex; gap: 8px; }
+.ob-root .op-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1.5px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ob-root .op-button:hover { background: var(--ob-soft); }
+.ob-root .op-button.is-main { border-color: transparent; background: var(--ob-blue); color: var(--ob-white); }
+.ob-root .op-button.is-main:hover:not(:disabled) { background: var(--ob-blue-hover); }
+.ob-root .op-button:disabled { border-color: transparent; background: var(--ob-off); color: var(--ob-text-off); cursor: not-allowed; }
+.ob-root .op-button.is-soft { border-color: var(--ob-blue); background: var(--ob-blue-tint); color: var(--ob-blue); }
+.ob-root .op-button.is-soft:hover { background: var(--ob-blue-strong); }
+.ob-root .op-actions .ob-quick__button { min-height: 42px; }
+.ob-root .op-actions .ob-more__button { width: 42px; height: 42px; border: 1.5px solid var(--ob-border-strong); background: var(--ob-white); }
+.ob-root .op-link { min-height: 28px; padding: 0; border: 0; background: none; color: var(--ob-blue); font-size: var(--ob-size-sm); font-weight: 700; }
+.ob-root .op-link:hover { text-decoration: underline; }
+
+.op-card { padding: var(--op-pad); border-radius: var(--ob-radius-xl); background: var(--ob-white); scroll-margin: 16px; }
+.op-card.is-note { background: var(--ob-amber-soft); color: var(--ob-amber-ink); }
+.op-card.is-note :is(header small, p) { color: inherit; }
+.op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
+.op-card > header small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+
+/* The steps */
+.op-steps { margin-bottom: var(--op-gap); padding-block: 11px; }
+.op-steps p { display: none; }
+.op-steps ol { display: flex; align-items: center; gap: 10px; padding: 0; list-style: none; }
+.op-steps li { display: flex; align-items: center; gap: 8px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
+.op-steps li:not(:last-child) { flex: 1 0 auto; }
+.op-steps li:not(:last-child)::after { content: ""; flex: 1; min-width: 8px; height: 2px; border-radius: var(--ob-radius-pill); background: var(--ob-border); }
+.op-steps i { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 26px; height: 26px; border: 2px solid var(--ob-border-strong); border-radius: 50%; background: var(--ob-white); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; }
+.op-steps :is(.is-done, .is-current) { color: var(--ob-ink); }
+.op-steps :is(.is-done, .is-current) i { border-color: var(--ob-blue); background: var(--ob-blue); color: var(--ob-white); }
+.op-steps .is-done:not(:last-child)::after { background: var(--ob-blue); }
+.op-steps .is-current { font-weight: 800; }
+.op-steps .is-current i { box-shadow: 0 0 0 2.5px var(--ob-white), 0 0 0 4.5px var(--ob-blue); }
+
+/* The work on the left; the summary and the client on the right, always in sight. The work, the Voucher and the client are
+   the same size: three equal columns, and the height of the rows of the client */
+.op-grid { --op-rows: 2; --op-size: calc(var(--op-frame) + var(--op-rows) * 42px); display: grid; grid-template-columns: minmax(0, 1fr) calc((100% - 2 * var(--op-gap)) / 3); grid-template-rows: auto 1fr; align-items: start; gap: var(--op-gap); }
+.op-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--op-gap); }
+.op-grid:has(.op-client dl > div:nth-child(3)) { --op-rows: 3; }
+.op-grid:has(.op-client dl > div:nth-child(4)) { --op-rows: 4; }
+.op-grid:has(.op-client dl > div:nth-child(5)) { --op-rows: 5; }
+.op-work > .op-card:not(.op-wide),
+.op-client { box-sizing: border-box; min-height: var(--op-size); }
+.op-work > .op-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.op-wide { grid-column: 1 / -1; }
+.op-side { display: grid; grid-area: 1 / 2 / 3 / 3; gap: var(--op-gap); min-width: 0; }
+.op-history { grid-column: 1; }
+.op > :is(.order-review-card, .bw-note) { margin-bottom: var(--op-gap); }
+
+.op-summary { padding: 22px; border-radius: var(--ob-radius-xl); background: var(--ob-navy); color: var(--ob-white); }
+.op-summary :is(p, small) { color: var(--ob-on-navy); font-size: var(--ob-size-xs); font-weight: 600; }
+.op-summary h3 { margin-top: 1px; font-size: var(--ob-size-3xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.op-summary ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.op-summary li + li { border-top: 1px solid var(--ob-on-navy-button); }
+.ob-root .op-summary .op-check { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0; border: 0; background: none; color: inherit; font-size: var(--ob-size-sm); font-weight: 600; text-align: left; }
+.op-summary li span { flex: 1; }
+.op-summary button.op-check:hover span { text-decoration: underline; }
+.op-summary li i { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ob-on-navy-border); border-radius: 50%; }
+.op-summary .is-done i { border-color: var(--ob-white); background: var(--ob-white); color: var(--ob-navy); }
+.op-summary ol { margin: 14px 0 0; padding: 0; list-style: none; }
+.op-summary ol li { display: flex; align-items: center; gap: 11px; min-height: 36px; border: 0; color: var(--ob-on-navy); font-weight: 600; }
+.op-summary ol li:is(.is-done, .is-current) { color: var(--ob-white); }
+.op-summary ol .is-current { font-weight: 800; }
+.op-summary ol .is-current i { border-color: var(--ob-white); background: var(--ob-white); box-shadow: inset 0 0 0 4px var(--ob-navy); }
+.op-tile { margin-top: 12px; padding: 11px 15px; border-radius: var(--ob-radius-md); background: var(--ob-on-navy-button); overflow-wrap: anywhere; white-space: pre-line; }
+.op-summary p.op-tile { margin-top: 12px; color: var(--ob-white); font-size: var(--ob-size-sm); font-weight: 500; }
+.op-tile small { display: block; }
+.op-tile b { font-weight: 700; }
+.op-tile .op-tag { display: inline-block; margin-top: 4px; }
+.op-main { margin-top: 14px; }
+.ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
+.ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
+.ob-root .op-main button:disabled { background: var(--ob-on-navy-hover); color: var(--ob-on-navy); cursor: not-allowed; }
+
+/* The button of a card, at its bottom on the right, as wide as its text */
+.ob-root .op-foot { align-self: flex-end; margin-top: auto; }
+/* With a short message beside it, or above it if they do not fit in one row */
+.op-foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; margin-top: auto; }
+.op-foot-row p { flex: 1 1 130px; font-size: var(--ob-size-xs); font-weight: 600; line-height: 1.35; }
+.op-client { display: flex; flex-direction: column; }
+.op-client dl { margin: 6px 0 14px; }
+.op-client dl > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; border-bottom: 1px solid var(--ob-line); }
+.op-client dt { color: var(--ob-text-soft); }
+.op-client dd { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.op-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.op-gallery .designer-file-thumbnail { width: 100%; height: min(58vh, 520px); border-radius: var(--ob-radius-md); }
+
+.op-history { display: flex; flex-direction: column; }
+.op-history > header + * { margin-top: 14px; }
+.op-history .op-foot { margin-top: 18px; }
+
+/* The Voucher, large; pressing it opens it whole */
+.op-voucher.ovp-card { display: flex; flex: 1; flex-direction: column; padding: 0; border: 0; border-radius: var(--ob-radius-lg); background: none; }
+.op-voucher .ovp-frame.ovp-frame { flex: 1; min-height: 0; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); background: var(--ob-white); }
+.op-voucher .ovp-image { position: absolute; inset: 0; height: 100%; max-height: none; }
+.op-voucher .ovp-open { border-radius: inherit; cursor: pointer; }
+.op-voucher .ovp-open:hover { background: rgb(9 17 39 / 0.04); }
+.op-empty { display: grid; flex: 1; place-content: center; justify-items: center; gap: 14px; min-height: 130px; padding: 12px 16px; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: center; cursor: default; }
+.op-empty p { display: grid; gap: 2px; min-width: 0; }
+.op-empty b { color: var(--ob-ink); font-size: var(--ob-size-md); font-weight: 700; }
+.op-empty small { color: var(--ob-text-soft); font-size: var(--ob-size-sm); }
+.op-empty.is-wide { grid-template-columns: auto minmax(0, 1fr); place-content: center stretch; align-items: center; justify-items: start; gap: 30px; min-height: 86px; padding: 14px 30px; text-align: left; }
+.op-card.is-note .op-empty { border-color: var(--ob-amber-strong); }
+.op-card.is-note .ea { --ea-line: var(--ob-amber-strong); }
+.op-card.is-note .ea i { color: var(--ob-amber-text); }
+/* What is inside a card takes the height that is left, so that both cards end together */
+.op-work .file-upload-zone:not(.op-wide *),
+.op-work .file-upload-zone:not(.op-wide *) > div,
+.op-work .file-upload-zone:not(.op-wide *) > div > :not(.of-drop) { display: flex; flex: 1; flex-direction: column; }
+.op-work .of-drop:not(.of-drop--low) { flex: 1; gap: 8px; min-height: 0; padding-block: 8px; }
+.ob-root .op-text { flex: 1; min-height: 0; padding: 11px 15px; border-color: var(--ob-amber-strong); font-size: var(--ob-size-md); line-height: 1.55; resize: none; }
+/* To read: the same white box, without anything of a field */
+.op-read { flex: 1; min-height: 0; overflow: auto; padding: 11px 15px; border: 1.5px solid var(--ob-amber-strong); border-radius: var(--ob-radius-lg); background: var(--ob-white); font-size: var(--ob-size-md); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; cursor: default; }
+
+/* While it loads */
+.op-blank { display: grid; align-content: start; gap: 12px; }
+.op-blank .ob-skeleton + .ob-skeleton { width: 45%; }
+.op-top .op-blank__name { width: 280px; height: 36px; }
+
+@media (min-width: 941px) {
+  .op-side { position: sticky; top: 16px; }
+  /* Few cards, all in the same three columns: the ones of a row end together */
+  .op-grid--rows { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; align-items: stretch; }
+  .op-grid--rows > :is(.op-work, .op-side) { display: contents; }
+  .op-grid--rows .op-summary { display: flex; order: 1; flex-direction: column; }
+  .op-grid--rows .op-main { margin-top: auto; padding-top: 14px; }
+  .op-grid--rows .op-card.is-note { order: 2; grid-column: span 2; }
+  .op-grid--rows .op-client { order: 3; }
+}
+@media (min-width: 1700px) {
+  .ob-root.op { --op-gap: 22px; --op-pad: 26px 28px; --op-frame: 178px; font-size: var(--ob-size-md); }
+  .ob-page__main:has(> .op) { padding-top: 24px; }
+  .op-top { margin-bottom: 20px; }
+  .op-name h2 { font-size: calc(var(--ob-size-5xl) * 1.35); }
+  .op-card h3 { font-size: var(--ob-size-xl); }
+  .op-steps { padding-block: 16px; }
+  .op-steps li { font-size: var(--ob-size-md); }
+  .op-steps i { width: 32px; height: 32px; font-size: var(--ob-size-sm); }
+  .op-summary { padding: 28px; }
+  .op-summary h3 { font-size: var(--ob-size-5xl); }
+  .ob-root :is(.op-button, .op-actions .ob-quick__button, .op-summary .op-check) { font-size: var(--ob-size-md); }
+}
+/* The names of the steps to come do not fit beside their circles */
+@media (min-width: 941px) and (max-width: 1130px) {
+  .op-steps li:not(.is-current, .is-done) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 940px) {
+  .op-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .op-side { display: contents; }
+  .op-summary { order: -1; }
+  .op-steps { padding: 15px 20px; }
+  .op-steps p { display: block; margin-bottom: 9px; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
+  .op-steps p b { color: var(--ob-ink); font-size: var(--ob-size-md); font-weight: 800; }
+  .op-steps ol { gap: 5px; }
+  .op-steps li:not(:last-child),
+  .op-steps li { flex: 1; }
+  .op-steps li:not(:last-child)::after,
+  .op-steps li > i > svg { display: none; }
+  .op-steps li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .op-steps li i { width: 100%; height: 7px; border: 0; border-radius: var(--ob-radius-pill); overflow: hidden; background: var(--ob-border); color: transparent; }
+  .op-steps li:is(.is-done, .is-current) i { background: var(--ob-blue); box-shadow: none; color: transparent; }
+}
+@media (max-width: 640px) {
+  .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
+  .ob-root.op { --op-gap: 12px; --op-frame: 170px; padding-bottom: 76px; }
+  .op-top { flex-direction: column; align-items: stretch; gap: 12px; }
+  .op-actions { gap: 6px; }
+  .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
+  .ob-root :is(.op-button, .op-actions .ob-quick__button) { min-height: 46px; }
+  .ob-root .op-foot { align-self: stretch; }
+  .op-foot-row .op-foot { flex: 1 0 auto; }
+  .ob-root .op-actions .ob-more__button { width: 46px; height: 46px; }
+  .op-work { grid-template-columns: minmax(0, 1fr); }
+  .ob-root .op-text,
+  .op-read { font-size: var(--ob-size-lg); }
+  /* Without a mouse the files need only their button */
+  .op-work .of-drop--low:has(.of-drop__button) { display: block; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .op-work .of-drop--low:has(.of-drop__button) > :not(button) { display: none; }
+  .ob-root .op-work .of-drop__button { width: 100%; min-height: 46px; }
+  .ob-root .op-summary .op-check { min-height: 44px; }
+  .op-main { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ob-line); background: var(--ob-white); }
+  .ob-root .op-main button { min-height: 50px; background: var(--ob-navy); color: var(--ob-white); }
+  .ob-root .op-main button:hover:enabled { background: var(--ob-navy-hover); }
+  .ob-root .op-main button:disabled { background: var(--ob-off); color: var(--ob-text-off); }
+}

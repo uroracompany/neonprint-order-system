@@ -474,11 +474,26 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver orden #A4236F4B: Nueva orden" }));
+      fireEvent.click(screen.getByRole("button", { name: /Nueva orden\s*#A4236F4B.*Ver orden$/ }));
 
       expect(onOpenOrder).toHaveBeenCalledWith(order);
       await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("order-notification"));
       expect(screen.queryByText("Orden de Cliente Demo lista para Caja.")).not.toBeInTheDocument();
+    });
+
+    it("gives the id to a page that reads the order itself, also when it is not in its list", () => {
+      const onOpenOrderId = vi.fn();
+      render(<NotificationCenter {...baseProps} notifications={[orderNotification]} unreadCount={1} onOpenOrderId={onOpenOrderId} />);
+      openBell();
+      fireEvent.click(screen.getByRole("button", { name: /#A4236F4B.*Ver orden$/ }));
+      expect(onOpenOrderId).toHaveBeenCalledWith(orderId);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("says the day the way people do", () => {
+      render(<NotificationCenter {...baseProps} notifications={[{ ...orderNotification, created_at: new Date().toISOString() }]} unreadCount={1} />);
+      openBell();
+      expect(screen.getByText(/^hoy, \d{1,2}:\d{2} [ap]\.\s?m\.$/)).toBeInTheDocument();
     });
 
     it("explains instead of doing nothing when the order is no longer in the user's list", () => {
@@ -494,7 +509,7 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      fireEvent.click(screen.getByRole("button", { name: /^Ver orden #A4236F4B/ }));
+      fireEvent.click(screen.getByRole("button", { name: /#A4236F4B.*Ver orden$/ }));
 
       expect(onOpenOrder).not.toHaveBeenCalled();
       expect(screen.getByRole("alert")).toHaveTextContent("Esta orden ya no está en tu lista");
@@ -510,7 +525,7 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      fireEvent.click(screen.getByRole("button", { name: "Ver crédito: Nueva orden" }));
+      fireEvent.click(screen.getByRole("button", { name: /Nueva orden.*Ver crédito$/ }));
 
       expect(onOpenCredit).toHaveBeenCalledWith(creditNotification);
       await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("credit-notification"));
@@ -522,19 +537,16 @@ describe("NotificationCenter", () => {
       );
       openBell();
 
-      expect(screen.queryByRole("button", { name: /^Ver orden/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Ver orden/ })).not.toBeInTheDocument();
       expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
     });
   });
 
-  it("wires every operational module's bell to open orders, and Caja's to browser push", () => {
-    for (const page of ["page-designer", "page-quote", "page-production", "page-delivery"]) {
+  it("gives the bell of every section to its orders and to browser push", () => {
+    expect(readFileSync("src/components/workbench/orderboard/BoardBell.jsx", "utf8")).toMatch(/onEnablePush=\{notif\.enablePush\}/);
+    for (const page of ["page-delivery", "page-semi-admin", "pages-seller", "page-quote"]) {
       const source = readFileSync(`src/pages/${page}.jsx`, "utf8");
-      const bell = source.slice(source.indexOf("<NotificationCenter"));
-      const props = bell.slice(0, bell.indexOf("/>"));
-      expect(props, page).toMatch(/orders=\{orders\}/);
-      expect(props, page).toMatch(/onOpenOrder=\{/);
-      expect(props, page).toMatch(/onEnablePush=\{notif\.enablePush\}/);
+      expect(source.slice(source.indexOf("<BoardBell"))).toMatch(/onOpenOrder(Id)?=\{/);
     }
   });
 });

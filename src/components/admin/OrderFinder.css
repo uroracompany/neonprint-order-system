@@ -1,0 +1,36 @@
+/* The search of the header of Administración (OrderFinder.jsx). It has the width that the name and the buttons leave. */
+.ob-header:has(> .ad-finder) .ob-header__brand { flex: 0 1 auto; }
+.ob-root.ad-finder { position: relative; flex: 1 1 380px; min-width: 0; max-width: 760px; margin: 0 auto; }
+.ad-finder label { position: relative; display: block; }
+.ad-finder label svg { position: absolute; top: 50%; left: 17px; color: var(--ob-text-soft); transform: translateY(-50%); pointer-events: none; }
+.ob-root.ad-finder input { width: 100%; min-height: 46px; padding: 0 18px 0 48px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-ink); font-size: var(--ob-size-md); font-weight: 600; text-overflow: ellipsis; }
+.ob-root.ad-finder input::placeholder { color: var(--ob-text-soft); font-weight: 500; }
+.ob-root.ad-finder input:focus-visible { outline: 3px solid var(--ob-focus); outline-offset: 2px; }
+.ad-finder__list { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; left: 0; display: grid; padding: 10px; border-radius: var(--ob-radius-xl); background: var(--ob-white); box-shadow: 0 24px 60px -14px rgb(9 17 39 / 0.5), 0 0 0 1px var(--ob-line); }
+.ob-root .ad-finder__list button { display: grid; grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 12px; padding: 9px 10px; border: 0; border-radius: var(--ob-radius-md); background: none; text-align: left; }
+.ob-root .ad-finder__list button:is(:hover, :focus-visible) { background: var(--ob-soft); }
+.ad-finder__list b { display: block; font-size: var(--ob-size-sm); font-weight: 700; line-height: 1.35; }
+.ad-finder__list small { display: block; overflow: hidden; color: var(--ob-text); font-size: var(--ob-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.ad-finder__list small.is-late { color: var(--ob-red-text); font-weight: 700; }
+.ad-finder__list > p { padding: 14px 12px; font-size: var(--ob-size-sm); }
+.ob-root .ad-finder__list .ad-finder__all { display: block; margin-top: 6px; padding: 12px; background: var(--ob-soft); color: var(--ob-blue); font-size: var(--ob-size-sm); font-weight: 700; text-align: center; }
+
+@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
+  .ob-root.ad-finder input { min-height: 40px; font-size: var(--ob-size-sm); }
+}
+/* On a phone the search takes a row of its own, and the main button only its icon */
+@media (max-width: 860px) {
+  .ob-header:has(> .ad-finder) { flex-wrap: wrap; gap: 12px 10px; padding-block: 12px 14px; }
+  .ob-header:has(> .ad-finder) .ob-header__brand { flex: 1 1 0; }
+  .ob-header:has(> .ad-finder) h1 { font-size: var(--ob-size-xl); }
+  .ob-header:has(> .ad-finder) .ob-header__actions { order: 1; flex: 0 0 auto; }
+  .ob-header:has(> .ad-finder) .ob-header__label { display: none; }
+  .ob-header:has(> .ad-finder) .ob-header__action.is-primary { flex: none; width: 44px; padding: 0; }
+  .ob-header:has(> .ad-finder) .ob-header__tools { order: 2; }
+  .ob-root.ad-finder { order: 3; flex: 1 0 100%; max-width: none; }
+  .ob-root.ad-finder input { font-size: var(--ob-size-lg); }
+  .ob-root .ad-finder__list button { grid-template-columns: 38px minmax(0, 1fr); gap: 2px 12px; }
+  .ad-finder__list .po-avatar { grid-row: 1 / 3; width: 38px; height: 38px; }
+  .ad-finder__answer { grid-column: 2; }
+  .ad-finder__answer b { color: var(--ob-blue); }
+}

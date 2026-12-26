@@ -12,7 +12,13 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0004](0004-css-por-pagina.md) | CSS por página junto con Tailwind | Vigente, con deuda |
 | [0005](0005-staging-aislado-de-produccion.md) | Staging en un proyecto Supabase separado | Vigente |
 | [0006](0006-red-y-sesion-en-el-cliente-supabase.md) | Errores de red y sesión vencida se resuelven en el cliente de Supabase | Vigente |
-| [0007](0007-cartera-creditos-compartida-caja.md) | Cartera compartida y comandos específicos de crédito para Caja | Vigente al aplicar las migraciones |
+| [0007](0007-cartera-creditos-compartida-caja.md) | Cartera compartida y comandos específicos de crédito para Caja | Vigente; el 0009 reemplaza "sin montos" en las órdenes con factura |
 | [0008](0008-interfaz-por-componentes-reutilizables.md) | Interfaz por componentes reutilizables que se adaptan a cada apartado | Vigente; migración por etapas |
+| [0009](0009-factura-de-la-orden.md) | La factura de la orden va a Caja y autoriza Producción | Vigente donde se encienda el interruptor |
+| [0010](0010-produccion-por-archivo-e-impresora.md) | Producción trabaja por archivo, y Ploteo reparte a una impresora | Vigente |
+| [0011](0011-quien-entrega-la-orden.md) | Entregan Entrega, Diseño y el Semi-Administrador, que trabaja con las pantallas de cada etapa | Vigente |
+| [0012](0012-administracion-para-el-dueno.md) | Administración es para el dueño: primero el negocio, después las órdenes | Vigente donde se enciendan las facturas, para el dinero |
+| [0013](0013-factura-express.md) | La factura express crea la orden, se cobra y pasa sola a Producción | Vigente donde se enciendan las facturas |
+| [0014](0014-analitica-del-negocio.md) | Analítica: cada orden deja una línea que no se borra, y el dueño escribe sus gastos | Vigente donde se enciendan las facturas, para el dinero |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

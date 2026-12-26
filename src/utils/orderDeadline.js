@@ -1,5 +1,6 @@
 import { ORDER_STATUS, normalizeOrderStatus } from "./constants.js";
 import { BUSINESS_TIME_ZONE } from "./businessTimeZone.js";
+import { getNow } from "./serverTime.js";
 
 export const ORDER_DEADLINE_TIME_ZONE = BUSINESS_TIME_ZONE;
 
@@ -38,7 +39,7 @@ const getCalendarDayDifference = (fromDateKey, toDateKey) => {
   return Math.round((to - from) / 86400000);
 };
 
-export const getOrderDeadlineState = (order, now = new Date(), timeZone = ORDER_DEADLINE_TIME_ZONE) => {
+export const getOrderDeadlineState = (order, now = getNow(), timeZone = ORDER_DEADLINE_TIME_ZONE) => {
   const deliveryDate = getDeliveryDateKey(order?.delivery_date);
   const today = getDateKeyInTimeZone(now, timeZone);
   const status = normalizeOrderStatus(order?.status);

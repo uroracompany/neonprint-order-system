@@ -114,16 +114,11 @@ describe("ProductionAssignmentModal", () => {
     const user = userEvent.setup();
     const { onConfirm } = renderModal();
 
-    const dialog = await screen.findByRole("dialog", { name: "Asignar Producción" });
+    const dialog = await screen.findByRole("dialog", { name: "Enviar a Producción" });
     const selects = await screen.findAllByRole("combobox");
 
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog).toHaveAttribute("aria-labelledby", "pam-title");
-    expect(dialog).toHaveAttribute("aria-describedby", "pam-description");
-    expect(screen.getByText("Selecciona un responsable por cada área participante.")).toHaveAttribute("id", "pam-description");
-    expect(dialog).toHaveClass("pq-dialog--production-assignment");
-    expect(dialog.querySelector("header")).toBeInTheDocument();
-    expect(dialog.querySelector("footer")).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription("Elige quién produce cada parte.");
 
     expect(screen.getByText("Digital")).toBeInTheDocument();
     expect(screen.getByText("Ploteo")).toBeInTheDocument();
@@ -134,13 +129,13 @@ describe("ProductionAssignmentModal", () => {
     expect(selects[0]).toBeInstanceOf(HTMLSelectElement);
     expect(selects[1]).toBeInstanceOf(HTMLSelectElement);
     expect(screen.getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Volver" })).toBeEnabled();
     // Each area has a single active producer, so both are preselected (F1-08).
     expect(selects[0]).toHaveValue("digital-user");
     expect(selects[1]).toHaveValue("ploteo-user");
     expect(screen.getByRole("button", { name: "Enviar a Producción" })).toBeEnabled();
 
-    expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role");
+    expect(areaQuery.select).toHaveBeenCalledWith("code,label,producer_role,leader_id");
     expect(areaQuery.eq).toHaveBeenCalledWith("is_active", true);
     expect(profileQuery.select).toHaveBeenCalledWith("id,name,email,role");
     expect(profileQuery.in).toHaveBeenCalledWith("role", ["digital_producer", "ploteo_producer"]);
@@ -176,19 +171,18 @@ describe("ProductionAssignmentModal", () => {
       order_production_files: [baseOrder.order_production_files[0]],
     }, { onClose });
 
-    const dialog = await screen.findByRole("dialog", { name: "Asignar Producción" });
-    const heading = screen.getByRole("heading", { name: "Asignar Producción" });
-    const description = screen.getByText("Selecciona un responsable por cada área participante.");
+    const dialog = await screen.findByRole("dialog", { name: "Enviar a Producción" });
+    const heading = screen.getByRole("heading", { name: "Enviar a Producción" });
+    const description = await screen.findByText("Elige quién produce cada parte.");
     const select = screen.getByRole("combobox");
-    const cancelButton = screen.getByRole("button", { name: "Cancelar" });
+    const cancelButton = screen.getByRole("button", { name: "Volver" });
     const sendButton = screen.getByRole("button", { name: "Enviar a Producción" });
 
     expect(dialog).toContainElement(heading);
     expect(dialog).toContainElement(description);
-    expect(heading).toHaveAttribute("id", "pam-title");
     expect(select).toHaveDisplayValue("Ana Digital");
     expect(select).toHaveValue("digital-user");
-    expect(select).toHaveAttribute("class", expect.stringContaining("pq-input"));
+    expect(select).toHaveAccessibleName(/^Digital/);
     expect(cancelButton).toHaveAttribute("type", "button");
     expect(sendButton).toHaveAttribute("type", "button");
     expect(screen.getByRole("button", { name: "Cerrar" })).toHaveAttribute("type", "button");
@@ -222,6 +216,17 @@ describe("ProductionAssignmentModal", () => {
     expect(screen.getByRole("combobox")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Enviar a Producción" })).toBeDisabled();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("waits for the files of the order, and says who can complete one without area", async () => {
+    configureSupabase({ areas: [areaRows[0]], users: [activeUsers[0]] });
+    const order = { ...baseOrder, order_production_files: [{ ...baseOrder.order_production_files[0], production_area_code: null }] };
+    const props = { open: true, onClose: vi.fn(), onConfirm: vi.fn(), order, loading: false, unclassifiedHelp: "Pide a Administración que la complete." };
+    const { rerender } = render(<ProductionAssignmentModal {...props} filesPending />);
+    expect(screen.getByRole("status")).toHaveTextContent("Cargando responsables…");
+    expect(from).not.toHaveBeenCalled();
+    rerender(<ProductionAssignmentModal {...props} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pide a Administración que la complete.");
   });
 
   it("shows the no-files error and does not query profiles when the order has no files", async () => {
@@ -286,7 +291,7 @@ describe("ProductionAssignmentModal", () => {
     }, { loading: true });
 
     expect(await screen.findByRole("combobox")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Volver" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Enviando…" })).toBeDisabled();
   });
 });

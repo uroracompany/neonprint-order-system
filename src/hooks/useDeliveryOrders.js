@@ -1,0 +1,47 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { listCorrected, listCorrections } from "../services/deliveryService";
+import { DELIVERY_STEP, getDeliveryStep } from "../utils/deliveryOrderView";
+import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
+import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
+import { useOwnOrders } from "./useOwnOrders";
+import { usePeopleNames } from "./usePeopleNames";
+
+const REALTIME_TABLES = ["orders", "order_production_files"];
+const NOTHING = {};
+const byOrder = (rows) => Object.fromEntries((rows || []).map((row) => [row.order_id, row]));
+
+// The rows of one of the lists of deliveryService about these orders, by order; the ones on screen stay if they cannot be read.
+function useOrderRows(orders, step, request) {
+  const [rows, setRows] = useState(NOTHING);
+  const [revision, setRevision] = useState(0);
+  const key = useMemo(() => orders.filter((order) => getDeliveryStep(order) === step).map((order) => `${order.id}@${order.updated_at}`).join(","), [orders, step]);
+  useEffect(() => {
+    if (!key) {
+      setRows(NOTHING);
+      return undefined;
+    }
+    let current = true;
+    request(key.split(",").map((part) => part.split("@")[0])).then(({ data, error }) => {
+      if (!current) return;
+      if (error) console.warn("No se pudo leer lo que se devolvió a Producción:", error.message);
+      else setRows(byOrder(data));
+    });
+    return () => { current = false; };
+  }, [key, request, revision]);
+  return [rows, useCallback(() => setRevision((value) => value + 1), [])];
+}
+
+/**
+ * The orders of a person of Entrega, kept up to date in real time, with the names of their people.
+ * - corrections: what they sent back and Producción still has. corrected: what came back and they have not opened; `forgetCorrected` reads it again.
+ * The rest is as in useOwnOrders.
+ */
+export function useDeliveryOrders(userId) {
+  const own = useOwnOrders({ userId, column: "delivery_id", select: DELIVERY_ORDER_SELECT, section: "Entrega" });
+  const people = useMemo(() => [userId, ...own.orders.flatMap((order) => [order.seller_id || order.created_by, order.designer_id])], [own.orders, userId]);
+  const names = usePeopleNames(people);
+  const [corrections] = useOrderRows(own.orders, DELIVERY_STEP.FIX, listCorrections);
+  const [corrected, readCorrected] = useOrderRows(own.orders, DELIVERY_STEP.READY, listCorrected);
+  useOrdersRealtimeSync({ userId, scope: "delivery", refreshOrders: own.refresh, tables: REALTIME_TABLES });
+  return { ...own, names, corrections, corrected, forgetCorrected: readCorrected };
+}

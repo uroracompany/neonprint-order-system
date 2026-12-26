@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isInvoiceFlowOn, listOwnInvoices, readInvoice } from "../services/invoicesService";
+import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
+
+const NOTHING = [];
+const OFF = { enabled: false, invoices: NOTHING, loaded: false };
+// The database tells about an invoice as a change of its order.
+const REALTIME_TABLES = ["orders"];
+
+/**
+ * The invoices of the orders of one person, by order, and whether new ones are made (the switch of Administración). While they
+ * cannot be read, or if this database has no invoices, the orders follow the flow of always.
+ */
+export function useOrderInvoices(userId) {
+  const [state, setState] = useState(OFF);
+  const versionRef = useRef(0);
+
+  const refresh = useCallback(async () => {
+    if (!userId) return false;
+    const version = ++versionRef.current;
+    const [flow, list] = await Promise.all([isInvoiceFlowOn(), listOwnInvoices()]);
+    if (version !== versionRef.current) return true;
+    const error = flow.error || list.error;
+    if (error) {
+      console.warn("No se pudieron leer las facturas:", error.message || error);
+      setState((current) => ({ ...current, loaded: true }));
+      return false;
+    }
+    setState({ enabled: flow.data === true, invoices: list.data, loaded: true });
+    return true;
+  }, [userId]);
+
+  useEffect(() => {
+    void refresh();
+    return () => {
+      versionRef.current += 1;
+      setState(OFF);
+    };
+  }, [refresh]);
+  useOrdersRealtimeSync({ userId, scope: "order-invoices", refreshOrders: refresh, tables: REALTIME_TABLES });
+
+  const byOrder = useMemo(() => Object.fromEntries(state.invoices.map((invoice) => [invoice.order_id, invoice])), [state.invoices]);
+  return { enabled: state.enabled, loaded: state.loaded, byOrder, refresh };
+}
+
+/** All that one invoice says: its lines and payments. `summary`: the one of the list; null when there is none. */
+export function useInvoiceDetail(summary) {
+  const [state, setState] = useState({ invoice: null, failed: false });
+  const id = summary?.id || null;
+  const version = summary?.version;
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!id) return undefined;
+    let current = true;
+    readInvoice(id).then(({ data, error }) => {
+      if (!current) return;
+      if (error) console.warn("No se pudo leer la factura:", error.message || error);
+      setState((shown) => (data ? { invoice: data, failed: false } : { ...shown, failed: true }));
+    });
+    return () => { current = false; };
+  }, [attempt, id, version]);
+
+  // The one on screen stays while the new version arrives.
+  const invoice = id && state.invoice?.id === id ? state.invoice : null;
+  return { invoice, isLatest: invoice?.version === version, failed: state.failed && !invoice, retry: () => setAttempt((count) => count + 1) };
+}

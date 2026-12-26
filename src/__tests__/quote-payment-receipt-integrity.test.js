@@ -4,7 +4,6 @@ import { readProjectFile as projectFile } from "../test-utils/read-project-file.
 describe("Caja payment receipt integrity", () => {
   const migration = projectFile("supabase/migrations/20260907141901_cash_receipt_integrity.sql");
   const paymentAuthorizationMigration = projectFile("supabase/migrations/20260926112516_payment_authorization_production_gate.sql");
-  const quotePage = projectFile("src/pages/page-quote.jsx");
 
   it("requires an explicit, canonical uploaded image for the versioned Caja payment command", () => {
     expect(migration).toContain("create or replace function public.quote_set_order_payment(");
@@ -53,28 +52,6 @@ describe("Caja payment receipt integrity", () => {
     expect(paymentBucketPolicy).toContain("where id = 'payment-invoice';");
     expect(paymentBucketPolicy).not.toMatch(/\bpublic\s*=/i);
     expect(paymentBucketPolicy).not.toMatch(/\bfile_size_limit\s*=/i);
-  });
-
-  it("keeps Caja gated by a verified image record and submits its canonical stored reference", () => {
-    expect(quotePage).toContain("getCanonicalPaymentReceiptCandidate");
-    expect(quotePage).toContain("const hasVerifiedPaymentReceipt = (order) =>");
-    expect(quotePage).toContain("file.payment_image_verified_at");
-    expect(quotePage).toContain("file.category === \"payment\"");
-    expect(quotePage).toContain('bucket: "payment-invoice"');
-    expect(quotePage).toContain("buildPaymentReceiptPath(order.id, receiptFile.name)");
-    expect(quotePage).toContain('rpc("quote_set_order_payment"');
-    expect(quotePage).toContain("hasVerifiedPaymentReceipt(order)");
-    expect(quotePage).toContain("let invoicePaymentUrl = isPaymentCorrection ? null : (paymentStatus === PAYMENT_STATUS.PAID ? persistedReceiptReference : null)");
-
-    // Caja saves a paid status in one step (invoice code + status); the receipt is optional evidence.
-    expect(quotePage).not.toContain("if (paymentStatus === PAYMENT_STATUS.PAID && !receiptFile && !persistedReceiptReference)");
-  });
-
-  it("keeps normal paid submissions on their verified receipt while corrections detach the old reference", () => {
-    expect(quotePage).toContain("let invoicePaymentUrl = isPaymentCorrection ? null : (paymentStatus === PAYMENT_STATUS.PAID ? persistedReceiptReference : null)");
-    expect(quotePage).toContain("if (isPaymentCorrection) {");
-    expect(quotePage).toContain("updatePayload[INVOICE_PAYMENT_FIELD] = null;");
-    expect(quotePage).toContain("p_invoice_payment: updatePayload[INVOICE_PAYMENT_FIELD] || null");
   });
 
   it("applies the strict billing-code and verified-image rule to the SemiAdmin writer", () => {
