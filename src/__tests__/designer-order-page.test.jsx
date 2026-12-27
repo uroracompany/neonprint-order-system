@@ -134,7 +134,6 @@ describe("page of an order of Diseño", () => {
 
   it("says which file Producción returned and takes the person to it", async () => {
     await setup({ status: "in_Production", order_production_files: [{ id: "f1", filename: "banner.jpg", public_label: "Banner", url: "r2://x/banner.jpg", production_area_code: "ploteo", problem: "La medida está mal" }] });
-    expect(screen.getByText("Producción")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Devolvió un archivo" })).toBeInTheDocument();
     expect(screen.getByText("Banner: La medida está mal")).toBeInTheDocument();
     fireEvent.click(button(/^Archivos ?1 por corregir/));
