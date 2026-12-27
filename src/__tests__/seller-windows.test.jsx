@@ -227,7 +227,7 @@ describe("edit an order of Sales", () => {
     const { onClose } = setup({ onSave: vi.fn().mockRejectedValue(new Error("La orden cambió mientras la editabas.")) });
     fireEvent.click(button("Mañana"));
     fireEvent.click(save());
-    expect(await screen.findByText("La orden cambió mientras la editabas.")).toBeInTheDocument();
+    expect(await screen.findByText(/^Alguien cambió esta orden antes que tú/)).toBeInTheDocument();
     await waitFor(() => expect(button("Cerrar")).toBeEnabled());
     fireEvent.click(button("Cerrar"));
     fireEvent.click(button("Seguir editando"));

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), saveInvoice: vi.fn(), uploadReceipt: vi.fn(), uploadDesignFile: vi.fn(), saveOrderThumbnail: vi.fn(), team: {} }));
 vi.mock("../../supabaseClient", () => ({ supabase: { rpc: mocks.rpc } }));
-vi.mock("../services/invoicesService", async (original) => ({ ...(await original()), saveInvoice: mocks.saveInvoice, uploadReceipt: mocks.uploadReceipt }));
+vi.mock("../services/invoicesService", async (original) => ({ ...(await original()), findInvoiceWithCode: async () => ({ data: null, error: null }), saveInvoice: mocks.saveInvoice, uploadReceipt: mocks.uploadReceipt }));
 vi.mock("../services/designerFilesService", () => ({ uploadDesignFile: mocks.uploadDesignFile }));
 vi.mock("../utils/fileThumbnail", () => ({ createFileThumbnail: async () => "data:image/webp;base64,x" }));
 vi.mock("../utils/orderFileThumbnails", () => ({ saveOrderThumbnail: mocks.saveOrderThumbnail }));
