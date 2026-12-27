@@ -59,4 +59,18 @@ export const makeNewAnalytics = () => {
   });
 };
 
+/** A shop that writes down its first orders: six in two months, and only one with an invoice. */
+export const makeFewAnalytics = (extra = {}) => makeAnalytics({
+  since: "2026-10-05",
+  billed_since: "2026-12-14",
+  days: [["2026-10-05", 1, 0, 0, 0], ["2026-12-03", 4, 0, 0, 0], ["2026-12-14", 1, 1, 400, 400]],
+  same_hour: ["2026-09-16", "2026-11-16", "2026-12-09"].map((day) => [day, 0, 0, 0, 0]),
+  work: { now: work({ delivered: 6, dated: 2, on_time: 2, finished: 7, repeated: 1 }), before: work({ delivered: 1, dated: 1, on_time: 1, finished: 1, repeated: 0 }) },
+  busy: [[1, 10, 2], [2, 11, 1]],
+  printers: [{ area: "digital", name: "Digital", weeks: { 0: 40 } }, { area: "ploteo", name: "Roland", weeks: { 0: 5, 1: 2 } }],
+  buyers: { now: { total: 8, fresh: 8 }, before: { total: 1, fresh: 1 } },
+  year: { clients: 5, orders: 6, amount: 400, top: [{ name: "Café Aurora", amount: 400, orders: 1 }, { name: "Colegio Sur", amount: 0, orders: 4 }], first_3: { amount: 400, orders: 6 }, first_10: { amount: 400, orders: 6 } },
+  ...extra,
+});
+
 export const DECEMBER_WORKDAYS = countWorkdays(toDay("2026-12-01"), TODAY + 1);

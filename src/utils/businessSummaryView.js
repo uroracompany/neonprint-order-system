@@ -6,6 +6,8 @@ const SHOWN_MONTHS = 6;
 // With fewer days, a good one would change too much how the month seems to close.
 const DAYS_TO_KNOW_THE_PACE = 3;
 export const LOST_AFTER_DAYS = 45;
+// A percent of fewer things than these says nothing: from 1 to 5 orders is 400%.
+export const FEW = 10;
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const partsOf = (month) => month.split("-").map(Number);
@@ -21,6 +23,8 @@ export const addMonths = (month, count) => {
 };
 
 export const formatPercent = (value) => `${Math.round(value * 100)}%`;
+/** "92%", or "2 de 3" when there are only a few. */
+export const formatShare = (part, all) => (all < FEW ? `${part} de ${all}` : formatPercent(part / all));
 /** "12 mil", for the scale of a chart. */
 export const formatThousands = (value) => {
   if (value >= 1_000_000) return `${Number((value / 1_000_000).toFixed(1))} M`;
@@ -48,20 +52,31 @@ function countWorkdays(from, to) {
 const getLastDay = (month) => new Date(Date.parse(`${addMonths(month, 1)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /** How the month would close with what is billed each day; null when it is too soon to know. */
-export function getClosing({ billed, month }, { today, since }) {
-  if (!since || !(billed > 0)) return null;
+export function getClosing({ billed, sales, month }, { today, since }) {
+  if (!since || !(billed > 0) || sales < FEW) return null;
   const worked = countWorkdays(since > month ? since : month, today);
   if (worked < DAYS_TO_KNOW_THE_PACE) return null;
   const left = countWorkdays(today, getLastDay(month)) - countWorkdays(today, today);
   return (billed / worked) * (worked + left);
 }
 
-/** { change, text }: how much something moved. `points`: they are percentages. Without anything before, `change` is null. */
-export function compare(now, before, { points = false, tail = "" } = {}) {
+/**
+ * { change, text }: how much something moved. `points`: they are percentages. `of`: how many invoices or orders `before` comes from.
+ * Without anything before, or with only a few, `change` is null.
+ */
+export function compare(now, before, { points = false, tail = "", of = FEW } = {}) {
   if (!(before > 0)) return { change: null, text: "Sin comparación todavía" };
+  if (of < FEW) return { change: null, text: "Muy pocos para comparar" };
   const change = Math.round((points ? now - before : now / before - 1) * 100);
   const amount = `${Math.abs(change)}${points ? (Math.abs(change) === 1 ? " punto" : " puntos") : "%"}`;
   return { change, text: `${change === 0 ? "Igual" : `${amount} ${change > 0 ? "más" : "menos"}`} ${tail}`.trim() };
+}
+
+/** The same of something that is counted. From only a few it says how many more; then `isFew`, because `change` is not a percent. */
+export function compareCount(now, before, { tail = "" } = {}) {
+  if (before >= FEW) return compare(now, before, { tail });
+  const change = now - before;
+  return { change, isFew: true, text: `${change === 0 ? "Igual" : `${Math.abs(change)} ${change > 0 ? "más" : "menos"}`} ${tail}`.trim() };
 }
 
 function getHero({ month, before, isNow, summary }) {
@@ -77,7 +92,7 @@ function getHero({ month, before, isNow, summary }) {
   else if (!closing) text = `Faltan ${formatMoney(goal - billed)} para la meta.`;
   else text = closing >= goal ? `${pace} y pasas la meta.` : `${pace}. Faltarían ${roundThousands(goal - closing)} para la meta.`;
   const comparison = before
-    ? compare(billed, isNow ? before.billed_to_date : before.billed, { tail: `que en ${getMonthName(before.month)}${isNow ? ", a esta misma fecha" : ""}` })
+    ? compare(billed, isNow ? before.billed_to_date : before.billed, { of: before.sales, tail: `que en ${getMonthName(before.month)}${isNow ? ", a esta misma fecha" : ""}` })
     : { change: null, text: "Primer mes, sin comparación todavía" };
   return { title: `Facturado en ${name}`, amount: formatMoney(billed), comparison, goal, share: goal ? billed / goal : 0, text, canChangeGoal: isNow };
 }
@@ -91,18 +106,18 @@ function describeCollected({ collected, billed }) {
 function getFigures({ month, before, owed }) {
   const name = getMonthName(month.month);
   const average = month.sales ? month.billed / month.sales : 0;
-  const onTime = month.delivered ? month.on_time / month.delivered : null;
+  const { delivered, on_time: onTime } = month;
   const tail = before ? `que en ${getMonthName(before.month)}` : "";
   return [
     { key: "collected", icon: "cash", label: `Cobrado en ${name}`, value: formatMoney(month.collected), note: { change: null, text: describeCollected(month) } },
     { key: "owed", icon: "receipt", label: "Por cobrar hoy", value: formatMoney(owed.amount), note: { change: null, text: owed.count ? countOf(owed.count, "factura") : "Nadie te debe" } },
-    { key: "average", icon: "orders", label: "Venta promedio", value: average ? formatMoney(Math.round(average)) : "Sin ventas", note: average ? compare(average, before?.sales ? before.billed / before.sales : 0, { tail }) : { change: null, text: "Por factura" } },
+    { key: "average", icon: "orders", label: "Venta promedio", value: average ? formatMoney(Math.round(average)) : "Sin ventas", note: average ? compare(average, before?.sales ? before.billed / before.sales : 0, { tail, of: before?.sales }) : { change: null, text: "Por factura" } },
     {
       key: "on-time",
       icon: "clock",
       label: "Entregadas a tiempo",
-      value: onTime === null ? "Sin entregas" : formatPercent(onTime),
-      note: onTime === null ? { change: null, text: `En ${name}` } : compare(onTime, before?.delivered ? before.on_time / before.delivered : 0, { points: true, tail }),
+      value: delivered ? formatShare(onTime, delivered) : "Sin entregas",
+      note: delivered < FEW ? { change: null, text: `Con fecha, en ${name}` } : compare(onTime / delivered, before?.delivered ? before.on_time / before.delivered : 0, { points: true, tail, of: before?.delivered }),
     },
   ];
 }
@@ -117,15 +132,16 @@ export const SOURCES = [
   { value: "seller", label: "Vendedor" },
 ];
 
-function getInsight(kind, rows, { billed, before }) {
+function getInsight(kind, rows, { billed, sales, before }) {
   if (!rows.length || !billed) return "Aquí verás de dónde sale el dinero del mes.";
+  if (sales < FEW) return `${sales === 1 ? "Es una sola factura" : `Son solo ${sales} facturas`}: con ${FEW} se empieza a ver de dónde sale la venta.`;
   const [first] = rows;
   if (kind === "client") {
     const share = formatPercent(rows.reduce((total, row) => total + row.amount, 0) / billed);
     return rows.length > 1 ? `Estos ${rows.length} clientes hacen el ${share} de tus ventas.` : `${first.name} hace el ${share} de tus ventas.`;
   }
   if (kind === "seller") return `${first.name} hizo el ${formatPercent(first.amount / billed)} de las ventas del mes.`;
-  const growing = before?.billed
+  const growing = before?.sales >= FEW
     ? rows.map((row) => ({ ...row, was: row.before / before.billed, is: row.amount / billed })).sort((a, b) => (b.is - b.was) - (a.is - a.was))[0]
     : null;
   return growing && growing.was > 0 && growing.is - growing.was >= 0.01
@@ -175,7 +191,7 @@ export function presentBusiness(summary) {
     ages: getAges(summary.ages),
     daysToCollect: summary.days_to_collect,
     old: old.count ? { ...old, oldest: summary.oldest } : null,
-    sources: getSources(summary, { billed: month.billed, before }),
+    sources: getSources(summary, { billed: month.billed, sales: month.sales, before }),
     buyers: { total: month.clients, fresh: month.new_clients, back: month.clients - month.new_clients },
     gone: summary.gone,
     weeks: summary.weeks.map(({ week, orders }, position) => ({ key: week, value: orders, isNow: position === summary.weeks.length - 1 })),
