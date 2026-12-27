@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
+import { __resetRealtimeCoordinatorForTests } from "../utils/realtimeCoordinator";
 
 const { from, channel, removeChannel } = vi.hoisted(() => ({
   from: vi.fn(),
@@ -9,7 +10,7 @@ const { from, channel, removeChannel } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../supabaseClient", () => ({
-  supabase: { from, channel, removeChannel },
+  supabase: { from, channel, removeChannel, realtime: { setAuth: async () => {} } },
 }));
 
 const deferred = () => {
@@ -42,6 +43,11 @@ describe("useOrderEventReviews", () => {
       realtimeChannel.subscribe.mockReturnValue(realtimeChannel);
       return realtimeChannel;
     });
+  });
+
+  afterEach(() => {
+    __resetRealtimeCoordinatorForTests();
+    vi.useRealTimers();
   });
 
   it("ignores a pending review load from the previous authenticated user", async () => {
@@ -78,22 +84,20 @@ describe("useOrderEventReviews", () => {
     expect(result.current.pendingByOrder).toEqual({});
   });
 
-  it("shares one realtime subscription when multiple views review the same user orders", async () => {
+  it("reads again when the database says that a review changed, in the one channel of the window", async () => {
+    vi.useFakeTimers();
     order.mockResolvedValue({ data: [], error: null });
-
-    const { unmount } = renderHook(() => ({
-      sellerReviews: useOrderEventReviews("seller-1"),
-      alertReviews: useOrderEventReviews("seller-1"),
-    }));
-
-    await waitFor(() => expect(order).toHaveBeenCalledTimes(2));
-
+    renderHook(() => ({ seller: useOrderEventReviews("seller-1"), alert: useOrderEventReviews("seller-1") }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(order).toHaveBeenCalledTimes(2);
     expect(channel).toHaveBeenCalledTimes(1);
-    const realtimeChannel = channel.mock.results[0].value;
-    expect(realtimeChannel.on).toHaveBeenCalledTimes(1);
-    expect(realtimeChannel.subscribe).toHaveBeenCalledTimes(1);
 
-    unmount();
-    expect(removeChannel).toHaveBeenCalledWith(realtimeChannel);
+    const [, , tell] = channel.mock.results[0].value.on.mock.calls.find(([, { event }]) => event === "row_changed");
+    tell({ payload: { table: "order_assignment_receipts", operation: "INSERT" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(order).toHaveBeenCalledTimes(2);
+    tell({ payload: { table: "order_event_reviews", operation: "INSERT" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(order).toHaveBeenCalledTimes(4);
   });
 });

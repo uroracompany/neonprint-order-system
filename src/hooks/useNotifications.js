@@ -11,6 +11,7 @@ import {
 } from "../utils/notifications";
 import { playNotificationSound, unlockNotificationSound } from "../utils/notificationSound";
 import useBrowserPush from "./useBrowserPush";
+import useOwnRowsRealtime from "./useOwnRowsRealtime";
 
 // ============= HOOK USENOTIFICATIONS =============
 // Este hook gestiona todo el sistema de notificaciones de la aplicación
@@ -78,8 +79,6 @@ export default function useNotifications(userId) {
   const fetchVersionRef = useRef(0);
   const archivedFetchVersionRef = useRef(0);
   const notificationSoundEnabledRef = useRef(true);
-  // Referencia al canal de Supabase para suscripción en tiempo real
-  const channelRef = useRef(null);
 
   // Contar notificaciones no leídas (excluyendo archivadas)
   const unreadCount = getActiveUnreadCount(notifications);
@@ -279,111 +278,63 @@ export default function useNotifications(userId) {
       fetchArchivedNotifications();
     }, 0);
 
-    return () => clearTimeout(timer);
-  }, [clearToastTimeouts, fetchArchivedNotifications, fetchNotifications, userId]);
-
-  // ============= EFECTO 2: SUSCRIPCIÓN EN TIEMPO REAL =============
-  // Se suscribe a cambios en la tabla "notifications"
-  // Maneja: INSERT (nuevas), UPDATE (marcadas como leídas, archivadas), DELETE (eliminadas)
-  useEffect(() => {
-    if (!userId) return;
-
-    channelRef.current = supabase
-      .channel(`notifications-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          // Cuando llega una notificación nueva
-          const newNotif = payload.new;
-          // Confirmation of the user's own action: toast now, never listed in the bell.
-          if (isToastOnlyNotification(newNotif)) {
-            if (shouldShowToast(newNotif)) enqueueToast(newNotif, { playSound: true });
-            return;
-          }
-          if (!isActiveNotification(newNotif)) return;
-
-          // Realtime can arrive before a post-mutation refresh. Keep the fetch
-          // baseline current so the same database event cannot be toasted twice.
-          if (!notificationsRef.current.some((notification) => notification.id === newNotif.id)) {
-            notificationsRef.current = [newNotif, ...notificationsRef.current].slice(0, MAX_NOTIFICATION_ROWS);
-          }
-          
-          // Actualizar lista de notificaciones (máximo 50)
-          setNotifications((prev) => {
-            if (prev.some(n => n.id === newNotif.id)) return prev;
-            return [newNotif, ...prev].slice(0, MAX_NOTIFICATION_ROWS);
-          });
-
-          if (shouldShowToast(newNotif)) enqueueToast(newNotif, { playSound: true });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          // Cuando se actualiza una notificación (leída, archivada, etc.)
-          const updatedNotif = payload.new;
-          if (isArchivedNotification(updatedNotif)) {
-            setNotifications((prev) => removeNotificationById(prev, updatedNotif.id));
-            setToasts((prev) => removeNotificationById(prev, updatedNotif.id));
-            setArchivedNotifications((prev) => {
-              const next = prev.filter((n) => n.id !== updatedNotif.id);
-              return [updatedNotif, ...next].slice(0, MAX_NOTIFICATION_ROWS);
-            });
-            return;
-          }
-
-          if (!isActiveNotification(updatedNotif)) {
-            setNotifications((prev) => removeNotificationById(prev, updatedNotif.id));
-            setToasts((prev) => removeNotificationById(prev, updatedNotif.id));
-            setArchivedNotifications((prev) => prev.filter((n) => n.id !== updatedNotif.id));
-            return;
-          }
-
-          setArchivedNotifications((prev) => prev.filter((n) => n.id !== updatedNotif.id));
-          setNotifications((prev) => {
-            if (prev.some((n) => n.id === updatedNotif.id)) {
-              return prev.map((n) => (n.id === updatedNotif.id ? { ...n, ...updatedNotif } : n));
-            }
-            return [updatedNotif, ...prev].slice(0, MAX_NOTIFICATION_ROWS);
-          });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "DELETE",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          setNotifications((prev) => prev.filter((n) => n.id !== payload.old.id));
-          setArchivedNotifications((prev) => prev.filter((n) => n.id !== payload.old.id));
-          setToasts((prev) => prev.filter((t) => t.id !== payload.old.id));
-        }
-      )
-      .subscribe();
-
     return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
+      clearTimeout(timer);
       clearToastTimeouts();
     };
-  }, [clearToastTimeouts, userId, enqueueToast]);
+  }, [clearToastTimeouts, fetchArchivedNotifications, fetchNotifications, userId]);
+
+  // ============= CAMBIOS EN VIVO =============
+  // La base avisa de cada notificación propia: nueva, leída, archivada o borrada.
+  const showInserted = (newNotif) => {
+    // Confirmation of the user's own action: toast now, never listed in the bell.
+    if (isToastOnlyNotification(newNotif)) {
+      if (shouldShowToast(newNotif)) enqueueToast(newNotif, { playSound: true });
+      return;
+    }
+    if (!isActiveNotification(newNotif)) return;
+
+    // Realtime can arrive before a post-mutation refresh. Keep the fetch
+    // baseline current so the same database event cannot be toasted twice.
+    if (!notificationsRef.current.some((notification) => notification.id === newNotif.id)) {
+      notificationsRef.current = [newNotif, ...notificationsRef.current].slice(0, MAX_NOTIFICATION_ROWS);
+    }
+    setNotifications((prev) => {
+      if (prev.some((n) => n.id === newNotif.id)) return prev;
+      return [newNotif, ...prev].slice(0, MAX_NOTIFICATION_ROWS);
+    });
+    if (shouldShowToast(newNotif)) enqueueToast(newNotif, { playSound: true });
+  };
+
+  const showUpdated = (updatedNotif) => {
+    if (isArchivedNotification(updatedNotif)) {
+      setNotifications((prev) => removeNotificationById(prev, updatedNotif.id));
+      setToasts((prev) => removeNotificationById(prev, updatedNotif.id));
+      setArchivedNotifications((prev) => [updatedNotif, ...removeNotificationById(prev, updatedNotif.id)].slice(0, MAX_NOTIFICATION_ROWS));
+      return;
+    }
+    if (!isActiveNotification(updatedNotif)) {
+      setNotifications((prev) => removeNotificationById(prev, updatedNotif.id));
+      setToasts((prev) => removeNotificationById(prev, updatedNotif.id));
+      setArchivedNotifications((prev) => removeNotificationById(prev, updatedNotif.id));
+      return;
+    }
+    setArchivedNotifications((prev) => removeNotificationById(prev, updatedNotif.id));
+    setNotifications((prev) => {
+      if (prev.some((n) => n.id === updatedNotif.id)) {
+        return prev.map((n) => (n.id === updatedNotif.id ? { ...n, ...updatedNotif } : n));
+      }
+      return [updatedNotif, ...prev].slice(0, MAX_NOTIFICATION_ROWS);
+    });
+  };
+
+  useOwnRowsRealtime({
+    userId,
+    table: "notifications",
+    // What came while there was no live channel is announced now.
+    refresh: () => fetchNotifications({ showNewToasts: true }),
+    onRow: ({ operation, row }) => (operation === "INSERT" ? showInserted(row) : showUpdated(row)),
+  });
 
   const createNotification = useCallback(
     async ({ type, title, message, orderId = null, metadata = {} }) => {

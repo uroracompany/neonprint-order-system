@@ -1,12 +1,14 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import useNotifications from "../hooks/useNotifications";
+import { __resetRealtimeCoordinatorForTests } from "../utils/realtimeCoordinator";
 import { supabase } from "../../supabaseClient";
 
 vi.mock("../../supabaseClient", () => ({
   supabase: {
     from: vi.fn(),
     rpc: vi.fn(),
+    realtime: { setAuth: vi.fn().mockResolvedValue() },
     channel: vi.fn(),
     removeChannel: vi.fn(),
     // useNotifications also mounts useBrowserPush, which subscribes to auth changes.
@@ -53,8 +55,11 @@ const setupSupabase = ({
   const queuedNotificationResults = Array.isArray(notificationResults) ? [...notificationResults] : null;
   const queuedMutationResults = Array.isArray(mutationResults) ? [...mutationResults] : null;
   const channel = {
-    on: vi.fn((event, filter, callback) => {
-      subscriptions[filter.event] = callback;
+    on: vi.fn((type, { event }, callback) => {
+      if (event === "row_changed") {
+        const send = (operation) => ({ new: row }) => callback({ payload: { table: "notifications", operation, row } });
+        Object.assign(subscriptions, { INSERT: send("INSERT"), UPDATE: send("UPDATE") });
+      }
       return channel;
     }),
     subscribe: vi.fn(() => channel),
@@ -104,6 +109,7 @@ describe("useNotifications", () => {
 
   afterEach(() => {
     cleanup();
+    __resetRealtimeCoordinatorForTests();
     vi.restoreAllMocks();
   });
 
@@ -504,6 +510,7 @@ describe("useNotifications", () => {
     const { subscriptions } = setupSupabase();
     const { result } = renderHook(() => useNotifications(userId));
 
+    await waitFor(() => expect(subscriptions.INSERT).toBeDefined());
     act(() => {
       subscriptions.INSERT({ new: makeNotification() });
     });

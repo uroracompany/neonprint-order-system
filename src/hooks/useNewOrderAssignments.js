@@ -1,45 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
-
-const assignmentRealtimeGroups = new Map();
-let assignmentChannelSequence = 0;
-
-const subscribeToAssignmentChanges = (userId, onChange) => {
-  let group = assignmentRealtimeGroups.get(userId);
-
-  if (!group) {
-    const listeners = new Set();
-    const channel = supabase
-      .channel(`order-assignment-receipts-${userId}-${++assignmentChannelSequence}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "order_assignment_receipts",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => listeners.forEach((listener) => listener())
-      )
-      .subscribe();
-
-    group = { channel, listeners };
-    assignmentRealtimeGroups.set(userId, group);
-  }
-
-  group.listeners.add(onChange);
-
-  return () => {
-    const currentGroup = assignmentRealtimeGroups.get(userId);
-    if (!currentGroup) return;
-
-    currentGroup.listeners.delete(onChange);
-    if (currentGroup.listeners.size > 0) return;
-
-    assignmentRealtimeGroups.delete(userId);
-    void supabase.removeChannel(currentGroup.channel);
-  };
-};
+import useOwnRowsRealtime from "./useOwnRowsRealtime";
 
 export const groupNewOrderAssignments = (assignments = []) => assignments.reduce((byOrder, assignment) => {
   if (!assignment?.order_id) return byOrder;
@@ -91,10 +52,7 @@ export default function useNewOrderAssignments(userId, assignmentModule) {
     return () => { refreshVersionRef.current += 1; };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!userId) return undefined;
-    return subscribeToAssignmentChanges(userId, refresh);
-  }, [refresh, userId]);
+  useOwnRowsRealtime({ userId, table: "order_assignment_receipts", refresh });
 
   const acknowledgeOrder = useCallback(async (orderId) => {
     if (!orderId || !assignmentModule || acknowledgingOrderRef.current === orderId) return false;

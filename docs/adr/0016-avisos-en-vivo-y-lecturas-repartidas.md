@@ -11,10 +11,10 @@ La prueba del 26 de diciembre, con unas 15 ventanas abiertas en staging, atascó
 
 ## Decisión
 
-1. **Un solo canal por ventana, privado, de la persona** (`orders:user:<id>`). La base avisa a quien trabaja con esa orden, a Administración y a Semi-administración; dice cuál cambió, nunca qué. Ninguna pantalla de órdenes escucha tablas.
+1. **Un solo canal por ventana, privado, de la persona** (`orders:user:<id>`). La base avisa a quien trabaja con esa orden, a Administración y a Semi-administración; dice cuál cambió, nunca qué. Por el mismo canal llega lo que es solo suyo: notificaciones, asignaciones, cambios por revisar, devoluciones y su perfil. **Ninguna pantalla escucha tablas.**
 2. **Se lee una vez por acción y sin coincidir:** la pantalla espera un momento distinto en cada ventana (de 0,25 a 0,75 s) y, si siguen llegando cambios, lee como mucho cada 4 segundos (los números del negocio, cada 30). El último cambio nunca se pierde. Una pantalla oculta espera a que la miren.
 3. **Se lee solo la orden que cambió** cuando se sabe cuál es. Lo que casi nunca cambia (el interruptor de facturas, el área, las impresoras) no se vuelve a leer.
-4. **Si el canal se cae**, se lee cada minuto mientras vuelve, y todo al reconectar.
+4. **Si el canal se cae**, se lee cada minuto mientras vuelve, y todo al reconectar. Al abrir la página, la lectura de repaso espera de 15 a 30 segundos, para no coincidir con las demás que se abren a esa hora.
 5. **Las reglas para leer averiguan quién pregunta una vez por consulta**, no por fila.
 6. **La lentitud no saca a nadie:** el perfil se intenta tres veces, y quien ya trabajaba sigue con el que tenía. Lo que puede hacer lo decide la base.
 
@@ -22,7 +22,7 @@ La prueba del 26 de diciembre, con unas 15 ventanas abiertas en staging, atascó
 
 Un cambio de otra persona se ve en menos de un segundo si es el primero, y en unos 4 si hay muchos seguidos. Lo propio se ve al instante, como antes. Una tabla nueva cuyos cambios deban verse en vivo necesita su aviso en la base. Las tablas siguen publicadas para las ventanas que tengan abierta la versión anterior.
 
-La migración `20261227010000_live_changes_and_fast_reads.sql` va antes que el código y tiene su regreso en `supabase/rollback/`. Prueba: `supabase/tests/live_changes_and_fast_reads.sql`.
+Las migraciones `20261227010000_live_changes_and_fast_reads.sql` y `20261227020000_live_personal_changes.sql` van antes que el código y tienen su regreso en `supabase/rollback/`. Prueba: `supabase/tests/live_changes_and_fast_reads.sql`.
 
 ## Alternativas
 

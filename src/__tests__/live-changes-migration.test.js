@@ -1,5 +1,5 @@
 /* global process */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -26,10 +26,20 @@ describe("live changes and fast reads", () => {
     expect(read("supabase/tests/live_changes_and_fast_reads.sql").trim().endsWith("rollback;")).toBe(true);
   });
 
-  // The private channel is the only one: a screen that listens to the tables of the orders makes the database check every window.
-  it("no screen of orders listens to the tables", () => {
-    for (const file of ["src/utils/realtimeCoordinator.js", "src/hooks/useOrdersRealtimeSync.js", "src/hooks/useOrderParticipation.js"]) {
-      expect(read(file)).not.toContain("postgres_changes");
+  // The private channel is the only one: with a screen that listens to a table, the database checks each change against every window.
+  it("no screen listens to the tables", () => {
+    const files = readdirSync(join(process.cwd(), "src"), { recursive: true }).filter((file) => /\.jsx?$/.test(file) && !file.includes("__tests__"));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((file) => read(`src/${file}`).includes("postgres_changes"))).toEqual([]);
+  });
+
+  it("tells each person what is only theirs, and can stop telling it", () => {
+    const name = "20261227020000_live_personal_changes.sql";
+    const tables = ["notifications", "order_event_reviews", "order_assignment_receipts", "order_return_handoffs", "profiles"];
+    for (const table of tables) {
+      expect(read(`supabase/migrations/${name}`)).toMatch(new RegExp(`create trigger trg_broadcast_personal_change after [\\w ]+ on public\\.${table}\\b`));
+      expect(read(`supabase/rollback/${name}`)).toContain(`drop trigger trg_broadcast_personal_change on public.${table};`);
     }
+    expect(read(`supabase/migrations/${name}`)).toMatch(/revoke all on function public\.broadcast_personal_change\(\) from public, anon, authenticated/);
   });
 });

@@ -66,7 +66,18 @@ begin
   perform pg_temp.ok('a file that is handed over reaches both', pg_temp.news(dtf) > 0 and pg_temp.news(dtf2) > 0);
   perform pg_temp.ok('and changes who sees it', pg_temp.sees(dtf, k) = '0 0 0 f' and pg_temp.sees(dtf2, k) = '1 1 1 t');
 
+  -- What is only of one person (20261227020000): it is told to them, and to nobody else.
+  perform pg_temp.news(seller); perform pg_temp.news(other); perform pg_temp.news(semi);
+  insert into public.notifications(user_id, type, title, message) values (seller, 'info', 'Prueba', 'Prueba');
+  perform pg_temp.ok('a notification reaches its owner once', pg_temp.news(seller) = 1);
+  perform pg_temp.ok('and nobody else', pg_temp.news(other) = 0 and pg_temp.news(semi) = 0);
+  insert into public.order_return_handoffs(order_id, cashier_id, recipient_id, recipient_role, return_reason) values (k, other, seller, 'seller', 'Prueba');
+  perform pg_temp.ok('a return reaches both sides', pg_temp.news(seller) = 1 and pg_temp.news(other) = 1);
+  update public.profiles set name = name where id = other;
+  perform pg_temp.ok('a profile that does not change says nothing', pg_temp.news(other) = 0);
+
   update public.profiles set employment_status = false where id = dtf2;
+  perform pg_temp.ok('a profile that changes reaches its owner', pg_temp.news(dtf2) > 0);
   perform pg_temp.ok('who no longer works here sees nothing', pg_temp.sees(dtf2, k) = '0 0 0 f');
 end $$;
 
