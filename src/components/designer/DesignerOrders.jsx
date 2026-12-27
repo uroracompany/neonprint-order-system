@@ -14,13 +14,14 @@ import {
 } from "../../utils/designerOrderFilters";
 import { presentDesignerOrder } from "../../utils/designerOrderView";
 import { ALL_ORDERS, DELIVERY_OPTIONS, PRIORITY_OPTIONS, getOrderClients } from "../../utils/orderListFilters";
-import { getOrderStage } from "../../utils/orderStage";
+import { getOrderStage, getReturnedFiles } from "../../utils/orderStage";
 import { getPageWindow } from "../../utils/pageWindow";
 import { prefetchSecureImage } from "../../hooks/useSecureFileUrl";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
 import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import OrderReviewBadge from "../orders/OrderReviewBadge";
+import ReturnedFileMark from "../orders/ReturnedFileMark";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
 import OrderToolbar from "../workbench/orderboard/OrderToolbar";
@@ -162,6 +163,7 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
         onCardColumnsChange={changeCardColumns}
         getBadge={(order) => (
           <>
+            {getReturnedFiles(order).length > 0 && <ReturnedFileMark />}
             {newOrders[order.id] && <NewOrderBadge at={newOrders[order.id].assigned_at} />}
             {reviews[order.id]
               ? <OrderReviewBadge />

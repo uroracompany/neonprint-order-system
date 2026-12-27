@@ -56,6 +56,11 @@ beforeEach(() => {
 });
 
 describe("board of an area", () => {
+  it("has one screen for whoever does not share the work, without a profile", async () => {
+    await open();
+    expect(within(screen.getByRole("banner")).queryByRole("button", { name: /Mi perfil|Trabajos/ })).not.toBeInTheDocument();
+  });
+
   it("shows each file in its step, with one button", async () => {
     show(DTF, makeWorkOrder({}, [makeWorkFile("Logo"), makeWorkFile("Gorra", STARTED), makeWorkFile("Espalda", { status: "in_termination" })]));
     await open();
@@ -139,6 +144,7 @@ describe("a file with a problem", () => {
     await press("El archivo está mal");
     const inWindow = within(screen.getByRole("dialog"));
     expect(inWindow.getByRole("button", { name: "Enviar a Diseño" })).toBeDisabled();
+    expect(inWindow.getByText(/Le llega a Mónica Pérez/)).toBeInTheDocument();
     fireEvent.click(inWindow.getByRole("button", { name: "La medida está mal" }));
     await act(async () => { fireEvent.click(inWindow.getByRole("button", { name: "Enviar a Diseño" })); });
     expect(mocks.service.reportFileProblem).toHaveBeenCalledWith("Logo", "La medida está mal", []);

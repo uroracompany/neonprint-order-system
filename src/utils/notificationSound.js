@@ -55,9 +55,7 @@ const playBellVoice = (context, startAt, frequency, peakGain, duration) => {
   oscillator.stop(startAt + duration + 0.02);
 };
 
-const playBell = (context) => {
-  const startAt = context.currentTime;
-
+const playBell = (context, startAt = context.currentTime) => {
   // La fundamental y su armónico dan un timbre de campana nítido, audible sin ser estridente.
   playBellVoice(context, startAt, 1318.5, 0.16, 0.42);
   playBellVoice(context, startAt + 0.006, 2093, 0.12, 0.3);
@@ -99,7 +97,47 @@ export const playNotificationSound = (notification) => {
   }
 };
 
+// How often the alarm rings, and when it last did in any tab: with two open, only one rings.
+export const ALARM_EVERY_MS = 30_000;
+const ALARM_KEY = "np_alarm_at";
+const ALARM_BELLS = [0, 0.28, 0.56];
+let isAlarmWaiting = false;
+
+const getLastAlarm = () => {
+  try {
+    return Number(localStorage.getItem(ALARM_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+// Three bells in a row, for what somebody has to answer. Returns false when it does not ring.
+export const playAlarmSound = () => {
+  const now = Date.now();
+  const elapsed = now - getLastAlarm();
+  if (isAlarmWaiting || (elapsed >= 0 && elapsed < ALARM_EVERY_MS - 1_000)) return false;
+  const context = getAudioContext();
+  if (!context) return false;
+  const ring = () => {
+    try {
+      localStorage.setItem(ALARM_KEY, String(Date.now()));
+    } catch {
+      // Without browser storage every tab rings.
+    }
+    ALARM_BELLS.forEach((delay) => playBell(context, context.currentTime + delay));
+  };
+  if (context.state !== "suspended") {
+    ring();
+    return true;
+  }
+  // The browser is silent until the person touches the page: it rings then, once.
+  isAlarmWaiting = true;
+  context.resume().then(ring).catch(() => {}).finally(() => { isAlarmWaiting = false; });
+  return true;
+};
+
 export const __resetNotificationSoundForTests = () => {
+  isAlarmWaiting = false;
   audioContext = null;
   lastSoundAt = 0;
   recentEvents.clear();

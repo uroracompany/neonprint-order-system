@@ -103,17 +103,15 @@ Para algo simple que el cliente espera. Está donde se trabaja con facturas:
 
 Cuando Caja la cobra y cada producto tiene su archivo, la orden **pasa sola a Producción**. No lleva voucher y se entrega el mismo día. Si lleva más de dos productos, usa **Hacer una orden normal**: el cliente y lo que escribiste se conservan.
 
-### Si Producción te devuelve un archivo
-
-Te llega un aviso y la orden dice **Devuelta**. Ábrela: el motivo está debajo del archivo. Reemplázalo, cambia su área o pulsa **Responder** si está bien como está. En los tres casos vuelve solo a Producción.
-
 ### Si Caja te devuelve la orden
 
 Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
 
 ### Si Producción te devuelve un archivo
 
-Queda una barra roja arriba de todas tus pantallas. Pulsa **Ver y corregir**: el archivo dice qué está mal, con las fotos que enviaron. Reemplázalo, cambia su área o pulsa **Responder**. La barra se quita sola cuando ya no queda ninguno.
+Te sale una barra roja arriba y suena una campana. Pulsa **Ver y corregir**: el archivo dice qué está mal, con las fotos que enviaron. Reemplázalo, cambia su área o pulsa **Responder** si está bien como está. En los tres casos vuelve solo a Producción.
+
+Si estás con un cliente, cierra la barra con la **X**. La orden queda de primera en tu lista, en rojo, y la campana suena cada medio minuto hasta que la contestes. El sonido sigue lo que elegiste en la campana de avisos.
 
 ---
 
@@ -190,7 +188,7 @@ Si eres quien completa el último archivo pendiente, aparece **una sola ventana*
 
 1. En la tarjeta del archivo, o dentro de él, pulsa **El archivo está mal**.
 2. Elige qué pasa o escríbelo. Si ayuda, agrega una foto o un archivo: también puedes pegar una captura con Ctrl + V.
-3. Pulsa **Enviar a Diseño**. A quien la diseñó le queda una barra roja en la pantalla hasta que lo corrija o responda.
+3. Pulsa **Enviar a Diseño**. A quien la diseñó le sale una barra roja y le suena una campana hasta que lo corrija o responda.
 
 Solo ese archivo espera; los demás siguen. Cuando Diseño lo cambia o responde, te llega un aviso y vuelve a **Por hacer**, con la respuesta en verde. Si lo resolvieron hablando, pulsa **Ya se resolvió**.
 

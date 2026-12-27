@@ -1,0 +1,37 @@
+@import "../workbench/tokens.css";
+
+/* An order with a file that Producción sent back (ReturnedFileMark.jsx): a bell in the place of its clip, everything red, and a
+   shake with each ring. Red wins over the green of a new order. */
+.rf-mark { position: absolute; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid var(--ob-white); border-radius: 50%; background: var(--ob-red); color: var(--ob-white); }
+.ob-card .rf-mark { top: -20px; left: calc(50% - 20px); }
+.ob-row .rf-mark { top: calc(50% - 20px); left: -20px; }
+.ob-root .ob-card:has(.rf-mark) { background: linear-gradient(var(--ob-red-soft), var(--ob-red-tint) 55%, var(--ob-white)); box-shadow: 0 0 0 3px var(--ob-red), 0 20px 34px -16px rgb(196 43 43 / 0.6); }
+.ob-root .ob-card:has(.rf-mark)::after { box-shadow: 0 0 0 8px rgb(196 43 43 / 0.3), 0 0 40px 6px rgb(196 43 43 / 0.5); opacity: 0.4; }
+.ob-root .ob-row:has(.rf-mark),
+.ob-root .ob-row:has(.rf-mark):hover { background: var(--ob-red-soft); }
+.ob-root :is(.ob-card, .ob-row):has(.rf-mark)::before { background: var(--ob-red); }
+.ob-root .ob-row:has(.rf-mark)::after { box-shadow: inset 0 0 0 2.5px var(--ob-red); opacity: 1; }
+.ob-root :is(.ob-card, .ob-row):has(.rf-mark) .ob-primary:enabled { background: var(--ob-red); color: var(--ob-white); }
+.ob-root :is(.ob-card, .ob-row):has(.rf-mark) .ob-primary:hover:enabled { background: var(--ob-red-text); }
+
+/* On phones the row has no margin for it: it takes the place of the initials */
+@container ob (max-width: 836px) {
+  .ob-row .rf-mark { top: 14px; left: 18px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-mark svg { transform-origin: 50% 10%; animation: rf-bell 3s ease-in-out infinite; }
+  .ob-card:has(.rf-mark) { animation: rf-shake 3s ease-in-out infinite; }
+  .ob-card:is(:hover, :focus-within, .is-menu-open):has(.rf-mark) { animation: none; }
+  .ob-root :is(.ob-card, .ob-row):has(.rf-mark)::after { animation: rf-glow 1.5s ease-in-out infinite; }
+}
+@keyframes rf-bell {
+  0%, 36%, 100% { transform: rotate(0); }
+  4%, 16%, 28% { transform: rotate(20deg); }
+  10%, 22% { transform: rotate(-20deg); }
+}
+@keyframes rf-shake {
+  0%, 36%, 100% { transform: rotate(0); }
+  4%, 16%, 28% { transform: rotate(0.9deg); }
+  10%, 22% { transform: rotate(-0.9deg); }
+}
+@keyframes rf-glow { 50% { opacity: 0.15; } }

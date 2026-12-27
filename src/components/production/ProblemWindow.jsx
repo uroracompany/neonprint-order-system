@@ -1,5 +1,5 @@
 // Says what is wrong with one file of Producción, with a photo or a file that shows it (ADR 0018). Mount it to open it.
-// `onConfirm(problem, fileIds)`: when what goes with it is already uploaded.
+// - designer: the name of whoever designed the order, if it is known. onConfirm(problem, fileIds): when what goes with it is uploaded.
 import { useState } from "react";
 import { useFileDraft } from "../../hooks/useFileDraft";
 import { uploadProblemFile } from "../../services/productionService";
@@ -15,7 +15,7 @@ const FILES = {
   check: (file) => getFileModeError(file, "attachment") || validateOrderAssetSize({ bucket: "order-docs", file }) || "",
 };
 
-export default function ProblemWindow({ item, busy = false, onConfirm, onClose }) {
+export default function ProblemWindow({ item, designer = "", busy = false, onConfirm, onClose }) {
   const { order } = item.order;
   const draft = useFileDraft(FILES);
   const [uploading, setUploading] = useState(false);
@@ -35,7 +35,7 @@ export default function ProblemWindow({ item, busy = false, onConfirm, onClose }
       placeholder="Escríbele a Diseño qué está mal"
       onPaste={draft.onPaste}
       extra={<DraftFiles draft={draft} kind="evidence" addLabel="Agregar foto o archivo" disabled={isSending} />}
-      hint={`${order.designer_id ? "Diseño ve el aviso en su pantalla hasta que lo corrija." : "Ventas y Administración reciben un aviso."} Este archivo espera en Por hacer; los demás siguen.`}
+      hint={`${order.designer_id ? `Le llega a ${designer || "Diseño"} y le suena hasta que lo conteste.` : "Ventas y Administración reciben un aviso."} Este archivo espera en Por hacer; los demás siguen.`}
       confirmLabel={order.designer_id ? "Enviar a Diseño" : "Avisar"}
       busyLabel="Enviando…"
       stage="production"

@@ -85,7 +85,7 @@ export default function ProductionHat({ view, names, people, primary, draw, onPl
           onBack={onBack}
         />,
       )}
-      {steps.reporting && <ProblemWindow item={steps.reporting} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
+      {steps.reporting && <ProblemWindow item={steps.reporting} designer={names[steps.reporting.order.order.designer_id]} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
       {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[order.id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
     </>
   );
