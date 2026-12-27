@@ -81,6 +81,15 @@ export const FILE_UPLOAD_ACCEPT = {
   ].join(","),
 };
 
+// The name of a file inside a sentence or a title: when it is long only its beginning and its end stay, with the extension. In a
+// row or a card the styles cut it to the room there is.
+const NAME_END = 14;
+export function shortenFileName(name, max = 60) {
+  const letters = Array.from(String(name || "").trim());
+  if (letters.length <= max) return letters.join("");
+  return `${letters.slice(0, max - NAME_END - 1).join("").trimEnd()}…${letters.slice(-NAME_END).join("").trimStart()}`;
+}
+
 export const getFileExtension = (name = "") => {
   const cleanName = String(name || "").split("?")[0].split("#")[0];
   const lastDot = cleanName.lastIndexOf(".");
@@ -108,11 +117,11 @@ export const getFileModeError = (file, mode = "attachment") => {
   if (mode === "image") {
     return isAllowedImageFile(file)
       ? null
-      : `"${file.name}" no es una imagen permitida. Usa PNG, JPG, JPEG, WebP, GIF, HEIC o HEIF.`;
+      : `"${shortenFileName(file.name)}" no es una imagen permitida. Usa PNG, JPG, JPEG, WebP, GIF, HEIC o HEIF.`;
   }
   return isAllowedAttachmentFile(file)
     ? null
-    : `"${file.name}" no es un adjunto permitido. Usa documentos, ZIP/RAR, TXT/CSV, imágenes o formatos de diseño.`;
+    : `"${shortenFileName(file.name)}" no es un adjunto permitido. Usa documentos, ZIP/RAR, TXT/CSV, imágenes o formatos de diseño.`;
 };
 
 export const validateFilesForMode = (files, { mode = "attachment", multiple = false, maxFiles, existingCount = 0 } = {}) => {

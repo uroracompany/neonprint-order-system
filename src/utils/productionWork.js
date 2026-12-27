@@ -19,12 +19,15 @@ export const getStepAction = (step) => LANES.find((lane) => lane.key === step)?.
 
 const { IN_TERMINATION, COMPLETED } = PRODUCTION_FILE_STATUS;
 
-// `isRoom`: the area has a leader, so a file without a printer waits for them.
-export function getFileStep(file, { isRoom = false, hasPrinter = Boolean(file.printer_id) } = {}) {
+// Given to a person who does not lead the area, it does not wait for a printer (ADR 0010).
+const isGiven = (file, leaderId) => !file.printer_id && Boolean(file.assigned_to) && file.assigned_to !== leaderId;
+
+// `leaderId`: who leads the area, if somebody does. A file without a printer waits for them.
+export function getFileStep(file, { leaderId = null, hasPrinter = Boolean(file.printer_id) } = {}) {
   if (file.status === COMPLETED) return STEP.DONE;
   if (file.status === IN_TERMINATION) return STEP.FINISH;
   if (file.machine_started_at) return STEP.MACHINE;
-  return isRoom && !hasPrinter ? STEP.SHARE : STEP.TODO;
+  return leaderId && !hasPrinter && !isGiven(file, leaderId) ? STEP.SHARE : STEP.TODO;
 }
 
 export const getFileName = (file) => String(file.public_label || "").trim() || file.filename || "Archivo";
@@ -43,7 +46,7 @@ const compareWork = (a, b) => Number(Boolean(a.problem)) - Number(Boolean(b.prob
 
 /**
  * The files of these orders as work to do, in their order.
- * - area: { code, isRoom, printers }. people: { [id]: name }.
+ * - area: { code, leaderId, isRoom, printers }. people: { [id]: name }.
  * - returns: { [orderId]: { returned_files } }, what Entrega sent back. newOrders: Map of the id of an order to when it arrived;
  *   changed: Set of the ones that Administración edited.
  */
@@ -59,7 +62,7 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
     files.forEach((file, index) => {
       const printer = area.printers.find((item) => item.id === file.printer_id) || null;
       // One whose printer is not in use any more goes back to the leader.
-      const step = getFileStep(file, { isRoom: area.isRoom, hasPrinter: Boolean(printer) });
+      const step = getFileStep(file, { leaderId: area.leaderId, hasPrinter: Boolean(printer) });
       const isWaiting = step === STEP.TODO || step === STEP.SHARE;
       const reason = step === STEP.DONE ? "" : returned.find((item) => item.production_file_id === file.id)?.reason || "";
       work.push({
@@ -74,7 +77,7 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
         type: getPrintType(file.print_type),
         printer,
         // Outside a room everything on the board is of who is looking.
-        by: area.isRoom && !isWaiting ? getFirstName(people[file.assigned_to]) : "",
+        by: area.isRoom && (!isWaiting || isGiven(file, area.leaderId)) ? getFirstName(people[file.assigned_to]) : "",
         materials: (file.material_names || []).join(", "),
         returned: reason,
         // What somebody said that is wrong, while Diseño does not answer; then, what Diseño did about it.
@@ -145,12 +148,13 @@ export function describeQueue({ machine, waiting }) {
   return machine.length ? "Sin espera" : "Libre";
 }
 
-// The printers that can make this file, with the one that has less to do marked. Without a type all of them can.
+// The printers that can make this file, with the one that has less to do marked, if there is only one. Without a type all of them can.
 export function getPrinterOptions(queues, typeCode) {
   const able = typeCode ? queues.filter(({ printer }) => printer.print_type === typeCode) : queues;
   const load = ({ machine, waiting }) => machine.length + waiting.length;
-  const best = typeCode && able.length ? able.reduce((least, queue) => (load(queue) < load(least) ? queue : least)) : null;
-  return able.map((queue) => ({ ...queue, isBest: queue === best }));
+  const least = Math.min(...able.map(load));
+  const free = able.filter((queue) => load(queue) === least);
+  return able.map((queue) => ({ ...queue, isBest: Boolean(typeCode) && able.length > 1 && free.length === 1 && queue === free[0] }));
 }
 
 // Area and type together, for the files of the other areas: "DTF UV", "Ploteo Roland".

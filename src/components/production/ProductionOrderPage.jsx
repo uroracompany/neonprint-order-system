@@ -3,6 +3,7 @@
 import { useState } from "react";
 import useProductionOrderFiles from "../../hooks/useProductionOrderFiles";
 import { getPrintType } from "../../utils/constants";
+import { shortenFileName } from "../../utils/fileValidation";
 import { getStoppedSummary } from "../../utils/orderPresentation";
 import { LANES, STEP, describeWorkPlace, getFileName, getFileStep, getStepAction, getStepLabel } from "../../utils/productionWork";
 import DesignerAssetReviewDrawer from "../designer/DesignerAssetReviewDrawer";
@@ -119,7 +120,7 @@ export default function ProductionOrderPage({
       <div className="op-grid">
         <div className="op-work">
           <OrderPageCard
-            title={item.name}
+            title={shortenFileName(item.name)}
             className="op-wide"
             aside={(
               <div className="pw-tags">

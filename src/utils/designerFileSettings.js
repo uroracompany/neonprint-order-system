@@ -16,7 +16,7 @@ function getAreaOwner(areaCode, team, assignments = []) {
   return getAreaProducers(areaCode, team).find((person) => person.id === assignedTo) || null;
 }
 
-// Whoever leads the area receives all its work, unless the order already had somebody (ADR 0010).
+// Whoever leads the area receives its work, unless the order already has another person for it (ADR 0010).
 export function getAreaReceiver(areaCode, team, assignments) {
   const leaderId = team.areas.find((area) => area.code === areaCode)?.leaderId;
   return getAreaOwner(areaCode, team, assignments)

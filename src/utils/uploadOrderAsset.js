@@ -1,5 +1,6 @@
 import { supabase } from "../../supabaseClient";
 import { adminApiFetch } from "./adminApi";
+import { shortenFileName } from "./fileValidation";
 
 const MB = 1024 * 1024;
 const R2_SCHEME = "r2://";
@@ -51,7 +52,7 @@ export const buildStorageSafeFileName = (file, prefix = "") => {
 export const validateOrderAssetSize = ({ bucket, file }) => {
   const limit = getOrderAssetLimit(bucket);
   if (!limit || !file?.size || file.size <= limit) return null;
-  return `El archivo "${file.name}" pesa ${formatFileSize(file.size)} y supera el limite permitido de ${formatFileSize(limit)}.`;
+  return `El archivo "${shortenFileName(file.name)}" pesa ${formatFileSize(file.size)} y supera el limite permitido de ${formatFileSize(limit)}.`;
 };
 
 const getOrderIdFromStoragePath = (path = "") => {

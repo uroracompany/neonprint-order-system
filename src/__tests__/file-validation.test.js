@@ -5,6 +5,7 @@ import {
   isAllowedAttachmentFile,
   isAllowedImageFile,
   normalizeEmailForAuth,
+  shortenFileName,
   validateFilesForMode,
   validateUploadPolicy,
 } from "../utils/fileValidation";
@@ -106,5 +107,18 @@ describe("file validation policies", () => {
       fileName: "untrusted.svg",
       contentType: "image/svg+xml",
     }).valid).toBe(false);
+  });
+});
+
+describe("name of a file in a sentence", () => {
+  it("stays as it is when it is short", () => {
+    expect(shortenFileName(" banner.pdf ")).toBe("banner.pdf");
+    expect(shortenFileName(undefined)).toBe("");
+  });
+
+  it("keeps the beginning and the extension when it is long", () => {
+    const short = shortenFileName(`${"WhatsApp_Image_".repeat(12)}300dpi_final.pdf`);
+    expect(short).toMatch(/^WhatsApp_Image_.+….+_final\.pdf$/);
+    expect(short).toHaveLength(60);
   });
 });

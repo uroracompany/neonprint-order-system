@@ -1,4 +1,4 @@
-import { isAllowedImageFile } from "./fileValidation";
+import { isAllowedImageFile, shortenFileName } from "./fileValidation";
 
 /**
  * ============= VALIDACIÓN DE IMÁGENES PARA COMPROBANTES DE PAGO =============
@@ -161,14 +161,14 @@ export function validateReferenceImages(files) {
   for (const file of files) {
     if (!isAllowedImageFile(file)) {
       errors.push(
-        `"${file.name}" no es una imagen permitida. Usa PNG, JPG, JPEG, WebP, GIF, HEIC o HEIF.`
+        `"${shortenFileName(file.name)}" no es una imagen permitida. Usa PNG, JPG, JPEG, WebP, GIF, HEIC o HEIF.`
       );
     }
 
     if (file.size > REF_IMAGE_CONFIG.MAX_SIZE_PER_IMAGE) {
       const mb = (file.size / 1024 / 1024).toFixed(1);
       errors.push(
-        `"${file.name}" pesa ${mb}MB. Máximo ${
+        `"${shortenFileName(file.name)}" pesa ${mb}MB. Máximo ${
           REF_IMAGE_CONFIG.MAX_SIZE_PER_IMAGE / 1024 / 1024
         }MB por imagen.`
       );

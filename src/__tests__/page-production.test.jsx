@@ -213,8 +213,9 @@ describe("room with a leader", () => {
     show(ROOM, makeWorkOrder({}, [plot("Banner"), plot("Vinil", { printer_id: "e1" })]));
     await open();
     const choices = within(screen.getByRole("group", { name: "Enviar Banner a" }));
-    expect(choices.getAllByRole("button").map((option) => option.textContent)).toEqual(["Estándar 11 en espera", "Estándar 2Libre"]);
-    await act(async () => { fireEvent.click(choices.getByRole("button", { name: /Estándar 2/ })); });
+    expect(choices.getAllByRole("button").map((option) => option.textContent)).toEqual(["Impresora 11 en espera", "Impresora 2Libre"]);
+    expect(choices.getByText("Sugerida: Impresora 2")).toBeInTheDocument();
+    await act(async () => { fireEvent.click(choices.getByRole("button", { name: /Impresora 2/ })); });
     expect(mocks.service.assignPrinter).toHaveBeenCalledWith("Banner", "e2");
     await press("Cambiar de impresora: Vinil");
     expect(mocks.service.assignPrinter).toHaveBeenLastCalledWith("Vinil", null);
@@ -228,15 +229,21 @@ describe("room with a leader", () => {
   });
 
   it("gives the rest of the room the queue of the printer of their computer", async () => {
-    const order = makeWorkOrder({}, [plot("Banner"), plot("Vinil", { printer_id: "e1" }), plot("Camión", { printer_id: "r1", print_type: "roland" })]);
+    const order = makeWorkOrder({}, [
+      plot("Banner", { assigned_to: "ramiro" }), plot("Vinil", { assigned_to: "ramiro", printer_id: "e1" }),
+      plot("Camión", { assigned_to: "ramiro", printer_id: "r1", print_type: "roland" }), plot("Rótulo"),
+    ]);
     show({ ...ROOM, leaderId: "ramiro" }, order);
     await open();
     expect(screen.queryByRole("button", { name: "Repartir" })).not.toBeInTheDocument();
     // What the leader has not shared yet is not for them.
     expect(screen.queryByText("Banner")).not.toBeInTheDocument();
+    // What Diseño gave to them is theirs whatever printer they look at.
+    expect(screen.getByText("Rótulo")).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("group", { name: "Impresora" })).getByRole("button", { name: /Roland/ }));
     expect(screen.queryByText("Vinil")).not.toBeInTheDocument();
     expect(screen.getByText("Camión")).toBeInTheDocument();
+    expect(screen.getByText("Rótulo")).toBeInTheDocument();
     expect(localStorage.getItem("neonprint:production-printer")).toBe("r1");
   });
 });

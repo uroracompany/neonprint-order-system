@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { getPrintTypes } from "../../utils/constants";
 import { getAreaProducers, getAreaReceiver, describeMissingSettings } from "../../utils/designerFileSettings";
+import { getReceiverLabel } from "../../utils/productionAssignmentPreselection";
 import { describeWorkPlace } from "../../utils/productionWork";
 import { getAcceptForMode } from "../../utils/fileValidation";
 import { formatFileSize } from "../../utils/uploadOrderAsset";
@@ -15,13 +16,13 @@ import OrderFileCard from "../workbench/orderpage/OrderFileCard";
 import DesignerFileThumb from "./DesignerFileThumb";
 
 // Who receives it: a name when there is nothing to choose, or the people of the area.
-function Responsible({ label, person, note, value, people, disabled, onChange }) {
-  if (person) return <span className="df-person"><PersonLabel name={person.name || person.email} detail={note} /></span>;
+function Responsible({ label, person, leaderId, value, people, disabled, onChange }) {
+  if (person) return <span className="df-person"><PersonLabel name={person.name || person.email} /></span>;
   return (
     <span className="bw-select">
       <select className="bw-input" aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
         <option value="">{people.length || disabled ? "Elegir persona" : "Nadie en el área"}</option>
-        {people.map((option) => <option key={option.id} value={option.id}>{option.name || option.email}</option>)}
+        {people.map((option) => <option key={option.id} value={option.id}>{getReceiverLabel(option, leaderId)}</option>)}
       </select>
       <BoardIcon name="chevron" size={16} />
     </span>
@@ -49,8 +50,9 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
   const area = team.areas.find((option) => option.code === settings.area);
   const people = getAreaProducers(settings.area, team);
   const types = getPrintTypes(settings.area);
-  // An area has one person in the whole order: the one it already had, whoever leads it, or the only one who works in it.
-  const receiver = getAreaReceiver(settings.area, team, assignments) || (people.length === 1 ? people[0] : null);
+  // Nothing to choose: only one person works there, or somebody already has it in a printer.
+  const isPlaced = Boolean(file.productionFile?.printer_id || file.productionFile?.machine_started_at) && file.productionFile.production_area_code === settings.area;
+  const receiver = people.length === 1 ? people[0] : isPlaced && getAreaReceiver(settings.area, team, assignments);
   const responsible = people.find((person) => person.id === settings.responsible) || null;
   const isMissing = (field) => canEdit && missing.includes(field);
   const status = getStatus(item, team, editable);
@@ -154,10 +156,10 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
             <small>Lo recibe</small>
             <Responsible
               label={`Responsable de ${file.name}`}
-              person={receiver?.id === settings.responsible ? receiver : null}
-              note={receiver?.id === area?.leaderId ? `Líder de ${area?.label}` : undefined}
+              person={receiver && receiver.id === settings.responsible ? receiver : null}
+              leaderId={area?.leaderId}
               value={settings.responsible}
-              people={receiver ? [receiver] : people}
+              people={people}
               disabled={!canEdit}
               onChange={(value) => onChange("responsible", value)}
             />

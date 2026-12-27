@@ -14,10 +14,16 @@ describe("step of a file", () => {
   });
 
   it("waits for the leader while it has no printer in use", () => {
-    expect(getFileStep(plot("a"), { isRoom: true })).toBe(STEP.SHARE);
-    expect(getFileStep(plot("a", { printer_id: "e1" }), { isRoom: true })).toBe(STEP.TODO);
+    expect(getFileStep(plot("a"), { leaderId: "yo" })).toBe(STEP.SHARE);
+    expect(getFileStep(plot("a", { assigned_to: null }), { leaderId: "yo" })).toBe(STEP.SHARE);
+    expect(getFileStep(plot("a", { printer_id: "e1" }), { leaderId: "yo" })).toBe(STEP.TODO);
     const [item] = workOf([makeWorkOrder({}, [plot("a", { printer_id: "apagada" })])], { area: ROOM });
     expect(item).toMatchObject({ step: STEP.SHARE, printer: null });
+  });
+
+  it("does not wait for the leader when it was given to another person", () => {
+    const [item] = workOf([makeWorkOrder({}, [plot("a", { assigned_to: "luis" })])], { area: ROOM, people: { luis: "Luis Cruz" } });
+    expect(item).toMatchObject({ step: STEP.TODO, by: "Luis" });
   });
 });
 
@@ -110,8 +116,12 @@ describe("printers of a room", () => {
     expect(countOpenWork(work)).toBe(3);
   });
 
-  it("offers the ones of the type, and marks the one with less to do", () => {
+  it("offers the ones of the type, and suggests the one with less to do", () => {
     expect(getPrinterOptions(queues, "estandar").map((option) => [option.printer.id, option.isBest])).toEqual([["e1", false], ["e2", true]]);
+    const free = getPrinterQueues([], PRINTERS);
+    // With the same work in all of them there is nothing to suggest.
+    expect(getPrinterOptions(free, "estandar").some((option) => option.isBest)).toBe(false);
+    expect(getPrinterOptions(queues, "roland").map((option) => option.isBest)).toEqual([false]);
     expect(getPrinterOptions(queues, undefined).map((option) => option.isBest)).toEqual([false, false, false]);
   });
 });

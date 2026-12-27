@@ -33,7 +33,7 @@
 .op-card.is-note { background: var(--ob-amber-soft); color: var(--ob-amber-ink); }
 .op-card.is-note :is(header small, p) { color: inherit; }
 .op-card > header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
-.op-card h3 { flex: 1; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
+.op-card h3 { flex: 1; min-width: 0; font-size: var(--ob-size-lg); font-weight: 700; letter-spacing: -0.02em; }
 .op-card > header small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 
 /* The steps */

@@ -51,9 +51,10 @@ export default function ProductionPage() {
   const reviews = useOrderEventReviews(userId);
   const notif = useNotifications(userId);
   const [chosenView, setView] = useState(null);
-  // What this computer is for: a printer of the room or, in an area without a leader, a type of its work.
+  // What this computer is for: a printer of the room, with what was given to this person without one, or, in an area without a
+  // leader, a type of its work.
   const stations = area?.isRoom
-    ? area.printers.map(({ id, name, print_type: icon }) => ({ id, label: name, icon, has: (item) => item.printer?.id === id }))
+    ? area.printers.map(({ id, name, print_type: icon }) => ({ id, label: name, icon, has: (item) => item.printer?.id === id || (!item.file.printer_id && item.file.assigned_to === userId) }))
     : getPrintTypes(areaCode).map(({ code, shortLabel }) => ({ id: code, label: shortLabel, icon: code, has: (item) => item.type?.code === code }));
   const [stationId, setStation] = useSavedPrinter(stations.map(({ id }) => id));
   // The file that is being passed to somebody else.

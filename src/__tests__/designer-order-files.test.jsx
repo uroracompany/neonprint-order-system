@@ -187,13 +187,39 @@ describe("preparing files", () => {
     ));
   });
 
-  it("gives everything of an area with a leader to them", async () => {
-    team.areas.mockResolvedValue(TEAM.areas.map((area) => (area.code === "digital" ? { ...area, leaderId: "luis" } : area)));
-    await setup({ files: [blank], order: { order_production_assignments: [] } });
-    await ready(() => field("Nombre", "logo.png"));
-    press("Área de producción", "logo.png", "Gran formato");
-    expect(screen.getByText("Luis Cruz")).toBeInTheDocument();
-    expect(screen.getByText("Líder de Gran formato")).toBeInTheDocument();
+  describe("in an area with a leader", () => {
+    const toDigital = async () => {
+      await setup({ files: [blank], order: { order_production_assignments: [] } });
+      await ready(() => field("Nombre", "logo.png"));
+      press("Área de producción", "logo.png", "Gran formato");
+    };
+    const finish = () => {
+      choose("Nombre", "logo.png", "Logo");
+      fireEvent.blur(field("Nombre", "logo.png"));
+    };
+    const sentTo = (id) => waitFor(() => expect(service.configureDesignFile).toHaveBeenLastCalledWith(ORDER_ID, expect.anything(), expect.objectContaining({ responsible: id })));
+    beforeEach(() => team.areas.mockResolvedValue(TEAM.areas.map((area) => (area.code === "digital" ? { ...area, leaderId: "luis" } : area))));
+
+    it("sends it to them when nobody chooses", async () => {
+      await toDigital();
+      expect(field("Responsable", "logo.png")).toHaveDisplayValue("Luis Cruz (líder)");
+      finish();
+      await sentTo("luis");
+    });
+
+    it("sends it to another person when somebody chooses one", async () => {
+      await toDigital();
+      choose("Responsable", "logo.png", "ana");
+      finish();
+      await sentTo("ana");
+    });
+
+    it("does not offer to change the person of what is already in a printer", async () => {
+      await setup({ files: [makeFile("banner.png", { printer_id: "e1" })] });
+      await ready(() => field("Nombre", "banner.png"));
+      expect(screen.queryByLabelText("Responsable de banner.png")).toBeNull();
+      expect(screen.getByText("Ana Gil")).toBeInTheDocument();
+    });
   });
 
   it("asks for another person when the one it had no longer works there", async () => {

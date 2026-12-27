@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Modal from "../ui/Modal";
 import { useSecureFileUrl } from "../../hooks/useSecureFileUrl";
 import { requiresOrderAssetGateway } from "../../utils/fileAccess";
+import { shortenFileName } from "../../utils/fileValidation";
 import { getDesignerPreviewKind } from "./designerAssetPreviewUtils";
 import "./DesignerAssetReviewDrawer.css";
 
@@ -105,7 +106,7 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
     <Modal
       open
       onClose={onClose}
-      title={asset?.name || "Vista previa"}
+      title={shortenFileName(asset?.name) || "Vista previa"}
       wide
       stickyHeader
       hideStripe

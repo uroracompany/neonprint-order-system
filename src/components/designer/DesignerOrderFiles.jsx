@@ -2,7 +2,7 @@
 // useDesignerFiles, which saves each one as soon as it is complete.
 import { useState } from "react";
 import { describeFilesReady } from "../../utils/designerOrderView";
-import { getFileModeError } from "../../utils/fileValidation";
+import { getFileModeError, shortenFileName } from "../../utils/fileValidation";
 import BoardNote from "../workbench/BoardNote";
 import ConfirmWindow from "../workbench/ConfirmWindow";
 import DropField from "../workbench/orderforms/DropField";
@@ -116,7 +116,7 @@ export default function DesignerOrderFiles({ order, files, assignments, editable
         <ReasonWindow
           order={order}
           title="Responder a Producción"
-          question={`Sobre ${answering.settings.name || answering.file.name}, dijeron: ${answering.problem}`}
+          question={`Sobre ${shortenFileName(answering.settings.name || answering.file.name)}, dijeron: ${answering.problem}`}
           reasons={ANSWERS}
           placeholder="Escribe la respuesta"
           hint="Le llega a quien lo hace, y el archivo vuelve a Por hacer."
@@ -139,7 +139,7 @@ export default function DesignerOrderFiles({ order, files, assignments, editable
           onConfirm={remove}
           onClose={() => setRemoving(null)}
         >
-          <p>{removing.settings.name || removing.file.name}</p>
+          <p title={removing.file.name}>{shortenFileName(removing.settings.name || removing.file.name)}</p>
         </ConfirmWindow>
       )}
     </OrderPageCard>

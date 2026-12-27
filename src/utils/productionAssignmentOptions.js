@@ -2,7 +2,7 @@ import { supabase } from "../../supabaseClient";
 import { listActiveProducers } from "../services/profilesService";
 import { PRODUCTION_AREAS } from "./constants";
 
-// { code, label, role, leaderId }. Who leads an area receives all its work (ADR 0010).
+// { code, label, role, leaderId }. Who leads an area receives its work unless another person is chosen (ADR 0010).
 export async function loadProductionAreaOptions() {
   const { data, error } = await supabase
     .from("production_areas").select("code,label,producer_role,leader_id").eq("is_active", true);

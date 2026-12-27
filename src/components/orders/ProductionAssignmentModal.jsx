@@ -1,14 +1,13 @@
-// Sends an order to Producción with one responsible per area; an area with a leader is always received by them (ADR 0010). `filesPending`: the order is open but its files are still
+// Sends an order to Producción with one responsible per area; an area with a leader is received by them unless another person is chosen (ADR 0010). `filesPending`: the order is open but its files are still
 // on their way. `unclassifiedHelp` tells who can complete a file without area, for those who cannot do it themselves.
 import { useEffect, useMemo, useState } from "react";
 import { loadActiveProducers, loadProductionAreaOptions } from "../../utils/productionAssignmentOptions";
 import { getOrderStage } from "../../utils/orderStage";
 import { getParticipatingProductionAreaCodes, getProductionFiles, hasUnclassifiedProductionFiles } from "../../utils/production";
-import { getPreselectedAssignments } from "../../utils/productionAssignmentPreselection";
+import { getPreselectedAssignments, getReceiverLabel } from "../../utils/productionAssignmentPreselection";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
-import { PersonLabel } from "../workbench/PersonOption";
 import OrderSummaryRow from "./OrderSummaryRow";
 
 export default function ProductionAssignmentModal({
@@ -91,17 +90,14 @@ export default function ProductionAssignmentModal({
         <div className="bw-rows">
           {areas.map((area) => {
             const options = users.filter((user) => user.role === area.role);
-            const leader = options.find((user) => user.id === area.leaderId);
-            const Row = leader ? "div" : "label";
             const count = productionFiles.filter((file) => file.production_area_code === area.code).length;
             return (
-              <Row className="bw-row" key={area.code}>
+              <label className="bw-row" key={area.code}>
                 <span>
                   <b>{area.label}</b>
                   <small>{count} archivo{count === 1 ? "" : "s"}</small>
                 </span>
-                {leader && <span className="bw-row__person"><PersonLabel name={leader.name || leader.email} detail={`Líder de ${area.label}`} /></span>}
-                {!leader && <span className="bw-select">
+                <span className="bw-select">
                   <select
                     className="bw-input"
                     value={assignments[area.code] || ""}
@@ -109,12 +105,12 @@ export default function ProductionAssignmentModal({
                     disabled={loading || !options.length}
                   >
                     <option value="">Elegir persona</option>
-                    {options.map((item) => <option key={item.id} value={item.id}>{item.name || item.email}</option>)}
+                    {options.map((item) => <option key={item.id} value={item.id}>{getReceiverLabel(item, area.leaderId)}</option>)}
                   </select>
                   <BoardIcon name="chevron" />
-                </span>}
+                </span>
                 {!options.length && <small className="is-error">No hay usuarios activos para esta área.</small>}
-              </Row>
+              </label>
             );
           })}
         </div>
