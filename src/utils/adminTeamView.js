@@ -1,18 +1,16 @@
 // The people who work in the shop, by department, for Equipo of Administración.
 import { countOf } from "./businessSummaryView";
-import { getMinimumDeliveryDate as getDayKey } from "./deliveryDate";
 import { formatMoney } from "./money";
 import { plainText } from "./orderListFilters";
-import { getNow } from "./serverTime";
 
 const ORDERS = ["orden", "órdenes"];
-/** The departments, in the order of the work. unit: what they finish. kind: what admin_list_team_work counts of each person. */
+/** The departments, in the order of the work. unit: what they finish. */
 export const DEPARTMENTS = [
-  { key: "sales", name: "Ventas", stage: "sales", unit: ORDERS, kind: "sold" },
-  { key: "design", name: "Diseño", stage: "design", unit: ORDERS, kind: "designed" },
-  { key: "quote", name: "Caja", stage: "quote", unit: ORDERS, kind: "charged" },
-  { key: "production", name: "Producción", stage: "production", unit: ["archivo", "archivos"], kind: "printed" },
-  { key: "delivery", name: "Entrega", stage: "delivery", unit: ORDERS, kind: "delivered" },
+  { key: "sales", name: "Ventas", stage: "sales", unit: ORDERS },
+  { key: "design", name: "Diseño", stage: "design", unit: ORDERS },
+  { key: "quote", name: "Caja", stage: "quote", unit: ORDERS },
+  { key: "production", name: "Producción", stage: "production", unit: ["archivo", "archivos"] },
+  { key: "delivery", name: "Entrega", stage: "delivery", unit: ORDERS },
   { key: "admin", name: "Administración", stage: "cancelled" },
 ];
 const ROLES = {
@@ -33,20 +31,21 @@ export const getRole = (role) => ROLES[role] || OLD_ROLES[role] || { label: "Sin
 /** Where somebody can work, to choose it: [{ value, label }]. `current`: the role that a person already has. */
 export const getRoleOptions = (current) => Object.entries({ ...ROLES, ...(OLD_ROLES[current] && { [current]: OLD_ROLES[current] }) }).map(([value, { label }]) => ({ value, label }));
 
-/** `person`: a row of listEmployees. `work`: the rows of listTeamWork, or null when they could not be read. */
-export function presentPerson(person, work, now = getNow()) {
+/** `person`: a row of listEmployees. `work`: the `people` of readTeamProductivity in this month, or null when they could not be read. */
+export function presentPerson(person, work) {
   const role = getRole(person.role);
   const department = DEPARTMENTS.find(({ key }) => key === role.department);
   const isRetired = Boolean(person.deleted_at);
   const isActive = !isRetired && person.employment_status !== false;
   const name = person.name || person.email || "Sin nombre";
-  const month = `${getDayKey(now).slice(0, 7)}-01`;
   let did = role.access || "";
   if (isRetired) did = "De baja";
   else if (!isActive) did = "No puede entrar";
-  else if (department.kind && work) {
-    const done = Number(work.find((row) => row.person_id === person.id && row.kind === department.kind && row.month === month)?.value || 0);
-    did = done ? `${department.kind === "sold" ? formatMoney(done) : countOf(done, ...department.unit)} este mes` : "Nada este mes";
+  else if (department.unit && work) {
+    const { done = 0, amount = 0 } = work.find((row) => row.id === person.id && row.department === department.key)?.now || {};
+    // What a seller sold says more than how many orders, but it is only known with invoices.
+    const sold = department.key === "sales" && amount > 0 ? formatMoney(Math.round(amount)) : "";
+    did = sold || done ? `${sold || countOf(done, ...department.unit)} este mes` : "Nada este mes";
   }
   return {
     id: person.id,

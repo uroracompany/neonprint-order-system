@@ -11,9 +11,6 @@ export const saveBusinessGoal = (month, amount) => supabase.rpc("admin_set_busin
 /** Every client with what they bought in six months, what they owe and their last order. */
 export const listClientAccounts = () => supabase.rpc("admin_list_client_accounts");
 
-/** What each person did in this month and the two before: [{ person_id, kind, month, value }]. */
-export const listTeamWork = () => supabase.rpc("admin_list_team_work");
-
 /** In how many orders of this month each material and each finish was used: [{ kind, name, orders }]. */
 export const listWorkshopUse = () => supabase.rpc("admin_list_workshop_use");
 

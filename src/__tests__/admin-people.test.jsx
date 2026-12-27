@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const business = vi.hoisted(() => Object.fromEntries(["listClientAccounts", "listTeamWork", "listOpenCredits"].map((name) => [name, vi.fn()])));
+const business = vi.hoisted(() => Object.fromEntries(["listClientAccounts", "readTeamProductivity", "listOpenCredits"].map((name) => [name, vi.fn()])));
 const people = vi.hoisted(() => Object.fromEntries([
   "listEmployees", "saveEmployee", "setEmployeeActive", "restoreEmployee", "retireEmployee", "retireClient", "restoreClient", "updateClient", "listClientOrders", "listClientPurchases",
 ].map((name) => [name, vi.fn()])));
@@ -92,7 +92,7 @@ describe("Equipo", () => {
   const openTeam = () => open(<AdminTeam userId="yo" tab="users" onTab={onTab} onMessage={onMessage} />);
   beforeEach(() => {
     people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", email: "rosa@food.test", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
-    business.listTeamWork.mockResolvedValue(answer([]));
+    business.readTeamProductivity.mockResolvedValue(answer({ people: [] }));
   });
 
   it("adds an employee only with a password that is long enough", async () => {
@@ -181,7 +181,7 @@ describe("Equipo", () => {
   });
 
   it("still shows the team when what they did cannot be read", async () => {
-    business.listTeamWork.mockResolvedValue({ data: null, error: { message: "sin red" } });
+    business.readTeamProductivity.mockResolvedValue({ data: null, error: { message: "sin red" } });
     await openTeam();
     expect(screen.getByText("Carla Ruiz")).toBeInTheDocument();
     expect(screen.getByText("No se pudo cargar lo que hizo cada uno.")).toBeInTheDocument();

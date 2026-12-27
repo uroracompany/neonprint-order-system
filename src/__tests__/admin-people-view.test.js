@@ -69,20 +69,22 @@ describe("who owes", () => {
 
 describe("the team", () => {
   const person = (extra) => ({ id: "carla", name: "Carla Ruiz", role: "seller", employment_status: true, deleted_at: null, ...extra });
-  const work = [{ person_id: "carla", kind: "sold", month: "2026-12-01", value: 90000 }, { person_id: "carla", kind: "sold", month: "2026-11-01", value: 70000 }];
+  const did = (department, now) => [{ id: "carla", department, now }];
+  const work = did("sales", { done: 8, amount: 90000 });
 
   it("says in one line what each one did in their own work", () => {
-    const detailOf = (extra, done = work) => presentPerson(person(extra), done, NOW).detail;
+    const detailOf = (extra, done = work) => presentPerson(person(extra), done).detail;
     expect(detailOf()).toBe("RD$ 90,000 este mes");
+    expect(detailOf({}, did("sales", { done: 8 }))).toBe("8 órdenes este mes");
     expect(detailOf({ role: "designer" })).toBe("Nada este mes");
-    expect(detailOf({ role: "dtf_producer" }, [{ person_id: "carla", kind: "printed", month: "2026-12-01", value: 1 }])).toBe("DTF · 1 archivo este mes");
+    expect(detailOf({ role: "dtf_producer" }, did("production", { done: 1 }))).toBe("DTF · 1 archivo este mes");
     expect(detailOf({ role: "admin" })).toBe("Ve y cambia todo");
     expect(detailOf({ employment_status: false })).toBe("No puede entrar");
     expect(detailOf({}, null)).toBe("");
   });
 
   it("divides the team by department, with who cannot enter at the end", () => {
-    const views = [person({ id: "ana", name: "Ana", deleted_at: "2026-12-01" }), person({ id: "beto", name: "Beto", employment_status: false }), person({ id: "diego", name: "Diego", role: "ploteo_producer" }), person(), person({ id: "x", name: "Xiomara", role: "algo" })].map((item) => presentPerson(item, work, NOW));
+    const views = [person({ id: "ana", name: "Ana", deleted_at: "2026-12-01" }), person({ id: "beto", name: "Beto", employment_status: false }), person({ id: "diego", name: "Diego", role: "ploteo_producer" }), person(), person({ id: "x", name: "Xiomara", role: "algo" })].map((item) => presentPerson(item, work));
     const namesOf = (search) => groupTeam(views, search).map(({ name, people }) => [name, people.map((view) => view.name)]);
     expect(namesOf()).toEqual([["Ventas", ["Carla Ruiz", "Beto", "Ana"]], ["Producción", ["Diego"]], ["Administración", ["Xiomara"]]]);
     expect(namesOf("ruíz car")).toEqual([["Ventas", ["Carla Ruiz"]]]);
