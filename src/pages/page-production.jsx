@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import LastFileWindow from "../components/production/LastFileWindow";
 import ProblemWindow from "../components/production/ProblemWindow";
 import ProductionOrderPage from "../components/production/ProductionOrderPage";
-import ProductionProfileModule from "../components/production/ProductionProfileModule";
 import ShareBoard from "../components/production/ShareBoard";
 import TransferWindow from "../components/production/TransferWindow";
 import WorkBoard from "../components/production/WorkBoard";
@@ -26,12 +25,16 @@ import { useToast } from "../hooks/useToast";
 import { transferFile } from "../services/productionService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { getPrintTypes, getProductionAreaForRole, getProductionAreaLabel } from "../utils/constants";
+import { lazyWithRetry } from "../utils/lazyWithRetry";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
 import { STEP, countOpenWork, getProductionWork } from "../utils/productionWork";
 import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 import "../css-components/page-production.css";
+
+// Its charts weigh more than the rest of the page, and few people open it.
+const ProductionProfileModule = lazyWithRetry(() => import("../components/production/ProductionProfileModule"));
 
 const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no esté en tu área.";
 const VIEW = { SHARE: "share", WORK: "work", PROFILE: "profile" };
@@ -149,7 +152,7 @@ export default function ProductionPage() {
   return (
     <div className="pd-root">
       <BoardPage covered={isPageOpen} header={{ ...listHeader, notifications: !isPageOpen && bell }}>
-        {view === VIEW.PROFILE && <div className="ob-root"><ProductionProfileModule authUser={user} fallbackProfile={profile} /></div>}
+        {view === VIEW.PROFILE && <div className="ob-root"><Suspense fallback={<div className="app-route-loading">Cargando...</div>}><ProductionProfileModule authUser={user} fallbackProfile={profile} /></Suspense></div>}
         {view === VIEW.SHARE && <ShareBoard {...board} work={work} printers={printers} />}
         {view === VIEW.WORK && <WorkBoard {...board} work={shown} filter={filter} showPrinter={!station} movedId={steps.movedId} />}
       </BoardPage>

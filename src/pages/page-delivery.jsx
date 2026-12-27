@@ -13,7 +13,7 @@ import { forgetKeptState } from "../hooks/useKeptState";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
-import { useOrderPage } from "../hooks/useOrderPage";
+import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
 import { useToast } from "../hooks/useToast";
 import { acknowledgeCorrected, acknowledgeHandover, deliverOrder, returnToProduction, undoDelivery } from "../services/deliveryService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
@@ -30,7 +30,10 @@ export default function PageDelivery() {
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
   const userId = user?.id;
-  const { orders, loaded, loading, error, names, corrections, corrected, debts, forgetCorrected, refresh, refreshOrder, patchOrder } = useDeliveryOrders(userId);
+  const { id: addressId } = useOrderAddress();
+  // What is written in the search of the list.
+  const [search, setSearch] = useState("");
+  const { orders, isReady, isSearching, loading, error, names, corrections, corrected, debts, forgetCorrected, refresh, refreshOrder, patchOrder } = useDeliveryOrders(userId, { search: search.trim(), openId: addressId });
   // The window over the list or the order: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -47,14 +50,14 @@ export default function PageDelivery() {
   // An order opens in its own page, over the list, with its own address.
   const { id: openId, order: openOrder, open: viewOrder, close: closeOrder } = useOrderPage({
     orders,
-    ready: loaded,
+    ready: isReady,
     onOpen: (order) => {
       seeOrder(order);
       void refreshOrder(order.id);
     },
     onMissing: () => showToast("No se pudo abrir la orden. Puede que ya no esté a tu nombre.", "error"),
   });
-  const isOrderOpen = Boolean(openOrder) || (Boolean(openId) && loading);
+  const isOrderOpen = Boolean(openOrder) || (Boolean(openId) && !isReady && !error);
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   // `patch(data)`: how the order looks after the step, before it is read again.
@@ -156,6 +159,9 @@ export default function PageDelivery() {
           userId={userId}
           loading={loading}
           error={error}
+          search={search}
+          onSearchChange={setSearch}
+          isSearching={isSearching}
           corrections={corrections}
           corrected={corrected}
           debts={debts}

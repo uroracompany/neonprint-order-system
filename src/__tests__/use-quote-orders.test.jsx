@@ -11,7 +11,9 @@ vi.mock("../../supabaseClient", () => ({
         select: (columns) => { call.columns = columns; return query; },
         eq: (field, value) => { call.eq[field] = value; return query; },
         in: (field, values) => { call.in = { [field]: values }; return query; },
-        order: (field, options) => { call.order = [field, options]; return db.list(); },
+        or: (conditions) => { call.or = conditions; return query; },
+        // By date and then by number, so that two readings go one after the other.
+        order: (field, options) => { call.order = [field, options]; const reading = db.list(); return Object.assign(reading, { order: () => reading }); },
       };
       return query;
     },
@@ -24,7 +26,7 @@ vi.mock("../utils/realtimeCoordinator", () => ({ registerRealtimeListener: (list
 import { useQuoteOrders } from "../hooks/useQuoteOrders";
 
 const rows = [
-  { id: "a", seller_id: "carla", designer_id: "monica", payment_status: "pagado" },
+  { id: "a", seller_id: "carla", designer_id: "monica", payment_status: "pagado", updated_at: new Date().toISOString() },
   { id: "b", created_by: "carla", payment_status: "parcial" },
 ];
 const setup = async () => {
@@ -46,6 +48,8 @@ describe("orders of a cashier", () => {
     const result = await setup();
     expect(result.current.orders).toBe(rows);
     expect(db.calls[0]).toMatchObject({ table: "orders", eq: { quote_id: "yo" }, order: ["created_at", { ascending: false }] });
+    // What is over leaves the list after a month, unless it still owes money.
+    expect(db.calls[0].or).toMatch(/^status\.not\.in\.\(in_Delivered,cancelled\),updated_at\.gte\."[^"]+Z",payment_status\.in\.\(credito,parcial\)$/);
     expect(db.calls[0].columns).toMatch(/order_production_files\(/);
     expect(db.calls[0].columns).not.toMatch(/amount|balance|\*/);
   });
@@ -57,7 +61,8 @@ describe("orders of a cashier", () => {
     expect(db.names).toHaveBeenCalledExactlyOnceWith(["carla", "monica"]);
   });
 
-  it("reads which ones were paid today", async () => {
+  it("reads which ones were paid today, among the ones that changed today", async () => {
+    db.list = async () => ({ data: [...rows, { id: "vieja", payment_status: "pagado", updated_at: "2026-01-05T12:00:00Z" }], error: null });
     const result = await setup();
     const [ids, from, to] = db.paid.mock.calls[0];
     expect(ids).toEqual(["a"]);

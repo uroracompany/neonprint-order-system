@@ -3,7 +3,8 @@
 //   and the search of the header can choose what is seen.
 import { useMemo } from "react";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
-import { ALL_ORDERS, ADMIN_SCOPES, RECENT_DAYS, filterAdminOrders, summarizeAdminOrders } from "../../utils/adminOrderFilters";
+import { ALL_ORDERS, ADMIN_SCOPES, filterAdminOrders, summarizeAdminOrders } from "../../utils/adminOrderFilters";
+import { RECENT_DAYS } from "../../utils/recentOrders";
 import { getPlainPageOptions } from "../../utils/boardPageOptions";
 import { getPageWindow } from "../../utils/pageWindow";
 import SemiAdminCard from "../semi-admin/SemiAdminCard";

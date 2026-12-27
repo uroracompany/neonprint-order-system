@@ -32,7 +32,7 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: null, error: null });
   mocks.newOrders = {};
   mocks.list = {
-    orders: [makeDeliveryOrder()], loaded: true, loading: false, error: null, names: { carla: "Carla Ruiz", monica: "Mónica Pérez", yo: "Eladio Díaz" },
+    orders: [makeDeliveryOrder()], isReady: true, loading: false, error: null, names: { carla: "Carla Ruiz", monica: "Mónica Pérez", yo: "Eladio Díaz" },
     corrections: {}, corrected: {}, debts: {}, forgetCorrected: vi.fn(), refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(),
   };
 });

@@ -283,6 +283,12 @@ describe("notice of what is still to be collected", () => {
     expect(screen.getByRole("dialog", { name: "Toca llamar a un cliente" })).toBeInTheDocument();
   });
 
+  it("does not interrupt for a credit given today", async () => {
+    setCredits(makeCredit("1", { issued_at: new Date().toISOString() }));
+    await open("");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("takes to the clients", async () => {
     await open("");
     await press("Ver clientes", dialog());

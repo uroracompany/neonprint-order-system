@@ -6,9 +6,6 @@ import { getDeliveryDateKey } from "./orderDeadline";
 import { matchesOrderText } from "./orderListFilters";
 import { SEMI_ADMIN_STAGES } from "./semiAdminOrderView";
 
-/** How long a delivered order stays in the list. The older ones are found with the search. */
-export const RECENT_DAYS = 30;
-
 export const ADMIN_SCOPES = [
   { value: "run", label: "En curso" },
   { value: "mine", label: "Las mías" },

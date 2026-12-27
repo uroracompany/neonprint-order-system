@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "../orders/CreateOrderModal";
+import Modal from "../ui/Modal";
 import { useSecureFileUrl } from "../../hooks/useSecureFileUrl";
 import { requiresOrderAssetGateway } from "../../utils/fileAccess";
 import { getDesignerPreviewKind } from "./designerAssetPreviewUtils";

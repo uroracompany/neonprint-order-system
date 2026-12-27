@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { shouldMarkDesignerOrderEdited } from "../utils/designerOrderEdits";
 import { HANDOVER_COLUMNS } from "../utils/handover";
+import { keepRecentOrders } from "../utils/recentOrders";
+import { useOlderOrders } from "./useOlderOrders";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { useOwnOrders } from "./useOwnOrders";
 
@@ -46,6 +48,7 @@ const DESIGNER_ORDER_SELECT = [
   "delivery_note",
   HANDOVER_COLUMNS,
 ].join(", ");
+const OF_DESIGNER = { column: "designer_id", select: DESIGNER_ORDER_SELECT };
 const EDITED_STORAGE_KEY = "pd_edited_orders";
 
 const readEdited = () => {
@@ -69,17 +72,17 @@ function getEditedOrders(edited, previousOrders, orders, designerId) {
 
 /**
  * The orders assigned to a designer, kept up to date in real time, and which ones someone else changed since they opened
- * them. The rest is as in useOwnOrders.
+ * them. `options`: { search, openId }. The rest is as in useOlderOrders.
  */
-export function useDesignerOrders(userId) {
+export function useDesignerOrders(userId, options = {}) {
   const [edited, setEdited] = useState(readEdited);
-  const { refresh, ...own } = useOwnOrders({
+  const { refresh, ...own } = useOlderOrders(useOwnOrders({
+    ...OF_DESIGNER,
     userId,
-    column: "designer_id",
-    select: DESIGNER_ORDER_SELECT,
+    narrow: keepRecentOrders,
     section: "Diseño",
     onShow: (previous, orders) => setEdited((current) => getEditedOrders(current, previous, orders, userId)),
-  });
+  }), { ...OF_DESIGNER, ...options, userId });
 
   const markSeen = useCallback((orderId) => {
     setEdited((current) => {
