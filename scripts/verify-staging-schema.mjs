@@ -1,9 +1,10 @@
+import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { assertSafeStagingTarget } from "./bootstrap-staging-schema.mjs";
+import { assertSafeStagingTarget, listMigrationVersions } from "./bootstrap-staging-schema.mjs";
 
-// Counts observed in the production catalog on 2026-12-13 (see supabase/README.md).
-export const EXPECTED_COUNTS = {
+// What supabase/baseline/ creates. The migrations after it only add, so a complete schema has at least this.
+export const BASELINE_COUNTS = {
   tables: 42,
   functions: 312,
   triggers: 54,
@@ -13,7 +14,6 @@ export const EXPECTED_COUNTS = {
   buckets: 3,
   publication_tables: 11,
   sequences: 2,
-  migrations_marked_applied: 206, // 208 files, but three share version 20260613
 };
 
 const COUNT_QUERY = `
@@ -25,22 +25,28 @@ union all select 'policies_public', count(*)::int from pg_policies where scheman
 union all select 'policies_storage', count(*)::int from pg_policies where schemaname='storage'
 union all select 'buckets', count(*)::int from storage.buckets
 union all select 'publication_tables', count(*)::int from pg_publication_tables where schemaname='public'
-union all select 'sequences', count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='S'
-union all select 'migrations_marked_applied', count(*)::int from supabase_migrations.schema_migrations`;
+union all select 'sequences', count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='S'`;
 
-export function compareCounts(actual, expected = EXPECTED_COUNTS) {
-  return Object.entries(expected).map(([key, want]) => ({
+export function compareCounts(actual, atLeast = BASELINE_COUNTS) {
+  return Object.entries(atLeast).map(([key, want]) => ({
     key,
     want,
     got: actual[key] ?? null,
-    ok: actual[key] === want,
+    ok: (actual[key] ?? 0) >= want,
   }));
 }
 
-export async function verifyStagingSchema({ connectionString, log = console } = {}) {
+/** The migrations of the repository that the database does not have. */
+export function findMissingMigrations(migrations, applied) {
+  const names = new Set(applied.map(({ name }) => name));
+  const versions = new Set(applied.map(({ version }) => version));
+  return migrations.filter(({ version, name }) => !versions.has(version) && !names.has(name)).map(({ file }) => file);
+}
+
+export async function verifyStagingSchema({ connectionString, root = process.cwd(), ssl = { rejectUnauthorized: false }, log = console } = {}) {
   const host = assertSafeStagingTarget(connectionString);
   const { default: pg } = await import("pg");
-  const client = new pg.Client({ connectionString, ssl: { rejectUnauthorized: false } });
+  const client = new pg.Client({ connectionString, ssl });
   await client.connect();
   try {
     const { rows } = await client.query(COUNT_QUERY);
@@ -48,9 +54,13 @@ export async function verifyStagingSchema({ connectionString, log = console } = 
     const results = compareCounts(actual);
     log.log(`Schema check against ${host}`);
     for (const { key, want, got, ok } of results) {
-      log.log(`${ok ? "OK      " : "MISMATCH"} ${key}: expected ${want}, got ${got}`);
+      log.log(`${ok ? "OK      " : "MISMATCH"} ${key}: at least ${want}, got ${got}`);
     }
-    return results.every((result) => result.ok);
+    const migrations = listMigrationVersions(await readdir(resolve(root, "supabase/migrations")));
+    const { rows: applied } = await client.query("select version, name from supabase_migrations.schema_migrations");
+    const missing = findMissingMigrations(migrations, applied);
+    log.log(missing.length ? `MISMATCH migrations not applied: ${missing.join(", ")}` : `OK       migrations: all ${migrations.length} applied`);
+    return !missing.length && results.every((result) => result.ok);
   } finally {
     await client.end();
   }
