@@ -18,9 +18,11 @@ estuvo parado. Sin eso no hay con qué comparar un año.
    `teamProductivityView.js` lo pone en palabras.
 4. **El trabajo cuenta para quien lo hizo**, aunque su puesto sea otro o ya no esté en el equipo.
 5. **El tiempo es de trabajo:** lunes a sábado, de 8 a 6. Lo que un archivo estuvo parado no cuenta contra la persona. Un día son diez horas.
-6. **Lo que no se sabe no se inventa.** Con menos de diez se dice cuántos, sin porcentaje; sin un periodo anterior guardado no se compara;
+6. **Siempre hay una gráfica.** Una semana se ve por días. Lo demás, mes a mes; con menos de tres meses guardados, por semanas, y con
+   menos de tres semanas, por días. El aro es solo para un total en pocas partes: lo cobrado, lo que salió bien, lo entregado a tiempo y las áreas.
+7. **Lo que no se sabe no se inventa.** Con menos de diez se dice cuántos, sin porcentaje; sin un periodo anterior guardado no se compara;
    sin facturas no se habla de dinero.
-7. **Lo que genera una impresora es una estimación:** la factura de una orden se reparte en partes iguales entre sus archivos. Se dice en pantalla.
+8. **Lo que genera una impresora es una estimación:** la factura de una orden se reparte en partes iguales entre sus archivos. Se dice en pantalla.
 
 ## Consecuencias
 

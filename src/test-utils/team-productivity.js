@@ -2,7 +2,10 @@
 export const NOW = "2026-12-26T14:00:00";
 const MONTHS = ["2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"];
 const person = (id, name, role, department, waiting, now, before = {}) => ({ id, name, role, department, waiting, now, before });
-const monthsOf = (department, id, counts) => counts.map((done, index) => [department, id, MONTHS[index], done]);
+const WEEKS = ["2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"];
+const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"];
+const stepsOf = (starts) => (department, id, counts) => counts.map((done, index) => [department, id, starts[index], done]);
+const [monthsOf, weeksOf, daysOf] = [MONTHS, WEEKS, DAYS].map(stepsOf);
 
 export const TEAM = {
   now: NOW,
@@ -30,6 +33,26 @@ export const TEAM = {
     ...monthsOf("production", "dariel", [70, 72, 80, 84, 92, 80]),
     ...monthsOf("delivery", "hector", [50, 56, 60, 66, 75, 85]),
   ],
+  weeks: [
+    ...weeksOf("sales", "carla", [12, 11, 13, 14, 15, 16]),
+    ...weeksOf("sales", "luis", [9, 10, 9, 11, 8, 10]),
+    ...weeksOf("design", "ivonne", [11, 12, 10, 12, 13, 12]),
+    ...weeksOf("design", "marcos", [7, 8, 8, 9, 10, 11]),
+    ...weeksOf("quote", "belkis", [18, 20, 19, 22, 23, 24]),
+    ...weeksOf("production", "ramiro", [27, 28, 26, 30, 31, 29]),
+    ...weeksOf("production", "dariel", [22, 21, 20, 18, 19, 21]),
+    ...weeksOf("delivery", "hector", [17, 18, 19, 21, 20, 23]),
+  ],
+  days: [
+    ...daysOf("sales", "carla", [3, 2, 4, 1, 2, 4]),
+    ...daysOf("sales", "luis", [2, 2, 1, 1, 1, 3]),
+    ...daysOf("design", "ivonne", [2, 3, 2, 1, 1, 3]),
+    ...daysOf("design", "marcos", [1, 2, 3, 2, 1, 2]),
+    ...daysOf("quote", "belkis", [5, 4, 6, 2, 3, 4]),
+    ...daysOf("production", "ramiro", [6, 5, 7, 3, 4, 4]),
+    ...daysOf("production", "dariel", [4, 3, 5, 3, 2, 4]),
+    ...daysOf("delivery", "hector", [4, 5, 3, 6, 1, 4]),
+  ],
   printers: [
     { id: "p1", name: "Impresora 1", area: "ploteo", now: { files: 60, sold: 90000, hours: 70, stopped: 4, reason: "Falta material" }, before: { files: 50, sold: 80000, hours: 60, stopped: 0, reason: null } },
     { id: "p3", name: "Impresora 3", area: "ploteo", now: { files: 12, sold: 15000, hours: 20, stopped: 38, reason: "Máquina dañada" }, before: { files: 40, sold: 50000, hours: 50, stopped: 0, reason: null } },
@@ -41,12 +64,14 @@ export const TEAM = {
 /** The same shop in its first days, before it uses invoices. */
 export const NEW_TEAM = {
   ...TEAM,
-  since: "2026-12-10",
+  since: "2026-12-21",
   billed_since: null,
   late: 0,
   waiting: { design: 2 },
   people: [person("carla", "Carla Ruiz", "seller", "sales", 0, { done: 3, fresh: 2 }), person("ivonne", "Ivonne Batista", "designer", "design", 2, { done: 3, hours: 1.5, timed: 3 }), person("ramiro", "Ramiro Peña", "ploteo_producer", "production", 0, {})],
   months: [["sales", "carla", "2026-12-01", 3], ["design", "ivonne", "2026-12-01", 3]],
+  weeks: [["sales", "carla", "2026-12-21", 3], ["design", "ivonne", "2026-12-21", 3]],
+  days: [["sales", "carla", "2026-12-22", 1], ["sales", "carla", "2026-12-24", 2], ["design", "ivonne", "2026-12-24", 3]],
   printers: TEAM.printers.map((printer) => ({ ...printer, now: { files: 0, sold: 0, hours: 0, stopped: 0, reason: null }, before: { files: 0, sold: 0, hours: 0, stopped: 0, reason: null } })),
   loose: [],
 };

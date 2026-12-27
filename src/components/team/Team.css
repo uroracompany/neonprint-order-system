@@ -37,7 +37,7 @@
 .tm-card__done { margin-top: 8px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }
 .tm-card__done strong { margin-right: 2px; color: var(--ob-navy); font-size: var(--ob-size-4xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.04em; }
 .tm-card .cg-small { height: 104px; min-height: 0; margin: 8px 0 6px; }
-.tm-card .cg-small i { background: var(--ob-stage); }
+.tm-card .cg-small i { min-height: 4px; background: var(--ob-stage); }
 .tm-card .cg-small > span:not(.is-now) i { background: color-mix(in srgb, var(--ob-stage) 30%, white); }
 .tm-card .cg-small b { display: none; }
 .tm-card .cg-small small { font-size: var(--ob-size-2xs); }
@@ -48,6 +48,19 @@
 .tm-card dl > .tm-card__best { display: block; }
 .tm-card__best dd { font-size: var(--ob-size-sm); white-space: normal; }
 
+/* Three boxes beside each other: the one with the most to say is the widest */
+.tm-three { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 0.92fr); gap: 14px; }
+.tm-idle { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.tm-idle p { max-width: 30ch; color: var(--ob-text); font-size: var(--ob-size-sm); line-height: 1.45; text-wrap: pretty; }
+.tm-idle b { display: block; color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
+.tm-printer { width: min(100%, 210px); color: var(--ob-navy); }
+.tm-printer .is-shade { fill: var(--ob-control); }
+.tm-printer .is-soft { fill: var(--ob-control-hover); }
+.tm-printer .is-white { fill: var(--ob-white); }
+.tm-printer .is-dark { fill: currentColor; }
+.tm-printer .is-pause { stroke: var(--ob-white); }
+.tm-printer .is-print { stroke: var(--ob-border-strong); }
+
 /* Productividad of a department: a table whose first cell opens the person */
 .ob-root .tm-table th button { display: flex; align-items: center; gap: 11px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; }
 .ob-root .tm-table th button:hover span { text-decoration: underline; }
@@ -56,6 +69,8 @@
 .tm-says { display: grid; gap: 4px; }
 
 @media (max-width: 1100px) {
+  .tm-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tm-three > :first-child { grid-column: 1 / -1; }
   .tm-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
@@ -77,5 +92,6 @@
   .an-table.tm-table td::before { content: attr(data-label); display: block; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
 }
 @media (max-width: 620px) {
+  .tm-three { grid-template-columns: minmax(0, 1fr); }
   .tm-cards { grid-template-columns: minmax(0, 1fr); }
 }

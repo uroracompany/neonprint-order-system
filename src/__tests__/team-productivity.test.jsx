@@ -40,7 +40,23 @@ describe("Productividad", () => {
     expect(printers.getByText(/La que más imprime/)).toHaveTextContent("La que más imprime es Impresora 1; la que menos, Impresora 3.");
     await press("Genera", printers);
     expect(first()).toHaveTextContent("Roland");
-    expect(printers.getByText(/Es una estimación/)).toBeInTheDocument();
+    expect(printers.getByText(/es una estimación/)).toBeInTheDocument();
+  });
+
+  it("always draws what each department did, whatever period is chosen", async () => {
+    await open();
+    const ventas = () => within(panel("Los departamentos").getAllByRole("article")[0]).getByRole("img");
+    expect(ventas()).toHaveAccessibleName(/^Ventas: Julio 2026, 58; .*Diciembre 2026, 100$/);
+    await press("Semana");
+    expect(ventas()).toHaveAccessibleName(/^Ventas: Lunes 21 de diciembre, 5; /);
+  });
+
+  it("shows how the work is divided, and says when no printer stopped", async () => {
+    await open({ ...TEAM, printers: TEAM.printers.map((printer) => ({ ...printer, now: { ...printer.now, stopped: 0 } })) });
+    expect(panel("Áreas").getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Ploteo123 archivos", "Digital40 archivos"]);
+    expect(panel("Tiempo parado").getByText("Ninguna impresora se paró")).toBeInTheDocument();
+    await press("Entrega", within(screen.getByRole("group", { name: "Departamento" })));
+    expect(panel("A tiempo").getByText("93%")).toBeInTheDocument();
   });
 
   it("opens a person beside the average of their department", async () => {
@@ -49,7 +65,7 @@ describe("Productividad", () => {
     await press(/^Carla Ruiz/, panel("Persona por persona"));
     const person = within(screen.getByRole("dialog"));
     expect(person.getByText("En Ventas: RD$ 200,000")).toBeInTheDocument();
-    expect(person.getByText("Órdenes por mes")).toBeInTheDocument();
+    expect(person.getByText("Órdenes, mes a mes")).toBeInTheDocument();
   });
 
   it("reads another period when it is chosen", async () => {
@@ -65,7 +81,7 @@ describe("Productividad", () => {
     expect(panel("Impresoras").getByText(/Ninguna impresora ha terminado/)).toBeInTheDocument();
     expect(screen.queryByText(/Contra el mes anterior/)).not.toBeInTheDocument();
     await press("Diseño", within(screen.getByRole("group", { name: "Departamento" })));
-    expect(panel("Mes a mes").getByText(/Con 2 meses verás/)).toBeInTheDocument();
+    expect(panel("Día a día").getByText(/para verlo mes a mes/)).toHaveTextContent("Faltan 2 meses para verlo mes a mes.");
   });
 
   it("lets try again when the numbers cannot be read", async () => {
