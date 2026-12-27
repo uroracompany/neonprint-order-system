@@ -11,14 +11,15 @@ import NotYet from "./NotYet";
 import WhatIf from "./WhatIf";
 
 const plain = (text) => ({ change: null, text });
+const SOON = plain("Con 10 facturas en 3 días o más");
 const LATER = plain("Con 6 meses de facturas");
 // The next month sells so much less that it could look like a fall.
 const SEASON_DROP = 0.92;
 
 function getFigures({ soFar, closing, yearClosing, yearNote, quarter, year }) {
   return [
-    { key: "month", icon: "clock", label: "Este mes cierra en", value: closing ? roundThousands(closing) : "Muy pronto", note: plain(closing ? `Llevas ${roundThousands(soFar)}` : "Con 3 días de ventas") },
-    { key: "year", icon: "goal", label: "Este año cierra en", value: yearClosing ? roundThousands(yearClosing) : "Muy pronto", note: yearClosing ? yearNote : plain("Con 3 días de ventas") },
+    { key: "month", icon: "clock", label: "Este mes cierra en", value: closing ? roundThousands(closing) : "Muy pronto", note: closing ? plain(`Llevas ${roundThousands(soFar)}`) : SOON },
+    { key: "year", icon: "goal", label: "Este año cierra en", value: yearClosing ? roundThousands(yearClosing) : "Muy pronto", note: yearClosing ? yearNote : SOON },
     { key: "quarter", icon: "up", label: "Próximos 3 meses", value: quarter ? roundThousands(quarter.value) : "Aún no", note: quarter ? plain(`Entre ${roundThousands(quarter.low)} y ${roundThousands(quarter.high).replace("RD$ ", "")}`) : LATER },
     { key: "next", icon: "up", label: "Próximos 12 meses", value: year ? roundThousands(year) : "Aún no", note: year ? plain("Si sigue la tendencia") : LATER },
   ];
@@ -62,7 +63,7 @@ export default function AnalyticsFuture({ view, costs, onCosts }) {
       </Panel>
       <div className="an-half">
         <Panel title="¿Y si…?" hint="Mueve y mira qué pasaría en un mes">
-          {base.average ? <WhatIf base={base} costs={costs} onCosts={onCosts} /> : <div className="an-ask"><p>Con las primeras facturas podrás mover las órdenes y la venta promedio, y ver cuánto facturarías y ganarías.</p></div>}
+          {base.average ? <WhatIf base={base} costs={costs} onCosts={onCosts} /> : <div className="an-ask"><p>Con 10 facturas podrás mover las órdenes y la venta promedio, y ver cuánto facturarías y ganarías.</p></div>}
         </Panel>
         <Panel title="Cuándo se llena el Taller" hint="Si el trabajo sigue creciendo igual">
           {known >= NEEDS.year && rooms.length > 0

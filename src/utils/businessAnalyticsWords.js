@@ -14,12 +14,14 @@ const LEVELS = {
   flow: [-0.25, -0.9],
 };
 const getState = (key, value) => (value === null || value === undefined ? null : value >= LEVELS[key][0] ? "good" : value >= LEVELS[key][1] ? "care" : "bad");
+// Only a percent can be judged, and from a few there is none.
+const percentOf = ({ change, isFew }) => (isFew ? null : change);
 const signed = (change) => `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change)}%`;
 const DAYS_TO_JUDGE = 14;
 const DAYS_TO_KNOW_CLIENTS = 90;
 
 function getSales({ hasMoney, money, orders, ordersNote }) {
-  const { change } = hasMoney ? money?.billedNote || { change: null } : ordersNote;
+  const change = hasMoney ? money?.billedNote.change ?? null : percentOf(ordersNote);
   const now = hasMoney ? { value: roundThousands(money?.billed || 0), text: "facturado" } : { value: orders.toLocaleString("en-US"), text: "órdenes nuevas" };
   return { key: "sales", go: "money", name: hasMoney ? "Ventas" : "Órdenes", ...(change === null ? now : { value: signed(change), text: "contra el periodo anterior" }), state: getState("sales", change) };
 }
@@ -60,13 +62,13 @@ const START = { good: "El negocio crece", care: "El negocio se mantiene", bad: "
 /** { title, signs: [{ key, go, name, value, text, state }] }. `state`: "good", "care", "bad" or null when it cannot be told yet. */
 export function getHealth(view) {
   const { clients, work, known } = view;
-  const { change } = clients.totalNote;
+  const change = percentOf(clients.totalNote);
   const signs = [
     getSales(view),
     getProfit(view),
     getCollect(view),
-    { key: "clients", go: "clients", name: "Clientes", value: clients.total.toLocaleString("en-US"), text: change === null ? "compraron" : `${signed(change)} contra antes`, state: getState("clients", change) },
-    { key: "onTime", go: "work", name: "Puntualidad", value: work.onTime === null ? "Sin datos" : formatPercent(work.onTime), text: work.onTime === null ? "todavía" : "se entrega a tiempo", state: known < DAYS_TO_JUDGE ? null : getState("onTime", work.onTime) },
+    { key: "clients", go: "clients", name: "Clientes", value: clients.total.toLocaleString("en-US"), text: change === null ? "hicieron pedidos" : `${signed(change)} contra antes`, state: getState("clients", change) },
+    { key: "onTime", go: "work", name: "Puntualidad", value: work.onTimeText, text: work.onTimeText === "Sin datos" ? "todavía" : "se entrega a tiempo", state: known < DAYS_TO_JUDGE ? null : getState("onTime", work.onTime) },
     getFlow(view),
   ];
   const [sales, ...others] = signs;

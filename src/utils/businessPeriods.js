@@ -67,13 +67,13 @@ export function getRange(kind, step, now) {
   return { kind, from, to, end: Math.min(to, now), isNow, beforeFrom, beforeEnd: isNow ? Math.min(from, beforeFrom + (now - from)) : from, title: getTitle(kind, from) };
 }
 
-/** The columns of a period: its workdays, the weeks of a quarter or the months of a year. */
-export function getColumns({ kind, from, to }) {
+/** The columns of a period: its workdays, the weeks of a quarter or the months of a year. isUsed(day): if something came in on a Sunday. */
+export function getColumns({ kind, from, to }, isUsed = () => false) {
   const unit = { quarter: "week", year: "month" }[kind] || "day";
   const columns = [];
   for (let start = from, next; start < to; start = next) {
     next = unit === "day" ? start + 1 : Math.min(to, movePeriod(unit, getStart(unit, start), 1));
-    if (unit === "day" && !isWorkday(start)) continue;
+    if (unit === "day" && !isWorkday(start) && !isUsed(start)) continue;
     const weekday = capitalize(getWeekdayName(start));
     columns.push({
       from: start,
@@ -85,9 +85,11 @@ export function getColumns({ kind, from, to }) {
   return { unit, columns };
 }
 
-/** "5 h" or "1.4 días". */
+/** "12 min", "5 h" or "1.4 días". */
 export function formatTime(days) {
   if (days === null) return "Sin datos";
+  const minutes = Math.round(days * 1440);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
   return days < 1 ? `${Math.max(1, Math.round(days * 24))} h` : `${Number(days.toFixed(1))} ${days.toFixed(1) === "1.0" ? "día" : "días"}`;
 }
 /** What is said of a period in a sentence: "este mes", "en noviembre 2026" or "del 7 dic al 12 dic". */

@@ -15,7 +15,9 @@ import BoardMessage from "../workbench/orderboard/BoardMessage";
 const UNITS = { day: { each: "cada día", one: "un día" }, week: { each: "cada semana", one: "una semana" }, month: { each: "cada mes", one: "un mes" } };
 const inWhole = (value) => formatMoney(Math.round(value));
 
-const describeOwed = ({ daysToCollect }) => (daysToCollect === null ? "Te deben" : `Tardas ${countOf(daysToCollect, "día")} en cobrar`);
+// With fewer days than these, one good day would seem to be all of them.
+const DAYS_TO_AVERAGE = 3;
+const describeOwed = ({ owed, daysToCollect }) => (owed <= 0 ? "Nadie te debe" : daysToCollect === null ? "Te deben" : `Tardas ${countOf(daysToCollect, "día")} en cobrar`);
 
 function getFigures(money) {
   const { costs } = money;
@@ -40,7 +42,7 @@ export default function AnalyticsMoney({ view, onCosts, onInvoices }) {
   if (!money) return <BoardMessage icon="receipt" title="Todavía no había facturas" text="El dinero se cuenta desde la primera factura del sistema." />;
 
   const { costs } = money;
-  const hasMoreOwed = money.owed > money.openingOwed;
+  const moved = Math.round(money.owed - money.openingOwed);
   const costsButton = <button type="button" className="op-button" onClick={onCosts}><BoardIcon name={costs ? "edit" : "plus"} size={16} />{costs ? "Cambiar los gastos" : "Escribir los gastos"}</button>;
   return (
     <>
@@ -48,7 +50,7 @@ export default function AnalyticsMoney({ view, onCosts, onInvoices }) {
       <Panel title="El dinero que entra" hint={`Cobrado ${UNITS[unit].each}`} aside={<ChartKey items={[["Cobrado", "blue"], ...(costs ? [[`Lo que cuesta operar ${UNITS[unit].one}`, "limit"]] : [])]} />}>
         <TimeColumns label="Dinero cobrado" items={view.columns.map((column) => ({ ...column, parts: [{ name: "Cobrado", tone: "blue", value: column.collected }] }))} format={formatMoney} limit={money.limit} />
         <p className="ah-say">
-          Entran <b>{roundThousands(money.collected / (money.workdays || 1))}</b> por día de trabajo.{" "}
+          {money.workdays < DAYS_TO_AVERAGE ? `Con ${DAYS_TO_AVERAGE} días de cobros verás cuánto entra cada día.` : <>Entran <b>{roundThousands(money.collected / money.workdays)}</b> por día de trabajo.</>}{" "}
           {costs ? <>Para cubrir materiales y gastos hacen falta <b>{roundThousands(costs.neededDaily)}</b>.</> : "Escribe tus gastos y verás cuánto hace falta para cubrir el día."}
         </p>
       </Panel>
@@ -82,8 +84,7 @@ export default function AnalyticsMoney({ view, onCosts, onInvoices }) {
             ]}
           />
           <p className="ah-say">
-            {hasMoreOwed ? "Vendiste más de lo que cobraste: " : "Cobraste lo que vendiste y parte de lo anterior: "}
-            <b>{roundThousands(Math.abs(money.owed - money.openingOwed))}</b> {hasMoreOwed ? "más" : "menos"} en la calle.
+            {moved === 0 ? "Cobraste lo mismo que vendiste." : <>{moved > 0 ? "Vendiste más de lo que cobraste: " : "Cobraste lo que vendiste y parte de lo anterior: "}<b>{roundThousands(Math.abs(moved))}</b> {moved > 0 ? "más" : "menos"} en la calle.</>}
             {money.daysToCollect !== null && <> En promedio tardas <b>{countOf(money.daysToCollect, "día")}</b> en cobrar.</>}
           </p>
         </Panel>

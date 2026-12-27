@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COSTS, DECEMBER_WORKDAYS, makeAnalytics, makeNewAnalytics } from "../test-utils/business-analytics";
+import { COSTS, DECEMBER_WORKDAYS, makeAnalytics, makeFewAnalytics, makeNewAnalytics } from "../test-utils/business-analytics";
 import { presentAnalytics } from "../utils/businessAnalyticsView";
 import { formatTime, getColumns, getRange, sayPeriod, toDay, toKey, toShopDay } from "../utils/businessPeriods";
 import { forecastSales } from "../utils/salesForecast";
@@ -34,7 +34,7 @@ describe("the periods", () => {
   it("is said in a sentence", () => {
     expect(["week", "month", "quarter", "year"].map((kind) => sayPeriod(getRange(kind, -1, NOW)))).toEqual(["del 7 dic al 12 dic", "en noviembre 2026", "en el trimestre 3, 2026", "en 2025"]);
     expect(sayPeriod(getRange("week", 0, NOW))).toBe("esta semana");
-    expect([0.01, 0.5, 1, 1.44, null].map(formatTime)).toEqual(["1 h", "12 h", "1 día", "1.4 días", "Sin datos"]);
+    expect([0, 0.01, 0.05, 0.5, 1, 1.44, null].map(formatTime)).toEqual(["1 min", "14 min", "1 h", "12 h", "1 día", "1.4 días", "Sin datos"]);
   });
 });
 
@@ -44,7 +44,7 @@ describe("the money", () => {
     expect(money).toMatchObject({ billed: DECEMBER_WORKDAYS * 20000, collected: DECEMBER_WORKDAYS * 18000, average: 2000, costs: null, limit: 0 });
     // November until the 16th at noon: 12 whole days and a half one.
     expect(money.billedNote.change).toBe(Math.round((DECEMBER_WORKDAYS / 12.5 - 1) * 100));
-    expect(growth[0]).toMatchObject({ name: "Hoy", tail: "contra el miércoles pasado", orders: 10, ordersMove: { text: "+5" }, billedMove: { text: "+100%" } });
+    expect(growth[0]).toMatchObject({ name: "Hoy", tail: "contra el miércoles pasado", orders: 10, ordersMove: { text: "+5" }, billedMove: { text: "+RD$ 10,000" } });
     expect(money.methods.map(({ name }) => name)).toEqual(["Transferencia", "Efectivo"]);
   });
 
@@ -139,4 +139,33 @@ it("a shop that has just begun does not invent anything", () => {
   expect(fresh.clients.top[0].share).toBeCloseTo(1 / 3);
   expect(fresh.projection).toMatchObject({ hasForecast: false, closing: null });
   expect(fresh.findings.map(({ key }) => key)).toEqual(["invoices", "hours"]);
+});
+
+describe("a shop with only a few orders and one invoice", () => {
+  const few = presentAnalytics(makeFewAnalytics(), { kind: "month", step: 0 });
+
+  it("counts instead of giving percents, and does not judge them", () => {
+    expect(few.ordersNote.text).toBe("5 más que el mes anterior");
+    expect(few.clients.totalNote.text).toBe("7 más que el mes anterior");
+    expect(sign(few, "clients")).toMatchObject({ value: "8", text: "hicieron pedidos", state: null });
+    expect(few.work).toMatchObject({ onTimeText: "2 de 2", onTime: null, returned: "1 de 7" });
+    expect(sign(few, "onTime")).toMatchObject({ value: "2 de 2", state: null });
+    expect(few.money.billedNote.change).toBeNull();
+  });
+
+  it("draws the Sunday in which an order came", () => {
+    const columns = presentAnalytics(makeFewAnalytics({ days: [["2026-12-13", 1, 1, 400, 400]] }), { kind: "month", step: 0 }).columns;
+    expect(columns).toHaveLength(28);
+    expect(columns.find(({ name }) => name === "Domingo 13 de diciembre")).toMatchObject({ orders: 1, collected: 400 });
+  });
+
+  it("does not make a whole month, a client or an hour out of one", () => {
+    expect(few.projection).toMatchObject({ closing: null, base: { average: 0 } });
+    expect(few.clients).toMatchObject({ isByAmount: false, isMixed: true, top: [] });
+    expect(few.work.busy.peak).toBeNull();
+  });
+
+  it("an area without printers is not a printer, and few files do not say how much one can do", () => {
+    expect(few.work).toMatchObject({ printers: [], busiest: 7 });
+  });
 });

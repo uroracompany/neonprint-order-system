@@ -24,6 +24,7 @@ export default function AnalyticsOverview({ view, onPart }) {
       <div className="ah-pair">
         <Panel title="Cuánto creces" hint="Cada periodo contra el anterior, a la misma altura"><GrowthTable rows={view.growth} hasMoney={hasMoney} /></Panel>
         <Panel title="Lo que dicen los números" hint="Lo que más mueve el negocio ahora">
+          {view.findings.length === 0 && <p className="ah-say">Todavía hay muy pocas órdenes y facturas para sacar conclusiones.</p>}
           <ul className="an-findings">
             {view.findings.map(({ key, icon, title, text, label, go }) => (
               <li key={key}>
