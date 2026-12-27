@@ -65,6 +65,11 @@ describe("Inicio", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("admin_business_summary", { p_month: "2026-11-01" });
   });
 
+  it("does not read the numbers of the business while an order covers them", async () => {
+    await open(`/dashboard?orderId=${ORDER_ID}`);
+    expect(mocks.rpc).not.toHaveBeenCalledWith("admin_business_summary", expect.anything());
+  });
+
   it("saves the goal that is written, and says what went wrong", async () => {
     mocks.answers.admin_set_business_goal = [{ data: null, error: { message: "sin red" } }, { data: null, error: null }];
     await open();

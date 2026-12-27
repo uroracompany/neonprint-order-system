@@ -77,7 +77,7 @@ export default function PageAdmin() {
   const { id: addressId, open: openAddress } = useOrderAddress();
   const { orders, isReady, loading, isSearching, error, names, refresh, refreshOrder } = useAdminOrders(userId, { search: finder.trim() || list.search, openId: addressId });
   const invoices = useOrderInvoices(userId);
-  const summary = useBusinessSummary(userId, month);
+  const summary = useBusinessSummary(userId, month, part.id === "home" && !addressId);
   const notif = useNotifications(userId);
   const { clients, clientsLoading, addClient, search: searchClients } = useClients(userId);
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
