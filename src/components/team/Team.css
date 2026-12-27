@@ -50,6 +50,7 @@
 
 /* Three boxes beside each other: the one with the most to say is the widest */
 .tm-three { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 0.92fr); gap: 14px; }
+.tm-three .cg-small { max-height: 320px; }
 .tm-idle { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
 .tm-idle p { max-width: 30ch; color: var(--ob-text); font-size: var(--ob-size-sm); line-height: 1.45; text-wrap: pretty; }
 .tm-idle b { display: block; color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
@@ -68,6 +69,11 @@
 .tm-table td b { font-size: var(--ob-size-lg); font-weight: 800; white-space: nowrap; }
 .tm-says { display: grid; gap: 4px; }
 
+@media (min-width: 1101px) {
+  /* Many people: the other two boxes go one over the other beside them. */
+  .tm-three.is-tall { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .tm-three.is-tall > :first-child { grid-row: span 2; }
+}
 @media (max-width: 1100px) {
   .tm-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tm-three > :first-child { grid-column: 1 / -1; }

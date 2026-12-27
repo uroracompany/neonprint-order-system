@@ -14,7 +14,7 @@ describe("the productivity of the team", () => {
   });
 
   it("adds up a department from its people", () => {
-    expect(of("sales")).toMatchObject({ move: { change: 10 }, best: { name: "Carla Ruiz", says: "el 60% del total" } });
+    expect(of("sales")).toMatchObject({ move: { change: 10 }, best: { name: "Carla Ruiz", says: "el 60% de las órdenes" } });
     expect(valuesOf("sales")).toEqual({ Vendido: "RD$ 400,000", "Venta promedio": "RD$ 4,082", "Clientes nuevos": "12", "Ya cobrado": "83%" });
     expect(factsOf("sales")).toEqual({ Vendido: "RD$ 400,000", "Ya cobrado": "83%", "Le esperan": "4" });
     expect(factsOf("quote")).toEqual({ Tardan: "40 min", "Por persona": "90", "Le esperan": "5" });
