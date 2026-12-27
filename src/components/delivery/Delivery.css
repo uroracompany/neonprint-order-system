@@ -1,7 +1,14 @@
-/* What Entrega adds to the shared pieces: its card, on the one of a file of Producción (WorkCard.css), and the pictures of what
+/* What Entrega adds to the shared pieces: its card, with the picture and the labels of a file (WorkCard.css), and the pictures of what
    is handed over (HandoverFiles.jsx, ReturnToProductionWindow.jsx) */
 .dl-cards .ob-cards { --ob-card-min: 330px; }
-.ob-root .dl-card .pw-card__name { -webkit-line-clamp: 1; font-size: var(--ob-size-xl); }
+.ob-card.dl-card { gap: 12px; padding: 20px 16px 16px; }
+.dl-card__top { display: flex; gap: 13px; min-width: 0; }
+.dl-card__copy { flex: 1; min-width: 0; }
+.ob-root .dl-card .ob-card__open { width: 100%; }
+.dl-card .pw-card__name { font-size: var(--ob-size-xl); }
+.dl-card__buttons { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: auto; }
+.ob-root .dl-card .ob-primary { flex: 1; width: auto; }
+.dl-card .ob-quick__button { flex: 0 0 auto; }
 .dl-card .pw-art > b { position: absolute; right: 5px; bottom: 5px; padding: 1px 8px; border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-2xs); font-weight: 800; }
 .dl-card .pw-art > i { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(9 17 39 / 0.62); color: var(--ob-white); }
 .dl-card a.ob-quick__button { text-decoration: none; }
@@ -43,4 +50,9 @@
   .dl-cards .ob-cards { --ob-card-min: 260px; }
   .dl-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .dl-gallery .pw-art { height: 108px; }
+}
+@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
+  .ob-card.dl-card { gap: 10px; padding: 18px 14px 14px; }
+  .dl-card .pw-art { flex-basis: 76px; height: 76px; }
+  .ob-root .dl-card :is(.ob-primary, .ob-quick__button) { min-height: 40px; }
 }

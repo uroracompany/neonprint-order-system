@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   copyText: vi.fn(),
   deliverOrder: vi.fn(),
   bell: null,
+  playAlarm: vi.fn(),
 }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
 vi.mock("../services/designerOrdersService", () => mocks.service);
@@ -51,6 +52,7 @@ vi.mock("../components/express/ExpressWindow", () => ({
   ),
 }));
 vi.mock("../components/express/ExpressFilesWindow", () => ({ default: ({ missing, onSave }) => <button type="button" onClick={() => onSave(missing)}>guardar archivos</button> }));
+vi.mock("../utils/notificationSound", () => ({ ALARM_EVERY_MS: 30_000, playAlarmSound: mocks.playAlarm }));
 vi.mock("../utils/copyText", () => ({ copyText: mocks.copyText }));
 
 import PageDesigner from "../pages/page-designer";
@@ -120,6 +122,45 @@ describe("page of Diseño", () => {
     await open();
     await press("campana");
     expect(screen.getByRole("region", { name: "detalle" })).toBeInTheDocument();
+  });
+
+  it("marks and rings what Producción sent back until it is answered, although its notice is closed", async () => {
+    const returned = makeDesignerOrder({ status: "in_Production" });
+    returned.order_production_files[0].problem = "La medida está mal";
+    const other = makeDesignerOrder({ id: "otra", client_name: "Otro cliente" });
+    mocks.list.orders = [other, returned];
+    await open();
+    const isMarked = () => Boolean(screen.getByText("Producción devolvió un archivo").closest(".ob-card, .ob-row")?.textContent.includes("Café Aurora"));
+    expect(isMarked()).toBe(true);
+    // It goes before the others.
+    expect([...document.querySelectorAll("[data-item-id]")].map((item) => item.dataset.itemId)).toEqual([returned.id, "otra"]);
+    expect(mocks.playAlarm).toHaveBeenCalledTimes(1);
+    const bar = within(screen.getByRole("alert"));
+    expect(bar.getByText("Producción te devolvió un archivo")).toBeInTheDocument();
+    expect(bar.getByText(/La medida está mal/)).toBeInTheDocument();
+    await press("Cerrar el aviso");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(isMarked()).toBe(true);
+    await press("Corregir archivo");
+    expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("files");
+    // Back in the list without an answer, it rings again.
+    await press("Órdenes");
+    expect(mocks.playAlarm).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the notice again when another file comes back, and not in the order that says it by itself", async () => {
+    const returned = makeDesignerOrder({ status: "in_Production" });
+    Object.assign(returned.order_production_files[0], { problem: "No abre", problem_at: "2026-12-27T12:00:00Z" });
+    mocks.list.orders = [returned];
+    await open();
+    await press("Cerrar el aviso");
+    Object.assign(returned.order_production_files[0], { problem: "Sigue sin abrir", problem_at: "2026-12-27T13:00:00Z" });
+    mocks.list.orders = [{ ...returned }];
+    cleanup();
+    await open();
+    expect(within(screen.getByRole("alert")).getByText(/Sigue sin abrir/)).toBeInTheDocument();
+    await press("Ver y corregir");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it.each([

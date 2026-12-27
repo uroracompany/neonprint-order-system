@@ -1,8 +1,9 @@
-import { Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import LastFileWindow from "../components/production/LastFileWindow";
 import ProblemWindow from "../components/production/ProblemWindow";
 import ProductionOrderPage from "../components/production/ProductionOrderPage";
+import StopWindow from "../components/production/StopWindow";
 import ShareBoard from "../components/production/ShareBoard";
 import TransferWindow from "../components/production/TransferWindow";
 import WorkBoard from "../components/production/WorkBoard";
@@ -25,19 +26,15 @@ import { useToast } from "../hooks/useToast";
 import { transferFile } from "../services/productionService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { getPrintTypes, getProductionAreaForRole, getProductionAreaLabel } from "../utils/constants";
-import { lazyWithRetry } from "../utils/lazyWithRetry";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
-import { STEP, countOpenWork, getProductionWork } from "../utils/productionWork";
+import { STEP, canStopWork, countOpenWork, getMachineWork, getProductionWork } from "../utils/productionWork";
 import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 import "../css-components/page-production.css";
 
-// Its charts weigh more than the rest of the page, and few people open it.
-const ProductionProfileModule = lazyWithRetry(() => import("../components/production/ProductionProfileModule"));
-
 const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no esté en tu área.";
-const VIEW = { SHARE: "share", WORK: "work", PROFILE: "profile" };
+const VIEW = { SHARE: "share", WORK: "work" };
 const NO_PRINTERS = [];
 const NO_WORK = [];
 
@@ -51,9 +48,10 @@ export default function ProductionPage() {
   const reviews = useOrderEventReviews(userId);
   const notif = useNotifications(userId);
   const [chosenView, setView] = useState(null);
-  // What this computer is for: a printer of the room or, in an area without a leader, a type of its work.
+  // What this computer is for: a printer of the room, with what was given to this person without one, or, in an area without a
+  // leader, a type of its work.
   const stations = area?.isRoom
-    ? area.printers.map(({ id, name, print_type: icon }) => ({ id, label: name, icon, has: (item) => item.printer?.id === id }))
+    ? area.printers.map(({ id, name, print_type: icon }) => ({ id, label: name, icon, has: (item) => item.printer?.id === id || (!item.file.printer_id && item.file.assigned_to === userId) }))
     : getPrintTypes(areaCode).map(({ code, shortLabel }) => ({ id: code, label: shortLabel, icon: code, has: (item) => item.type?.code === code }));
   const [stationId, setStation] = useSavedPrinter(stations.map(({ id }) => id));
   // The file that is being passed to somebody else.
@@ -89,7 +87,7 @@ export default function ProductionPage() {
     const orderId = item.file.order_id;
     if (news.has(orderId) && !work.some((other) => other.file.order_id === orderId && other.id !== item.id && other.step === item.step)) markSeen(orderId);
   };
-  const steps = useFileSteps({ returns, refresh, patchFile, onMessage: showToast, onForward: seeOrderAfter });
+  const steps = useFileSteps({ work, returns, refresh, patchFile, onMessage: showToast, onForward: seeOrderAfter });
   const transfer = async (teammateId) => {
     const saved = await steps.run(transferring, () => transferFile(transferring.file, teammateId), { done: "Archivo pasado", failure: "No se pudo pasar el archivo." });
     if (!saved) return;
@@ -131,10 +129,8 @@ export default function ProductionPage() {
   const showView = (key, label, icon) => ({ label, icon, active: view === key, onClick: () => setView(key) });
   const listHeader = {
     ...header,
-    actions: [
-      ...(isLeader ? [showView(VIEW.SHARE, "Repartir", "box"), showView(VIEW.WORK, "Imprimir", "print")] : [showView(VIEW.WORK, "Trabajos", "print")]),
-      showView(VIEW.PROFILE, "Mi perfil", "user"),
-    ],
+    // Whoever does not share the work has only one screen.
+    actions: isLeader ? [showView(VIEW.SHARE, "Repartir", "box"), showView(VIEW.WORK, "Imprimir", "print")] : [],
     onRefresh: async () => {
       if (!await refresh()) showToast("No se pudo actualizar. Revisa tu conexión.", "error");
     },
@@ -152,7 +148,6 @@ export default function ProductionPage() {
   return (
     <div className="pd-root">
       <BoardPage covered={isPageOpen} header={{ ...listHeader, notifications: !isPageOpen && bell }}>
-        {view === VIEW.PROFILE && <div className="ob-root"><Suspense fallback={<div className="app-route-loading">Cargando...</div>}><ProductionProfileModule authUser={user} fallbackProfile={profile} /></Suspense></div>}
         {view === VIEW.SHARE && <ShareBoard {...board} work={work} printers={printers} />}
         {view === VIEW.WORK && <WorkBoard {...board} work={shown} filter={filter} showPrinter={!station} movedId={steps.movedId} />}
       </BoardPage>
@@ -181,10 +176,11 @@ export default function ProductionPage() {
         </BoardPage>
       )}
       {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
-      {steps.reporting && <ProblemWindow item={steps.reporting} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
+      {steps.reporting && <ProblemWindow item={steps.reporting} designer={names[steps.reporting.order.order.designer_id]} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
+      {steps.stopping && <StopWindow item={steps.stopping} others={getMachineWork(work, steps.stopping).filter(canStopWork)} busy={steps.saving.has(steps.stopping.id)} onConfirm={steps.stop} onClose={steps.cancelStop} />}
       {transferring && <TransferWindow item={transferring} busy={steps.saving.has(transferring.id)} onConfirm={transfer} onClose={() => setTransferring(null)} />}
       {/* A window hides the confirmation of the step before, not what went wrong in it. */}
-      <BoardToast toast={(transferring || steps.delivering || steps.reporting) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
+      <BoardToast toast={(transferring || steps.delivering || steps.reporting || steps.stopping) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
     </div>
   );
 }

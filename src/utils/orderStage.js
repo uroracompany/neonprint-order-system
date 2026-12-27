@@ -44,6 +44,20 @@ export const getReturnedFiles = (order) => (
   getOrderStage(order.status).stage === "production" ? (order.order_production_files || []).filter((file) => file.problem) : []
 );
 
+/**
+ * What Producción stopped of an order, with its reasons (ADR 0019): { notice, title, reason }, or null. The list of Ventas brings
+ * only those files, as `stopped_files`.
+ */
+export function getStoppedWork(order) {
+  if (getOrderStage(order.status).stage !== "production") return null;
+  const files = (order.stopped_files || order.order_production_files || []).filter((file) => file.stop_reason);
+  if (!files.length) return null;
+  const reason = [...new Set(files.map((file) => file.stop_reason))].join(" · ");
+  return files.length === 1
+    ? { notice: `Un trabajo parado: ${reason}`, title: "Un trabajo está parado", reason }
+    : { notice: `${files.length} trabajos parados: ${reason}`, title: `${files.length} trabajos están parados`, reason };
+}
+
 // Returned to Sales (Pending), returned by Caja to Design, or with files that Producción returned. Sending the order again clears
 // the reason. Empty when it was not returned.
 export function getReturnReason(order) {

@@ -1,6 +1,6 @@
 // The frame of a page that opens over a list to work on one thing: its name, its buttons and what it brings inside. Goes inside
 // BoardPage.
-// - tags: [{ label, alert, tone }], beside the name; `tone`: the one of a payment. backLabel: where it goes back to, for screen readers.
+// - tags: [{ label, alert, tone }], beside the name; `tone`: the one of a payment, or "express". backLabel: where it goes back to, for screen readers.
 // - actions: its buttons at the top, `plain` for the ones in white; menu: the rest. `onAction(action, subject)`; `menuName`: what the menu belongs to.
 import { useEffect, useRef } from "react";
 import { OrderMenu } from "../orderboard/OrderActions";

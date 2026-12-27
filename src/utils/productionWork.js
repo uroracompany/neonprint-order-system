@@ -3,28 +3,32 @@
 import { PRODUCTION_FILE_STATUS, ORDER_STATUS, getPrintType, getPrintTypes, getProductionAreaLabel, normalizeOrderStatus } from "./constants";
 import { getDeliveryDateKey, getMinimumDeliveryDate, getStartOfToday } from "./deliveryDate";
 import { getFirstName, presentOrder } from "./orderPresentation";
+import { formatMoment } from "./orderStage";
 import { getNow } from "./serverTime";
 
 export const STEP = { SHARE: "share", TODO: "todo", MACHINE: "machine", FINISH: "finish", DONE: "done" };
 
-// The three lanes of the board. `action`: the one button of the card, that takes the file to the next one.
+// The three lanes of the board. `action`: the one button of the file, that takes it to the next one; `short`: the same on its card.
 export const LANES = [
-  { key: STEP.TODO, label: "Por hacer", hint: "Descarga el archivo y empieza", action: "Empezar", empty: { icon: "box", title: "Nada por hacer", hint: "Lo nuevo entra aquí en verde" } },
-  { key: STEP.MACHINE, label: "En máquina", hint: "Se está haciendo ahora", action: "Pasar a terminación", empty: { icon: "print", title: "Ninguna máquina ocupada", hint: "Pulsa Empezar en un trabajo" } },
-  { key: STEP.FINISH, label: "Terminación", hint: "Cortar, pegar, revisar", action: "Marcar listo", empty: { icon: "check", title: "Nada en terminación", hint: "Llega al salir de la máquina" } },
+  { key: STEP.TODO, label: "Por hacer", action: "Empezar", short: "Empezar", empty: { icon: "box", title: "Nada por hacer", hint: "Lo nuevo entra aquí en verde" } },
+  { key: STEP.MACHINE, label: "En máquina", action: "Pasar a terminación", short: "A terminación", empty: { icon: "print", title: "Ninguna máquina ocupada", hint: "Pulsa Empezar en un trabajo" } },
+  { key: STEP.FINISH, label: "Terminación", action: "Marcar listo", short: "Listo", empty: { icon: "check", title: "Nada en terminación", hint: "Llega al salir de la máquina" } },
 ];
 const LABELS = { [STEP.SHARE]: "Por repartir", [STEP.DONE]: "Listo", ...Object.fromEntries(LANES.map((lane) => [lane.key, lane.label])) };
 export const getStepLabel = (step) => LABELS[step];
-export const getStepAction = (step) => LANES.find((lane) => lane.key === step)?.action || "";
+export const getStepAction = (step, { short = false } = {}) => LANES.find((lane) => lane.key === step)?.[short ? "short" : "action"] || "";
 
 const { IN_TERMINATION, COMPLETED } = PRODUCTION_FILE_STATUS;
 
-// `isRoom`: the area has a leader, so a file without a printer waits for them.
-export function getFileStep(file, { isRoom = false, hasPrinter = Boolean(file.printer_id) } = {}) {
+// Given to a person who does not lead the area, it does not wait for a printer (ADR 0010).
+const isGiven = (file, leaderId) => !file.printer_id && Boolean(file.assigned_to) && file.assigned_to !== leaderId;
+
+// `leaderId`: who leads the area, if somebody does. A file without a printer waits for them.
+export function getFileStep(file, { leaderId = null, hasPrinter = Boolean(file.printer_id) } = {}) {
   if (file.status === COMPLETED) return STEP.DONE;
   if (file.status === IN_TERMINATION) return STEP.FINISH;
   if (file.machine_started_at) return STEP.MACHINE;
-  return isRoom && !hasPrinter ? STEP.SHARE : STEP.TODO;
+  return leaderId && !hasPrinter && !isGiven(file, leaderId) ? STEP.SHARE : STEP.TODO;
 }
 
 export const getFileName = (file) => String(file.public_label || "").trim() || file.filename || "Archivo";
@@ -34,16 +38,19 @@ const isOrderInWork = (order) => OPEN.includes(normalizeOrderStatus(order.status
 
 const compareText = (a, b) => (a < b ? -1 : Number(a > b));
 const NO_DATE = "9999";
-// 911 first, then what is delivered first, then what arrived first. What waits for Diseño goes last.
-const compareWork = (a, b) => Number(Boolean(a.problem)) - Number(Boolean(b.problem))
+const getHold = (item) => (item.problem ? 2 : Number(Boolean(item.stop)));
+// 911 first, then express, whose client is waiting, then what is delivered first and what arrived first. What is stopped goes after
+// what can be done, and what waits for Diseño goes last.
+const compareWork = (a, b) => getHold(a) - getHold(b)
   || Number(b.order.urgent) - Number(a.order.urgent)
+  || Number(b.isExpress) - Number(a.isExpress)
   || compareText(a.due, b.due)
   || compareText(a.file.created_at || "", b.file.created_at || "")
   || compareText(a.id, b.id);
 
 /**
  * The files of these orders as work to do, in their order.
- * - area: { code, isRoom, printers }. people: { [id]: name }.
+ * - area: { code, leaderId, isRoom, printers }. people: { [id]: name }.
  * - returns: { [orderId]: { returned_files } }, what Entrega sent back. newOrders: Map of the id of an order to when it arrived;
  *   changed: Set of the ones that Administración edited.
  */
@@ -59,9 +66,10 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
     files.forEach((file, index) => {
       const printer = area.printers.find((item) => item.id === file.printer_id) || null;
       // One whose printer is not in use any more goes back to the leader.
-      const step = getFileStep(file, { isRoom: area.isRoom, hasPrinter: Boolean(printer) });
+      const step = getFileStep(file, { leaderId: area.leaderId, hasPrinter: Boolean(printer) });
       const isWaiting = step === STEP.TODO || step === STEP.SHARE;
       const reason = step === STEP.DONE ? "" : returned.find((item) => item.production_file_id === file.id)?.reason || "";
+      const type = getPrintType(file.print_type);
       work.push({
         id: file.id,
         file,
@@ -71,15 +79,20 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
         place: files.length > 1 ? `${index + 1} de ${files.length}` : "",
         due: getDeliveryDateKey(order.delivery_date) || NO_DATE,
         isToday: getDeliveryDateKey(order.delivery_date) === today,
-        type: getPrintType(file.print_type),
+        isExpress: Boolean(order.express),
+        type,
         printer,
+        // Outside a room each type has its own.
+        machine: printer || (!area.isRoom && type ? { id: type.code, name: type.label } : null),
         // Outside a room everything on the board is of who is looking.
-        by: area.isRoom && !isWaiting ? getFirstName(people[file.assigned_to]) : "",
+        by: area.isRoom && (!isWaiting || isGiven(file, area.leaderId)) ? getFirstName(people[file.assigned_to]) : "",
         materials: (file.material_names || []).join(", "),
         returned: reason,
         // What somebody said that is wrong, while Diseño does not answer; then, what Diseño did about it.
         problem: file.problem || "",
         answer: file.problem_answer || "",
+        // Why it waits where it is, and since when (ADR 0019).
+        stop: file.stop_reason ? { reason: file.stop_reason, since: formatMoment(file.stopped_at, now) } : null,
         isNew: isWaiting && !reason && Boolean(newOrders?.has(order.id)),
         arrivedAt: newOrders?.get(order.id) || null,
         isChanged: step !== STEP.DONE && Boolean(changed?.has(order.id)),
@@ -97,6 +110,13 @@ export function getDownloadName({ order, name, file }) {
   const work = extension && name.toLowerCase().endsWith(extension.toLowerCase()) ? name.slice(0, -extension.length) : name;
   return `${order.code.replace("#", "")} ${order.client} - ${work}`.replace(/[\\/:*?"<>|\s]+/g, " ").trim() + extension;
 }
+
+export const canStopWork = (item) => item.isOpen && !item.isBlocked && !item.problem && !item.stop && LANES.some((lane) => lane.key === item.step);
+
+/** The other files of its machine that wait or are being made. */
+export const getMachineWork = (work, { id, machine }) => (
+  machine ? work.filter((item) => item.id !== id && item.machine?.id === machine.id && [STEP.TODO, STEP.MACHINE].includes(item.step)) : []
+);
 
 export const isTypeMissing = (item) => !item.type && getPrintTypes(item.file.production_area_code).length > 0;
 
@@ -134,23 +154,29 @@ export function countPrinterWork(files, printers) {
   return Object.fromEntries(printers.map(({ id }) => [id, ids.filter((other) => other === id).length]));
 }
 
-// What each printer is doing and what waits for it.
+export const countStopped = (count) => `${count} ${count === 1 ? "parado" : "parados"}`;
+
+// What each printer is doing, what waits for it and which of them are stopped.
 export const getPrinterQueues = (work, printers) => printers.map((printer) => {
   const own = work.filter((item) => item.file.printer_id === printer.id);
-  return { printer, machine: own.filter((item) => item.step === STEP.MACHINE), waiting: own.filter((item) => item.step === STEP.TODO) };
+  return { printer, machine: own.filter((item) => item.step === STEP.MACHINE), waiting: own.filter((item) => item.step === STEP.TODO), stopped: own.filter((item) => item.file.stop_reason) };
 });
 
-export function describeQueue({ machine, waiting }) {
+export function describeQueue({ machine, waiting, stopped = [] }) {
+  if (stopped.length) return countStopped(stopped.length);
   if (waiting.length) return `${waiting.length} en espera`;
   return machine.length ? "Sin espera" : "Libre";
 }
 
-// The printers that can make this file, with the one that has less to do marked. Without a type all of them can.
+// The printers that can make this file, with the one that has less to do marked, if there is only one and nothing of it is stopped.
+// Without a type all of them can.
 export function getPrinterOptions(queues, typeCode) {
   const able = typeCode ? queues.filter(({ printer }) => printer.print_type === typeCode) : queues;
   const load = ({ machine, waiting }) => machine.length + waiting.length;
-  const best = typeCode && able.length ? able.reduce((least, queue) => (load(queue) < load(least) ? queue : least)) : null;
-  return able.map((queue) => ({ ...queue, isBest: queue === best }));
+  const running = able.filter((queue) => !queue.stopped.length);
+  const least = Math.min(...running.map(load));
+  const free = running.filter((queue) => load(queue) === least);
+  return able.map((queue) => ({ ...queue, isBest: Boolean(typeCode) && able.length > 1 && free.length === 1 && queue === free[0] }));
 }
 
 // Area and type together, for the files of the other areas: "DTF UV", "Ploteo Roland".

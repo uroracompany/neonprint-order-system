@@ -31,7 +31,7 @@ import {
   getWhatsAppAction,
   presentOrder,
 } from "./orderPresentation";
-import { getOrderStepLabel, getReturnedFiles } from "./orderStage";
+import { getOrderStepLabel, getReturnedFiles, getStoppedWork } from "./orderStage";
 import { getNow } from "./serverTime";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -82,7 +82,7 @@ function getNotice(order, status, { returned, gapsText, invoicing }) {
   if (status === ORDER_STATUS.IN_QUOTE) return getQuoteNotice(order);
   if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverProblem(order) || "Está en Entrega. Puedes entregarla tú.";
   if (status === ORDER_STATUS.IN_DELIVERED) return describeHandover(order);
-  return STAGE_NOTICES[status] || "Ventas la está preparando";
+  return getStoppedWork(order)?.notice || STAGE_NOTICES[status] || "Ventas la está preparando";
 }
 
 function getProductionReason(order, status, actorId, ruling) {
@@ -151,9 +151,12 @@ export function presentDesignerOrder(order, { actorId, now = getNow(), invoice =
   const primary = getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing });
   const editReason = getEditReason(order, status, actorId);
   const whatsApp = getWhatsAppAction(order);
+  const base = presentOrder(order, { returned: Boolean(returned), now });
 
   return {
-    ...presentOrder(order, { returned: Boolean(returned), now }),
+    ...base,
+    // What Producción wrote needs the whole width.
+    showPaymentOnCard: base.showPaymentOnCard && !getReturnedFiles(order).length,
     notice: getNotice(order, status, { returned, gapsText, invoicing }),
     invoicing,
     gaps,
@@ -274,6 +277,8 @@ function getSummary(view, { handoff, checks, primary }) {
     return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
   }
   if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverSummary(order, { detail: "Está en Entrega. Si la entregas tú, le llega el aviso." });
+  const work = getStoppedWork(order);
+  if (work) return { eyebrow: getOrderStepLabel(order), title: work.title, detail: work.reason };
   const hasLeft = status in PLACE_DETAILS;
   return {
     eyebrow: getOrderStepLabel(order),

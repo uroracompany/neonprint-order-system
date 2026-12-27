@@ -159,6 +159,20 @@ describe("ProductionAssignmentModal", () => {
     });
   });
 
+  it("sends the work of an area to its leader unless somebody chooses another person", async () => {
+    configureSupabase({
+      areas: areaRows.map((area) => (area.code === "ploteo" ? { ...area, leader_id: "leader" } : area)),
+      users: [...activeUsers, { ...activeUsers[1], id: "leader", name: "Ramiro Líder" }],
+    });
+    const user = userEvent.setup();
+    const { onConfirm } = renderModal();
+    const ploteo = (await screen.findAllByRole("combobox"))[1];
+    expect(ploteo).toHaveDisplayValue("Ramiro Líder (líder)");
+    await user.selectOptions(ploteo, "ploteo-user");
+    await user.click(screen.getByRole("button", { name: "Enviar a Producción" }));
+    expect(onConfirm).toHaveBeenCalledWith({ digital: "digital-user", ploteo: "ploteo-user" });
+  });
+
   it("keeps the native selectors and actions accessible through the dialog contract", async () => {
     configureSupabase({
       areas: [areaRows[0]],

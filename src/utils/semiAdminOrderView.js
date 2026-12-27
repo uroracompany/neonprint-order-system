@@ -6,7 +6,7 @@ import { canDeliver, describeHandover, getDeliverAction, getDeliverSummary, getH
 import { getInvoiceStep, getWritingNotice } from "./invoiceView";
 import { canCompleteInvoicedOrder, canWriteInvoice, getRulingInvoice } from "./invoiceRules";
 import { getClosedReason, getFirstName, getLinkButton, getPriorityAction, getStoppedSummary, isExternalDesign, presentOrder } from "./orderPresentation";
-import { formatMoment, getReturnReason, getReturnedFiles } from "./orderStage";
+import { formatMoment, getReturnReason, getReturnedFiles, getStoppedWork } from "./orderStage";
 import { getQuotePage, presentQuoteOrder } from "./quoteOrderView";
 import {
   canChangeHolder,
@@ -109,6 +109,8 @@ const STEPS = {
     const reason = getReturnReason(order);
     if (reason && order.designer_id === context.actorId) return getSectionStep(presentDesignerOrder(order, context));
     if (reason) return off("En Producción", "", { title: "Un archivo espera a Diseño", detail: reason });
+    const work = getStoppedWork(order);
+    if (work) return off("En Producción", "", { title: work.title, detail: work.reason });
     return off("En Producción", "", { title: "Se está produciendo", detail: "Producción la trabaja. Te avisamos cuando esté lista." });
   },
   delivery(order, context) {
@@ -158,7 +160,7 @@ function getHolder(order, step, { actorId, names, invoice }) {
     const isMe = order.designer_id === actorId;
     return { name: isMe ? "La tienes tú" : names[order.designer_id] || "Producción", text: "Producción devolvió un archivo", isMe, isPerson: isMe || Boolean(names[order.designer_id]) };
   }
-  if (stage === "production") return { name: "Producción", text: isOwnOfSemiAdmin(order, actorId) ? "Te avisamos cuando termine" : "La está trabajando" };
+  if (stage === "production") return { name: "Producción", text: getStoppedWork(order)?.notice || (isOwnOfSemiAdmin(order, actorId) ? "Te avisamos cuando termine" : "La está trabajando") };
   // Caja already did its part, and the order waits for whoever prepared it.
   const sender = getSender(order, invoice);
   const { area } = STAGE_OF[sender ? sender.stage : stage];

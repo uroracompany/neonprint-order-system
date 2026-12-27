@@ -18,7 +18,7 @@ import {
   isExternalDesign,
   presentOrder,
 } from "./orderPresentation.js";
-import { getOrderStepLabel, isOrderReturned } from "./orderStage.js";
+import { getOrderStepLabel, getStoppedWork, isOrderReturned } from "./orderStage.js";
 import {
   canCancelOrder,
   canSellerArchiveOrder,
@@ -37,7 +37,7 @@ function getNotice(order, status, invoicing) {
     return designer ? `${designer} la está diseñando` : "Diseño la está trabajando";
   }
   if (status === ORDER_STATUS.IN_QUOTE) return invoicing.ruling ? getCollectingNotice(invoicing.ruling) : getQuoteNotice(order);
-  return STAGE_NOTICES[status] || (isExternalDesign(order) ? "Falta enviarla a Caja" : "Falta enviarla a Diseño");
+  return getStoppedWork(order)?.notice || STAGE_NOTICES[status] || (isExternalDesign(order) ? "Falta enviarla a Caja" : "Falta enviarla a Diseño");
 }
 
 function getPrimaryAction(order, status, { returned, actor, invoicing }) {
@@ -133,6 +133,8 @@ function getSummary(view, { handoff, isAdmin }) {
   }
   if (primary.key === "route_production") return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
   if ([ORDER_STATUS.IN_DESIGN, ORDER_STATUS.IN_QUOTE].includes(status)) return place(`${view.notice}.`);
+  const work = getStoppedWork(order);
+  if (work) return { ...place(work.reason), title: work.title };
   return place(status === ORDER_STATUS.IN_DELIVERED ? "" : NOTHING_TO_DO);
 }
 

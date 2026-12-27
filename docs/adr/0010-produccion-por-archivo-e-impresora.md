@@ -7,9 +7,9 @@ El tablero de Producción mostraba órdenes, y cada productor veía solo lo suyo
 ## Decisión
 
 1. **La unidad es el archivo.** Cada carta es un archivo con su imagen y un solo botón, en tres pasos: Por hacer, En máquina y Terminación. Es la misma pantalla para DTF, Digital y Ploteo.
-2. **El tipo se guarda en el archivo** (`print_type`: `textil`, `uv`, `sticker`, `estandar`, `roland`). Lo elige Diseño junto al área y sin él la orden no va a Caja; Banner y viniles son Estándar. El líder puede corregirlo.
+2. **El tipo se guarda en el archivo** (`print_type`: `textil`, `uv`, `sticker`, `estandar`, `roland`). Lo elige Diseño junto al área y sin él la orden no va a Caja; Banner y viniles son Estándar. El líder lo corrige al repartir: el archivo toma el tipo de la impresora a la que lo manda.
 3. **"En máquina" es un hecho aparte** (`machine_started_at`), no un estado nuevo: `status` y todo lo que depende de él (seguimiento, avisos, reportes, Entrega) sigue igual.
-4. **Un área puede tener líder** (`production_areas.leader_id`). Si lo tiene, recibe todo lo del área y sus compañeros ven toda la sala. Sin líder, cada quien ve lo suyo, como antes.
+4. **Un área puede tener líder** (`production_areas.leader_id`). Si lo tiene, recibe por defecto todo lo del área y sus compañeros ven toda la sala. Diseño puede elegir a otra persona del área mientras no se haya empezado; a esa le llega directo, sin esperar a que el líder le ponga impresora. Sin líder, cada quien ve lo suyo, como antes.
 5. **El trabajo se manda a una impresora, no a una persona** (`production_printers`, `printer_id`). Quien pulsa Empezar queda como responsable. Cada computadora recuerda en su navegador cuál es su impresora; cada empleado entra con su cuenta.
 6. **Administración decide** el líder y las impresoras. Una impresora no se borra: queda fuera de uso y lo que esperaba en ella vuelve al líder. Ploteo y DTF tienen impresoras; Digital no, y Taller muestra a sus personas. Sin líder, lo de un tipo es de la única impresora que lo hace.
 7. **Todo pasa por funciones de la base de datos**, que revisan el área, el líder, el paso y que la orden siga en Producción.

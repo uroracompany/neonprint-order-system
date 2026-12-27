@@ -44,10 +44,10 @@ export default function ProductionHatPage({ view, work, unplaced = 0, thumbnails
       )}
       side={<>{people}<OrderClientCard order={order} hasReferences={false} /></>}
     >
-      <OrderPageCard title="Archivos" className="op-wide" aside={<small>Cada uno con su botón, como lo ve quien lo hace</small>}>
+      <OrderPageCard title="Archivos" className="op-wide">
         <div className="ht-files">
           {work.map((item) => (
-            <WorkCard key={item.id} item={{ ...item, place: describeWorkPlace(item.file) }} thumbnails={thumbnails} showPrinter isMoved={movedId === item.id} busy={saving.has(item.id)} downloading={downloading.has(item.id)} onAction={onAction}>{getButtons(item)}</WorkCard>
+            <WorkCard key={item.id} item={item} label={describeWorkPlace(item.file)} thumbnails={thumbnails} showPrinter isMoved={movedId === item.id} busy={saving.has(item.id)} downloading={downloading.has(item.id)} onAction={onAction}>{getButtons(item)}</WorkCard>
           ))}
         </div>
       </OrderPageCard>

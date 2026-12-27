@@ -12,6 +12,7 @@ import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
+import ReturnedFilesBar from "../components/orders/ReturnedFilesBar";
 import CollectOrderInvoice from "../components/semi-admin/CollectOrderInvoice";
 import HoldersCard from "../components/semi-admin/HoldersCard";
 import SemiAdminOrderPage from "../components/semi-admin/SemiAdminOrderPage";
@@ -36,6 +37,7 @@ import { useOrderPriority } from "../hooks/useOrderPriority";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useProductionThumbnails } from "../hooks/useProductionThumbnails";
 import { useSemiAdminOrders } from "../hooks/useSemiAdminOrders";
+import { useReturnedFiles } from "../hooks/useReturnedFiles";
 import { useToast } from "../hooks/useToast";
 import { deliverOrder } from "../services/deliveryService";
 import { returnOrderToCashier, sendOrderToProduction } from "../services/designerOrdersService";
@@ -109,6 +111,9 @@ export default function PageSemiAdmin() {
   const isCollecting = Boolean(invoicePage.order) && canCollectInvoice(invoicePage.order, invoicePage.invoice, userId);
   const isOrderOpening = Boolean(openId) && !openOrder && !isReady && !error;
   const isOverList = isInvoiceOpen || Boolean(openOrder) || isOrderOpening;
+
+  const designed = useMemo(() => orders.filter((order) => order.designer_id === userId), [orders, userId]);
+  const returnedFiles = useReturnedFiles({ orders: designed, userId, openId, isSoundOn: !notif.notificationSoundLoading && notif.notificationSoundEnabled });
 
   // What presentSemiAdminOrder needs to know of each order.
   const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
@@ -311,9 +316,12 @@ export default function PageSemiAdmin() {
     />
   );
 
+  const notice = <ReturnedFilesBar files={returnedFiles.shown} onOpen={(order) => viewOrder(order, "files")} onClose={returnedFiles.close} />;
+
   return (
     <div className="pd-root">
       <BoardPage
+        notice={notice}
         covered={isOverList}
         header={{
           ...header,
@@ -345,7 +353,7 @@ export default function PageSemiAdmin() {
         />
       </BoardPage>
       {(openOrder || isOrderOpening) && (
-        <BoardPage key={openId} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
+        <BoardPage key={openId} notice={notice} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
           {!openOrder && <OrderPageLoading />}
           {openOrder && isDesignedBy(openOrder, context) && (
             <DesignerOrderPage
@@ -383,7 +391,7 @@ export default function PageSemiAdmin() {
         />
       )}
       {isInvoiceOpen && !isCollecting && (
-        <BoardPage key={`invoice-${invoicePage.order?.id}`} header={{ ...header, notifications: bell }}>
+        <BoardPage key={`invoice-${invoicePage.order?.id}`} notice={notice} header={{ ...header, notifications: bell }}>
           {invoicePage.order ? (
             <OrderInvoice
               order={invoicePage.order}

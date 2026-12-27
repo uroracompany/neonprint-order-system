@@ -197,7 +197,7 @@ describe("optional font request policy", () => {
 describe("Production browser request allowlist", () => {
   const origin = "https://neonprint-order-system.vercel.app";
 
-  it.each(["/", "/assets/index-a1b2.js", "/favicon-32.png", "/favicon-48.png", "/favicon-180.png", "/favicon.ico"])("allows same-origin read-only shell asset %s", (path) => {
+  it.each(["/", "/assets/index-a1b2.js", "/favicon-32.png", "/favicon-48.png", "/favicon-128.png", "/favicon-180.png", "/favicon.ico"])("allows same-origin read-only shell asset %s", (path) => {
     expect(isAllowedProductionReadRequest(`${origin}${path}`, "GET", origin)).toBe(true);
   });
 

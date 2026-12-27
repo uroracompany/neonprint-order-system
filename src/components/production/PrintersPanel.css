@@ -8,13 +8,23 @@
 .pw-printers .is-on .pw-printers__icon { background: var(--ob-blue); color: var(--ob-white); }
 .pw-printers b { display: block; font-size: var(--ob-size-md); font-weight: 800; }
 .pw-printers p { overflow: hidden; color: var(--ob-text); font-size: var(--ob-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.pw-printers p.is-stopped { color: var(--ob-amber-text); font-weight: 700; }
 .pw-printers small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; text-align: right; }
-.pw-printers ul ul { grid-column: 2 / -1; margin-top: 6px; }
-.pw-printers ul ul li { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: var(--ob-size-sm); font-weight: 600; }
-.pw-printers ul ul li + li { border-top: 1px solid var(--ob-line); }
+.pw-printers em { margin-left: 8px; color: var(--ob-blue); font-style: normal; font-weight: 700; }
+.pw-printers__ask { margin: 2px 0 6px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }
+.pw-printers .pw-printers__ask { overflow: visible; white-space: normal; }
+.pw-printers .pw-printers__ask b { display: inline; color: var(--ob-ink); font-size: inherit; overflow-wrap: anywhere; }
+/* Each file, framed, so that it does not look like another printer */
+.pw-printers ul ul { display: grid; grid-column: 1 / -1; gap: 6px; margin-top: 8px; }
+.pw-printers ul ul li { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 40px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-sm); background: var(--ob-soft); font-size: var(--ob-size-sm); font-weight: 700; }
+.pw-printers ul ul li > svg { flex: none; color: var(--ob-blue); }
+.pw-printers ul ul li[data-printing] { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
 .pw-printers ul ul span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ob-root .pw-printers button { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; }
 .ob-root .pw-printers button:hover:enabled { text-decoration: underline; }
+.ob-root .pw-printers .pw-printers__send { min-height: 40px; padding: 0 16px; border: 1.5px solid var(--ob-navy); border-radius: var(--ob-radius-pill); background: var(--ob-navy); color: var(--ob-white); font-size: var(--ob-size-sm); }
+.ob-root .pw-printers .pw-printers__send.is-other { background: var(--ob-white); color: var(--ob-navy); }
+.ob-root .pw-printers .pw-printers__send:hover { border-color: var(--ob-navy-hover); background: var(--ob-navy-hover); color: var(--ob-white); text-decoration: none; }
 @media (max-width: 860px) {
   .pw-printers ul ul li,
   .ob-root .pw-printers button { min-height: 44px; }

@@ -7,7 +7,7 @@ import { getRulingInvoice } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { getDaysStalled } from "./orderAttention";
 import { getLinkReason, isExternalDesign, presentOrder } from "./orderPresentation";
-import { formatMoment, getOrderCode, getReturnReason } from "./orderStage";
+import { formatMoment, getOrderCode, getReturnReason, getStoppedWork } from "./orderStage";
 import { buildOrderTrackingUrl } from "./orderTrackingUrl";
 import { getFileName } from "./productionWork";
 import { getHolderId, getHolderIds, getSemiAdminStage, getSender } from "./semiAdminOrderRules";
@@ -76,7 +76,7 @@ function getHolder(order, stage, { names, invoice, now }) {
   // Caja already did its part, and the order waits for whoever prepared it.
   const sender = getSender(order, invoice);
   const place = sender ? "Falta enviarla a Producción" : `En ${area}`;
-  const text = isBlocked(order) ? `Bloqueada en ${area}` : `${place}${days ? ` hace ${countDays(days)}` : ""}`;
+  const text = isBlocked(order) ? `Bloqueada en ${area}` : getStoppedWork(order)?.notice || `${place}${days ? ` hace ${countDays(days)}` : ""}`;
   return { ...getHolderName(order, stage, sender, names), text, days, turn: sender ? sender.stage : stage };
 }
 
@@ -168,6 +168,6 @@ export function getAdminSummary(view) {
   if (step === "done") return { eyebrow, title: answer, detail: "" };
   const since = holder.days ? ` hace ${countDays(holder.days)}` : "";
   const toSend = `Caja ya autorizó. Falta que ${holder.isPerson ? holder.name : STAGE_OF[holder.turn].area} la envíe a Producción.`;
-  const detail = holder.turn !== step ? toSend : view.returned ? getReturnReason(order) : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
+  const detail = holder.turn !== step ? toSend : view.returned ? getReturnReason(order) : getStoppedWork(order) ? `${getStoppedWork(order).notice}.` : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
   return { eyebrow, title: answer, detail };
 }

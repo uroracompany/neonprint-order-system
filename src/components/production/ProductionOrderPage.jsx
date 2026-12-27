@@ -3,8 +3,9 @@
 import { useState } from "react";
 import useProductionOrderFiles from "../../hooks/useProductionOrderFiles";
 import { getPrintType } from "../../utils/constants";
+import { shortenFileName } from "../../utils/fileValidation";
 import { getStoppedSummary } from "../../utils/orderPresentation";
-import { LANES, STEP, describeWorkPlace, getFileName, getFileStep, getStepAction, getStepLabel } from "../../utils/productionWork";
+import { LANES, STEP, canStopWork, describeWorkPlace, getFileName, getFileStep, getStepAction, getStepLabel } from "../../utils/productionWork";
 import DesignerAssetReviewDrawer from "../designer/DesignerAssetReviewDrawer";
 import OrderFileThumbnail from "../orders/OrderFileThumbnail";
 import OrderReviewCard from "../orders/OrderReviewCard";
@@ -29,6 +30,7 @@ function getSteps(step) {
 function getSummary(item, area) {
   if (item.isBlocked) return getStoppedSummary(item.order);
   if (item.problem) return { eyebrow: "Espera a Diseño", title: "Tiene un problema", detail: item.problem };
+  if (item.stop) return { eyebrow: `${getStepLabel(item.step)} · ${item.stop.since}`, title: "Trabajo parado", detail: item.stop.reason };
   const summary = { eyebrow: item.printer?.name || area.label, detail: item.returned && `Entrega la devolvió: ${item.returned}` };
   if (item.step === STEP.SHARE) return { ...summary, title: "Falta elegir la impresora" };
   if (item.step === STEP.DONE) return { ...summary, title: "Este archivo está listo" };
@@ -38,6 +40,7 @@ function getSummary(item, area) {
 function getPrimary(item, { isLeader, busy }) {
   if (item.isBlocked) return null;
   if (item.problem) return { key: "withdraw", label: busy ? "Guardando…" : "Ya se resolvió" };
+  if (item.stop) return { key: "resume", label: busy ? "Guardando…" : "Seguir" };
   if (busy) return { key: "next", label: "Guardando…" };
   if (item.step === STEP.SHARE) return isLeader ? { key: "back", label: "Volver a repartir" } : null;
   return item.step === STEP.DONE ? null : { key: "next", label: getStepAction(item.step) };
@@ -97,7 +100,8 @@ export default function ProductionOrderPage({
     ...(previous && !item.isBlocked ? [{ key: "stepBack", label: previous, icon: "back", plain: true, disabled: busy }] : []),
     ...(item.step === STEP.DONE && item.isOpen ? [{ key: "reopen", label: "Volver a terminación", icon: "back", plain: true, disabled: busy }] : []),
     ...(isLeader && area.isRoom && item.step === STEP.TODO && item.printer ? [{ key: "unassign", label: "Cambiar impresora", icon: "print", plain: true, disabled: busy }] : []),
-    ...(item.isOpen && !item.isBlocked && !item.problem && item.step !== STEP.DONE ? [{ key: "problem", label: "Tengo un problema", icon: "alert", plain: true, disabled: busy }] : []),
+    ...(item.isOpen && !item.isBlocked && !item.problem && item.step !== STEP.DONE ? [{ key: "problem", label: "El archivo está mal", icon: "alert", plain: true, disabled: busy }] : []),
+    ...(canStopWork(item) ? [{ key: "stop", label: "Parar", icon: "pause", plain: true, disabled: busy }] : []),
     ...(canTransfer ? [{ key: "transfer", label: "Transferir", icon: "user", plain: true, disabled: busy }] : []),
     { key: "download", label: downloading ? "Preparando…" : "Descargar archivo", icon: "download", description: `Descargar ${item.name}`, disabled: downloading },
   ];
@@ -106,7 +110,14 @@ export default function ProductionOrderPage({
   return (
     <WorkPage
       title={view.client}
-      tags={[{ label: `Orden ${view.code}` }, view.urgent && { label: "911 · Urgente", alert: true }, item.returned && { label: "Devuelta por Entrega", alert: true }, item.problem && { label: "Espera a Diseño", alert: true }].filter(Boolean)}
+      tags={[
+        { label: `Orden ${view.code}` },
+        view.urgent && { label: "911 · Urgente", alert: true },
+        item.isExpress && { label: "Express", tone: "express" },
+        item.returned && { label: "Devuelta por Entrega", alert: true },
+        item.problem && { label: "Espera a Diseño", alert: true },
+        item.stop && { label: "Parado", tone: "partial" },
+      ].filter(Boolean)}
       documentTitle={`${item.name} · ${view.code}`}
       subject={item}
       actions={actions}
@@ -119,13 +130,15 @@ export default function ProductionOrderPage({
       <div className="op-grid">
         <div className="op-work">
           <OrderPageCard
-            title={item.name}
+            title={shortenFileName(item.name)}
             className="op-wide"
             aside={(
               <div className="pw-tags">
+                {item.place && <WorkTag>{item.place}</WorkTag>}
                 {item.type && <WorkTag tone="kind" icon={item.type.code}>{item.type.label}</WorkTag>}
                 {item.materials && <WorkTag>{item.materials}</WorkTag>}
                 {file.termination_name && <WorkTag>{file.termination_name}</WorkTag>}
+                {item.by && <WorkTag icon="user">{item.by}</WorkTag>}
               </div>
             )}
           >

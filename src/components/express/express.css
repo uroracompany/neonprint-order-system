@@ -1,8 +1,8 @@
 /* The express invoice: its tag, its window in Diseño, the one of its files and the one that collects it in Caja. */
 .ex-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 6px; border-radius: var(--ob-radius-pill); background: var(--ob-ink); color: var(--ob-white); font-size: var(--ob-size-2xs); font-weight: 800; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .bw-head .ex-tag { margin-left: 4px; }
+.ob-card__meta .ex-tag { margin: -3px 0 -3px 6px; }
 .ex-tag svg { flex: none; fill: currentColor; stroke: none; }
-.pw-tags .ex-tag { min-height: 26px; box-sizing: border-box; padding: 2px 11px 2px 8px; font-size: var(--ob-size-xs); }
 
 /* One product that is being written, and the other one in a line */
 .ex-product { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); }
@@ -59,7 +59,4 @@
 @media (min-width: 641px) and (max-height: 700px) {
   .ex-product { gap: 9px; padding: 11px 14px; }
   .ob-root .ex-product .bw-input { min-height: 38px; }
-}
-@media (min-width: 1400px) {
-  .ob-card__meta .ex-tag { margin-left: 4px; }
 }

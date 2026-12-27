@@ -4,6 +4,9 @@ import { PRODUCTION_TRACKING_STATUS_OPTIONS } from "../utils/constants";
 import { PRODUCTION_ORDER_SELECT } from "../utils/orderListSelect";
 import { readAllRows } from "../utils/readAllRows";
 import { getRecentStart } from "../utils/recentOrders";
+import { shortenFileName } from "../utils/fileValidation";
+import { getOrderActionError } from "../utils/orderStale";
+import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
 // The orders in Producción, and the ones that left it in the last days, to find a file that was finished.
 export const listProductionOrders = () => readAllRows(() => supabase
@@ -28,7 +31,7 @@ export const listProductionAreas = () => supabase.from("production_areas").selec
 /** What the shop still has to make, one row for each file. */
 export const listOpenWork = () => supabase
   .from("order_production_files")
-  .select("id,status,production_area_code,print_type,printer_id,machine_started_at,assigned_to,order:orders!inner(status)")
+  .select("id,status,production_area_code,print_type,printer_id,machine_started_at,stop_reason,assigned_to,order:orders!inner(status)")
   .eq("order.status", "in_Production")
   .in("status", ["pending", "in_production"]);
 
@@ -51,8 +54,21 @@ export const setFileStatus = (fileId, status, deliveryId = null) => supabase.rpc
 // Whether finishing this file finishes the order, which then goes to Entrega.
 export const isLastFile = (fileId) => supabase.rpc("will_complete_production_order", { p_file_id: fileId });
 
-// What is wrong with a file, for Diseño; without words, it is taken back.
-export const reportFileProblem = (fileId, problem) => supabase.rpc("report_production_file_problem", { p_file_id: fileId, p_problem: problem });
+// What is wrong with a file, for Diseño, with what was uploaded to show it; without words, it is taken back.
+export const reportFileProblem = (fileId, problem, fileIds = []) => supabase.rpc("report_production_file_problem", { p_file_id: fileId, p_problem: problem, p_file_ids: fileIds });
+
+// Stops these files where they are, with why; without words, they go on (ADR 0019). Answers the ones that changed.
+export const stopFiles = (fileIds, reason) => supabase.rpc("stop_production_files", { p_file_ids: fileIds, p_reason: reason });
+
+/** Uploads what shows a problem. Answers { fileId } or { problem }. */
+export async function uploadProblemFile(orderId, file, onProgress) {
+  try {
+    const { fileId } = await uploadOrderAsset({ bucket: "order-docs", path: `orders/${orderId}/ref-images/${buildStorageSafeFileName(file, "problema-")}`, file, onProgress, returnMetadata: true });
+    return fileId ? { fileId } : { problem: "No se pudo registrar el archivo. Inténtalo de nuevo." };
+  } catch (error) {
+    return { problem: getOrderActionError(error, `No se pudo subir "${shortenFileName(file.name)}".`, "production-problem") };
+  }
+}
 
 export const setFileType = (fileId, type) => supabase.rpc("set_production_file_type", { p_file_id: fileId, p_print_type: type });
 

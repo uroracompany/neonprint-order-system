@@ -13,7 +13,10 @@ export default function ReasonWindow({
   reasons = [],
   placeholder = "Escribe el motivo",
   minLength = 1,
-  // What happens next, under the text.
+  // Another thing that goes with the text, under it. onPaste: what is pasted while writing.
+  extra = null,
+  onPaste,
+  // What happens next, at the end.
   hint,
   confirmLabel,
   busyLabel,
@@ -75,8 +78,10 @@ export default function ReasonWindow({
           value={reason}
           disabled={busy}
           onChange={(event) => setReason(event.target.value)}
+          onPaste={onPaste}
         />
         {isShort && <small id={hintId} className="bw-muted">Escribe al menos {minLength} caracteres.</small>}
+        {extra}
       </div>
       {hint && <p className="bw-hint">{hint}</p>}
     </BoardWindow>

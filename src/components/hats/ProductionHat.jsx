@@ -11,6 +11,7 @@ import { STEP, getAreaPrinters, getFileStep, getPrinterQueues, getProductionWork
 import LastFileWindow from "../production/LastFileWindow";
 import ProblemWindow from "../production/ProblemWindow";
 import ProductionOrderPage from "../production/ProductionOrderPage";
+import StopWindow from "../production/StopWindow";
 import BoardNote from "../workbench/BoardNote";
 import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
 import ProductionHatPage from "./ProductionHatPage";
@@ -85,7 +86,8 @@ export default function ProductionHat({ view, names, people, primary, draw, onPl
           onBack={onBack}
         />,
       )}
-      {steps.reporting && <ProblemWindow item={steps.reporting} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
+      {steps.reporting && <ProblemWindow item={steps.reporting} designer={names[steps.reporting.order.order.designer_id]} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
+      {steps.stopping && <StopWindow item={steps.stopping} others={[]} busy={steps.saving.has(steps.stopping.id)} onConfirm={steps.stop} onClose={steps.cancelStop} />}
       {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[order.id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
     </>
   );

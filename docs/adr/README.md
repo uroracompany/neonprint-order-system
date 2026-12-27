@@ -24,5 +24,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0016](0016-avisos-en-vivo-y-lecturas-repartidas.md) | Los avisos en vivo llegan solo a quien le toca, y las pantallas no leen todas a la vez | Vigente |
 | [0017](0017-servidor-lento.md) | Cuando el servidor va lento, las pantallas lo dicen y nadie pierde lo que hizo | Vigente |
 | [0018](0018-lo-que-se-decia-por-fuera.md) | El pedido del cliente, los problemas de Producción, el cuadre y las correcciones quedan en el sistema | Vigente |
+| [0019](0019-trabajo-parado-y-cartas-pequenas.md) | Un trabajo de Producción se puede parar con su motivo, y sus cartas son pequeñas | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

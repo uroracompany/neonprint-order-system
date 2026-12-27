@@ -7,7 +7,7 @@ import {
   replaceDesignFile,
   uploadDesignFile,
 } from "../services/designerFilesService";
-import { getDesignerFileRecords } from "../utils/designerOrderFiles";
+import { getDesignerFileRecords, getProblemFiles } from "../utils/designerOrderFiles";
 import {
   areSameSettings,
   changeSettings,
@@ -17,6 +17,7 @@ import {
   suggestFileName,
 } from "../utils/designerFileSettings";
 import { createFileThumbnail } from "../utils/fileThumbnail";
+import { shortenFileName } from "../utils/fileValidation";
 import { getOrderActionError } from "../utils/orderStale";
 import { useKeptState } from "./useKeptState";
 import { useOrderThumbnails } from "./useOrderThumbnails";
@@ -69,6 +70,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
       isSaving: Boolean(saving[key]),
       // What Producción said that is wrong with it.
       problem: file.productionFile?.problem || "",
+      problemFiles: getProblemFiles(order, file.productionFile),
       // What could not be saved, and is saved now, is no longer an error.
       error: failed && (isDirty || !failed.isSave) ? failed.text : "",
       canEdit: editable && Boolean(file.productionFile) && team.status === "ready",
@@ -141,7 +143,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
       if (fileId) void refresh(orderId);
       const message = getMessage(error, "No se pudo subir el archivo.");
       patchUpload(key, { status: "failed", progress: null, error: message });
-      onUploadFailed?.(`${file.name}: ${message}`);
+      onUploadFailed?.(`${shortenFileName(file.name)}: ${message}`);
     }
   };
 

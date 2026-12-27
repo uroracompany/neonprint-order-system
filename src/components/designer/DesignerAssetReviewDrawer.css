@@ -45,6 +45,8 @@
 }
 
 .designer-asset-review-drawer .ps-modal-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text, #0f1e40);
   font-size: 17px;
   font-weight: 700;

@@ -50,7 +50,7 @@ describe("the departments", () => {
 
   it("says what each one has to print now", async () => {
     await openAreas();
-    expect(row("Estándar 1").getByText("2 archivos")).toBeInTheDocument();
+    expect(row("Impresora 1").getByText("2 archivos")).toBeInTheDocument();
     expect(row("Roland").getByText("Libre")).toBeInTheDocument();
     expect(row("Vieja").getByText("Fuera de uso")).toBeInTheDocument();
     expect(screen.queryByText("DTF UV")).not.toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("the departments", () => {
   it("warns that the work goes back before a printer stops, and keeps the window open if it fails", async () => {
     service.savePrinter.mockResolvedValue({ error: { message: "Ya hay una impresora con ese nombre." } });
     await openAreas();
-    await press("Editar", row("Estándar 1"));
+    await press("Editar", row("Impresora 1"));
     await press("Fuera de uso", dialog());
     expect(screen.getByText("Lo que espera en esta impresora vuelve a quien reparte.")).toBeInTheDocument();
     await press("Guardar", dialog());

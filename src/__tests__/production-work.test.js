@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DTF, DTF_PRINTERS, NOW, PRINTERS, ROOM, makeWorkFile, makeWorkOrder } from "../test-utils/production-work";
-import { STEP, countOpenWork, countPrinterWork, describeWorkPlace, getAreaPrinters, getDownloadName, getFileStep, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
+import { STEP, countOpenWork, countPrinterWork, describeQueue, describeWorkPlace, getAreaPrinters, getDownloadName, getFileStep, getMachineWork, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
 
 const workOf = (orders, options = {}) => getProductionWork(orders, { area: DTF, now: NOW, ...options });
 const plot = (id, row = {}) => makeWorkFile(id, { production_area_code: "ploteo", print_type: "estandar", ...row });
@@ -14,10 +14,16 @@ describe("step of a file", () => {
   });
 
   it("waits for the leader while it has no printer in use", () => {
-    expect(getFileStep(plot("a"), { isRoom: true })).toBe(STEP.SHARE);
-    expect(getFileStep(plot("a", { printer_id: "e1" }), { isRoom: true })).toBe(STEP.TODO);
+    expect(getFileStep(plot("a"), { leaderId: "yo" })).toBe(STEP.SHARE);
+    expect(getFileStep(plot("a", { assigned_to: null }), { leaderId: "yo" })).toBe(STEP.SHARE);
+    expect(getFileStep(plot("a", { printer_id: "e1" }), { leaderId: "yo" })).toBe(STEP.TODO);
     const [item] = workOf([makeWorkOrder({}, [plot("a", { printer_id: "apagada" })])], { area: ROOM });
     expect(item).toMatchObject({ step: STEP.SHARE, printer: null });
+  });
+
+  it("does not wait for the leader when it was given to another person", () => {
+    const [item] = workOf([makeWorkOrder({}, [plot("a", { assigned_to: "luis" })])], { area: ROOM, people: { luis: "Luis Cruz" } });
+    expect(item).toMatchObject({ step: STEP.TODO, by: "Luis" });
   });
 });
 
@@ -31,6 +37,15 @@ describe("work of an area", () => {
     ]);
     expect(work.map((item) => item.name)).toEqual(["urgente", "hoy", "después", "sin fecha"]);
     expect(work.map((item) => item.isToday)).toEqual([false, true, false, false]);
+  });
+
+  it("puts express after 911, and what is stopped after what can be done", () => {
+    const work = workOf([
+      makeWorkOrder({ id: "1", delivery_date: "2026-12-26" }, [makeWorkFile("hoy"), makeWorkFile("parado", { stop_reason: "Falta material" })]),
+      makeWorkOrder({ id: "2", delivery_date: "2026-12-30", express: [{ name: "Logo" }] }, [makeWorkFile("express")]),
+      makeWorkOrder({ id: "3", delivery_date: "2026-12-31", order_type: "orden 911" }, [makeWorkFile("urgente"), makeWorkFile("con problema", { problem: "No abre" })]),
+    ]);
+    expect(work.map((item) => item.name)).toEqual(["urgente", "express", "hoy", "parado", "con problema"]);
   });
 
   it("only has the files of the area, and says which one of the order each is", () => {
@@ -56,6 +71,21 @@ describe("work of an area", () => {
     const people = { yadier: "Yadier Soto" };
     expect(workOf([makeWorkOrder({}, [plot("a", row)])], { area: ROOM, people })[0].by).toBe("Yadier");
     expect(workOf([makeWorkOrder({}, [makeWorkFile("a", row)])], { people })[0].by).toBe("");
+  });
+
+  it("knows the machine of each file: its printer in a room, and the one of its type where nobody shares", () => {
+    const work = workOf([makeWorkOrder({}, [plot("a", { printer_id: "e1" }), plot("b", { printer_id: "e1", status: "in_termination" }), plot("c", { printer_id: "e2" }), plot("d", { printer_id: "e1" }), plot("e", { assigned_to: "luis" })])], { area: ROOM });
+    const names = (id) => getMachineWork(work, work.find((item) => item.id === id)).map((item) => item.id);
+    expect(names("a")).toEqual(["d"]);
+    expect(names("e")).toEqual([]);
+    expect(workOf([makeWorkOrder({}, [makeWorkFile("a")])])[0].machine).toEqual({ id: "textil", name: "DTF Textil" });
+  });
+
+  it("does not suggest a printer with something stopped", () => {
+    const work = workOf([makeWorkOrder({}, [plot("a", { printer_id: "e1", stop_reason: "Máquina dañada" }), plot("b", { printer_id: "e2" })])], { area: ROOM });
+    const options = getPrinterOptions(getPrinterQueues(work, PRINTERS), "estandar");
+    expect(options.map((option) => option.isBest)).toEqual([false, true]);
+    expect(describeQueue(options[0])).toBe("1 parado");
   });
 
   it("knows when the type is missing, only where there are types", () => {
@@ -110,8 +140,12 @@ describe("printers of a room", () => {
     expect(countOpenWork(work)).toBe(3);
   });
 
-  it("offers the ones of the type, and marks the one with less to do", () => {
+  it("offers the ones of the type, and suggests the one with less to do", () => {
     expect(getPrinterOptions(queues, "estandar").map((option) => [option.printer.id, option.isBest])).toEqual([["e1", false], ["e2", true]]);
+    const free = getPrinterQueues([], PRINTERS);
+    // With the same work in all of them there is nothing to suggest.
+    expect(getPrinterOptions(free, "estandar").some((option) => option.isBest)).toBe(false);
+    expect(getPrinterOptions(queues, "roland").map((option) => option.isBest)).toEqual([false]);
     expect(getPrinterOptions(queues, undefined).map((option) => option.isBest)).toEqual([false, false, false]);
   });
 });

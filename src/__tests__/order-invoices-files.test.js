@@ -66,6 +66,13 @@ describe("files of an order with an invoice", () => {
     expect((await write({ ...ORDER, status: "cancelled" }, "admin", "jefa", "payment"))?.status).toBe(403);
   });
 
+  it("lets Producción show what is wrong with a file while it is making the order, and nothing else", async () => {
+    for (const status of ["in_Production", "in_Termination"]) expect(await write({ ...ORDER, status }, "dtf_producer", "pedro", "reference")).toBeNull();
+    for (const [change, category] of [[{ status: "in_Completed" }, "reference"], [{ status: "in_Production", is_archived: true }, "reference"], [{ status: "in_Production", operational_status: "blocked" }, "reference"], [{ status: "in_Production" }, "design"], [{ status: "in_Production" }, "payment"]]) {
+      expect(await write({ ...ORDER, ...change }, "dtf_producer", "pedro", category)).not.toBeNull();
+    }
+  });
+
   it("lets any cashier bring the photo of the next payments, also of a closed order, only if there is an invoice", async () => {
     for (const order of [inCaja, { ...inCaja, status: "in_Production", payment_status: "parcial" }, { ...inCaja, status: "in_Delivered", payment_status: "credito", is_archived: true }]) {
       expect(await write(order, "quote", "julia", "payment")).toBeNull();
