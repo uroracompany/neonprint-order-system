@@ -26,7 +26,7 @@ estuvo parado. Sin eso no hay con qué comparar un año.
 
 - La migración va antes que el código. Lo que se devolvió a Diseño se cuenta desde el 27 de diciembre de 2026, cuando empezó a guardarse.
 - Impresoras y personas salen de Analítica > Operación para no decir lo mismo dos veces. `admin_business_analytics` las sigue
-  devolviendo mientras haya código anterior publicado.
+  devolviendo, y `admin_list_team_work` sigue existiendo, mientras haya código anterior publicado.
 - Los días feriados no se conocen: cuentan como días de trabajo.
 
 ## Alternativas

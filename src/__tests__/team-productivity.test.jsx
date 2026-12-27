@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readTeamProductivity = vi.hoisted(() => vi.fn());
 vi.mock("../../supabaseClient", () => ({ supabase: {} }));
-vi.mock("../services/adminBusinessService", () => ({ readTeamProductivity, listTeamWork: vi.fn() }));
+vi.mock("../services/adminBusinessService", () => ({ readTeamProductivity }));
 vi.mock("../services/adminPeopleService", () => ({ listEmployees: vi.fn() }));
 vi.mock("../utils/serverTime", async (load) => ({ ...await load(), getNow: () => new Date("2026-12-26T18:00:00Z") }));
 

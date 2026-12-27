@@ -2,7 +2,8 @@
 // userId: who looks. onSee(department): its productivity. onMessage(text): what a save says when it ends.
 import { useMemo, useState } from "react";
 import { useLatestRead } from "../../hooks/useLatestRead";
-import { listTeamWork } from "../../services/adminBusinessService";
+import { usePeriodNumbers } from "../../hooks/usePeriodNumbers";
+import { readTeamProductivity } from "../../services/adminBusinessService";
 import { listEmployees } from "../../services/adminPeopleService";
 import { groupTeam, presentPerson } from "../../utils/adminTeamView";
 import { countOf } from "../../utils/businessSummaryView";
@@ -18,14 +19,14 @@ import "./Team.css";
 
 export default function TeamPeople({ userId, onSee, onMessage }) {
   const team = useLatestRead(listEmployees, { name: "el equipo" });
-  const work = useLatestRead(listTeamWork, { name: "el trabajo del equipo" });
+  const work = usePeriodNumbers(readTeamProductivity, "month", 0, "el trabajo del equipo");
   const [search, setSearch] = useState("");
   const [showsRetired, setShowsRetired] = useState(false);
   // { person }: whose window is open, null for a new one.
   const [dialog, setDialog] = useState(null);
   // Without what they did, the people are still shown.
   const isReady = team.data && (work.data || work.failed);
-  const views = useMemo(() => (isReady ? team.data.map((person) => presentPerson(person, work.data)) : []), [isReady, team.data, work.data]);
+  const views = useMemo(() => (isReady ? team.data.map((person) => presentPerson(person, work.data?.numbers.people || null)) : []), [isReady, team.data, work.data]);
   const written = search.trim();
   const departments = useMemo(() => groupTeam(views.filter(({ isRetired }) => showsRetired || !isRetired), written), [showsRetired, views, written]);
   const retired = views.filter(({ isRetired }) => isRetired).length;
