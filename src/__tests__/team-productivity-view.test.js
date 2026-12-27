@@ -57,18 +57,57 @@ describe("the productivity of the team", () => {
     expect(valuesOf("production")["Máquinas paradas"]).toBe("42 h");
   });
 
-  it("shows six months, the last one of now", () => {
-    expect(of("sales").months.map(({ label, value }) => `${label} ${value}`)).toEqual(["Jul 58", "Ago 66", "Sep 75", "Oct 82", "Nov 95", "Dic 100"]);
-    expect(of("sales").months.at(-1).isNow).toBe(true);
+  describe("the chart of what was done", () => {
+    const say = (key, seen) => of(key, seen).steps.map(({ label, text }) => `${label} ${text}`.trim());
+
+    it("shows six months, the last one of now", () => {
+      expect(view().history).toMatchObject({ title: "Mes a mes", missing: 0 });
+      expect(say("sales")).toEqual(["Jul 58", "Ago 66", "Sep 75", "Oct 82", "Nov 95", "Dic 100"]);
+      expect(of("sales").steps.at(-1).isNow).toBe(true);
+      expect(of("sales").people[0].steps.at(-1).text).toBe("60");
+    });
+
+    it("goes by weeks until there are three months, and says how many are missing", () => {
+      const seen = view({ since: "2026-11-20" });
+      expect(seen.history).toMatchObject({ title: "Semana a semana", missing: 1 });
+      expect(say("sales", seen)).toEqual(["16 nov 21", "23 nov 21", "30 nov 22", "7 dic 25", "14 dic 23", "21 dic 26"]);
+      expect(say("sales", view({ since: "2026-12-08" }))).toEqual(["7 dic 25", "14 dic 23", "21 dic 26"]);
+    });
+
+    it("shows the days of a week, without a number for the ones that have not come", () => {
+      const seen = presentProductivity({ ...TEAM, now: "2026-12-24T10:00:00", days: TEAM.days.filter(([, , day]) => day <= "2026-12-24") }, { kind: "week", step: 0 });
+      expect(seen.history).toMatchObject({ title: "Día a día", missing: 0 });
+      expect(say("sales", seen)).toEqual(["Lun 5", "Mar 4", "Mié 5", "Jue 2", "Vie", "Sáb"]);
+      expect(of("sales", seen).steps.findIndex(({ isNow }) => isNow)).toBe(3);
+    });
+
+    it("adds the Sunday only when somebody worked", () => {
+      const seen = (days) => presentProductivity({ ...TEAM, now: "2026-12-27T19:00:00", days: [...TEAM.days, ...days] }, { kind: "week", step: 0 });
+      expect(say("sales", seen([]))).toHaveLength(6);
+      expect(say("sales", seen([["sales", "carla", "2026-12-27", 1]])).at(-1)).toBe("Dom 1");
+    });
+  });
+
+  it("divides what was sold, what came back, what was late and the areas", () => {
+    const partsOf = ({ parts }) => parts.map(({ name, text }) => `${name}: ${text}`);
+    expect(partsOf(of("sales").split)).toEqual(["Cobrado: RD$ 330,000", "Por cobrar: RD$ 70,000"]);
+    expect(of("sales").split.center).toEqual({ value: "83%", label: "cobrado" });
+    expect(partsOf(of("design").split)).toEqual(["Bien: 83 órdenes", "Devueltas: 7 órdenes"]);
+    expect(partsOf(of("delivery").split)).toEqual(["A tiempo: 74 órdenes", "Tarde: 6 órdenes"]);
+    expect(of("quote").split).toBeNull();
+    expect(view().printers.areas.map(({ name, value }) => [name, value])).toEqual([["Ploteo", 123], ["Digital", 40]]);
   });
 
   describe("in the first days", () => {
     const early = presentProductivity(NEW_TEAM, MONTH);
 
-    it("shows no money, no comparison and only the months that were recorded", () => {
+    it("shows no money, no comparison and the days of the week", () => {
       expect(early.range.hasBefore).toBe(false);
       expect(Object.keys(valuesOf("sales", early))).toEqual(["Órdenes", "Clientes nuevos", "Esperan en Ventas"]);
-      expect(of("sales", early).months).toHaveLength(1);
+      expect(early.history).toMatchObject({ title: "Día a día", missing: 2 });
+      expect(of("sales", early).steps.map(({ value }) => value)).toEqual([0, 1, 0, 2, 0, 0]);
+      expect(of("sales", early).split).toBeNull();
+      expect(early.printers.areas).toEqual([]);
       expect(factsOf("sales", early)).toEqual({ "Clientes nuevos": "2", "Por persona": "3", "Le esperan": "0" });
       expect(of("sales", early).main).toEqual({ value: 3, text: "3 órdenes", move: null });
       expect(of("sales", early).figures[0].note.text).toBe("Sin comparación todavía");

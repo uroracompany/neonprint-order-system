@@ -1,12 +1,14 @@
 // Productividad of Equipo, ready to be drawn: what each department, person and printer did in a period. The database adds everything up
 // (admin_team_productivity says what each part of its answer is); here it is compared and put in words. The components only draw this.
 import { DEPARTMENTS, getRole } from "./adminTeamView";
-import { countWorkdays, getPeriod, getRange, getStart, movePeriod, toDay, toKey } from "./businessPeriods";
-import { compare, compareCount, countOf, FEW, formatPercent, formatShare, getMonthLabel, getMonthTitle, roundThousands } from "./businessSummaryView";
+import { countWorkdays, formatDay, getColumns, getPeriod, getRange, getStart, movePeriod, toDay, toKey } from "./businessPeriods";
+import { compare, compareCount, countOf, FEW, formatPercent, formatShare, formatThousands, getMonthLabel, getMonthTitle, roundThousands } from "./businessSummaryView";
 import { formatMoney } from "./money";
 
 const HOURS_OF_A_DAY = 10;
-const SHOWN_MONTHS = 6;
+const SHOWN_COLUMNS = 6;
+// With fewer months than these the history goes by weeks, and with fewer weeks by days: there is always something to compare.
+const COLUMNS_NEEDED = 3;
 const LONG_BACKLOG = 60;
 const AREAS = { dtf: "DTF", digital: "Digital", ploteo: "Ploteo" };
 const NO_COMPARISON = { change: null, text: "Sin comparación todavía" };
@@ -124,15 +126,53 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
   ];
 }
 
+/* The moments of the charts of what was done, the last one the most recent: the days of a week, or the last months of the other periods.
+   { title, missing: how many months until they can be drawn, from: which rows of the answer, columns: [{ key, label, name, isNow, isAhead }] }. */
+function getHistory({ kind, end }, since, days) {
+  const last = end - 0.01;
+  const getLast = (unit, getLabel, getName) => Array.from({ length: SHOWN_COLUMNS }, (_, index) => movePeriod(unit, getStart(unit, last), index + 1 - SHOWN_COLUMNS))
+    .filter((start) => movePeriod(unit, start, 1) > since)
+    .map((start, index, all) => ({ key: toKey(start), label: getLabel(start), name: getName(start), isNow: index === all.length - 1 }));
+  const months = getLast("month", (start) => getMonthLabel(toKey(start)), (start) => getMonthTitle(toKey(start)));
+  if (kind !== "week" && months.length >= COLUMNS_NEEDED) return { title: "Mes a mes", missing: 0, from: "months", columns: months };
+  const missing = kind === "week" ? 0 : COLUMNS_NEEDED - months.length;
+  const weeks = getLast("week", formatDay, (start) => `${formatDay(start)} al ${formatDay(start + 5)}`);
+  if (kind !== "week" && weeks.length >= COLUMNS_NEEDED) return { title: "Semana a semana", missing, from: "weeks", columns: weeks };
+  const from = getStart("week", last);
+  const { columns } = getColumns({ kind: "week", from, to: movePeriod("week", from, 1) }, (day) => days.some(([, , start]) => start === toKey(day)));
+  const today = columns.filter((day) => day.from <= last).at(-1);
+  return { title: "Día a día", missing, from: "days", columns: columns.map((day) => ({ key: toKey(day.from), label: day.label, name: day.name, isNow: day === today, isAhead: day.from > last })) };
+}
+
+// The two parts of a whole that say the most of a department, for a ring. Null when there is nothing to divide.
+function getSplit({ key, now: { amount, paid, judged, good } }, hasMoney) {
+  const split = (title, hint, [whole, part], center, names, format) => (whole > 0 ? {
+    title,
+    hint,
+    center: { value: whole < FEW ? formatShare(part, whole) : formatPercent(part / whole), label: center },
+    parts: [part, whole - part].map((value, index) => ({ key: names[index], name: names[index], value, text: format(value) })),
+  } : null);
+  const inOrders = (value) => countOf(value, "orden", "órdenes");
+  if (key === "sales" && hasMoney) return split("Lo vendido", "Cuánto entró y cuánto falta", [amount, paid], "cobrado", ["Cobrado", "Por cobrar"], (value) => formatMoney(Math.round(value)));
+  if (key === "design") return split("Bien a la primera", "Si Producción devolvió algún archivo", [judged, good], "bien", ["Bien", "Devueltas"], inOrders);
+  if (key === "delivery") return split("A tiempo", "De las que tenían fecha", [judged, good], "a tiempo", ["A tiempo", "Tarde"], inOrders);
+  return null;
+}
+
 function getPrinters({ printers, loose }, { note, hasMoney }) {
-  const rows = printers.map(({ id, name, now, before }) => ({ key: id, name, ...now, move: note(now.files, before.files) }));
+  const rows = printers.map(({ id, name, area, now, before }) => ({ key: id, name, area, ...now, move: note(now.files, before.files) }));
   const withPrinters = new Set(printers.map(({ area }) => area));
   return {
     rows,
+    // What each area made, with printers or without, from the most to the least.
+    areas: Object.entries(AREAS).map(([area, name]) => {
+      const value = sum(rows.filter((row) => row.area === area), ({ files }) => files) + sum(loose.filter((line) => line.area === area), ({ files }) => files);
+      return { key: area, name, value, text: countOf(value, "archivo") };
+    }).filter(({ value }) => value > 0).sort((one, other) => other.value - one.value),
     hasWork: rows.some(({ files }) => files > 0),
     measures: [
-      { key: "files", label: "Archivos", format: (value) => countOf(value, "archivo"), says: "La que más imprime" },
-      ...(hasMoney ? [{ key: "sold", label: "Genera", format: (value) => roundThousands(value), says: "La que más dinero genera" }] : []),
+      { key: "files", label: "Archivos", format: (value) => value.toLocaleString("en-US"), says: "La que más imprime" },
+      ...(hasMoney ? [{ key: "sold", label: "Genera", format: formatThousands, says: "La que más dinero genera" }] : []),
       ...(rows.some(({ hours }) => hours > 0) ? [{ key: "hours", label: "Horas", format: formatHours, says: "La que más trabaja" }] : []),
     ],
     // What an area without printers did, and what was printed without saying where.
@@ -163,17 +203,18 @@ export function presentProductivity(data, { kind, step }) {
     note: (value, last, options) => (range.hasBefore ? compareCount(value, last, options) : null),
     moneyNote: (value, last, options) => (canCompareMoney ? compare(value, last, options) : null),
   };
-  const lastMonth = getStart("month", range.end - 0.01);
-  const months = Array.from({ length: SHOWN_MONTHS }, (_, index) => movePeriod("month", lastMonth, index + 1 - SHOWN_MONTHS)).filter((month) => movePeriod("month", month, 1) > since);
-  const getMonths = (rows) => months.map((day) => {
-    const month = toKey(day);
-    const value = sum(rows.filter((row) => row[2] === month), (row) => row[3]);
-    return { key: month, label: getMonthLabel(month), name: getMonthTitle(month), value, text: value.toLocaleString("en-US"), isNow: movePeriod("month", day, 1) > now };
-  });
+  const history = getHistory(range, since, data.days);
+  const getSteps = (department, id) => {
+    const done = {};
+    data[history.from].forEach(([of, person, start, count]) => {
+      if (of === department && (!id || person === id)) done[start] = (done[start] || 0) + count;
+    });
+    return history.columns.map((column) => ({ ...column, value: done[column.key] || 0, text: column.isAhead ? "" : (done[column.key] || 0).toLocaleString("en-US") }));
+  };
   const printers = getPrinters(data, context);
   const [mostStopped] = printers.stops;
   const stopped = mostStopped ? { hours: sum(printers.stops, ({ value }) => value), name: mostStopped.name } : null;
-  const paceFrom = movePeriod("month", lastMonth, -1);
+  const paceFrom = movePeriod("month", getStart("month", range.end - 0.01), -1);
   const workdays = countWorkdays(Math.max(paceFrom, since), range.end);
 
   const departments = DEPARTMENTS.filter(({ unit }) => unit).map(({ key, name, stage, unit }) => {
@@ -190,7 +231,7 @@ export function presentProductivity(data, { kind, step }) {
         values: Object.fromEntries(measures.map((measure) => [measure.key, measure.read(person.now)])),
         main: getMain({ key, unit }, person.now, person.before, context, (amount) => formatMoney(Math.round(amount))),
         move: context.note(person.now.done || 0, person.before.done || 0),
-        months: getMonths(rows.filter(([, id]) => id === person.id)),
+        steps: getSteps(key, person.id),
       };
     }).sort((one, other) => (other.now.done || 0) - (one.now.done || 0) || one.name.localeCompare(other.name, "es"));
     const all = addUp(people, "now");
@@ -210,7 +251,8 @@ export function presentProductivity(data, { kind, step }) {
         { label: "Le esperan", value: String(waiting) },
       ],
       figures: getFigures(department, { ...context, stopped }),
-      months: getMonths(rows),
+      steps: getSteps(key),
+      split: getSplit(department, hasMoney),
       best: best && { name: best.name, says: all.done < FEW ? `${best.now.done} de ${countOf(all.done, ...unit)}` : `el ${formatPercent(best.now.done / all.done)} del total`, isAlone: active.length === 1 },
       // Who had more work sent back than one, when there is somebody to compare with.
       again: ["design", "production"].includes(key) && active.length > 1
@@ -224,5 +266,5 @@ export function presentProductivity(data, { kind, step }) {
     };
   });
 
-  return { range, before, departments, printers };
+  return { range, before, history, departments, printers };
 }

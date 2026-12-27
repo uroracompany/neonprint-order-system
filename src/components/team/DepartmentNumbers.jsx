@@ -1,4 +1,4 @@
-// Everything of one department: its four numbers, how much each person does, its months and, in Producción, its printers.
+// Everything of one department: its four numbers, how much each person does, its history, how it is divided and, in Producción, its printers.
 // view: presentProductivity. department: one of its departments.
 import { useState } from "react";
 import { sayPeriod } from "../../utils/businessPeriods";
@@ -6,18 +6,18 @@ import BusinessFigures from "../admin/BusinessFigures";
 import ChangeNote from "../admin/ChangeNote";
 import Panel from "../admin/Panel";
 import HorizontalBars from "../charts/HorizontalBars";
+import RingChart from "../charts/RingChart";
 import { PersonAvatar } from "../workbench/PersonOption";
 import Segments from "../workbench/Segments";
-import DepartmentMonths from "./DepartmentMonths";
 import PersonNumbers from "./PersonNumbers";
-import PrinterRanking from "./PrinterRanking";
-import PrinterStops from "./PrinterStops";
+import PrinterPanels from "./PrinterPanels";
+import WorkHistory from "./WorkHistory";
 
 const DRAWN = 3;
 
 export default function DepartmentNumbers({ view, department }) {
-  const { range, before, printers } = view;
-  const { key: part, name, unit, people, measures, figures, months, best, again } = department;
+  const { range, before, history, printers } = view;
+  const { key: part, name, people, measures, figures, split, best, again } = department;
   const [by, setBy] = useState(measures[0].key);
   const [openId, setOpenId] = useState(null);
   const drawn = measures.slice(0, DRAWN);
@@ -28,8 +28,8 @@ export default function DepartmentNumbers({ view, department }) {
   return (
     <>
       <div className="an-figures"><BusinessFigures figures={figures} /></div>
-      <div className="ah-pair">
-        <Panel title="Cuánto hace cada uno" hint="Toca a una persona para ver sus meses" aside={<Segments label="Medir por" options={drawn.map(({ key, label }) => ({ value: key, label }))} value={measure.key} onChange={setBy} />}>
+      <div className={split ? "tm-three" : "ah-pair"}>
+        <Panel title="Cuánto hace cada uno" hint="Toca a una persona para ver lo suyo" aside={<Segments label="Medir por" options={drawn.map(({ key, label }) => ({ value: key, label }))} value={measure.key} onChange={setBy} />}>
           {people.length > 0
             ? <HorizontalBars key={measure.key} onSelect={setOpenId} rows={sorted.map((person) => ({ key: person.id, name: person.name, ...person.values[measure.key] }))} />
             : <p className="ah-say">Nadie trabaja en {name} todavía.</p>}
@@ -40,9 +40,10 @@ export default function DepartmentNumbers({ view, department }) {
             </div>
           )}
         </Panel>
-        <DepartmentMonths name={name} unit={unit} months={months} />
+        <WorkHistory history={history} department={department} />
+        {split && <Panel title={split.title} hint={split.hint}><RingChart parts={split.parts} center={split.center} /></Panel>}
       </div>
-      {part === "production" && <div className="ah-pair"><PrinterRanking printers={printers} /><PrinterStops stops={printers.stops} /></div>}
+      {part === "production" && <PrinterPanels printers={printers} />}
       {people.length > 0 && (
         <Panel title="Persona por persona" hint={`Lo que hizo cada uno ${sayPeriod(range)}`}>
           <table className="an-table tm-table">
@@ -67,7 +68,7 @@ export default function DepartmentNumbers({ view, department }) {
           </table>
         </Panel>
       )}
-      {open && <PersonNumbers person={open} department={department} period={sayPeriod(range)} onClose={() => setOpenId(null)} />}
+      {open && <PersonNumbers person={open} department={department} history={history} period={sayPeriod(range)} onClose={() => setOpenId(null)} />}
     </>
   );
 }

@@ -131,6 +131,9 @@ begin
   perform pg_temp.ok('Entrega', pg_temp.did(r, v_delivery, 'delivery') = '{"done": 1, "hours": 5.00, "timed": 1, "judged": 1, "good": 1}');
   perform pg_temp.ok('nobody appears where they did nothing', (select count(*) = 1 from jsonb_array_elements(r->'people') x where x->>'id' = v_producer::text) and not exists (select 1 from jsonb_array_elements(r->'people') x where x->>'id' = v_admin::text));
   perform pg_temp.ok('month by month', r->'months' @> jsonb_build_array(jsonb_build_array('sales', v_seller, '2025-02-01', 1), jsonb_build_array('sales', v_seller, '2025-03-01', 2)));
+  perform pg_temp.ok('week by week', r->'weeks' @> jsonb_build_array(jsonb_build_array('sales', v_seller, '2025-02-24', 1), jsonb_build_array('sales', v_seller, '2025-03-03', 2)));
+  perform pg_temp.ok('and day by day, only of the last week', r->'days' @> jsonb_build_array(jsonb_build_array('sales', v_seller, '2025-03-03', 1), jsonb_build_array('sales', v_seller, '2025-03-04', 1), jsonb_build_array('production', v_producer, '2025-03-04', 3))
+    and (select count(*) = 2 from jsonb_array_elements(r->'days') x where x->>0 = 'sales'));
   select x->'now' into p from jsonb_array_elements(r->'printers') x where x->>'id' = v_printer::text;
   perform pg_temp.ok('its printer: files, its part of the invoice and its hours', p->>'files' = '2' and (p->>'sold')::numeric = 800 and (p->>'hours')::numeric = 4);
   perform pg_temp.ok('when it could not print', (p->>'stopped')::numeric = 2 and p->>'reason' = 'Falta material');
