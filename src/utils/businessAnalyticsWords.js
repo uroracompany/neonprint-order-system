@@ -1,6 +1,6 @@
 // What Analítica says first: if each part of the business goes well, and the three things that move it the most now.
 import { formatTime } from "./businessPeriods";
-import { countOf, formatPercent, roundThousands } from "./businessSummaryView";
+import { countOf, formatPercent } from "./businessSummaryView";
 import { formatMoney } from "./money";
 
 // From which value something goes well, and from which one it only needs care; under it, somebody has to look at it.
