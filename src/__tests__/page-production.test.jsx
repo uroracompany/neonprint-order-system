@@ -58,7 +58,7 @@ beforeEach(() => {
 describe("board of an area", () => {
   it("has one screen for whoever does not share the work, without a profile", async () => {
     await open();
-    expect(within(screen.getByRole("banner")).queryByRole("button", { name: /Mi perfil|Trabajos/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mi perfil|^Trabajos/ })).not.toBeInTheDocument();
   });
 
   it("shows each file in its step, with one button", async () => {
