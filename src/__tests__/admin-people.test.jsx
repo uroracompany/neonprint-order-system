@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const business = vi.hoisted(() => Object.fromEntries(["listClientAccounts", "readTeamProductivity", "listOpenCredits"].map((name) => [name, vi.fn()])));
+const business = vi.hoisted(() => Object.fromEntries(["listClientAccounts", "readTeamProductivity", "listOpenCredits", "listDebtors"].map((name) => [name, vi.fn()])));
 const people = vi.hoisted(() => Object.fromEntries([
   "listEmployees", "saveEmployee", "setEmployeeActive", "restoreEmployee", "retireEmployee", "retireClient", "restoreClient", "updateClient", "listClientOrders", "listClientPurchases",
 ].map((name) => [name, vi.fn()])));
@@ -72,6 +72,7 @@ describe("Quién debe", () => {
     const onOpenOrder = vi.fn();
     invoices.list = { loaded: true, failed: false, refresh: vi.fn(), all: [{ id: "f1", code: "F-1", billing_code: "B-10", client_id: "c1", client_name: "Café Aurora", client_phone: "8095550112", status: "partial", balance: 2000, sent_at: daysAgo(10), order_id: "o1" }] };
     business.listOpenCredits.mockResolvedValue(answer([{ id: "r1", order_id: "o2", client_id: "c2", invoice_number: "B-2", issued_at: daysAgo(90), client: { name: "Colegio Sur", phone: null } }]));
+    business.listDebtors.mockResolvedValue(answer([{ id: "f1", client: { id: "c1", name: "Café Aurora", phone: "8095550199" } }]));
     await open(<AdminDebtors userId="yo" onOpenInvoice={onOpenInvoice} onOpenOrder={onOpenOrder} />);
     expect(screen.getByText("Te deben RD$ 2,000 en total")).toBeInTheDocument();
     const [oldest, newest] = screen.getAllByRole("button", { name: "Ver" });
@@ -82,7 +83,7 @@ describe("Quién debe", () => {
     expect(onOpenOrder).toHaveBeenCalledWith("o2");
     if (screen.queryByRole("dialog")) await press("Cerrar", dialog());
     await act(async () => { fireEvent.click(newest); });
-    expect(screen.getByRole("link", { name: "Recordarle por WhatsApp" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Recordarle por WhatsApp" }).href).toContain("8095550199");
     await press("Ver B-10");
     expect(onOpenInvoice).toHaveBeenCalledWith("f1");
   });

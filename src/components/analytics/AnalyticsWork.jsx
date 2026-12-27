@@ -38,7 +38,7 @@ export default function AnalyticsWork({ view }) {
     <>
       <div className="an-figures"><BusinessFigures figures={getFigures(work)} /></div>
       <div className="ah-pair">
-        <Panel title="Dónde se detiene el trabajo" hint="Tiempo de una orden en cada etapa" aside={stages.some(({ usual }) => usual) && <ChartKey items={[["Lo normal", "limit"]]} />}>
+        <Panel title="Dónde se detiene el trabajo" hint="Tiempo de una orden en cada etapa, con noches y domingos" aside={stages.some(({ usual }) => usual) && <ChartKey items={[["Lo normal", "limit"]]} />}>
           <StageTimes stages={stages} stuck={stuck} />
           <p className="ah-say"><WorkFlow stuck={stuck} longest={longest} /></p>
         </Panel>
@@ -59,7 +59,7 @@ export default function AnalyticsWork({ view }) {
       </div>
       <Panel title="Cuándo entra el trabajo" hint="Órdenes nuevas por día y hora, en 4 meses">
         <HeatGrid caption="Más oscuro, más órdenes" columns={busy.hours} rows={busy.rows} describe={(day, hour, value) => `${day} a las ${hour}: ${countOf(value, "orden", "órdenes")}`} />
-        {busy.peak && <p className="ah-say">La hora más fuerte es el <b>{busy.peak.day} a las {busy.peak.hour}</b>.</p>}
+        {busy.peak && <p className="ah-say">La hora más fuerte es el <b>{busy.peak.day} a las {busy.peak.hour}</b></p>}
       </Panel>
     </>
   );

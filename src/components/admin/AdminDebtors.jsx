@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useInvoiceList } from "../../hooks/useInvoiceList";
 import { useLatestRead } from "../../hooks/useLatestRead";
 import useOrdersRealtimeSync from "../../hooks/useOrdersRealtimeSync";
-import { listOpenCredits } from "../../services/adminBusinessService";
+import { listDebtors, listOpenCredits } from "../../services/adminBusinessService";
 import { getDebtors, getRemindUrl, presentDebtor } from "../../utils/adminClientView";
 import { countDays } from "../../utils/adminOrderView";
 import { formatMoney } from "../../utils/money";
@@ -54,10 +54,11 @@ function DebtorWindow({ debtor, onOpen, onClose }) {
 export default function AdminDebtors({ userId, choice, onOpenInvoice, onOpenOrder }) {
   const invoices = useInvoiceList(userId);
   const credits = useLatestRead(listOpenCredits, { name: "los créditos" });
-  useOrdersRealtimeSync({ userId, scope: "admin-debtors", refreshOrders: credits.refresh });
+  const clients = useLatestRead(listDebtors, { name: "los teléfonos de quienes deben" });
+  useOrdersRealtimeSync({ userId, scope: "admin-debtors", refreshOrders: () => Promise.all([credits.refresh(), clients.refresh()]).then((read) => read.every(Boolean)) });
   const [open, setOpen] = useState(null);
-  const loading = (!invoices.loaded && !invoices.failed) || credits.loading;
-  const debtors = useMemo(() => getDebtors(invoices.all, credits.data || []), [credits.data, invoices.all]);
+  const loading = (!invoices.loaded && !invoices.failed) || credits.loading || clients.loading;
+  const debtors = useMemo(() => getDebtors(invoices.all, credits.data || [], clients.data || []), [clients.data, credits.data, invoices.all]);
   const views = useMemo(() => debtors.map(presentDebtor), [debtors]);
   const total = debtors.reduce((sum, debtor) => sum + debtor.owed, 0);
   return (

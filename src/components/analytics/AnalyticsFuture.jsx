@@ -63,7 +63,7 @@ export default function AnalyticsFuture({ view, costs, onCosts }) {
       </Panel>
       <div className="an-half">
         <Panel title="¿Y si…?" hint="Mueve y mira qué pasaría en un mes">
-          {base.average ? <WhatIf base={base} costs={costs} onCosts={onCosts} /> : <div className="an-ask"><p>Con 10 facturas podrás mover las órdenes y la venta promedio, y ver cuánto facturarías y ganarías.</p></div>}
+          {base.average ? <WhatIf base={base} costs={costs} onCosts={onCosts} /> : <div className="an-ask"><p>Con 10 facturas y dos semanas de cobros podrás mover las órdenes y la venta promedio, y ver cuánto facturarías y ganarías.</p></div>}
         </Panel>
         <Panel title="Cuándo se llena el Taller" hint="Si el trabajo sigue creciendo igual">
           {known >= NEEDS.year && rooms.length > 0

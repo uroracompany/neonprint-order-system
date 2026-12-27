@@ -8,6 +8,10 @@ const DAYS_TO_KNOW_THE_PACE = 3;
 export const LOST_AFTER_DAYS = 45;
 // A percent of fewer things than these says nothing: from 1 to 5 orders is 400%.
 export const FEW = 10;
+// Before this, everybody is a new client of the system, although they have been buying for years.
+export const DAYS_TO_KNOW_CLIENTS = 60;
+// With a name under each one, no more weeks than these fit.
+const NAMED_WEEKS = 8;
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const partsOf = (month) => month.split("-").map(Number);
@@ -103,14 +107,19 @@ function describeCollected({ collected, billed }) {
   return collected > billed ? "Con facturas de meses anteriores" : `${formatPercent(collected / billed)} de lo facturado`;
 }
 
-function getFigures({ month, before, owed }) {
+/** "2 facturas y 1 crédito sin monto": the credits of before the invoices have no amount. */
+const describeOwed = ({ count, credits }) => [count && countOf(count, "factura"), credits && `${countOf(credits, "crédito")} sin monto`].filter(Boolean).join(" y ") || "Nadie te debe";
+
+function getFigures({ month, before: last, isNow, owed }) {
+  // The month of now is compared with the same days of the one before, as in Analítica.
+  const before = last && isNow ? { ...last, billed: last.billed_to_date, sales: last.sales_to_date, delivered: last.delivered_to_date, on_time: last.on_time_to_date } : last;
   const name = getMonthName(month.month);
   const average = month.sales ? month.billed / month.sales : 0;
   const { delivered, on_time: onTime } = month;
   const tail = before ? `que en ${getMonthName(before.month)}` : "";
   return [
     { key: "collected", icon: "cash", label: `Cobrado en ${name}`, value: formatMoney(month.collected), note: { change: null, text: describeCollected(month) } },
-    { key: "owed", icon: "receipt", label: "Por cobrar hoy", value: formatMoney(owed.amount), note: { change: null, text: owed.count ? countOf(owed.count, "factura") : "Nadie te debe" } },
+    { key: "owed", icon: "receipt", label: "Por cobrar hoy", value: formatMoney(owed.amount), note: { change: null, text: describeOwed(owed) } },
     { key: "average", icon: "orders", label: "Venta promedio", value: average ? formatMoney(Math.round(average)) : "Sin ventas", note: average ? compare(average, before?.sales ? before.billed / before.sales : 0, { tail, of: before?.sales }) : { change: null, text: "Por factura" } },
     {
       key: "on-time",
@@ -156,12 +165,33 @@ function getSources(summary, context) {
     work: (row) => WORK_NAMES[row.key] || "Sin archivos",
     seller: (row) => row.name || "Sin vendedor",
   };
+  // An invoice with several areas is shared among them, so only that part is said without cents.
+  const say = (value, amount) => formatMoney(value === "work" ? Math.round(amount) : amount);
   return Object.fromEntries(SOURCES.map(({ value }) => {
     const rows = (summary[`by_${value}`] || []).map((row) => ({ ...row, name: name[value](row) }));
     return [value, {
-      rows: rows.map((row) => ({ key: row.key || "none", name: row.name, value: row.amount, text: formatMoney(Math.round(row.amount)), note: billed ? formatPercent(row.amount / billed) : "" })),
+      rows: rows.map((row) => ({ key: row.key || "none", name: row.name, value: row.amount, text: say(value, row.amount), note: billed ? formatPercent(row.amount / billed) : "" })),
       insight: getInsight(value, rows, context),
     }];
+  }));
+}
+
+// Whether there were already enough orders before that month ended to tell who was new in it.
+const isKnown = ({ today, orders_since: since }, month) => {
+  const last = getLastDay(month);
+  return Boolean(since) && (Date.parse(last < today ? last : today) - Date.parse(since)) / 86_400_000 >= DAYS_TO_KNOW_CLIENTS;
+};
+
+// The last weeks, from the first one with orders. While there are few, each one says the Monday it begins on.
+function getWeeks(weeks) {
+  const first = weeks.findIndex(({ orders }) => orders > 0);
+  if (first < 0) return [];
+  const shown = weeks.slice(first);
+  return shown.map(({ week, orders }, position) => ({
+    key: week,
+    value: orders,
+    label: shown.length <= NAMED_WEEKS ? `${Number(week.slice(8))} ${getMonthLabel(week).toLowerCase()}` : undefined,
+    isNow: position === shown.length - 1,
   }));
 }
 
@@ -185,16 +215,16 @@ export function presentBusiness(summary) {
     hasMoney: Boolean(summary.since),
     canGoBack: index > 0,
     hero: getHero({ month, before, isNow, summary }),
-    figures: getFigures({ month, before, owed }),
+    figures: getFigures({ month, before, isNow, owed: { ...owed, credits: summary.credits } }),
     columns: summary.months.map((item) => ({ key: item.month, label: getMonthLabel(item.month), name: getMonthTitle(item.month), values: [item.billed, item.collected] })),
     coming: Array.from({ length: SHOWN_MONTHS - summary.months.length }, (_, offset) => getMonthLabel(addMonths(next, offset + 1))),
     ages: getAges(summary.ages),
     daysToCollect: summary.days_to_collect,
     old: old.count ? { ...old, oldest: summary.oldest } : null,
     sources: getSources(summary, { billed: month.billed, sales: month.sales, before }),
-    buyers: { total: month.clients, fresh: month.new_clients, back: month.clients - month.new_clients },
+    buyers: { total: month.clients, fresh: month.new_clients, back: month.clients - month.new_clients, isKnown: isKnown(summary, month.month) },
     gone: summary.gone,
-    weeks: summary.weeks.map(({ week, orders }, position) => ({ key: week, value: orders, isNow: position === summary.weeks.length - 1 })),
+    weeks: getWeeks(summary.weeks),
   };
 }
 

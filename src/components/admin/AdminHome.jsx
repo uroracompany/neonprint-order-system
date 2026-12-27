@@ -49,7 +49,7 @@ export default function AdminHome({ business, failed, views, isReading, onRetry,
   const { sources, weeks } = business;
   const { rows, insight } = sources[source];
   const running = stages?.reduce((total, stage) => total + stage.value, 0) || 0;
-  const firstWeek = weeks.findIndex((week) => week.value > 0);
+  const hasWeekNames = Boolean(weeks[0]?.label);
   return (
     <div className="ob-root ah" aria-busy={isReading}>
       <div className="ah-top">
@@ -87,9 +87,11 @@ export default function AdminHome({ business, failed, views, isReading, onRetry,
         <Panel title="Órdenes en curso" hint={stages ? `${running} ahora mismo` : "Cargando…"}>
           {stages && <HorizontalBars rows={stages} onSelect={(stage) => onGo({ tab: "orders", scope: "run", stage })} />}
         </Panel>
-        <Panel title="Órdenes nuevas por semana" hint={firstWeek > 0 ? "Desde la primera semana" : "Últimas 12 semanas"}>
-          <SmallColumns items={weeks} marks="some" label={`Órdenes nuevas en las últimas semanas: ${weeks.map((week) => week.value).join(", ")}`} />
-          <p className="ah-weeks"><span>Hace 12 semanas</span><span>Esta semana</span></p>
+        <Panel title="Órdenes nuevas por semana" hint={hasWeekNames ? "Cada semana con el lunes en que empieza" : "Sin contar las canceladas"}>
+          {weeks.length > 0
+            ? <SmallColumns items={weeks} marks={hasWeekNames ? "all" : "some"} label={`Órdenes nuevas en las últimas semanas: ${weeks.map((week) => week.value).join(", ")}`} />
+            : <p className="ah-say">Aquí verás cuántas órdenes entran cada semana.</p>}
+          {weeks.length > 0 && !hasWeekNames && <p className="ah-weeks"><span>Hace {weeks.length - 1} semanas</span><span>Esta semana</span></p>}
         </Panel>
       </div>
     </div>

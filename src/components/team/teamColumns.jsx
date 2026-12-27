@@ -30,7 +30,7 @@ const DID = {
     if (!did.text) return NOTHING_YET;
     return <><b>{did.text}</b><span className="tm-bar" aria-hidden="true"><i style={{ width: `${Math.round(did.share * 100)}%` }} /></span></>;
   },
-  renderGroup: ({ numbers }) => numbers && <b>{numbers.main.text || NOTHING_YET}</b>,
+  renderGroup: ({ numbers }) => numbers && <><b>{numbers.main.text || NOTHING_YET}</b>{numbers.guests && <small>{numbers.guests} de otras áreas</small>}</>,
 };
 const MOVE = {
   key: "move",

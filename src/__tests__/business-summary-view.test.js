@@ -3,6 +3,7 @@ import { makeEmptySummary, makeSummary } from "../test-utils/business-summary";
 import { addMonths, compare, compareCount, getClosing, getGoalOptions, getScale, presentBusiness } from "../utils/businessSummaryView";
 
 const heroOf = (options) => presentBusiness(makeSummary(options)).hero;
+const addDays = (day, count) => new Date(Date.parse(day) + count * 864e5).toISOString().slice(0, 10);
 const figure = (summary, key) => presentBusiness(summary).figures.find((item) => item.key === key);
 
 describe("the month against its goal", () => {
@@ -41,9 +42,9 @@ describe("the figures", () => {
     expect(figure(makeSummary({ december: { collected: 130000 } }), "collected").note.text).toBe("Con facturas de meses anteriores");
   });
 
-  it("reads the average sale and the deliveries on time against the month before", () => {
-    expect(figure(makeSummary(), "average")).toMatchObject({ value: "RD$ 4,000", note: { change: 33 } });
-    expect(figure(makeSummary(), "on-time")).toMatchObject({ value: "90%", note: { text: "15 puntos más que en noviembre" } });
+  it("reads the average sale and the deliveries on time against the same days of the month before", () => {
+    expect(figure(makeSummary(), "average")).toMatchObject({ value: "RD$ 4,000", note: { change: 60 } });
+    expect(figure(makeSummary(), "on-time")).toMatchObject({ value: "90%", note: { text: "20 puntos más que en noviembre" } });
   });
 
   it("does not compare with a month that started halfway", () => {
@@ -54,6 +55,38 @@ describe("the figures", () => {
     expect(presentBusiness(makeSummary()).old).toMatchObject({ amount: 15000, count: 2, oldest: { client_name: "Colegio Sur" } });
     expect(presentBusiness(makeEmptySummary()).old).toBeNull();
   });
+});
+
+it("counts apart the credits that have no amount", () => {
+  const text = (credits, summary = makeSummary({ credits })) => figure(summary, "owed").note.text;
+  expect(text(0)).toBe("8 facturas");
+  expect(text(1)).toBe("8 facturas y 1 crédito sin monto");
+  expect(text(2, { ...makeEmptySummary(), credits: 2 })).toBe("2 créditos sin monto");
+  expect(text(0, makeEmptySummary())).toBe("Nadie te debe");
+});
+
+it("says who is new only with two months of orders before the month ends", () => {
+  const isKnown = (extra) => presentBusiness(makeSummary(extra)).buyers.isKnown;
+  expect(isKnown()).toBe(true);
+  expect(isKnown({ orders_since: "2026-12-08" })).toBe(false);
+  expect(isKnown({ orders_since: null })).toBe(false);
+  // In March, December is still the month in which everybody seemed new.
+  expect(isKnown({ orders_since: "2026-12-08", today: "2027-03-20" })).toBe(false);
+});
+
+it("shows the weeks from the first one with orders, with their Monday while they are few", () => {
+  const weeksOf = (counts) => presentBusiness(makeSummary({ weeks: counts.map((orders, index) => ({ week: addDays("2026-09-28", index * 7), orders })) })).weeks;
+  expect(weeksOf([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 27])).toEqual([
+    { key: "2026-12-07", value: 15, label: "7 dic", isNow: false },
+    { key: "2026-12-14", value: 27, label: "14 dic", isNow: true },
+  ]);
+  expect(weeksOf([0, 3, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1]).map(({ label }) => label)).toEqual(Array(11).fill(undefined));
+  expect(weeksOf([0, 0])).toEqual([]);
+});
+
+it("says each amount as it is, and only rounds the part of an invoice with several areas", () => {
+  const { sources } = presentBusiness(makeSummary({ by_seller: [{ key: "carla", name: "Carla Ruiz", amount: 9074.5, before: 0 }], by_work: [{ key: "ploteo", amount: 3024.8333, before: 0 }] }));
+  expect([sources.seller.rows[0].text, sources.work.rows[0].text]).toEqual(["RD$ 9,074.50", "RD$ 3,025"]);
 });
 
 it("from only a few it does not make a percent, a pace or a reason", () => {

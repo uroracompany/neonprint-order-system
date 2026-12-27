@@ -52,7 +52,7 @@ export default function TeamPeople({ userId, onSee, onMessage }) {
     onMessage(message);
   };
 
-  if (team.failed) return <div className="ob-root"><BoardNote action={{ label: "Reintentar", onClick: team.refresh }}>No se pudo cargar el equipo. Revisa tu conexión.</BoardNote></div>;
+  if (team.failed) return <div className="ob-root"><BoardMessage icon="offline" tone="returned" title="No pudimos cargar el equipo" text="Revisa tu conexión a internet y vuelve a intentarlo." actions={[{ label: "Reintentar", onClick: team.refresh }]} /></div>;
   // Without what they did, the people are still shown.
   if (!team.data || !(productivity || work.failed)) return <OrderPageLoading />;
   return (

@@ -43,7 +43,7 @@ describe("Analítica", () => {
     expect(mocks.rpc).toHaveBeenLastCalledWith("admin_business_analytics", { p_from: "2026-07-01", p_to: "2026-10-01", p_before: "2026-04-01" });
     expect(screen.getAllByText("Trimestre 3, 2026")[0]).toBeInTheDocument();
     await press("Semana");
-    expect(screen.getAllByText("14 dic al 19 dic")[0]).toBeInTheDocument();
+    expect(screen.getAllByText("14 dic al 20 dic")[0]).toBeInTheDocument();
   });
 
   it("asks for the costs, saves them and then says what is left", async () => {
@@ -130,7 +130,7 @@ describe("Analítica", () => {
     await part("Clientes");
     expect(screen.getByText(/La mayoría de las órdenes todavía no tiene factura/)).toBeInTheDocument();
     await part("Proyección");
-    expect(screen.getByText(/Con 10 facturas podrás mover/)).toBeInTheDocument();
+    expect(screen.getByText(/Con 10 facturas y dos semanas de cobros podrás mover/)).toBeInTheDocument();
   });
 
   it("can be tried again when it could not be read", async () => {
