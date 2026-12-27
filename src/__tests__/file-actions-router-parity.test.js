@@ -33,7 +33,7 @@ describe("file actions router parity", () => {
     expect(productionActions["resolve-download"]).toBe("handleResolveOrderAssetDownload");
   });
 
-  it("lets a whole shop open files from one address, and keeps the short limit of the uploads", async () => {
+  it("lets a whole shop open and send files from one address, with a limit for each instance", async () => {
     const call = async (action) => {
       const res = { status: vi.fn(() => res), setHeader: vi.fn(), json: vi.fn(() => res) };
       await filesHandler({ method: "POST", headers: { "x-vercel-forwarded-for": "203.0.113.7" }, body: { action } }, res);
@@ -45,7 +45,9 @@ describe("file actions router parity", () => {
       return allowed;
     };
     expect(await countAllowed("resolve-download")).toBe(120);
-    expect(await countAllowed("initiate-upload")).toBe(20);
+    vi.setSystemTime(Date.now() + 61_000);
+    expect(await countAllowed("initiate-upload")).toBe(120);
+    vi.useRealTimers();
   });
 
   it("keeps unknown actions rejected by both routers", () => {
