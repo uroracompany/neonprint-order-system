@@ -253,7 +253,7 @@ export function presentProductivity(data, { kind, step }) {
       figures: getFigures(department, { ...context, stopped }),
       steps: getSteps(key),
       split: getSplit(department, hasMoney),
-      best: best && { name: best.name, says: all.done < FEW ? `${best.now.done} de ${countOf(all.done, ...unit)}` : `el ${formatPercent(best.now.done / all.done)} del total`, isAlone: active.length === 1 },
+      best: best && { name: best.name, says: all.done < FEW ? `${best.now.done} de ${countOf(all.done, ...unit)}` : `el ${formatPercent(best.now.done / all.done)} de ${unit[1] === "archivos" ? "los" : "las"} ${unit[1]}`, isAlone: active.length === 1 },
       // Who had more work sent back than one, when there is somebody to compare with.
       again: ["design", "production"].includes(key) && active.length > 1
         ? active.map((person) => ({ name: person.name, count: (person.now.judged || 0) - (person.now.good || 0), of: person.now.judged || 0 })).filter((person) => person.count > 1).sort((one, other) => other.count / other.of - one.count / one.of)[0] || null

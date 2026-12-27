@@ -14,6 +14,7 @@ import PrinterPanels from "./PrinterPanels";
 import WorkHistory from "./WorkHistory";
 
 const DRAWN = 3;
+const MANY = 6;
 
 export default function DepartmentNumbers({ view, department }) {
   const { range, before, history, printers } = view;
@@ -28,7 +29,7 @@ export default function DepartmentNumbers({ view, department }) {
   return (
     <>
       <div className="an-figures"><BusinessFigures figures={figures} /></div>
-      <div className={split ? "tm-three" : "ah-pair"}>
+      <div className={split ? `tm-three${people.length > MANY ? " is-tall" : ""}` : "ah-pair"}>
         <Panel title="Cuánto hace cada uno" hint="Toca a una persona para ver lo suyo" aside={<Segments label="Medir por" options={drawn.map(({ key, label }) => ({ value: key, label }))} value={measure.key} onChange={setBy} />}>
           {people.length > 0
             ? <HorizontalBars key={measure.key} onSelect={setOpenId} rows={sorted.map((person) => ({ key: person.id, name: person.name, ...person.values[measure.key] }))} />

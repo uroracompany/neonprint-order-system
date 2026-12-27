@@ -53,19 +53,20 @@ button:is(:hover, :focus-visible) .cg-tip { opacity: 1; transform: translate(-50
 .ob-root .cg-bars--buttons:not(:has(small)) button { grid-template-columns: clamp(96px, 30%, 200px) minmax(40px, 1fr) minmax(64px, auto); }
 .cg-bars--buttons small { grid-column: 4; color: var(--ob-red-text); font-weight: 700; text-align: left; }
 
-/* One column for each week or month */
-.cg-small { display: flex; flex: 1; align-items: stretch; gap: clamp(4px, 0.7vw, 10px); min-height: 170px; }
-.cg-small > span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.cg-small__space { display: flex; flex: 1; align-items: flex-end; justify-content: center; padding-top: 22px; border-bottom: 1.5px solid var(--ob-line); }
+/* One column for each day, week or month. The bars share a row and the names another, so that all the bars stand on the same line. */
+.cg-small { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0 clamp(4px, 0.7vw, 10px); min-height: 170px; }
+.cg-small:has(> :nth-child(7)) { column-gap: 4px; }
+.cg-small > span { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+.cg-small__space { display: flex; align-items: flex-end; justify-content: center; padding-top: 22px; border-bottom: 1.5px solid var(--ob-line); }
 .cg-small i { position: relative; display: block; width: 100%; max-width: 72px; border-radius: 9px 9px 0 0; background: var(--cg-blue); }
 .cg-small--quiet > span:not(.is-now) i { background: var(--cg-pale); }
 .cg-small b { position: absolute; bottom: calc(100% + 4px); left: 50%; font-size: var(--ob-size-xs); font-style: normal; font-weight: 800; white-space: nowrap; transform: translateX(-50%); transition: opacity 0.14s ease; }
 .cg-small b.is-hidden { opacity: 0; }
 .cg-small > span:hover b { opacity: 1; }
-.cg-small small { padding-top: 7px; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; text-align: center; }
+.cg-small small { padding-top: 7px; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; text-align: center; overflow-wrap: normal; }
 
-/* The same for things with a name. Bars, names and notes share their rows, so that all the bars stand on the same line. */
-.cg-names { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(142px, 1fr) auto auto; gap: 0 5px; margin: 0; padding: 0; list-style: none; }
+/* The same for things with a name, that have a note below. */
+.cg-small.cg-names { grid-template-rows: minmax(142px, 1fr) auto auto; column-gap: 5px; margin: 0; padding: 0; list-style: none; }
 .cg-names > li { display: grid; grid-row: span 3; grid-template-rows: subgrid; text-align: center; }
 .cg-names i { min-height: 3px; }
 .cg-names strong { padding-top: 8px; font-size: var(--ob-size-xs); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: break-word; }
@@ -171,7 +172,7 @@ i[data-cg-tone] { background: var(--cg-tone); }
   .cg-bars li > div > small { grid-row: 2; grid-column: 2; }
   .ob-root .cg-bars button { grid-template-columns: 78px minmax(30px, 1fr) 22px 80px; gap: 8px; }
   .cg-small b { font-size: var(--ob-size-2xs); }
-  .cg-names { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; }
+  .cg-small.cg-names { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; }
   .cg-names > li { padding-bottom: 14px; }
   .cg-names .cg-small__space { height: 100px; }
   .is-many button:nth-child(odd) .cg-months__label:not(.is-now) { visibility: hidden; }
