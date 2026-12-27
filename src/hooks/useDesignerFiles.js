@@ -7,7 +7,7 @@ import {
   replaceDesignFile,
   uploadDesignFile,
 } from "../services/designerFilesService";
-import { getDesignerFileRecords } from "../utils/designerOrderFiles";
+import { getDesignerFileRecords, getProblemFiles } from "../utils/designerOrderFiles";
 import {
   areSameSettings,
   changeSettings,
@@ -70,6 +70,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
       isSaving: Boolean(saving[key]),
       // What Producción said that is wrong with it.
       problem: file.productionFile?.problem || "",
+      problemFiles: getProblemFiles(order, file.productionFile),
       // What could not be saved, and is saved now, is no longer an error.
       error: failed && (isDirty || !failed.isSave) ? failed.text : "",
       canEdit: editable && Boolean(file.productionFile) && team.status === "ready",

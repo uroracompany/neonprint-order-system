@@ -69,7 +69,7 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 1. En la tarjeta de la orden, pulsa **Archivos**.
 2. Pega (Ctrl+V) o arrastra los archivos. También puedes hacer doble clic en el recuadro para elegirlos.
 3. En cada archivo, escribe un **nombre de referencia** (por ejemplo "Banner lona 1x2") y elige el **área**: Digital, DTF o Ploteo.
-4. Si en el área hay una sola persona, el responsable se elige solo.
+4. Si en el área hay una sola persona, el responsable se elige solo. Si el área tiene líder, viene elegido el líder y puedes cambiarlo.
 5. Todo se guarda solo ("Guardado automático").
 
 ### Enviar a Caja y a Producción
@@ -110,6 +110,10 @@ Te llega un aviso y la orden dice **Devuelta**. Ábrela: el motivo está debajo 
 ### Si Caja te devuelve la orden
 
 Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
+
+### Si Producción te devuelve un archivo
+
+Queda una barra roja arriba de todas tus pantallas. Pulsa **Ver y corregir**: el archivo dice qué está mal, con las fotos que enviaron. Reemplázalo, cambia su área o pulsa **Responder**. La barra se quita sola cuando ya no queda ninguno.
 
 ---
 
@@ -171,14 +175,22 @@ En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **V
 4. Cuando lo imprimas, pulsa **Marcar en terminación**.
 5. Cuando esté terminado, pulsa **Marcar completado**.
 
+### Repartir el trabajo (quien lidera Ploteo)
+
+1. En **Repartir**, toca un archivo o varios. Si solo hay uno, ya está elegido.
+2. En la lista de impresoras, pulsa **Enviar aquí** en la que lo hará.
+
+Si te equivocas, pulsa **Deshacer**, o **Cambiar** junto al archivo mientras espera en la impresora.
+
 ### El último archivo de la orden
 
 Si eres quien completa el último archivo pendiente, aparece **una sola ventana**: "Completar orden y enviar a Entrega". Elige la persona de Entrega (si hay una sola, ya viene elegida) y pulsa **Completar y enviar a Entrega**. Si cierras la ventana, no se guarda nada.
 
 ### Si el archivo tiene un problema
 
-1. Abre el archivo y pulsa **Tengo un problema**.
-2. Elige qué pasa o escríbelo, y pulsa **Devolver a Diseño**.
+1. En la tarjeta del archivo, o dentro de él, pulsa **El archivo está mal**.
+2. Elige qué pasa o escríbelo. Si ayuda, agrega una foto o un archivo: también puedes pegar una captura con Ctrl + V.
+3. Pulsa **Enviar a Diseño**. A quien la diseñó le queda una barra roja en la pantalla hasta que lo corrija o responda.
 
 Solo ese archivo espera; los demás siguen. Cuando Diseño lo cambia o responde, te llega un aviso y vuelve a **Por hacer**, con la respuesta en verde. Si lo resolvieron hablando, pulsa **Ya se resolvió**.
 

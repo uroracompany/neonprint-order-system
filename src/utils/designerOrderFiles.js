@@ -24,6 +24,12 @@ const getOrderFileAssetRef = (file) => {
   return `${file.provider === "r2" ? "r2" : "supabase"}://${file.bucket}/${file.object_key}`;
 };
 
+/** What Producción uploaded to show what is wrong with a file: [{ id, url, name }]. */
+export const getProblemFiles = (order, productionFile) => (productionFile?.problem ? productionFile.problem_file_ids || [] : [])
+  .map((id) => (order.order_files || []).find((file) => file.id === id && !file.deleted_at))
+  .filter(Boolean)
+  .map((file) => ({ id: file.id, url: getOrderFileAssetRef(file), name: file.original_filename }));
+
 const getCanonicalDesignerFileForUrl = (url, order) => {
   const raw = String(url || "").trim();
   if (!raw || !order?.id) return null;

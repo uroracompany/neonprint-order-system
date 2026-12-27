@@ -102,6 +102,7 @@ export default function DesignerOrderFiles({ order, files, assignments, editable
               onReplace={(file) => replace(item, file)}
               onRemove={() => setRemoving(item)}
               onAnswer={() => setAnswering(item)}
+              onViewProblem={({ url, name }) => setViewed({ url, name, centered: true })}
             />
           ))}
         </ul>
