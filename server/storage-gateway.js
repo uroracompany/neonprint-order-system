@@ -152,6 +152,17 @@ const normalizeAssetUrl = (item) => {
   return null;
 };
 
+const MAX_DOWNLOAD_NAME = 150;
+// The name the person will find in their folder. The type is always the one of the stored file.
+const getDownloadName = (wanted, storedName) => {
+  const extension = storedName.match(/\.[a-z0-9]{1,5}$/i)?.[0] || "";
+  // eslint-disable-next-line no-control-regex
+  const clean = (typeof wanted === "string" ? wanted : "").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ").trim();
+  if (!clean) return storedName;
+  const name = extension && clean.toLowerCase().endsWith(extension.toLowerCase()) ? clean.slice(0, -extension.length) : clean;
+  return `${name.slice(0, MAX_DOWNLOAD_NAME).trim()}${extension}`;
+};
+
 const safeFileName = (fileName = "archivo") =>
   String(fileName || "archivo")
     .normalize("NFD")
@@ -1745,10 +1756,11 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
   const expiresIn = Math.max(60, Math.min(Number(payload?.expiresIn) || DEFAULT_SIGNED_URL_TTL, DEFAULT_SIGNED_URL_TTL));
   let objectKey = fileRecord.object_key;
   let contentType = fileRecord.content_type || fileRecord.mime_type || "";
-  let downloadName = fileRecord.original_filename || fileRecord.object_key.split("/").pop() || "archivo";
+  const storedName = fileRecord.original_filename || fileRecord.object_key.split("/").pop() || "archivo";
+  let downloadName = getDownloadName(payload?.downloadName, storedName);
   const signSupabaseUrl = (key) => supabaseAdmin.storage
     .from(fileRecord.bucket)
-    .createSignedUrl(key, expiresIn, { download: payload?.download === true });
+    .createSignedUrl(key, expiresIn, { download: payload?.download === true ? downloadName : false });
   let signed = null;
 
   if (variant === "preview") {

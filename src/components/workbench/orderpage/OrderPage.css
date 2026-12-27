@@ -86,6 +86,7 @@
 .op-tile b { font-weight: 700; }
 .op-tile .op-tag { display: inline-block; margin-top: 4px; }
 .op-main { margin-top: 14px; }
+.op-main .bw-note { margin-bottom: 10px; }
 .ob-root .op-main button { width: 100%; min-height: 46px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-navy); font-size: var(--ob-size-md); font-weight: 800; }
 .ob-root .op-main button:hover:enabled { background: var(--ob-control-hover); }
 .ob-root .op-main button:disabled { background: var(--ob-on-navy-hover); color: var(--ob-on-navy); cursor: not-allowed; }

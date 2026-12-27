@@ -2,11 +2,10 @@
 // Mount it to open it. onSaved(): the invoice changed, read it again. onMessage(text).
 import { useId, useState } from "react";
 import { changeBillingCode, getInvoiceError, isInvoiceStale } from "../../services/invoicesService";
-import { MAX_BILLING_CODE } from "../../utils/invoiceRules";
 import { getCodeAction, getInvoiceName } from "../../utils/invoiceView";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
-import TextField from "../workbench/TextField";
+import BillingCodeField from "./BillingCodeField";
 
 export default function BillingCodeWindow({ invoice, onSaved, onMessage, onClose }) {
   const [code, setCode] = useState(invoice.billing_code || "");
@@ -21,8 +20,9 @@ export default function BillingCodeWindow({ invoice, onSaved, onMessage, onClose
     if (!canSave) return;
     setBusy(true);
     const { error } = await changeBillingCode(invoice, written);
-    // Also after an error: if someone changed it first, the person sees the new version.
-    await onSaved();
+    // If someone changed it first, the person sees the new version; any other error is said at once.
+    const reading = onSaved();
+    if (!error || isInvoiceStale(error)) await reading;
     setBusy(false);
     if (error && !isInvoiceStale(error)) {
       setProblem(getInvoiceError(error, "No se pudo guardar el código.", "invoice-code"));
@@ -50,7 +50,7 @@ export default function BillingCodeWindow({ invoice, onSaved, onMessage, onClose
     >
       <form id={formId} className="bw-form" onSubmit={save}>
         {problem && <BoardNote>{problem}</BoardNote>}
-        <TextField label="Código de facturación" maxLength={MAX_BILLING_CODE} value={code} disabled={busy} onChange={setCode} />
+        <BillingCodeField invoice={invoice} value={code} disabled={busy} onChange={setCode} />
         <p className="bw-hint">Cambia también en la orden y en Créditos. Queda en el historial quién lo cambió.</p>
       </form>
     </BoardWindow>

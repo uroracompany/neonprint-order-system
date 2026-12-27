@@ -43,7 +43,7 @@ export default function DesignerOrderPage({
   // Its invoice, or null, and whether new orders go to Caja with one.
   invoice = null,
   invoicesOn = false,
-  isUploading = false,
+  fileUpload = "",
   handoff = null,
   returns,
   review = null,
@@ -61,7 +61,7 @@ export default function DesignerOrderPage({
   adminRights = null,
   changes = null,
 }) {
-  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, isUploading });
+  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, fileUpload });
   const { isCompleting } = view.invoicing;
   const canEdit = adminRights ? adminRights.work : canEditDesignerFullOrder(order, actorId) || isCompleting;
   const canChangeFiles = adminRights ? adminRights.files : canChangeDesignerFiles(order, actorId);
@@ -114,12 +114,12 @@ export default function DesignerOrderPage({
   const hasUnsaved = work.hasChanges || files.hasUnsaved || files.isUploading;
   useBeforeUnload(useCallback((event) => { if (hasUnsaved) event.preventDefault(); }, [hasUnsaved]));
 
-  // The page knows more than the list: what is being written, and a person who no longer works in an area.
+  // The page knows more than the list: what is being written, what could not be saved and a person who no longer works in an area.
   const gaps = {
     ...view.gaps,
-    description: work.hasChanges ? !work.text.trim() : view.gaps.description,
+    description: work.hasChanges ? !work.text.trim() || Boolean(work.error) : view.gaps.description,
     files: files.team.status === "ready" && files.items.length
-      ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length).length }
+      ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length && !(item.isDirty && item.error)).length }
       : view.gaps.files,
   };
   const { checks, summary, facts, primary, actions, menu } = { ...getDesignerPage(view, { actorId, handoff, gaps }), ...changes };

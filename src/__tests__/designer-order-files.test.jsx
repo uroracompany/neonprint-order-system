@@ -199,6 +199,9 @@ describe("preparing files", () => {
     fireEvent.keyDown(field("Nombre", "banner.png"), { key: "Enter" });
     expect(await screen.findByRole("alert")).not.toHaveTextContent("table");
     expect(field("Nombre", "banner.png")).toHaveValue("Banner nuevo");
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(service.configureDesignFile).toHaveBeenCalledTimes(2));
+    await screen.findByRole("alert");
     fromMenu("Deshacer lo escrito");
     expect(field("Nombre", "banner.png")).toHaveValue("Banner");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

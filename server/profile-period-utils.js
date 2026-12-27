@@ -1,9 +1,9 @@
 const PERIOD_CONFIG = {
   all: { label: "Todo el historial" },
-  "7d": { label: "Ultimos 7 dias", days: 7 },
-  "30d": { label: "Ultimos 30 dias", days: 30 },
+  "7d": { label: "Últimos 7 días", days: 7 },
+  "30d": { label: "Últimos 30 días", days: 30 },
   month: { label: "Mes actual", type: "month" },
-  year: { label: "Ano actual", type: "year" },
+  year: { label: "Año actual", type: "year" },
 };
 
 const asValidDate = (value) => {

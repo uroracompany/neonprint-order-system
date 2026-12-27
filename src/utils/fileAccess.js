@@ -17,7 +17,7 @@ export const requiresOrderAssetGateway = (url = "") => (
 
 export const resolveOrderAssetUrl = async (url, options = {}) => {
   if (!url) return "";
-  const { expiresIn = 600, download = false, variant = "original" } = typeof options === "number"
+  const { expiresIn = 600, download = false, fileName = "", variant = "original" } = typeof options === "number"
     ? { expiresIn: options }
     : options;
   if (!requiresOrderAssetGateway(url)) return url;
@@ -27,6 +27,7 @@ export const resolveOrderAssetUrl = async (url, options = {}) => {
     assetRef: url,
     expiresIn,
     download,
+    ...(download && fileName ? { downloadName: fileName } : {}),
     ...(variant === "preview" ? { variant: "preview" } : {}),
   });
   if (!response.ok) {
@@ -36,10 +37,26 @@ export const resolveOrderAssetUrl = async (url, options = {}) => {
   return result?.url || "";
 };
 
+// The link answers with the file as an attachment, so nothing is shown and the page stays: no empty tab while it is prepared.
+const FRAME_LIFE_MS = 120_000;
+function startDownload(url) {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = url;
+  document.body.append(frame);
+  setTimeout(() => frame.remove(), FRAME_LIFE_MS);
+}
+
 export const openOrderAssetUrl = async ({ url, fileName, download = false }) => {
   const needsGateway = requiresOrderAssetGateway(url);
-  const destination = needsGateway ? window.open("", "_blank") : null;
+  if (download && needsGateway) {
+    const resolvedUrl = await resolveOrderAssetUrl(url, { download, fileName });
+    if (!resolvedUrl) throw new Error("No se pudo descargar el archivo.");
+    startDownload(resolvedUrl);
+    return;
+  }
 
+  const destination = needsGateway ? window.open("", "_blank") : null;
   if (destination) {
     try {
       destination.opener = null;
@@ -49,19 +66,15 @@ export const openOrderAssetUrl = async ({ url, fileName, download = false }) => 
   }
 
   try {
-    const resolvedUrl = await resolveOrderAssetUrl(url, { download });
+    const resolvedUrl = await resolveOrderAssetUrl(url);
     if (!resolvedUrl) throw new Error("No se pudo abrir el archivo.");
 
-    const finalUrl = download && !needsGateway
-      ? getDownloadUrl(resolvedUrl, fileName)
-      : resolvedUrl;
-
     if (destination) {
-      destination.location.assign(finalUrl);
+      destination.location.assign(resolvedUrl);
       return;
     }
 
-    window.open(finalUrl, "_blank", "noopener,noreferrer");
+    window.open(download ? getDownloadUrl(resolvedUrl, fileName) : resolvedUrl, "_blank", "noopener,noreferrer");
   } catch (error) {
     destination?.close();
     throw error;

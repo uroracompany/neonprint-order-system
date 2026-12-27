@@ -84,6 +84,16 @@ export const collectInvoice = (invoice, { mode, amount, method, reference, code,
 
 export const changeBillingCode = (invoice, code) => supabase.rpc("change_invoice_billing_code", withVersion(invoice, { p_code: code }));
 
+/** Another invoice that already has this billing code: { data: { code, client_name } } or null. */
+export const findInvoiceWithCode = (code, invoiceId) => supabase
+  .from("order_invoices")
+  .select("code, client_name")
+  .ilike("billing_code", code.replace(/[\\%_]/g, "\\$&"))
+  .neq("id", invoiceId)
+  .neq("status", "void")
+  .limit(1)
+  .maybeSingle();
+
 export const returnInvoice = (invoice, reason) => supabase.rpc("return_order_invoice", withVersion(invoice, { p_reason: reason }));
 
 // A draft without a number leaves nothing behind; the others stay in the history.

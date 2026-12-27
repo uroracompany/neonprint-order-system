@@ -7,6 +7,8 @@
 .bt__message { padding-right: 8px; }
 .bt button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-blue); color: var(--ob-white); font: inherit; font-size: var(--ob-size-sm); font-weight: 700; white-space: nowrap; cursor: pointer; }
 .bt button:hover { background: var(--ob-blue-light); }
+.bt .bt__close { display: grid; place-items: center; width: 40px; padding: 0; background: transparent; }
+.bt .bt__close:hover { background: rgb(255 255 255 / 0.14); }
 .bt button:focus-visible { outline: 3px solid var(--ob-focus); outline-offset: 2px; }
 /* Computers: top right corner, under the header so that its buttons stay free */
 @media (min-width: 769px) {

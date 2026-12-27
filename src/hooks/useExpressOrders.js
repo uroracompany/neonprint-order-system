@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useBeforeUnload } from "react-router-dom";
 import { createExpressOrder, sendExpressInvoice, uploadExpressFile } from "../services/expressService";
 import { getInvoiceError, uploadReceipt } from "../services/invoicesService";
+import { FILE_UPLOAD } from "../utils/expressRules";
 import { isPaidRemotely } from "../utils/invoiceRules";
 import { getOrderActionError } from "../utils/orderStale";
 
@@ -9,31 +10,38 @@ const NONE = {};
 
 /**
  * Makes the express invoices of a designer and uploads their files, which go on after their window closes.
- * - uploading: { [orderId]: true }. onChanged(): something was saved. onMessage: showToast.
+ * - uploads: { [orderId]: FILE_UPLOAD }, until the order on screen has them. onMessage: showToast. onChanged(): something was saved;
+ *   answers whether the orders could be read again.
  */
 export function useExpressOrders({ onChanged, onMessage }) {
-  const [uploading, setUploading] = useState(NONE);
-  const isUploading = Object.keys(uploading).length > 0;
+  const [uploads, setUploads] = useState(NONE);
+  const isUploading = Object.values(uploads).includes(FILE_UPLOAD.UPLOADING);
   useBeforeUnload(useCallback((event) => { if (isUploading) event.preventDefault(); }, [isUploading]));
 
   /** `files`: [{ position, file }]. `quiet`: only says what the person has to know. */
   const upload = async (orderId, files, { quiet = false } = {}) => {
-    if (!files.length) return;
-    setUploading((current) => ({ ...current, [orderId]: true }));
+    if (!files.length) return undefined;
+    const mark = (state) => setUploads((current) => ({ ...current, [orderId]: state }));
+    mark(FILE_UPLOAD.UPLOADING);
     let released = false;
+    let failed = false;
     try {
       for (const { position, file } of files) released = await uploadExpressFile(orderId, position, file);
       if (released) onMessage("Archivo guardado. La orden pasó a Producción");
       else if (!quiet) onMessage("Archivo guardado");
     } catch (error) {
+      failed = true;
       onMessage(getOrderActionError(error, "No se pudo subir el archivo. Súbelo desde la carta de la orden.", "express-file"), "error");
     }
-    await onChanged();
-    setUploading((current) => {
+    const isFresh = await onChanged();
+    if (failed) return mark(FILE_UPLOAD.FAILED);
+    if (!isFresh) return mark(FILE_UPLOAD.SAVED);
+    setUploads((current) => {
       const next = { ...current };
       delete next[orderId];
       return next;
     });
+    return undefined;
   };
 
   // Why the invoice did not go to Caja, or empty.
@@ -57,5 +65,5 @@ export function useExpressOrders({ onChanged, onMessage }) {
     return {};
   };
 
-  return { uploading, upload, create };
+  return { uploads, upload, create };
 }

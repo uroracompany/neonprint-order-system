@@ -52,8 +52,8 @@ const SETTLED = {
 };
 const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Llegan cuando Ventas te las envía o cuando creas una." };
 
-/** `invoices`: useOrderInvoices. `uploading`: the one of useExpressOrders. */
-export default function DesignerOrders({ orders, invoices, uploading = NONE, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
+/** `invoices`: useOrderInvoices. `uploads`: the ones of useExpressOrders. */
+export default function DesignerOrders({ orders, invoices, uploads = NONE, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
   const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(DESIGNER_FILTER_DEFAULTS);
@@ -71,8 +71,8 @@ export default function DesignerOrders({ orders, invoices, uploading = NONE, use
   const { offset, limit } = shown;
   // Only the visible page is prepared.
   const views = useMemo(
-    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn, isUploading: Boolean(uploading[order.id]) })),
-    [invoiceByOrder, invoicesOn, limit, matching, offset, uploading, userId]
+    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn, fileUpload: uploads[order.id] })),
+    [invoiceByOrder, invoicesOn, limit, matching, offset, uploads, userId]
   );
 
   // Searching or filtering always starts again from page 1.

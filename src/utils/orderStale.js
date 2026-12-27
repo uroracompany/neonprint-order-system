@@ -1,6 +1,7 @@
 import { toUserMessage } from "./userFacingError";
 
-export const isOrderStale = (error) => [error?.message, error?.code].some((text) => String(text).includes("ORDER_STALE"));
+// The second one is how the API of Ventas says it.
+export const isOrderStale = (error) => [error?.message, error?.code].some((text) => /ORDER_STALE|cambi[oó] mientras la editabas/.test(String(text)));
 
 // What to say when an action on an order fails, also when someone else changed it first.
 export const getOrderActionError = (error, fallback, context) => (

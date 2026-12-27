@@ -1,3 +1,13 @@
+/**
+ * Two readings of the same order in one. What says the newest one wins, whichever arrives last: a slow reading that left before a
+ * change must not undo it on screen. What only one of them brings (its files, its people) stays.
+ */
+export function mergeOrder(current, incoming) {
+  if (!current || current.id !== incoming.id) return incoming;
+  const isLate = current.updated_at && incoming.updated_at && new Date(incoming.updated_at) < new Date(current.updated_at);
+  return isLate ? { ...incoming, ...current } : { ...current, ...incoming };
+}
+
 export const applyOrdersSnapshot = ({
   orders,
   setOrders,
@@ -36,7 +46,10 @@ export const applyOrdersSnapshot = ({
     return mergedOrder;
   };
 
-  setOrders(nextOrders);
+  setOrders((current) => {
+    const known = new Map(current.map((order) => [order.id, order]));
+    return nextOrders.map((order) => mergeOrder(known.get(order.id), order));
+  });
   if (typeof setSelectedOrder === "function") {
     setSelectedOrder(resolveFreshOrder);
   }

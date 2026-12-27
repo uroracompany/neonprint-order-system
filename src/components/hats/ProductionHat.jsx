@@ -62,7 +62,8 @@ export default function ProductionHat({ view, names, people, primary, draw, onPl
           onAction={handleAction}
           onOpenFile={setOpenFile}
           onBack={() => setOpenFile(null)}
-          busy={steps.saving}
+          busy={steps.saving.has(opened.id)}
+          downloading={steps.downloading.has(opened.id)}
         />,
         opened.id,
       ) : draw(
@@ -72,7 +73,8 @@ export default function ProductionHat({ view, names, people, primary, draw, onPl
           unplaced={(order.order_production_files || []).filter((file) => !file.production_area_code && file.design_asset_role !== "reference").length}
           thumbnails={thumbnails}
           movedId={steps.movedId}
-          busy={steps.saving}
+          saving={steps.saving}
+          downloading={steps.downloading}
           people={people}
           primary={primary}
           getQueues={getQueues}
@@ -82,7 +84,7 @@ export default function ProductionHat({ view, names, people, primary, draw, onPl
           onBack={onBack}
         />,
       )}
-      {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[order.id]} busy={steps.saving} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
+      {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[order.id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
     </>
   );
 }

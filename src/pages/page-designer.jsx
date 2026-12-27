@@ -70,7 +70,7 @@ export default function PageDesigner() {
   const newOrders = useNewOrderAssignments(userId, "design");
   const invoices = useOrderInvoices(userId);
 
-  const express = useExpressOrders({ onChanged: () => Promise.all([refresh(), invoices.refresh()]), onMessage: showToast });
+  const express = useExpressOrders({ onChanged: async () => (await Promise.all([refresh(), invoices.refresh()]))[0], onMessage: showToast });
 
   const closeDialog = () => setDialog(null);
 
@@ -242,7 +242,7 @@ export default function PageDesigner() {
         <DesignerOrders
           orders={orders}
           invoices={invoices}
-          uploading={express.uploading}
+          uploads={express.uploads}
           userId={userId}
           loading={loading}
           error={error}
@@ -284,7 +284,7 @@ export default function PageDesigner() {
               busy={saving}
               invoice={invoices.byOrder[openId] || null}
               invoicesOn={invoices.enabled}
-              isUploading={Boolean(express.uploading[openId])}
+              fileUpload={express.uploads[openId]}
               handoff={handoff}
               returns={returns.historyByOrder[openId]}
               review={review}

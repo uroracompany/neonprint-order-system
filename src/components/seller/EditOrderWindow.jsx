@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { getDeliveryDateKey, isPastDeliveryDateChange } from "../../utils/deliveryDate";
 import { getOrderCode, getOrderStage } from "../../utils/orderStage";
 import { canSellerEditInvoice, isOwnOrder } from "../../utils/sellerOrderRules";
-import { toUserMessage } from "../../utils/userFacingError";
+import { getOrderActionError } from "../../utils/orderStale";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import ClientPicker from "../workbench/orderforms/ClientPicker";
@@ -25,7 +25,8 @@ export default function EditOrderWindow({
   onClientSearch,
   onClientSaved,
 }) {
-  // The order as it was opened: if someone changes it meanwhile, the server refuses instead of overwriting their change.
+  // The order as it was opened: if someone changes it meanwhile, the server refuses instead of overwriting their change. The page
+  // brings then the new version, so that saving again, already warned, works.
   const [order] = useState(openedOrder);
   const [currentClient] = useState(() => (
     order.client_id ? { id: order.client_id, name: order.client_name, phone: order.client_contact } : null
@@ -81,9 +82,9 @@ export default function EditOrderWindow({
     setSaving(true);
     setError("");
     try {
-      await onSave(order, changes);
+      await onSave({ ...order, updated_at: openedOrder.updated_at }, changes);
     } catch (saveError) {
-      setError(toUserMessage(saveError, "No se pudo guardar. Inténtalo de nuevo en unos minutos.", { context: "editar-orden" }).message);
+      setError(getOrderActionError(saveError, "No se pudo guardar. Inténtalo de nuevo en unos minutos.", "editar-orden"));
       setSaving(false);
     }
   };

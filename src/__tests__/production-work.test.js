@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DTF, DTF_PRINTERS, NOW, PRINTERS, ROOM, makeWorkFile, makeWorkOrder } from "../test-utils/production-work";
-import { STEP, countOpenWork, countPrinterWork, describeWorkPlace, getAreaPrinters, getFileStep, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
+import { STEP, countOpenWork, countPrinterWork, describeWorkPlace, getAreaPrinters, getDownloadName, getFileStep, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
 
 const workOf = (orders, options = {}) => getProductionWork(orders, { area: DTF, now: NOW, ...options });
 const plot = (id, row = {}) => makeWorkFile(id, { production_area_code: "ploteo", print_type: "estandar", ...row });
@@ -67,8 +67,20 @@ describe("work of an area", () => {
 
   it("finds it by client, number, phone or file, without accents", () => {
     const [item] = workOf([makeWorkOrder({ client_name: "Café Peña" }, [makeWorkFile("Números")])]);
-    ["cafe pena", "7f3a2c1b", "8095550142", "NUMEROS", "cafe numeros"].forEach((text) => expect(matchesWork(item, text)).toBe(true));
+    ["cafe pena", "7f3a2c1b", "8095550142", "809-555-0142", "NUMEROS", "cafe numeros"].forEach((text) => expect(matchesWork(item, text)).toBe(true));
     expect(matchesWork(item, "cafe logo")).toBe(false);
+  });
+
+  it("finds the phone that was saved with hyphens as it is dialed", () => {
+    const [item] = workOf([makeWorkOrder({ client_contact: "809-555-0142" }, [makeWorkFile("Logo")])]);
+    expect(matchesWork(item, "8095550142")).toBe(true);
+  });
+
+  it("names a download with its order, its client and its work", () => {
+    const nameOf = (name, filename) => getDownloadName({ order: { code: "#106B1F9B", client: "Colmado La Esquina" }, name, file: { filename } });
+    expect(nameOf("Banner 3x2", "final_v3.JPG")).toBe("106B1F9B Colmado La Esquina - Banner 3x2.JPG");
+    expect(nameOf("Banner 3/2.jpg", "a.jpg")).toBe("106B1F9B Colmado La Esquina - Banner 3 2.jpg");
+    expect(nameOf("Logo", "sin extension")).toBe("106B1F9B Colmado La Esquina - Logo");
   });
 });
 

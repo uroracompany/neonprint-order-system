@@ -9,10 +9,12 @@ const mocks = vi.hoisted(() => ({
   news: new Map(),
   markSeen: vi.fn(),
   delivery: vi.fn(),
+  download: vi.fn(),
 }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example", rpc: async () => ({ data: [], error: null }) } }));
 vi.mock("../services/productionService", () => mocks.service);
 vi.mock("../services/profilesService", async (original) => ({ ...(await original()), listActiveProfilesByRoles: mocks.delivery, listProfilesByRole: mocks.delivery }));
+vi.mock("../utils/fileAccess", async (original) => ({ ...(await original()), openOrderAssetUrl: mocks.download }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "yo" }, profile: { name: "Ana Cruz", role: mocks.role }, signOut: vi.fn() }) }));
 vi.mock("../hooks/useProductionOrders", () => ({ useProductionOrders: () => mocks.list }));
 vi.mock("../hooks/useProductionNews", () => ({ useProductionNews: () => ({ news: mocks.news, markSeen: mocks.markSeen }) }));
@@ -91,6 +93,34 @@ describe("board of an area", () => {
     await open();
     expect(button("Empezar")).toBeDisabled();
     expect(screen.getByText("Bloqueada")).toBeInTheDocument();
+  });
+
+  it("lets the other files move while one is being saved", async () => {
+    let answer;
+    mocks.service.startFile.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    show(DTF, makeWorkOrder({}, [makeWorkFile("Logo"), makeWorkFile("Gorra", STARTED)]));
+    await open();
+    await press("Empezar");
+    expect(button("Guardando…")).toBeDisabled();
+    await press("Pasar a terminación");
+    expect(mocks.service.setFileStatus).toHaveBeenCalledWith("Gorra", "in_termination");
+    await act(async () => answer({ data: null, error: null }));
+    expect(button("Empezar")).toBeEnabled();
+  });
+
+  it("names the file whose download failed, and lets the others be downloaded meanwhile", async () => {
+    let fail;
+    mocks.download.mockReturnValueOnce(new Promise((resolve, reject) => { fail = reject; }));
+    show(DTF, makeWorkOrder({}, [makeWorkFile("Logo"), makeWorkFile("Gorra", STARTED)]));
+    await open();
+    const download = (where) => act(async () => { fireEvent.click(lane(where).getByRole("button", { name: /^Descargar/ })); });
+    await download("Por hacer");
+    expect(lane("Por hacer").getByText("Preparando…").closest("button")).toBeDisabled();
+    await download("En máquina");
+    expect(mocks.download).toHaveBeenCalledTimes(2);
+    expect(mocks.download.mock.calls[1][0]).toMatchObject({ download: true, fileName: expect.stringMatching(/Liga Norte - Gorra/) });
+    await act(async () => fail(new Error("Failed to fetch")));
+    expect(screen.getByText(/^Logo\. /)).toBeInTheDocument();
   });
 
   it("explains it when somebody changed the file first", async () => {
@@ -186,6 +216,13 @@ describe("page of a file", () => {
     expect(summary.getByRole("heading", { name: "Por hacer" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Liga Norte" })).toBeInTheDocument();
     expect(screen.queryByText(/RD\$|Pagad|Balance/i)).not.toBeInTheDocument();
+  });
+
+  it("takes back a step that was pressed by mistake", async () => {
+    show(DTF, makeWorkOrder({}, [makeWorkFile("Logo", STARTED)]));
+    await open(`/production?order=${ORDER_ID}`);
+    await press("Volver a Por hacer");
+    expect(mocks.service.startFile).toHaveBeenCalledWith("Logo", false);
   });
 
   it("passes the file to a teammate", async () => {

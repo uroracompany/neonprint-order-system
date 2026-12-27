@@ -7,6 +7,8 @@ import { useOrderParticipation } from "./useOrderParticipation";
 const ICONS = [
   [/^factura.*(devuelta|anulada)/i, "back"],
   [/^factura.*autorizada|^nuevo pago|crédito$/i, "receipt"],
+  [/^orden cancelada/i, "close"],
+  [/^cambió la orden/i, "pencil"],
   [/^cre/i, "plus"],
   [/archivo/i, "file"],
   [/asignad/i, "user"],

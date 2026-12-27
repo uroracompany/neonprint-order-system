@@ -1,4 +1,5 @@
-// Where who leads an area shares its work (ADR 0010): what has no printer yet, and beside it what each printer has.
+// Where who leads an area shares its work (ADR 0010): what has no printer yet, and beside it what each printer has. `saving`: a Set
+// of the files that wait (useFileSteps).
 import { STEP, getPrinterQueues } from "../../utils/productionWork";
 import BoardMessage from "../workbench/orderboard/BoardMessage";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
@@ -8,7 +9,7 @@ import { WorkEmpty } from "./WorkBoard";
 import WorkCard from "./WorkCard";
 import "./ShareBoard.css";
 
-export default function ShareBoard({ work, printers, thumbnails, busy, loading = false, error = null, onRetry, onAction }) {
+export default function ShareBoard({ work, printers, thumbnails, saving, loading = false, error = null, onRetry, onAction }) {
   if (error) return <div className="ob-root"><BoardMessage {...getBoardMessage({ error, onRetry })} /></div>;
   const waiting = work.filter((item) => item.step === STEP.SHARE);
   const queues = getPrinterQueues(work, printers);
@@ -24,13 +25,13 @@ export default function ShareBoard({ work, printers, thumbnails, busy, loading =
           <div className="pw-list">
             {waiting.map((item) => (
               <WorkCard key={item.id} item={item} thumbnails={thumbnails} short onAction={onAction}>
-                <SendTo item={item} queues={queues} busy={busy} onAction={onAction} />
+                <SendTo item={item} queues={queues} busy={saving.has(item.id)} onAction={onAction} />
               </WorkCard>
             ))}
           </div>
         )}
       </section>
-      <PrintersPanel queues={queues} busy={busy} onChange={(item) => onAction("unassign", item)} />
+      <PrintersPanel queues={queues} saving={saving} onChange={(item) => onAction("unassign", item)} />
     </div>
   );
 }

@@ -2,10 +2,11 @@
 // it. The first payment also authorises the order. Mount it with the invoice's id as key, inside BoardPage.
 // - canCredit: whoever collects can give credit. people: as in InvoicePage. - onCollect(payment) answers { problem }. onUploadReceipt: as in ReceiptField.
 import { useState } from "react";
-import { INVOICE_STATUS, MAX_BILLING_CODE, checkPaymentDraft, getCollectModes, getPaymentDraft, isInvoiceAuthorized, isInvoiceCollectable } from "../../utils/invoiceRules";
+import { INVOICE_STATUS, checkPaymentDraft, getCollectModes, getPaymentDraft, isInvoiceAuthorized, isInvoiceCollectable } from "../../utils/invoiceRules";
 import { METHOD_OPTIONS, PLAN_OPTIONS, getCodeAction, getInvoiceNote, isPaymentClaimed } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
 import ChoiceField from "../workbench/ChoiceField";
+import BillingCodeField from "../invoices/BillingCodeField";
 import InvoicePage from "../invoices/InvoicePage";
 import ReceiptField from "../invoices/ReceiptField";
 import TextField from "../workbench/TextField";
@@ -17,7 +18,7 @@ function getPrimary(invoice, draft, check) {
   if (!draft) return { key: "start", label: invoice.status === INVOICE_STATUS.PARTIAL ? "Cobrar el resto" : "Registrar otro pago" };
   const register = isPaymentClaimed(invoice) ? "Confirmar pago" : "Registrar pago";
   const label = check.receives || draft.mode !== "credit" ? register : "Dar crédito";
-  return { key: "collect", label: isFirst ? `${label} y autorizar` : label };
+  return { key: "collect", label: isFirst ? `${label} y autorizar` : label, busyLabel: "Guardando…" };
 }
 
 export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCollect, onUploadReceipt, onBack, backLabel = "Regresar a las facturas", canCredit = true, people = null }) {
@@ -39,6 +40,7 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
     setDraft((current) => ({ ...current, ...patch }));
   };
   const collect = async () => {
+    setProblem("");
     const answer = await onCollect({
       mode: written.mode,
       amount: check.receives,
@@ -60,7 +62,7 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
       onAction={onAction}
       backLabel={backLabel}
       onBack={onBack}
-      summary={written && { eyebrow: "Total de la factura", title: formatMoney(invoice.total), detail: reason ? `${reason}.` : detail }}
+      summary={written && { eyebrow: "Total de la factura", title: formatMoney(invoice.total), detail: reason ? `${reason}.` : detail, problem }}
       facts={written && [
         ...(isFirst ? [] : [{ label: "Pagado", value: formatMoney(invoice.paid) }]),
         { label: "Recibes ahora", value: formatMoney(check.receives) },
@@ -71,17 +73,12 @@ export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCo
       busy={busy}
       people={people}
       clientFacts={people ? [] : [["Vendió", invoice.order?.seller_name], ["La envió", invoice.owner_name]]}
-      notice={(
-        <>
-          {problem && <BoardNote>{problem}</BoardNote>}
-          {lacksCode && <BoardNote action={{ label: getCodeAction(invoice).label, onClick: () => onAction(getCodeAction(invoice), invoice) }}>Esta factura no tiene código de facturación.</BoardNote>}
-        </>
-      )}
+      notice={lacksCode && <BoardNote action={{ label: getCodeAction(invoice).label, onClick: () => onAction(getCodeAction(invoice), invoice) }}>Esta factura no tiene código de facturación.</BoardNote>}
     >
       {written && (
         <OrderPageCard title="Cobro" className="op-wide">
           <div className="iv-two">
-            {check.needsCode && <TextField label="Código de facturación" placeholder="El de la factura que le das al cliente" maxLength={MAX_BILLING_CODE} value={written.code} disabled={busy} onChange={(code) => change({ code })} />}
+            {check.needsCode && <BillingCodeField invoice={invoice} placeholder="El de la factura que le das al cliente" value={written.code} disabled={busy} onChange={(code) => change({ code })} />}
             <ChoiceField label={isClaimed ? "¿Cuánto llegó?" : "¿Cuánto paga?"} value={written.mode} options={PLAN_OPTIONS.filter((option) => getCollectModes(invoice, { canCredit }).includes(option.value))} disabled={busy} onChange={(mode) => change({ mode })} />
             {["partial", "credit"].includes(written.mode) && (
               <TextField label={written.mode === "credit" ? "Paga algo ahora (opcional)" : "Monto recibido"} inputMode="decimal" placeholder="0" value={written.amount} invalid={check.badAmount && Boolean(written.amount)} disabled={busy} onChange={(amount) => change({ amount })} />
