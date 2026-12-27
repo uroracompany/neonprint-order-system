@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import {
+  answerFileProblem,
   attachDesignFile,
   configureDesignFile,
   removeDesignFile,
@@ -66,6 +67,8 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
       missing: team.status === "ready" ? getMissingSettings(settings, team) : [],
       isDirty,
       isSaving: Boolean(saving[key]),
+      // What Producción said that is wrong with it.
+      problem: file.productionFile?.problem || "",
       // What could not be saved, and is saved now, is no longer an error.
       error: failed && (isDirty || !failed.isSave) ? failed.text : "",
       canEdit: editable && Boolean(file.productionFile) && team.status === "ready",
@@ -163,6 +166,8 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
     await replaceDesignFile(orderId, { ...item.file.productionFile, url: item.file.url }, fileId, item.settings);
   }, "No se pudo reemplazar el archivo.");
 
+  const answer = (item, text) => run(item.key, () => answerFileProblem(item.file.productionFile, text), "No se pudo responder a Producción.");
+
   const remove = (item) => run(item.key, () => removeDesignFile(orderId, item.file), "No se pudo quitar el archivo.");
 
   const suggestion = editable && team.status === "ready" ? getAreaSuggestion(items, team) : null;
@@ -196,6 +201,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
     commit,
     discard,
     replace,
+    answer,
     remove,
     applySuggestion,
   };

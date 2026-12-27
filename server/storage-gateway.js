@@ -805,20 +805,21 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
   return jsonResponse(403, { error: "Tu rol solo tiene acceso de lectura a los archivos de esta orden." });
 };
 
-// What an order with an invoice adds: whoever carries it brings the photo of the payment, Caja the one of the next payments, and
-// its designer the voucher while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that one said no.
+// The photos of what the client sent, which can be a receipt: whoever attends the client brings them until the order is delivered
+// (ADR 0018). And what an order with an invoice adds: its designer brings the photo of the payment, Caja the one of the next
+// payments, and its designer the voucher while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that
+// one said no.
 const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, category }) => {
   if (order.operational_status === "blocked") return false;
   // A credit can be paid long after its order was closed and archived.
   if (role === "quote") return category === "payment" && order.status !== "cancelled" && hasInvoiceInCaja(supabaseAdmin, order.id);
+  if (role === "admin") return category === "payment" && order.status !== "cancelled";
   if (order.is_archived || order.is_archived_admin) return false;
   const isItsDesigner = ["designer", "semi_admin"].includes(role) && order.designer_id === userId && !order.is_archived_designer;
   if (category === "payment") {
-    const isExternalCarrier = ["seller", "semi_admin"].includes(role)
-      && order.status === "Pending"
-      && order.order_design_type === "EXTERNAL_DESING"
-      && (order.seller_id || order.created_by) === userId;
-    const carries = isExternalCarrier || (isItsDesigner && order.status === "in_Design");
+    const isAttended = role === "semi_admin" || (role === "seller" && [order.seller_id, order.created_by].includes(userId));
+    if (isAttended && !["in_Delivered", "cancelled"].includes(order.status)) return true;
+    const carries = isItsDesigner && order.status === "in_Design";
     return carries && order.payment_status === "Pending_Payment" && isInvoiceFlowOn(supabaseAdmin);
   }
   return category === "preview" && isItsDesigner && order.status === "in_Quote" && hasInvoiceInCaja(supabaseAdmin, order.id);

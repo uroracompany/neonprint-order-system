@@ -37,7 +37,7 @@ describe("files of an order with an invoice", () => {
   it("refuses the receipt of anyone else, in another stage, already paid or with the switch off", async () => {
     const refused = [
       [inDesign, "designer", "otro"],
-      [inDesign, "seller", "luis"],
+      [inDesign, "seller", "otro"],
       [inCaja, "designer", "ana"],
       [external, "seller", "otro"],
       [{ ...inDesign, payment_status: "pagado" }, "designer", "ana"],
@@ -49,6 +49,21 @@ describe("files of an order with an invoice", () => {
     for (const [order, role, userId, database] of refused) {
       expect((await write(order, role, userId, "payment", database))?.status).toBe(403);
     }
+  });
+
+  it("lets whoever attends the client keep what they sent until the order is delivered, with or without invoices", async () => {
+    const off = makeDatabase({ missing: true });
+    for (const status of ["Pending", "in_Design", "in_Quote", "in_Production", "in_Completed"]) {
+      expect(await write({ ...ORDER, status }, "seller", "luis", "payment", off)).toBeNull();
+      expect(await write({ ...ORDER, status }, "semi_admin", "rosa", "payment", off)).toBeNull();
+      expect(await write({ ...ORDER, status }, "admin", "jefa", "payment", off)).toBeNull();
+    }
+    for (const change of [{ status: "in_Delivered" }, { status: "cancelled" }, { status: "Pending", is_archived: true }, { status: "Pending", operational_status: "blocked" }]) {
+      expect((await write({ ...ORDER, ...change }, "seller", "luis", "payment", off))?.status).toBe(403);
+    }
+    // A credit is paid after its order is over.
+    expect(await write({ ...ORDER, status: "in_Delivered", is_archived: true }, "admin", "jefa", "payment")).toBeNull();
+    expect((await write({ ...ORDER, status: "cancelled" }, "admin", "jefa", "payment"))?.status).toBe(403);
   });
 
   it("lets any cashier bring the photo of the next payments, also of a closed order, only if there is an invoice", async () => {

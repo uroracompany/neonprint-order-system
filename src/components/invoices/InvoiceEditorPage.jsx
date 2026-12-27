@@ -3,9 +3,10 @@
 // waits if the person leaves the page. Mount it with the order's id as key, inside BoardPage.
 // - invoice: the saved one, with its items; null for a new one.
 // - onSave(input, send) answers { problem }; onUploadReceipt: as in ReceiptField.
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useBeforeUnload } from "react-router-dom";
 import { useKeptState } from "../../hooks/useKeptState";
+import { useOrderRequests } from "../../hooks/useOrderRequests";
 import { useProfileName } from "../../hooks/useProfileName";
 import { INVOICE_STATUS, checkInvoiceDraft, getInvoiceDraft, isPaidRemotely, toInvoiceInput } from "../../utils/invoiceRules";
 import { CLAIM_OPTIONS, LOCATION_OPTIONS, getInvoiceName, getInvoiceTags } from "../../utils/invoiceView";
@@ -34,6 +35,8 @@ export default function InvoiceEditorPage({ order, invoice = null, busy = false,
   const [problem, setProblem] = useState("");
   const [uploading, setUploading] = useState(false);
   const seller = useProfileName(order.seller_id);
+  const { requests } = useOrderRequests(order.id);
+  const sentPhotos = useMemo(() => requests.flatMap((request) => request.files), [requests]);
   const draft = written || initial;
   const receipt = draft.receipt === undefined ? invoice?.receipt_reference || null : draft.receipt;
   const isReturned = invoice?.status === INVOICE_STATUS.RETURNED;
@@ -100,7 +103,7 @@ export default function InvoiceEditorPage({ order, invoice = null, busy = false,
                 </div>
               )}
               {isRemote && draft.plan !== "credit" && (
-                <ReceiptField reference={receipt} disabled={busy} onUpload={onUploadReceipt} onChange={(saved) => change({ receiptId: saved.fileId, receipt: saved.storedUrl })} onBusyChange={setUploading} />
+                <ReceiptField reference={receipt} sent={sentPhotos} disabled={busy} onUpload={onUploadReceipt} onChange={(saved) => change({ receiptId: saved.fileId, receipt: saved.storedUrl })} onBusyChange={setUploading} />
               )}
               <TextField label="Descuento (opcional)" inputMode="decimal" placeholder="0" value={draft.discount} invalid={check.field === "discount"} disabled={busy} onChange={(discount) => change({ discount })} />
               <TextField label="Nota para Caja (opcional)" placeholder="Ej. Paga el resto cuando recoja" maxLength={1000} value={draft.note} disabled={busy} onChange={(note) => change({ note })} />

@@ -103,6 +103,10 @@ Para algo simple que el cliente espera. Está donde se trabaja con facturas:
 
 Cuando Caja la cobra y cada producto tiene su archivo, la orden **pasa sola a Producción**. No lleva voucher y se entrega el mismo día. Si lleva más de dos productos, usa **Hacer una orden normal**: el cliente y lo que escribiste se conservan.
 
+### Si Producción te devuelve un archivo
+
+Te llega un aviso y la orden dice **Devuelta**. Ábrela: el motivo está debajo del archivo. Reemplázalo, cambia su área o pulsa **Responder** si está bien como está. En los tres casos vuelve solo a Producción.
+
 ### Si Caja te devuelve la orden
 
 Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
@@ -141,6 +145,10 @@ Las que dicen **Express** se cobran sin salir de la lista: pulsa **Cobrar**, esc
 
 Si algo está mal, usa **Devolver a Diseño** en el menú de los tres puntos. En **Órdenes** quedan las que llegaron sin factura.
 
+### El cuadre del día
+
+Pulsa **Cuadre** arriba. Ves cuánto cobró cada persona en efectivo, tarjeta y transferencia, y debajo cada movimiento. Las devoluciones salen restando, y puedes elegir otro día.
+
 ### Devolver una orden a Diseño
 
 Si falta algo (voucher equivocado, datos incompletos), abre el menú de los tres puntos, pulsa **Devolver a Diseño** y escribe el motivo. Cuando la corrijan, vuelve a ti.
@@ -166,6 +174,13 @@ En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **V
 ### El último archivo de la orden
 
 Si eres quien completa el último archivo pendiente, aparece **una sola ventana**: "Completar orden y enviar a Entrega". Elige la persona de Entrega (si hay una sola, ya viene elegida) y pulsa **Completar y enviar a Entrega**. Si cierras la ventana, no se guarda nada.
+
+### Si el archivo tiene un problema
+
+1. Abre el archivo y pulsa **Tengo un problema**.
+2. Elige qué pasa o escríbelo, y pulsa **Devolver a Diseño**.
+
+Solo ese archivo espera; los demás siguen. Cuando Diseño lo cambia o responde, te llega un aviso y vuelve a **Por hacer**, con la respuesta en verde. Si lo resolvieron hablando, pulsa **Ya se resolvió**.
 
 ### Si Entrega te devuelve un archivo
 
@@ -259,6 +274,6 @@ Lo que hagas queda en el historial de la orden con tu nombre. Una orden con pago
 ### Clientes, Cobros, Equipo y Taller
 
 - **Clientes:** cuánto compra y debe cada uno, y desde cuándo no pide.
-- **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí corriges un código de facturación o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). Cobrar y saldar un crédito se hace en Caja.
+- **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí ves el **Cuadre del día**, corriges un código de facturación o una factura ya cobrada (**Corregir factura**: dice si falta cobrar o cuánto se devuelve), o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). Cobrar y saldar un crédito se hace en Caja.
 - **Equipo:** agregas empleados, cambias dónde trabajan o su contraseña, y desactivas a quien se fue.
 - **Taller:** los departamentos (Ploteo, DTF y Digital), los materiales y las terminaciones. En Ploteo y DTF están sus impresoras, lo que tiene cada una y quién lidera; en Digital, sus personas y lo que tiene cada una.

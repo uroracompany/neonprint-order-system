@@ -12,6 +12,9 @@
 .pw-card__buttons { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: auto; }
 .ob-root .pw-card .ob-primary { flex: 1; width: auto; }
 .pw-card .ob-quick__button { flex: 0 0 auto; }
+.pw-card__note { margin: 0; padding: 9px 12px; border-radius: var(--ob-radius-md); background: var(--ob-green-soft); color: var(--ob-green-text); font-size: var(--ob-size-sm); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.pw-card__note[data-kind="problem"] { background: var(--ob-red-soft); color: var(--ob-red-text); }
+.pw-card > .op-button { position: relative; z-index: 1; margin-top: auto; }
 
 .pw-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pw-tag { display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; max-width: 100%; min-height: 26px; padding: 2px 10px; border: 1px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; line-height: 1.3; }

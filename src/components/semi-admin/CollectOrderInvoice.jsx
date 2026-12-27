@@ -5,7 +5,7 @@ import QuoteInvoices from "../quote/QuoteInvoices";
 import BoardNote from "../workbench/BoardNote";
 import BoardPage from "../workbench/orderboard/BoardPage";
 
-export default function CollectOrderInvoice({ order, invoice, names, userId, header, bell, onClose, onSaved, onMessage, canCredit = false, backLabel = "Regresar a la orden", bar, people, onReturned }) {
+export default function CollectOrderInvoice({ order, invoice, names, userId, header, bell, onClose, onSaved, onMessage, canCredit = false, canCorrect = false, backLabel = "Regresar a la orden", bar, people, onReturned }) {
   const { invoice: detail, failed, retry } = useInvoiceDetail(invoice);
   if (failed) {
     return (
@@ -28,6 +28,7 @@ export default function CollectOrderInvoice({ order, invoice, names, userId, hea
       userId={userId}
       header={{ page: header, bell }}
       canCredit={canCredit}
+      canCorrect={canCorrect}
       backLabel={backLabel}
       bar={bar}
       people={people}

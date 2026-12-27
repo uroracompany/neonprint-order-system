@@ -73,6 +73,9 @@ export const replaceDesignFile = (orderId, row, fileId, settings) => call("desig
   p_public_label: settings.name || null,
 });
 
+// When Producción returned a file that does not have to change.
+export const answerFileProblem = (row, answer) => call("answer_production_file_problem", { p_file_id: row.id, p_answer: answer });
+
 // A file that was uploaded but never became part of the order is discarded by its storage record.
 export const removeDesignFile = (orderId, { url, productionFile, orderFile }) => (
   productionFile

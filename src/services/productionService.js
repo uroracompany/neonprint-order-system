@@ -54,6 +54,9 @@ export const setFileStatus = (fileId, status, deliveryId = null) => supabase.rpc
 // Whether finishing this file finishes the order, which then goes to Entrega.
 export const isLastFile = (fileId) => supabase.rpc("will_complete_production_order", { p_file_id: fileId });
 
+// What is wrong with a file, for Diseño; without words, it is taken back.
+export const reportFileProblem = (fileId, problem) => supabase.rpc("report_production_file_problem", { p_file_id: fileId, p_problem: problem });
+
 export const setFileType = (fileId, type) => supabase.rpc("set_production_file_type", { p_file_id: fileId, p_print_type: type });
 
 // Without a printer, the file goes back to the leader.

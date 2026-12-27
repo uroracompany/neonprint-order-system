@@ -56,6 +56,12 @@ export const PRINT_ACTION = { key: "print", label: "Imprimir", icon: "print", pl
 /** Caja and Administración correct the billing code, or add the one an older invoice does not have. */
 export const getCodeAction = (invoice) => ({ key: "code", label: invoice.billing_code ? "Corregir código" : "Agregar código", icon: "edit" });
 
+/** Administración: canCorrectCollected. */
+export const CORRECT_ACTION = { key: "correct", label: "Corregir factura", icon: "edit" };
+
+/** "RD$ 500", or "Devuelto RD$ 500" for what was given back to the client. */
+export const formatPayment = ({ amount }) => (Number(amount) < 0 ? `Devuelto ${formatMoney(-amount)}` : formatMoney(amount));
+
 /** Sends it back to whoever wrote it: its designer, or Ventas when the client brought the design. */
 export const getReturnAction = (invoice) => ({
   key: "return",
@@ -125,7 +131,7 @@ export function summarizeInvoices(invoices) {
 
 function getHow(invoice) {
   const total = formatMoney(invoice.total);
-  const last = invoice.payments.at(-1);
+  const last = invoice.payments.filter((payment) => Number(payment.amount) > 0).at(-1);
   switch (invoice.status) {
     case SENT: {
       if (!isPaidRemotely(invoice.client_location)) return "Paga en Caja";

@@ -39,13 +39,21 @@ export function getOrderStepLabel(order) {
   return current < 0 ? "" : `Etapa ${current + 1} de ${steps.length}`;
 }
 
-// Returned to Sales (Pending), or returned by Caja to Design. Sending the order again clears the reason.
-export const isOrderReturned = (order) => {
-  if (!String(order?.return_reason || "").trim()) return false;
-  const status = normalizeOrderStatus(order.status);
-  return status === ORDER_STATUS.PENDING
-    || (status === ORDER_STATUS.IN_DESIGN && order.order_design_type !== "EXTERNAL_DESING");
-};
+/** The files that Producción sent back to Diseño and wait for its answer (ADR 0018). The order stays where it is. */
+export const getReturnedFiles = (order) => (
+  getOrderStage(order.status).stage === "production" ? (order.order_production_files || []).filter((file) => file.problem) : []
+);
+
+// Returned to Sales (Pending), returned by Caja to Design, or with files that Producción returned. Sending the order again clears
+// the reason. Empty when it was not returned.
+export function getReturnReason(order) {
+  const status = normalizeOrderStatus(order?.status);
+  if (status === ORDER_STATUS.PENDING || (status === ORDER_STATUS.IN_DESIGN && order.order_design_type !== "EXTERNAL_DESING")) {
+    return String(order.return_reason || "").trim();
+  }
+  return order ? getReturnedFiles(order).map((file) => `${file.public_label || file.filename}: ${file.problem}`).join(" · ") : "";
+}
+export const isOrderReturned = (order) => Boolean(getReturnReason(order));
 
 // An order with internal design that is Pending again may come back from Diseño or from Caja; only an open return
 // hand-off (`byCashier`) says it was Caja.

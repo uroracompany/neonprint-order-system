@@ -1,4 +1,5 @@
 import { ORDER_STATUS, isOrderStatus } from "./constants";
+import { getReturnReason } from "./orderStage";
 
 const TRACKED_ORDER_FIELDS = [
   "client_name",
@@ -20,10 +21,11 @@ const hasTrackedOrderChanges = (previousOrder, nextOrder) => (
   ))
 );
 
-export const isReturnedDesignerOrder = (order) => (
-  isOrderStatus(order?.status, ORDER_STATUS.IN_DESIGN) &&
-  String(order?.return_reason || "").trim().length > 0
+/** Why Caja returned the order, or what Producción said of its files; empty when it was not returned. */
+export const getDesignerReturnReason = (order) => (
+  isOrderStatus(order?.status, ORDER_STATUS.IN_DESIGN) ? String(order.return_reason || "").trim() : getReturnReason(order)
 );
+export const isReturnedDesignerOrder = (order) => Boolean(getDesignerReturnReason(order));
 
 const hasReturnUpdate = (previousOrder, nextOrder) => {
   if (!isReturnedDesignerOrder(nextOrder)) return false;

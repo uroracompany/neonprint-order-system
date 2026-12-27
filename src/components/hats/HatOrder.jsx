@@ -113,13 +113,14 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
           invoicesOn={invoicesOn}
           fileUpload={express.uploads[order.id]}
           canArchive={false}
+          attendsClient
           adminRights={getDesignRights(order, invoice)}
           changes={changes || (holderId ? null : LACKS_DESIGNER)}
         />,
       );
     }
     if (role === "quote" && getRulingInvoice(invoice)) {
-      return <CollectOrderInvoice {...invoicePage} names={names} userId={user.id} header={header} bell={bell} canCredit backLabel="Regresar a las órdenes" bar={bar} people={people} onReturned={closeWindow} onClose={onBack} />;
+      return <CollectOrderInvoice {...invoicePage} names={names} userId={user.id} header={header} bell={bell} canCredit canCorrect backLabel="Regresar a las órdenes" bar={bar} people={people} onReturned={closeWindow} onClose={onBack} />;
     }
     if (role === "quote") return draw(<QuoteOrderPage {...page} actorId={holderId} names={names} onSavePayment={savePaid} />);
     if (role === "production") {

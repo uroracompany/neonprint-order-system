@@ -60,7 +60,7 @@ const OPERATIONAL_ORDER_COLUMNS = [
 // Producción works file by file. The database gives each person only the ones they may work on.
 export const PRODUCTION_ORDER_SELECT = [
   OPERATIONAL_ORDER_COLUMNS,
-  "order_production_files(id,order_id,url,filename,public_label,production_area_code,print_type,printer_id,machine_started_at,status,assigned_to,completed_at,created_at,updated_at,order_file_id,material_names,termination_name,design_asset_role,order_files(id,size_bytes))",
+  "order_production_files(id,order_id,url,filename,public_label,production_area_code,print_type,printer_id,machine_started_at,status,problem,problem_answer,assigned_to,completed_at,created_at,updated_at,order_file_id,material_names,termination_name,design_asset_role,order_files(id,size_bytes))",
 ].join(",");
 
 // Entrega sees what it hands over, and who handed over what is already gone.
@@ -80,7 +80,7 @@ export const QUOTE_ORDER_SELECT = [
 export const SEMI_ADMIN_ORDER_SELECT = [
   OPERATIONAL_ORDER_COLUMNS,
   "updated_by",
-  "order_production_files(id,order_id,url,filename,public_label,production_area_code,print_type,status,order_file_id,material_names,termination_name,design_asset_role,created_at,updated_at,order_files(id,size_bytes))",
+  "order_production_files(id,order_id,url,filename,public_label,production_area_code,print_type,status,problem,problem_answer,order_file_id,material_names,termination_name,design_asset_role,created_at,updated_at,order_files(id,size_bytes))",
   "order_production_assignments(production_area_code,assigned_to)",
   "order_files(id,order_id,provider,bucket,object_key,original_filename,content_type,size_bytes,category,status,deleted_at,uploaded_by,payment_image_verified_at)",
   HANDOVER_COLUMNS,

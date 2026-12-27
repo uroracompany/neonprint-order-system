@@ -6,8 +6,11 @@ export const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON)
 
 const write = (value) => (Number.isInteger(value) ? whole : withDecimals).format(value);
 
-// "RD$ 12,400" or "RD$ 12,400.50".
-export const formatMoney = (value) => `RD$ ${write(roundMoney(value || 0))}`;
+// "RD$ 12,400", "RD$ 12,400.50" or, for what was given back, "-RD$ 700".
+export function formatMoney(value) {
+  const amount = roundMoney(value || 0);
+  return `${amount < 0 ? "-" : ""}RD$ ${write(Math.abs(amount))}`;
+}
 
 // The same without the currency, for a field.
 export const formatAmount = (value) => (value === null || value === undefined || value === "" ? "" : write(roundMoney(value)));

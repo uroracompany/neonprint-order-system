@@ -15,6 +15,7 @@ import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
+import { useOrderPriority } from "../hooks/useOrderPriority";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
 import { applyOrdersSnapshot, mergeOrder } from "../utils/orderRealtime";
@@ -180,6 +181,8 @@ export default function PageSeller() {
     const order = isOrderStale(error) && await readNewVersion(orderId);
     if (order) setWindowOrder((current) => (current?.id === orderId ? mergeOrder(current, order) : current));
   }, [readNewVersion, showToast]);
+
+  const changePriority = useOrderPriority({ onSaved: showOrder, onMessage: showToast });
 
   const { page, setPage, viewMode, changeViewMode, cardColumns, changeCardColumns, pageOptions, isPageSizeKnown } = useBoardLayout(
     "seller-orders",
@@ -536,6 +539,7 @@ export default function PageSeller() {
       edit: setOrderToEdit,
       archive: handleArchiveOrder,
       cancel: handleCancelOrder,
+      priority: changePriority,
       send_to_designer: setSendingToDesigner,
       send_to_quote: setSendingToQuotation,
       invoice: handleOpenInvoice,

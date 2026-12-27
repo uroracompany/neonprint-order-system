@@ -11,6 +11,7 @@ import {
   getClosedReason,
   getFirstName,
   getLinkButton,
+  getPriorityAction,
   getQuoteNotice,
   getStoppedSummary,
   getWhatsAppAction,
@@ -85,6 +86,7 @@ export function presentSellerOrder(order, { actor = {}, now = getNow(), invoice 
     { key: "edit", label: "Editar", description: "Editar", icon: "edit", disabled: Boolean(editReason), reason: editReason },
   ];
   const whatsApp = getWhatsAppAction(order);
+  const priority = getPriorityAction(order);
 
   return {
     ...base,
@@ -97,6 +99,7 @@ export function presentSellerOrder(order, { actor = {}, now = getNow(), invoice 
     menu: [
       { key: "view", label: "Ver detalle", icon: "eye" },
       ...(whatsApp ? [whatsApp] : []),
+      ...(priority ? [priority] : []),
       ...(canSellerArchiveOrder(order, actor) ? [{ key: "archive", label: "Archivar orden", icon: "archive" }] : []),
       ...(canCancelOrder(order, actor) ? [{ key: "cancel", label: "Cancelar orden", icon: "cancel", danger: true }] : []),
     ],

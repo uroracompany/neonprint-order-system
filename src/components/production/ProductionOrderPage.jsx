@@ -8,6 +8,7 @@ import { LANES, STEP, describeWorkPlace, getFileName, getFileStep, getStepAction
 import DesignerAssetReviewDrawer from "../designer/DesignerAssetReviewDrawer";
 import OrderFileThumbnail from "../orders/OrderFileThumbnail";
 import OrderReviewCard from "../orders/OrderReviewCard";
+import BoardNote from "../workbench/BoardNote";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
@@ -27,6 +28,7 @@ function getSteps(step) {
 
 function getSummary(item, area) {
   if (item.isBlocked) return getStoppedSummary(item.order);
+  if (item.problem) return { eyebrow: "Espera a Diseño", title: "Tiene un problema", detail: item.problem };
   const summary = { eyebrow: item.printer?.name || area.label, detail: item.returned && `Entrega la devolvió: ${item.returned}` };
   if (item.step === STEP.SHARE) return { ...summary, title: "Falta elegir la impresora" };
   if (item.step === STEP.DONE) return { ...summary, title: "Este archivo está listo" };
@@ -35,6 +37,7 @@ function getSummary(item, area) {
 
 function getPrimary(item, { isLeader, busy }) {
   if (item.isBlocked) return null;
+  if (item.problem) return { key: "withdraw", label: busy ? "Guardando…" : "Ya se resolvió" };
   if (busy) return { key: "next", label: "Guardando…" };
   if (item.step === STEP.SHARE) return isLeader ? { key: "back", label: "Volver a repartir" } : null;
   return item.step === STEP.DONE ? null : { key: "next", label: getStepAction(item.step) };
@@ -94,6 +97,7 @@ export default function ProductionOrderPage({
     ...(previous && !item.isBlocked ? [{ key: "stepBack", label: previous, icon: "back", plain: true, disabled: busy }] : []),
     ...(item.step === STEP.DONE && item.isOpen ? [{ key: "reopen", label: "Volver a terminación", icon: "back", plain: true, disabled: busy }] : []),
     ...(isLeader && area.isRoom && item.step === STEP.TODO && item.printer ? [{ key: "unassign", label: "Cambiar impresora", icon: "print", plain: true, disabled: busy }] : []),
+    ...(item.isOpen && !item.isBlocked && !item.problem && item.step !== STEP.DONE ? [{ key: "problem", label: "Tengo un problema", icon: "alert", plain: true, disabled: busy }] : []),
     ...(canTransfer ? [{ key: "transfer", label: "Transferir", icon: "user", plain: true, disabled: busy }] : []),
     { key: "download", label: downloading ? "Preparando…" : "Descargar archivo", icon: "download", description: `Descargar ${item.name}`, disabled: downloading },
   ];
@@ -102,7 +106,7 @@ export default function ProductionOrderPage({
   return (
     <WorkPage
       title={view.client}
-      tags={[{ label: `Orden ${view.code}` }, view.urgent && { label: "911 · Urgente", alert: true }, item.returned && { label: "Devuelta por Entrega", alert: true }].filter(Boolean)}
+      tags={[{ label: `Orden ${view.code}` }, view.urgent && { label: "911 · Urgente", alert: true }, item.returned && { label: "Devuelta por Entrega", alert: true }, item.problem && { label: "Espera a Diseño", alert: true }].filter(Boolean)}
       documentTitle={`${item.name} · ${view.code}`}
       subject={item}
       actions={actions}
@@ -111,6 +115,7 @@ export default function ProductionOrderPage({
       onBack={onBack}
     >
       <OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />
+      {item.answer && <BoardNote tone="delivery" role="status"><b>Diseño respondió.</b> {item.answer}</BoardNote>}
       <div className="op-grid">
         <div className="op-work">
           <OrderPageCard

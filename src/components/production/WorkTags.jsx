@@ -19,6 +19,7 @@ export default function WorkTags({ item, showPrinter = false, short = false }) {
       <WorkTag tone={order.delivery.late ? "late" : item.isToday ? "today" : undefined}>
         Entrega {order.delivery.label}{order.delivery.late && <span className="ob-sr-only"> (atrasada)</span>}
       </WorkTag>
+      {item.problem && <WorkTag tone="late">Espera a Diseño</WorkTag>}
       {item.returned && <WorkTag tone="late">Devuelta por Entrega</WorkTag>}
       {item.isBlocked && <WorkTag tone="late">Bloqueada</WorkTag>}
       {item.isChanged && <OrderReviewBadge />}

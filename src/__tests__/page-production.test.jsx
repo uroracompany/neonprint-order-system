@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  service: Object.fromEntries(["startFile", "setFileStatus", "isLastFile", "setFileType", "assignPrinter", "listTeammates", "transferFile", "listOrderFilesOverview"].map((name) => [name, vi.fn()])),
+  service: Object.fromEntries(["startFile", "setFileStatus", "isLastFile", "setFileType", "assignPrinter", "listTeammates", "transferFile", "listOrderFilesOverview", "reportFileProblem"].map((name) => [name, vi.fn()])),
   role: "dtf_producer",
   list: {},
   news: new Map(),
@@ -129,6 +129,38 @@ describe("board of an area", () => {
     await press("Empezar");
     expect(screen.getByText(/Alguien cambió .+ antes que tú/)).toBeInTheDocument();
     expect(mocks.list.refresh).toHaveBeenCalled();
+  });
+});
+
+describe("a file with a problem", () => {
+  it("goes back to Diseño with its reason, from its page", async () => {
+    show(DTF, makeWorkOrder({}, [makeWorkFile("Logo", STARTED)]));
+    await open(`/production?order=${ORDER_ID}`);
+    await press("Tengo un problema");
+    const inWindow = within(screen.getByRole("dialog"));
+    expect(inWindow.getByRole("button", { name: "Devolver a Diseño" })).toBeDisabled();
+    fireEvent.click(inWindow.getByRole("button", { name: "La medida está mal" }));
+    await act(async () => { fireEvent.click(inWindow.getByRole("button", { name: "Devolver a Diseño" })); });
+    expect(mocks.service.reportFileProblem).toHaveBeenCalledWith("Logo", "La medida está mal");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("waits last in Por hacer, and only whoever makes it takes the notice back", async () => {
+    show(DTF, makeWorkOrder({ order_type: "orden 911" }, [makeWorkFile("Logo", { status: "pending", problem: "No abre" }), makeWorkFile("Gorra", { status: "pending" })]));
+    await open();
+    const cards = lane("Por hacer").getAllByRole("article");
+    expect(cards.map((card) => card.dataset.itemId)).toEqual(["Gorra", "Logo"]);
+    expect(within(cards[1]).getByText("Espera a Diseño")).toBeInTheDocument();
+    expect(within(cards[1]).queryByRole("button", { name: "Empezar" })).not.toBeInTheDocument();
+    await press("Ya se resolvió");
+    expect(mocks.service.reportFileProblem).toHaveBeenCalledWith("Logo", null);
+  });
+
+  it("says what Diseño answered", async () => {
+    show(DTF, makeWorkOrder({}, [makeWorkFile("Logo", { status: "pending", problem_answer: "Cambió el archivo" })]));
+    await open();
+    expect(lane("Por hacer").getByText("Diseño: Cambió el archivo")).toBeInTheDocument();
+    expect(button("Empezar")).toBeEnabled();
   });
 });
 

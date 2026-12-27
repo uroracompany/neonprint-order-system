@@ -68,6 +68,12 @@ export function getWhatsAppAction(order) {
   return href ? { key: "whatsapp", label: "Escribir por WhatsApp", icon: "whatsapp", href } : null;
 }
 
+// 911 or not, for whoever attends the client, while the order is open.
+export function getPriorityAction(order) {
+  if (getClosedReason(order, order.is_archived || order.is_archived_admin)) return null;
+  return { key: "priority", label: isUrgentOrder(order) ? "Quitar 911" : "Marcar 911", icon: "alert" };
+}
+
 // The same action as a button, which stays in sight and says why it does not work.
 export function getLinkButton(order) {
   const reason = getLinkReason(order);
@@ -98,7 +104,7 @@ export function presentOrder(order, { returned = false, now = getNow() } = {}) {
 
 // What the dark card of an open order says when it was stopped, whoever is looking; null when it goes on.
 // - archived: whether it is, for the sections that keep their own archive.
-// - returnedBy: { name, section } and `reason`, when someone sent it back.
+// - returnedBy: { name, section, what } and `reason`, when someone sent it, or a part of it, back.
 export function getStoppedSummary(view, { archived = view.order.is_archived, returnedBy = null, reason = "" } = {}) {
   const { order } = view;
   const eyebrow = getOrderStepLabel(order);
@@ -107,9 +113,9 @@ export function getStoppedSummary(view, { archived = view.order.is_archived, ret
   }
   if (archived) return { eyebrow, title: "Orden archivada", detail: view.notice };
   if (returnedBy) {
-    const { name, section } = returnedBy;
+    const { name, section, what = "la orden" } = returnedBy;
     const who = getFirstName(name);
-    return { eyebrow: who && who !== section ? `${who}, de ${section}` : section, title: "Devolvió la orden", detail: reason || view.notice };
+    return { eyebrow: who && who !== section ? `${who}, de ${section}` : section, title: `Devolvió ${what}`, detail: reason || view.notice };
   }
   if (normalizeOrderStatus(order.status) === ORDER_STATUS.CANCELLED) {
     return { eyebrow, title: "Orden cancelada", detail: String(order.cancellation_reason || "").trim() };

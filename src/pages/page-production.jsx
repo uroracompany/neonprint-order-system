@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import LastFileWindow from "../components/production/LastFileWindow";
+import ProblemWindow from "../components/production/ProblemWindow";
 import ProductionOrderPage from "../components/production/ProductionOrderPage";
 import ProductionProfileModule from "../components/production/ProductionProfileModule";
 import ShareBoard from "../components/production/ShareBoard";
@@ -177,9 +178,10 @@ export default function ProductionPage() {
         </BoardPage>
       )}
       {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
+      {steps.reporting && <ProblemWindow item={steps.reporting} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
       {transferring && <TransferWindow item={transferring} busy={steps.saving.has(transferring.id)} onConfirm={transfer} onClose={() => setTransferring(null)} />}
       {/* A window hides the confirmation of the step before, not what went wrong in it. */}
-      <BoardToast toast={(transferring || steps.delivering) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
+      <BoardToast toast={(transferring || steps.delivering || steps.reporting) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
     </div>
   );
 }

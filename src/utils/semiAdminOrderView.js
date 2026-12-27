@@ -5,8 +5,8 @@ import { presentDesignerOrder } from "./designerOrderView";
 import { canDeliver, describeHandover, getDeliverAction, getDeliverSummary, getHandover, getHandoverFacts, isOwnToDeliver } from "./handover";
 import { getInvoiceStep, getWritingNotice } from "./invoiceView";
 import { canCompleteInvoicedOrder, canWriteInvoice, getRulingInvoice } from "./invoiceRules";
-import { getClosedReason, getFirstName, getLinkButton, getStoppedSummary, isExternalDesign, presentOrder } from "./orderPresentation";
-import { formatMoment, isOrderReturned } from "./orderStage";
+import { getClosedReason, getFirstName, getLinkButton, getPriorityAction, getStoppedSummary, isExternalDesign, presentOrder } from "./orderPresentation";
+import { formatMoment, getReturnReason, getReturnedFiles } from "./orderStage";
 import { getQuotePage, presentQuoteOrder } from "./quoteOrderView";
 import {
   canChangeHolder,
@@ -39,10 +39,10 @@ const mine = (action, words = {}) => ({ isMine: true, action, ...words });
 
 const canCompleteFiles = (order, { actorId, invoice }) => canCompleteInvoicedOrder(order, invoice, actorId);
 
-/** Whether the open order is worked with the screen of Diseño: it is theirs there, or its files are completed while Caja collects. */
+/** Whether the open order is worked with the screen of Diseño: it is theirs there, its files are completed while Caja collects, or Producción returned one. */
 export const isDesignedBy = (order, { actorId, invoice }) => (
   order.designer_id === actorId
-  && (getSemiAdminStage(order) === "design" || canCompleteFiles(order, { actorId, invoice }))
+  && (getSemiAdminStage(order) === "design" || canCompleteFiles(order, { actorId, invoice }) || getReturnedFiles(order).length > 0)
 );
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -66,7 +66,7 @@ const getSectionStep = (view, words = {}) => (
 const STEPS = {
   sales(order, { actorId, invoice, invoicesOn, handoff }) {
     if (!isOwnOrder(order, actorId)) return off("En Ventas", "", { title: "Ventas la está preparando" });
-    const returned = isOrderReturned(order) ? order.return_reason.trim() : "";
+    const returned = getReturnReason(order);
     if (!isExternalDesign(order)) {
       return mine({ key: "send_to_designer", label: "Enviar a Diseño" }, {
         title: "Enviarla a Diseño",
@@ -105,7 +105,12 @@ const STEPS = {
     if (canChangeHolder(order)) return getTakeStep(order, context);
     return off("En Caja", "Ya tiene un pago, así que Caja no se puede cambiar", { detail: "Ya tiene un pago, así que Caja no se puede cambiar." });
   },
-  production: () => off("En Producción", "", { title: "Se está produciendo", detail: "Producción la trabaja. Te avisamos cuando esté lista." }),
+  production(order, context) {
+    const reason = getReturnReason(order);
+    if (reason && order.designer_id === context.actorId) return getSectionStep(presentDesignerOrder(order, context));
+    if (reason) return off("En Producción", "", { title: "Un archivo espera a Diseño", detail: reason });
+    return off("En Producción", "", { title: "Se está produciendo", detail: "Producción la trabaja. Te avisamos cuando esté lista." });
+  },
   delivery(order, context) {
     const { actorId, invoice, names } = context;
     const isTheirs = isOwnToDeliver(order, { actorId, role: "semi_admin" });
@@ -149,6 +154,10 @@ function getHolder(order, step, { actorId, names, invoice }) {
     const isMe = handover.byId === actorId && !handover.isOutsider;
     return { name: isMe ? "La entregaste tú" : handover.name, text: isMe ? handover.moment.charAt(0).toUpperCase() + handover.moment.slice(1) : `La entregó ${handover.moment}`, isMe, isPerson: true };
   }
+  if (stage === "production" && getReturnReason(order)) {
+    const isMe = order.designer_id === actorId;
+    return { name: isMe ? "La tienes tú" : names[order.designer_id] || "Producción", text: "Producción devolvió un archivo", isMe, isPerson: isMe || Boolean(names[order.designer_id]) };
+  }
   if (stage === "production") return { name: "Producción", text: isOwnOfSemiAdmin(order, actorId) ? "Te avisamos cuando termine" : "La está trabajando" };
   // Caja already did its part, and the order waits for whoever prepared it.
   const sender = getSender(order, invoice);
@@ -181,7 +190,7 @@ export function getHolders(order, { actorId, names, invoice }) {
 export function presentSemiAdminOrder(order, context) {
   const { now = getNow() } = context;
   const stage = getSemiAdminStage(order);
-  const returned = isOrderReturned(order);
+  const returned = Boolean(getReturnReason(order));
   const step = getStep(order, context);
   const base = presentOrder(order, { returned, now });
   return {
@@ -209,7 +218,7 @@ function getSummary(view, context) {
   const stopped = getStoppedSummary({ ...view, notice: next.action.reason }, {
     archived: order.is_archived || order.is_archived_admin,
     returnedBy: view.returned && isMine ? { name: context.handoff?.cashier_name, section: context.handoff ? "Caja" : "Diseño" } : null,
-    reason: order.return_reason,
+    reason: getReturnReason(order),
   });
   if (stopped) return stopped;
   const holderId = getHolderId(order);
@@ -228,10 +237,12 @@ export function getSemiAdminPage(view, context, { hasUnsaved = false } = {}) {
   const { order, step, next } = view;
   const { actorId, invoice } = context;
   const link = getLinkButton(order);
+  const priority = getPriorityAction(order);
   const canEdit = isOwnOrder(order, actorId) && canSellerEditOrder(order, true) && order.operational_status !== "blocked";
   const actions = [
     link,
     { key: "edit", label: "Editar", description: "Editar", icon: "edit", disabled: !canEdit },
+    ...(priority ? [priority] : []),
     ...getSemiAdminActions(order, actorId),
   ].filter(canUse);
 

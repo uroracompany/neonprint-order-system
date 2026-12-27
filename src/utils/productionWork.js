@@ -34,8 +34,9 @@ const isOrderInWork = (order) => OPEN.includes(normalizeOrderStatus(order.status
 
 const compareText = (a, b) => (a < b ? -1 : Number(a > b));
 const NO_DATE = "9999";
-// 911 first, then what is delivered first, then what arrived first.
-const compareWork = (a, b) => Number(b.order.urgent) - Number(a.order.urgent)
+// 911 first, then what is delivered first, then what arrived first. What waits for Diseño goes last.
+const compareWork = (a, b) => Number(Boolean(a.problem)) - Number(Boolean(b.problem))
+  || Number(b.order.urgent) - Number(a.order.urgent)
   || compareText(a.due, b.due)
   || compareText(a.file.created_at || "", b.file.created_at || "")
   || compareText(a.id, b.id);
@@ -76,6 +77,9 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
         by: area.isRoom && !isWaiting ? getFirstName(people[file.assigned_to]) : "",
         materials: (file.material_names || []).join(", "),
         returned: reason,
+        // What somebody said that is wrong, while Diseño does not answer; then, what Diseño did about it.
+        problem: file.problem || "",
+        answer: file.problem_answer || "",
         isNew: isWaiting && !reason && Boolean(newOrders?.has(order.id)),
         arrivedAt: newOrders?.get(order.id) || null,
         isChanged: step !== STEP.DONE && Boolean(changed?.has(order.id)),

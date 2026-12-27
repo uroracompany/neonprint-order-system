@@ -1,15 +1,18 @@
 // Facturas of the admin: the switch that decides how the orders reach Caja, every invoice and, in the page of one, the way to
-// void it or correct its billing code. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
+// void it, correct it or change its billing code. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
 // `choice`: what goes over the list, to see something else.
 import { useState } from "react";
 import { useInvoiceAddress } from "../../hooks/useInvoiceAddress";
 import { useInvoiceList, useListedInvoice } from "../../hooks/useInvoiceList";
 import { getInvoiceError, isInvoiceStale, voidInvoice } from "../../services/invoicesService";
-import { canAdminVoidInvoice, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
-import { INVOICE_LIST, PRINT_ACTION, getCodeAction } from "../../utils/invoiceView";
+import { canAdminVoidInvoice, canChangeBillingCode, canCorrectCollected, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { CORRECT_ACTION, INVOICE_LIST, PRINT_ACTION, getCodeAction } from "../../utils/invoiceView";
 import BillingCodeWindow from "../invoices/BillingCodeWindow";
+import CashCountWindow from "../invoices/CashCountWindow";
+import CorrectInvoiceWindow from "../invoices/CorrectInvoiceWindow";
 import InvoiceBoard from "../invoices/InvoiceBoard";
 import InvoicePage from "../invoices/InvoicePage";
+import BoardIcon from "../workbench/orderboard/BoardIcon";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
 import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
 import InvoiceFlowCard from "./InvoiceFlowCard";
@@ -18,7 +21,7 @@ const VOID_REASONS = ["El cliente canceló el pedido", "Hay un monto equivocado"
 
 export default function AdminInvoicesModule({ userId, choice, onMessage }) {
   const [filters, setFilters] = useState(INVOICE_LIST);
-  // "void" or "code", over the page of the invoice.
+  // "void", "code" or "correct", over the page of the invoice; "count", over the list.
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const list = useInvoiceList(userId, filters.search);
@@ -48,6 +51,7 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
           invoice={invoice}
           actions={[PRINT_ACTION]}
           menu={[
+            ...(canCorrectCollected(invoice) ? [CORRECT_ACTION] : []),
             ...(canChangeBillingCode(invoice) ? [getCodeAction(invoice)] : []),
             ...(canAdminVoidInvoice(invoice) ? [{ key: "void", label: "Anular factura", icon: "cancel", danger: true }] : []),
           ]}
@@ -57,6 +61,7 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
           clientFacts={[["La hizo", invoice.owner_name], ["La autorizó", invoice.authorized_by_name]]}
         />
         {dialog === "code" && <BillingCodeWindow invoice={invoice} onSaved={list.refresh} onMessage={(text, tone = "success") => onMessage(tone, text)} onClose={() => setDialog(null)} />}
+        {dialog === "correct" && <CorrectInvoiceWindow invoice={invoice} onSaved={list.refresh} onMessage={(text, tone) => onMessage(tone, text)} onClose={() => setDialog(null)} />}
         {dialog === "void" && (
           <ReasonWindow
             order={{ id: invoice.order_id, client_name: invoice.client_name }}
@@ -80,7 +85,11 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
   }
   return (
     <>
-      {choice && <div className="ob-root ad-bar">{choice}</div>}
+      <div className="ob-root ad-bar">
+        {choice}
+        <button type="button" className="ob-pill" onClick={() => setDialog("count")}><BoardIcon name="cash" />Cuadre del día</button>
+      </div>
+      {dialog === "count" && <CashCountWindow onClose={() => setDialog(null)} />}
       {list.loaded && <div className="ob-root op iv-flow-place"><InvoiceFlowCard enabled={list.enabled} onChanged={list.refresh} onMessage={(text) => onMessage("success", text)} /></div>}
       <InvoiceBoard list={list} filters={filters} onFiltersChange={setFilters} userId={userId} screen="admin-invoices" onAction={(_action, chosen) => openInvoice(chosen.id)} />
     </>

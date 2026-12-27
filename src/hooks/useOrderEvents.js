@@ -5,7 +5,7 @@ import { useOrderParticipation } from "./useOrderParticipation";
 
 // The drawing of each kind of movement, by the words that the database writes. The first that matches wins.
 const ICONS = [
-  [/^factura.*(devuelta|anulada)/i, "back"],
+  [/^factura.*(devuelta|anulada)|^producción devolvió/i, "back"],
   [/^factura.*autorizada|^nuevo pago|crédito$/i, "receipt"],
   [/^orden cancelada/i, "close"],
   [/^cambió la orden/i, "pencil"],

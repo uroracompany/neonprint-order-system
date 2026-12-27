@@ -1,5 +1,5 @@
 // One file of Producción as a card: its picture, whose it is and what to do with it. `children`: what goes instead of its
-// two buttons, for whoever shares the work. `busy`: this file is being saved; `downloading`: its link is being prepared.
+// two buttons, for whoever shares the work; one that waits for Diseño has neither. `busy`: this file is being saved; `downloading`: its link is being prepared.
 import { getStepAction } from "../../utils/productionWork";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
@@ -28,7 +28,10 @@ export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved
         </div>
       </div>
       <WorkTags item={item} showPrinter={showPrinter} short={short} />
-      {children || (
+      {(item.problem || item.answer) && <p className="pw-card__note" data-kind={item.problem ? "problem" : "answer"}>{item.problem || `Diseño: ${item.answer}`}</p>}
+      {item.problem ? (
+        <button type="button" className="op-button" disabled={busy} onClick={() => onAction("withdraw", item)}>{busy ? "Guardando…" : "Ya se resolvió"}</button>
+      ) : children || (
         <div className="pw-card__buttons">
           <button type="button" className="ob-quick__button ob-quick__button--file" aria-label={`Descargar ${item.name}`} disabled={downloading} onClick={() => onAction("download", item)}>
             <BoardIcon name="download" />{downloading ? "Preparando…" : "Descargar"}

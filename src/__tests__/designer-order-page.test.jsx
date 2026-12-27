@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ updateDesignerOrder: vi.fn(), uploadVoucher: vi.fn(), validateImage: vi.fn(), files: null, filesProps: null, timeline: [{ action: "Creó la orden", user_name: "Laura Núñez", timestamp: "2026-12-23T12:00:00Z" }] }));
-vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
+vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example", rpc: async () => ({ data: [], error: null }) } }));
 vi.mock("../services/designerOrdersService", () => ({ updateDesignerOrder: mocks.updateDesignerOrder, uploadVoucher: mocks.uploadVoucher }));
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
 vi.mock("../hooks/useDesignerFiles", () => ({ useDesignerFiles: () => mocks.files }));
@@ -130,6 +130,15 @@ describe("page of an order of Diseño", () => {
     expect(screen.getByText("Devuelta")).toBeInTheDocument();
     expect(button("Regresar a Caja")).toBeEnabled();
     expect(screen.queryByRole("button", { name: /^Descripción/ })).not.toBeInTheDocument();
+  });
+
+  it("says which file Producción returned and takes the person to it", async () => {
+    await setup({ status: "in_Production", order_production_files: [{ id: "f1", filename: "banner.jpg", public_label: "Banner", url: "r2://x/banner.jpg", production_area_code: "ploteo", problem: "La medida está mal" }] });
+    expect(screen.getByText("Producción")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Devolvió un archivo" })).toBeInTheDocument();
+    expect(screen.getByText("Banner: La medida está mal")).toBeInTheDocument();
+    fireEvent.click(button(/^Archivos ?1 por corregir/));
+    expect(button("archivo sin nombre")).toHaveFocus();
   });
 
   it("shows the images of the client only when there are some", async () => {

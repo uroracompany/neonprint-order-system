@@ -4,7 +4,7 @@
 // - children: between the lines and the payments, where Caja collects. clientFacts: as in OrderClientCard. people: a card under
 //   the dark one.
 import { formatPhoneForDisplay } from "../../utils/clients";
-import { PRINT_ACTION, getInvoiceName, getInvoiceNote, getInvoiceTags, getMethodLabel } from "../../utils/invoiceView";
+import { PRINT_ACTION, formatPayment, getInvoiceName, getInvoiceNote, getInvoiceTags, getMethodLabel } from "../../utils/invoiceView";
 import { INVOICE_STATUS } from "../../utils/invoiceRules";
 import { formatMoney } from "../../utils/money";
 import { formatMoment } from "../../utils/orderStage";
@@ -58,11 +58,11 @@ export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = 
           {invoice.receipt_reference && <ReceiptCard title="Comprobante de pago" reference={invoice.receipt_reference} />}
           {children}
           {invoice.payments.length > 0 && (
-            <OrderPageCard title="Pagos recibidos" className="op-wide">
+            <OrderPageCard title={invoice.payments.some((payment) => Number(payment.amount) < 0) ? "Pagos y devoluciones" : "Pagos recibidos"} className="op-wide">
               <ul className="iv-payments">
                 {invoice.payments.map((payment) => (
                   <li key={payment.id}>
-                    <b>{formatMoney(payment.amount)}</b>
+                    <b>{formatPayment(payment)}</b>
                     <span>{[getMethodLabel(payment.method), payment.reference].filter(Boolean).join(", ")}</span>
                     <small>{[formatMoment(payment.received_at), payment.received_by_name].filter(Boolean).join(", ")}</small>
                   </li>
