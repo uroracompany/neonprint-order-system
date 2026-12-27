@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthProvider'
 import { useAuth } from './hooks/useAuth'
 import AdminInterventionAlert from './components/orders/AdminInterventionAlert'
 import ConnectionStatusBanner from './components/ConnectionStatusBanner'
+import PageLoader from './components/ui/PageLoader'
 import TrackingShell from './components/tracking/TrackingShell'
 import TrackingSkeleton from './components/tracking/TrackingSkeleton'
 import { lazyWithRetry } from './utils/lazyWithRetry'
@@ -23,7 +24,13 @@ const WORK_PAGES = {
 }
 WORK_PAGES[window.location.pathname]?.().catch(() => {})
 
-const Lobby = lazyWithRetry(() => import('./pages/lobby'))
+// The login's typeface arrives behind the spinner (1.5 s at most), so its text never changes in view.
+const Lobby = lazyWithRetry(async () => {
+  const page = await import('./pages/lobby')
+  const font = document.fonts?.load('700 16px "Plus Jakarta Sans Variable"').catch(() => undefined)
+  await Promise.race([font, new Promise((resolve) => setTimeout(resolve, 1500))])
+  return page
+})
 const PageAdmin = lazyWithRetry(WORK_PAGES['/dashboard'])
 const PageDesigner = lazyWithRetry(WORK_PAGES['/designer'])
 const PageSeller = lazyWithRetry(WORK_PAGES['/page-seller'])
@@ -46,7 +53,7 @@ function App() {
         <BrowserRouter>
           <AdminInterventionAlert />
           <ConnectionStatusBanner />
-          <Suspense fallback={<div className="app-route-loading">Cargando...</div>}>
+          <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Lobby />} />
               <Route path="/track/:token" element={<Suspense fallback={<TrackingShell><TrackingSkeleton /></TrackingShell>}><PageTracking /></Suspense>} />

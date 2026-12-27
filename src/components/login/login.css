@@ -1,0 +1,342 @@
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+
+/* Access screen (login-). Colors of neonprintrd.com, typography of the client's tracking page. */
+.login-root {
+  --login-ink: #091127;
+  --login-ink-soft: #4A5577;
+  --login-line: #DDE2EC;
+  --login-paper: #F2F4F8;
+  --login-cyan: #1BB4E9;
+  --login-error: #C62F3B;
+
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--login-paper);
+  color: var(--login-ink);
+  font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+}
+
+/* Takes over from the page spinner: the background is already there, only the content fades in. */
+.login-root > * { animation: login-appear .4s ease-out backwards; }
+
+.login-panel {
+  position: relative;
+  flex: 0 0 60%;
+  min-height: 100%;
+  overflow: hidden;
+  padding: 44px 56px;
+  background: var(--login-ink);
+  color: #FFFFFF;
+}
+
+.login-brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.login-side {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: min-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 48px 40px 28px;
+}
+
+.login-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 440px;
+  margin: auto 0;
+}
+
+.login-root h1 {
+  font-size: clamp(29px, 7.4vw, 44px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  word-spacing: .05em;
+  text-wrap: balance;
+}
+
+.login-heading p,
+.login-success p {
+  margin-top: 12px;
+  color: var(--login-ink-soft);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.login-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+  padding: 9px 16px;
+  border: 1px solid var(--login-line);
+  border-radius: 999px;
+  background: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.login-badge::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #E8399A;
+}
+
+.login-error,
+.login-help {
+  padding: 14px 16px;
+  border-radius: 18px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.login-error {
+  display: flex;
+  gap: 10px;
+  background: #FDE8EC;
+  color: #8F1D2A;
+  font-weight: 600;
+}
+
+.login-help {
+  background: #FFF6B0;
+  font-weight: 500;
+}
+
+.login-icon {
+  flex-shrink: 0;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.login-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.login-field-box {
+  position: relative;
+}
+
+.login-field-box .login-icon {
+  position: absolute;
+  top: 19px;
+  left: 18px;
+  color: var(--login-ink-soft);
+  pointer-events: none;
+}
+
+.login-input {
+  width: 100%;
+  height: 58px;
+  padding: 0 16px;
+  border: 2px solid var(--login-line);
+  border-radius: 18px;
+  background: #FFFFFF;
+  color: var(--login-ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.login-input.has-icon { padding-left: 50px; }
+.login-input.has-action { padding-right: 98px; }
+
+.login-input.login-input-code {
+  height: 72px;
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .1em;
+  text-align: center;
+}
+
+.login-input::placeholder {
+  color: #66708C;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.login-input:hover:not(:disabled) { border-color: #B9C2D6; }
+.login-input[aria-invalid="true"] { border-color: var(--login-error); }
+
+.login-root :is(button, input):focus-visible {
+  outline: 3px solid var(--login-cyan);
+  outline-offset: 2px;
+}
+
+.login-reveal,
+.login-link {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-reveal {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+
+.login-link {
+  align-self: center;
+  text-decoration: underline;
+  text-decoration-color: var(--login-cyan);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 62px;
+  margin-top: 6px;
+  padding: 7px 7px 7px 28px;
+  border-radius: 999px;
+  background: var(--login-ink);
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-root button:disabled { cursor: progress; }
+
+.login-submit-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--login-ink);
+}
+
+.login-submit .login-icon { transition: transform .2s; }
+.login-submit:hover:not(:disabled) .login-icon { transform: translateX(3px); }
+
+.login-spinner {
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--login-line);
+  border-top-color: var(--login-cyan);
+  border-right-color: #E8399A;
+  border-bottom-color: #FFE600;
+  border-radius: 50%;
+  animation: login-spin .8s linear infinite;
+}
+
+.login-success { animation: login-appear .25s ease-out; }
+.login-success svg { margin-bottom: 20px; }
+
+.login-footer {
+  color: var(--login-ink-soft);
+  font-size: 14px;
+}
+
+@keyframes login-appear { from { opacity: 0; } }
+
+@keyframes login-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Side by side: only the form scrolls, the panel stays in place. */
+@media (min-width: 900px) {
+  .login-panel {
+    position: sticky;
+    top: 0;
+    height: 100%;
+  }
+}
+
+/* Short windows (a laptop zoomed in): a tighter form, so it fits without scrolling. */
+@media (min-width: 900px) and (max-height: 640px) {
+  .login-side {
+    gap: 16px;
+    padding: 20px 40px 16px;
+  }
+
+  .login-content { gap: 18px; }
+}
+
+@media (max-width: 899px) {
+  .login-root { flex-direction: column; }
+
+  .login-panel {
+    flex: 0 0 592px;
+    min-height: 0;
+    padding: 28px 32px;
+  }
+
+  .login-side {
+    flex: 1 0 auto;
+    width: 100%;
+    padding: 28px 32px 20px;
+  }
+}
+
+@media (max-width: 559px) {
+  .login-panel {
+    flex-basis: 280px;
+    padding: 14px 16px;
+  }
+
+  /* Keeps the lanes clear of the logo. */
+  .login-panel .login-art { top: 10px; }
+
+  .login-brand-logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .login-side {
+    gap: 16px;
+    padding: 18px 20px 12px;
+  }
+
+  .login-badge { display: none; }
+}
+
+/* A phone lying down: the form matters more than the illustration. */
+@media (max-width: 899px) and (max-height: 500px) {
+  .login-panel { flex-basis: auto; }
+  .login-panel .login-art { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-root > *,
+  .login-success { animation: none; }
+  .login-spinner { animation-duration: 3s; }
+  .login-submit .login-icon { transition: none; }
+}
+
+/* The smallest phones: the name stays clear of the drawing. */
+@media (max-width: 359px) {
+  .login-brand { gap: 10px; }
+  .login-brand-logo + img { width: 98px; height: auto; }
+}
