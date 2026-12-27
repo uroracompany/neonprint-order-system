@@ -11,7 +11,6 @@ import TrackingShell from './components/tracking/TrackingShell'
 import TrackingSkeleton from './components/tracking/TrackingSkeleton'
 import { lazyWithRetry } from './utils/lazyWithRetry'
 import './App.css'
-import './css-components/order-deadline.css'
 
 // The page of this address starts downloading now, while the session is checked, instead of after it.
 const WORK_PAGES = {

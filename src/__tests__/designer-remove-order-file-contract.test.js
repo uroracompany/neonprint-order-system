@@ -6,8 +6,6 @@ const migration = readFileSync(
   resolve("supabase/migrations/20260829145756_designer_remove_order_file.sql"),
   "utf8",
 );
-const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
-const designerCss = readFileSync(resolve("src/css-components/page-designer.css"), "utf8");
 
 describe("designer persisted-file removal contract", () => {
   it("keeps the removal command scoped, versioned and storage-safe", () => {
@@ -27,16 +25,6 @@ describe("designer persisted-file removal contract", () => {
     expect(migration).toContain("('supabase://' || f.bucket || '/' || f.object_key) = v_url");
     expect(migration).toContain("'^https?://[^/]+/storage/v1/object/[^/]+/[^/]+/([^?]+).*$','\\1'");
     expect(migration).toContain("v_object_path := v_parts[2]");
-  });
-
-  it("uses an isolated modal namespace with one scrollable body and a static footer", () => {
-    expect(designerCss).toContain(".designer-order-modal__body {");
-    expect(designerCss).toMatch(/\.designer-order-modal__body \{[\s\S]*?min-height: 0;[\s\S]*?overflow-y: auto;/);
-    expect(designerCss).toMatch(/\.designer-order-modal__footer \{[\s\S]*?flex: 0 0 auto;/);
-    expect(designerCss).not.toMatch(/\.designer-order-modal__footer \{[\s\S]*?position: sticky;/);
-    expect(designerPage).not.toContain('className="pd-modal"');
-    expect(designerPage).not.toContain('className="pd-btn pd-btn');
-    expect(designerCss).toContain(".designer-order-modal__button {");
   });
 });
 

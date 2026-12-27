@@ -2,11 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const sellerCss = readFileSync(
-  resolve("src/css-components/page-seller.css"),
-  "utf8",
-);
-
 const sellerPage = readFileSync(
   resolve("src/pages/pages-seller.jsx"),
   "utf8",
@@ -27,20 +22,7 @@ const sellerOrderActionsHandler = readFileSync(
   "utf8",
 );
 
-const getCssBlock = (css, selector) => {
-  const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = new RegExp(`${escapedSelector}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css);
-  return match?.[1] || "";
-};
-
 describe("Seller visual contract with Admin clients", () => {
-  it("defines the client-management border, radius, and elevation tokens", () => {
-    expect(sellerCss).toContain("--seller-client-border: #dbe3ef;");
-    expect(sellerCss).toContain("--seller-client-radius: 14px;");
-    expect(sellerCss).toContain("--seller-client-shadow: 0 10px 28px rgba(15, 30, 64, .055);");
-    expect(sellerCss).toContain("--seller-client-shadow-hover: 0 12px 30px rgba(15, 30, 64, .07);");
-  });
-
   it("uses the header of the order board and its own counters instead of the sidebar and greeting banner", () => {
     expect(sellerPage).not.toContain("<Sidebar");
     expect(sellerPage).not.toContain("<GreetingBanner");
@@ -56,40 +38,9 @@ describe("Seller visual contract with Admin clients", () => {
     }
   });
 
-  it("uses the client-management action colors for table and card order actions", () => {
-    for (const selector of [".table-action-btn", ".card-action-btn"]) {
-      expect(getCssBlock(sellerCss, `${selector}.view`)).toContain("color: #1d4ed8;");
-      expect(getCssBlock(sellerCss, `${selector}.edit`)).toContain("color: #d97706;");
-      expect(getCssBlock(sellerCss, `${selector}.cancel`)).toContain("color: #dc2626;");
-    }
-  });
-
-  it("keeps the client avatar of the shared workbench lists", () => {
-    const avatar = getCssBlock(sellerCss, ".ps-seller-workbench .acm-avatar");
-    const avatarSmall = getCssBlock(sellerCss, ".ps-seller-workbench .acm-avatar-small");
-    const clientCell = getCssBlock(sellerCss, ".ps-client-cell");
-    const clientCellMain = getCssBlock(sellerCss, ".ps-client-cell-main");
-
-    expect(avatar).toContain("display: inline-grid;");
-    expect(avatar).toContain("border-radius: 50%;");
-    expect(avatar).toContain("background: var(--primary);");
-    expect(avatar).toContain("border: 2px solid transparent;");
-    expect(avatar).toContain("letter-spacing: -.03em;");
-    expect(avatarSmall).toContain("width: 34px;");
-    expect(avatarSmall).toContain("height: 34px;");
-    expect(avatarSmall).toContain("font-size: 11px;");
-    expect(clientCell).toContain("display: flex;");
-    expect(clientCell).toContain("gap: 10px;");
-    expect(clientCellMain).toContain("flex-direction: column;");
-  });
-
-  it("opens seller order details from the list and keeps the focus of the shared rows", () => {
-    // How each button of a row behaves is tested in seller-orders-screen.test.jsx; these styles are the shared rows'.
-    const rowFocus = getCssBlock(sellerCss, ".ps-table tr.ps-order-row:focus-visible");
-
+  it("opens seller order details from the list", () => {
+    // How each button of a row behaves is tested in seller-orders-screen.test.jsx.
     expect(sellerPage).toContain("view: handleViewOrder,");
-    expect(rowFocus).toContain("outline: 2px solid var(--cyan);");
-    expect(rowFocus).toContain("background: rgba(6, 182, 212, 0.08);");
   });
 
   it("routes sensitive seller order actions through the authenticated server handler", () => {

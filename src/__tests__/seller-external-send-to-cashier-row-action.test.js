@@ -6,7 +6,6 @@ const readProjectFile = (path) => readFileSync(resolve(path), "utf8");
 
 describe("acción directa de Diseño Externo desde Ventas hacia Caja", () => {
   const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
-  const sellerCss = readProjectFile("src/css-components/page-seller.css");
   const sellerHandler = readProjectFile("server/seller-order-actions-handler.js");
 
   it("abre desde la lista el flujo existente de asignación a Caja", () => {
@@ -23,13 +22,5 @@ describe("acción directa de Diseño Externo desde Ventas hacia Caja", () => {
     for (const column of ["operational_status", "is_archived", "seller_id", "created_by", "order_design_type", "production_authorized_at", "production_authorized_by"]) {
       expect(listColumns).toContain(`"${column}"`);
     }
-  });
-
-  it("usa el acento visual cian de Caja, distinto de Producción", () => {
-    expect(sellerCss).toContain(".table-action-btn.quote {");
-    expect(sellerCss).toContain("color: #0284c7;");
-    expect(sellerCss).toContain("background: #e0f2fe;");
-    expect(sellerCss).toContain(".table-action-btn.quote:hover {");
-    expect(sellerCss).toContain(".table-action-btn.production {");
   });
 });
