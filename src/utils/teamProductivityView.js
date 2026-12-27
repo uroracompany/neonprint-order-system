@@ -55,6 +55,25 @@ function getBacklog(waiting, done, workdays) {
   return days < 1 ? "Menos de un día de trabajo" : `${countOf(days, "día")} de trabajo`;
 }
 
+// What says the most of a person or a department: what Ventas sold, once there are invoices, and how much the others finished.
+function getMain({ key, unit }, now, before, { hasMoney, note, moneyNote }, formatSold) {
+  const { done = 0, amount = 0 } = now;
+  const text = done ? countOf(done, ...unit) : "";
+  if (key !== "sales" || !hasMoney) return { value: done, text, move: note(done, before.done || 0) };
+  return { value: amount, text: amount ? formatSold(amount) : text, move: moneyNote(amount, before.amount || 0, { of: before.bills || 0 }) };
+}
+
+// The facts of the card of a department: [label, measure], or without a measure how much each person did. Then goes what waits.
+const PACE = [["Tardan", "time"], ["Bien hechos", "good"]];
+const FACTS = {
+  sales: [["Vendido", "amount"], ["Ya cobrado", "paid"]],
+  design: PACE,
+  quote: [["Tardan", "time"], ["Por persona"]],
+  production: PACE,
+  delivery: [["Esperan", "time"], ["A tiempo", "good"]],
+};
+const FACTS_WITHOUT_MONEY = { ...FACTS, sales: [["Clientes nuevos", "fresh"], ["Por persona"]] };
+
 function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyNote, tail, hasBefore, hasMoney, stopped, late }) {
   const backlog = pace || (waiting ? "Se están trabajando" : "Nada espera");
   const read = (name) => MEASURES[key].find((measure) => measure.key === name).read;
@@ -66,7 +85,7 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
     const fresh = figure("people", "Clientes nuevos", String(now.fresh), "Compraron por primera vez");
     if (!hasMoney) return [figure("orders", "Órdenes", done, moved), fresh, figure("alert", "Esperan en Ventas", String(waiting), backlog)];
     return [
-      figure("cash", "Vendido", read("amount")(now).text, moneyNote(now.amount, before.amount, before.bills)),
+      figure("cash", "Vendido", read("amount")(now).text, moneyNote(now.amount, before.amount, { of: before.bills, tail }) || NO_COMPARISON),
       figure("receipt", "Venta promedio", read("average")(now).text, `De ${countOf(now.bills, "factura")}`),
       fresh,
       figure("check", "Ya cobrado", read("paid")(now).text, "De lo que vendieron"),
@@ -134,6 +153,7 @@ export function presentProductivity(data, { kind, step }) {
   const range = { ...period, hasBefore: period.beforeFrom >= since - 6, canGoBack: period.from > since };
   const before = getPeriod(kind).before;
   const hasMoney = billedSince !== null && period.end > billedSince;
+  const canCompareMoney = range.hasBefore && period.beforeFrom >= billedSince - 6;
   const tail = `que ${before}`;
   const context = {
     tail,
@@ -141,7 +161,7 @@ export function presentProductivity(data, { kind, step }) {
     hasBefore: range.hasBefore,
     late: data.late,
     note: (value, last, options) => (range.hasBefore ? compareCount(value, last, options) : null),
-    moneyNote: (value, last, of) => (range.hasBefore && period.beforeFrom >= billedSince - 6 ? compare(value, last, { of, tail }) : NO_COMPARISON),
+    moneyNote: (value, last, options) => (canCompareMoney ? compare(value, last, options) : null),
   };
   const lastMonth = getStart("month", range.end - 0.01);
   const months = Array.from({ length: SHOWN_MONTHS }, (_, index) => movePeriod("month", lastMonth, index + 1 - SHOWN_MONTHS)).filter((month) => movePeriod("month", month, 1) > since);
@@ -168,6 +188,7 @@ export function presentProductivity(data, { kind, step }) {
         // Somebody of another department says which one.
         area: role.department === key ? role.area || "" : role.label,
         values: Object.fromEntries(measures.map((measure) => [measure.key, measure.read(person.now)])),
+        main: getMain({ key, unit }, person.now, person.before, context, (amount) => formatMoney(Math.round(amount))),
         move: context.note(person.now.done || 0, person.before.done || 0),
         months: getMonths(rows.filter(([, id]) => id === person.id)),
       };
@@ -179,16 +200,18 @@ export function presentProductivity(data, { kind, step }) {
     const active = people.filter((person) => person.now.done > 0);
     const [best] = active;
     const department = { key, name, stage, unit, people, measures, now: all, before: last, waiting, backlog: getBacklog(waiting, recent, workdays) };
+    const perPerson = active.length ? Number((all.done / active.length).toFixed(1)).toLocaleString("en-US") : "—";
     return {
       ...department,
-      done: countOf(all.done, ...unit),
+      main: getMain(department, all, last, context, roundThousands),
       move: context.note(all.done, last.done),
-      perPerson: active.length ? Number((all.done / active.length).toFixed(1)).toLocaleString("en-US") : "—",
-      time: measures.find((measure) => measure.key === "time")?.read(all).text || "—",
-      good: measures.find((measure) => measure.key === "good")?.read(all).text || "—",
+      facts: [
+        ...(hasMoney ? FACTS : FACTS_WITHOUT_MONEY)[key].map(([label, by]) => ({ label, value: by ? measures.find((measure) => measure.key === by).read(all).text : perPerson })),
+        { label: "Le esperan", value: String(waiting) },
+      ],
       figures: getFigures(department, { ...context, stopped }),
       months: getMonths(rows),
-      best: best && { name: best.name, share: best.now.done / all.done, text: countOf(best.now.done, ...unit), of: formatShare(best.now.done, all.done), says: all.done < FEW ? `${best.now.done} de ${countOf(all.done, ...unit)}` : `el ${formatPercent(best.now.done / all.done)} del total`, isAlone: active.length === 1 },
+      best: best && { name: best.name, says: all.done < FEW ? `${best.now.done} de ${countOf(all.done, ...unit)}` : `el ${formatPercent(best.now.done / all.done)} del total`, isAlone: active.length === 1 },
       // Who had more work sent back than one, when there is somebody to compare with.
       again: ["design", "production"].includes(key) && active.length > 1
         ? active.map((person) => ({ name: person.name, count: (person.now.judged || 0) - (person.now.good || 0), of: person.now.judged || 0 })).filter((person) => person.count > 1).sort((one, other) => other.count / other.of - one.count / one.of)[0] || null
@@ -196,7 +219,7 @@ export function presentProductivity(data, { kind, step }) {
       // What each one does on average, to put a person beside it.
       average: Object.fromEntries(measures.map((measure) => {
         const total = measure.isRate || !active.length ? all : Object.fromEntries(FIELDS.map((field) => [field, all[field] / active.length]));
-        return [measure.key, measure.key === "done" && active.length ? Number((all.done / active.length).toFixed(1)).toLocaleString("en-US") : measure.read(measure.key === "fresh" ? { fresh: Number(total.fresh.toFixed(1)) } : total).text];
+        return [measure.key, measure.key === "done" && active.length ? perPerson : measure.read(measure.key === "fresh" ? { fresh: Number(total.fresh.toFixed(1)) } : total).text];
       })),
     };
   });

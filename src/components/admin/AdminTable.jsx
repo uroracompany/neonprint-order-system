@@ -2,17 +2,15 @@
 // - views: [{ id, client, order }], where `order` is what `onAction` gets. items: what they are called. screen: its name, to remember its page.
 // - empty: { title, text, actions }. columns: AdminColumns.jsx.
 import { useBoardLayout } from "../../hooks/useBoardLayout";
-import { getPlainPageOptions } from "../../utils/boardPageOptions";
+import { getTablePageOptions } from "../../utils/boardPageOptions";
 import { getPageWindow } from "../../utils/pageWindow";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
 import "./AdminTable.css";
 
-// This list is only a table.
-const getTableOptions = (layout) => getPlainPageOptions({ ...layout, viewMode: "table" });
 const ignore = () => {};
 
 export default function AdminTable({ items, columns, views, screen, userId, loading, failed = false, empty, onRetry, onAction }) {
-  const { page, setPage, pageOptions } = useBoardLayout(screen, userId, getTableOptions);
+  const { page, setPage, pageOptions } = useBoardLayout(screen, userId, getTablePageOptions);
   const shown = getPageWindow({ ...pageOptions, page, total: views.length });
   const visible = views.slice(shown.offset, shown.offset + shown.limit);
   let message = null;

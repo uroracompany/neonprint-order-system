@@ -1,37 +1,72 @@
 @import "../workbench/tokens.css";
 
-/* Personas: a box for each department */
-.tm-people { display: grid; gap: 14px; }
+/* Personas: the table of the team (teamColumns.jsx) */
+.tm-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .tm-people .ad-bar { margin: 0; }
-.tm-department { padding: 16px 20px 12px; border-radius: var(--ob-radius-xl); background: var(--ob-white); }
-.tm-department header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.tm-department header::before { content: ""; width: 26px; height: 9px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
-.tm-department h2 { font-size: var(--ob-size-xl); font-weight: 800; letter-spacing: -0.03em; }
-.tm-department header :is(p, .op-link) { white-space: nowrap; }
-.tm-department header p { color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }
-.tm-department header .op-link { margin-left: auto; }
-.tm-department ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 10px; margin: 0 -8px; padding: 0; list-style: none; }
-.ob-root .tm-department li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 8px; border: 0; border-radius: var(--ob-radius-md); background: none; text-align: left; }
-.ob-root .tm-department li button:hover { background: var(--ob-soft); }
-.tm-department li small { color: var(--ob-text); }
-.tm-department .is-out :is(.po-avatar, .po-copy) { opacity: 0.62; }
-.tm-department li i { display: grid; flex: 0 0 34px; place-items: center; height: 34px; margin-left: auto; border: 1.5px solid var(--ob-border); border-radius: 50%; background: var(--ob-white); color: var(--ob-blue); }
+.ob-root.tm-people .ad-bar .bw-segments button { padding: 0 16px; font-size: var(--ob-size-sm); }
+.ob-root .tm-retired { justify-self: start; min-height: 44px; padding: 0 4px; }
+/* The names of the columns stay in sight, under the header of the page. */
+.tm-people .ob-table { overflow: clip; }
+.tm-people .ob-table__head { position: sticky; z-index: 3; top: var(--ob-page-top); }
+.ob-root.tm-people .ob-row { min-height: 58px; padding-block: 7px; }
+.tm-people .ob-row::before { display: none; }
+.tm-people .ob-row > [role="cell"] { font-size: var(--ob-size-sm); }
+.tm-people .ob-row em { display: inline-block; margin-left: 8px; padding: 0 9px; border: 1px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); color: var(--ob-text); font-size: var(--ob-size-2xs); font-style: normal; font-weight: 700; line-height: 1.35; letter-spacing: 0; vertical-align: 1px; }
+.tm-people .ob-band > .ob-cell--person { display: flex; align-items: center; gap: 10px; }
+.tm-people .ob-band h2 { white-space: nowrap; font-size: var(--ob-size-md); font-weight: 800; letter-spacing: -0.02em; }
+:is(.tm-people .ob-band, .tm-card) h2::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 50%; background: var(--ob-stage); }
+.tm-people .ob-band p { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; white-space: nowrap; }
+.tm-people .ob-band .op-link { padding-left: 14px; font-size: var(--ob-size-xs); }
+.ob-cell--did { display: flex; align-items: center; gap: 14px; color: var(--ob-text); }
+.ob-cell--did b { flex: 0 0 104px; color: var(--ob-navy); font-weight: 800; white-space: nowrap; }
+.tm-bar { flex: 1; height: 8px; overflow: hidden; border-radius: var(--ob-radius-pill); background: var(--ob-control-hover); }
+.tm-bar i { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: var(--ob-stage); }
+.ob-cell--waiting { text-align: center; font-weight: 700; }
+.ob-row > .ob-cell--edit span { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border: 1.5px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; }
+.ob-row:hover > .ob-cell--edit span { border-color: var(--ob-blue); background: var(--ob-white); }
 
-/* Productividad: tables whose first cell opens the department or the person */
+/* Productividad: a card for each department */
+.tm-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tm-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 18px 18px 8px; border: 2px solid transparent; border-radius: var(--ob-radius-xl); background: var(--ob-white); }
+.tm-card:hover { border-color: var(--ob-blue); }
+.tm-card h2 { display: flex; align-items: center; font-size: var(--ob-size-xl); font-weight: 800; letter-spacing: -0.03em; }
+.ob-root .tm-card h2 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; }
+.tm-card h2 button::after { content: ""; position: absolute; inset: 0; border-radius: var(--ob-radius-xl); }
+.tm-card h2 button:focus-visible { outline: none; }
+.tm-card h2 button:focus-visible::after { outline: 3px solid var(--ob-blue); }
+.tm-card__done { margin-top: 8px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }
+.tm-card__done strong { margin-right: 2px; color: var(--ob-navy); font-size: var(--ob-size-4xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.04em; }
+.tm-card .cg-small { height: 104px; min-height: 0; margin: 8px 0 6px; }
+.tm-card .cg-small i { background: var(--ob-stage); }
+.tm-card .cg-small > span:not(.is-now) i { background: color-mix(in srgb, var(--ob-stage) 30%, white); }
+.tm-card .cg-small b { display: none; }
+.tm-card .cg-small small { font-size: var(--ob-size-2xs); }
+.tm-card dl { margin: 4px 0 0; }
+.tm-card dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ob-line); font-size: var(--ob-size-xs); }
+.tm-card dt { color: var(--ob-text); font-weight: 600; }
+.tm-card dd { margin: 0; font-weight: 800; white-space: nowrap; }
+.tm-card dl > .tm-card__best { display: block; }
+.tm-card__best dd { font-size: var(--ob-size-sm); white-space: normal; }
+
+/* Productividad of a department: a table whose first cell opens the person */
 .ob-root .tm-table th button { display: flex; align-items: center; gap: 11px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; }
 .ob-root .tm-table th button:hover span { text-decoration: underline; }
 .tm-table .po-avatar { flex: 0 0 34px; width: 34px; height: 34px; font-size: var(--ob-size-2xs); }
 .tm-table td b { font-size: var(--ob-size-lg); font-weight: 800; white-space: nowrap; }
-.tm-departments th i { width: 10px; height: 34px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
 .tm-says { display: grid; gap: 4px; }
 
+@media (max-width: 1100px) {
+  .tm-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 860px) {
+  .tm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tm-people .ob-search { flex-basis: 100%; }
-  .ob-root.tm-people .ad-bar .ob-primary { flex: 1 1 auto; }
-  .tm-department { padding: 16px 14px 8px; }
-  .tm-department header { gap: 8px; }
-  .tm-department header::before { width: 12px; height: 12px; }
-  .tm-department ul { grid-template-columns: minmax(0, 1fr); }
+  .tm-people .ob-band { grid-template-columns: minmax(0, 1fr) auto auto; padding: 0 14px; }
+  .ob-root.tm-people .ob-row { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 10px; padding: 12px 14px; }
+  .ob-root.tm-people .ob-row > .ob-cell--did { grid-row: 2; grid-column: 1 / -1; }
+  .tm-people .ob-band p { display: none; }
+  .tm-people .ob-band .ob-cell--did b { flex-basis: auto; }
+  .tm-people :is(.ob-row, .ob-band) > :is(.ob-cell--move, .ob-cell--waiting) { display: none; }
   .tm-table, .tm-table tbody { display: block; }
   .tm-table thead { display: none; }
   .an-table.tm-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--ob-line); }
@@ -40,4 +75,7 @@
   .an-table.tm-table th { grid-column: 1 / -1; }
   .ob-root .tm-table th button { width: 100%; min-height: 44px; }
   .an-table.tm-table td::before { content: attr(data-label); display: block; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+}
+@media (max-width: 620px) {
+  .tm-cards { grid-template-columns: minmax(0, 1fr); }
 }

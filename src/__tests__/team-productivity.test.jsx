@@ -26,10 +26,10 @@ describe("Productividad", () => {
   it("compares the departments of the month, and opens one", async () => {
     await open();
     expect(readTeamProductivity).toHaveBeenCalledWith({ from: "2026-12-01", to: "2027-01-01", before: "2026-11-01" });
-    expect(panel("Los departamentos").getByText("100 órdenes")).toBeInTheDocument();
-    await press(/^Producción/, panel("Los departamentos"));
-    expect(screen.getByText("Archivos terminados")).toBeInTheDocument();
+    expect(panel("Los departamentos").getAllByRole("article")[0]).toHaveTextContent("100 órdenes");
     expect(panel("Tiempo parado").getByText("Máquina dañada")).toBeInTheDocument();
+    await press("Producción", panel("Los departamentos"));
+    expect(screen.getByText("Archivos terminados")).toBeInTheDocument();
   });
 
   it("orders the printers by what they print, generate or work", async () => {
@@ -45,7 +45,7 @@ describe("Productividad", () => {
 
   it("opens a person beside the average of their department", async () => {
     await open();
-    await press("Ventas");
+    await press("Ventas", within(screen.getByRole("group", { name: "Departamento" })));
     await press(/^Carla Ruiz/, panel("Persona por persona"));
     const person = within(screen.getByRole("dialog"));
     expect(person.getByText("En Ventas: RD$ 200,000")).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe("Productividad", () => {
     await open(NEW_TEAM);
     expect(panel("Impresoras").getByText(/Ninguna impresora ha terminado/)).toBeInTheDocument();
     expect(screen.queryByText(/Contra el mes anterior/)).not.toBeInTheDocument();
-    await press("Diseño");
+    await press("Diseño", within(screen.getByRole("group", { name: "Departamento" })));
     expect(panel("Mes a mes").getByText(/Con 2 meses verás/)).toBeInTheDocument();
   });
 
@@ -75,6 +75,6 @@ describe("Productividad", () => {
     expect(screen.getByText("No pudimos cargar los números")).toBeInTheDocument();
     readTeamProductivity.mockResolvedValue({ data: TEAM, error: null });
     await press("Reintentar");
-    expect(panel("Los departamentos").getByText("100 órdenes")).toBeInTheDocument();
+    expect(panel("Los departamentos").getAllByRole("article")).toHaveLength(5);
   });
 });

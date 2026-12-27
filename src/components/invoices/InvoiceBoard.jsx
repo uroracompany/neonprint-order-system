@@ -1,9 +1,9 @@
 // The list of invoices of Caja and Administración, on the shared board. The page owns the data and runs the actions.
 // - list: useInvoiceList. filters: { search, category }, kept by the page because the search also asks the database.
-// - collects: Caja. screen: where the view (cards or table) is remembered.
+// - collects: Caja. screen: where the view (cards or table) is remembered. onlyTable: there are no cards to choose.
 import { useDeferredValue, useMemo } from "react";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
-import { getPlainPageOptions } from "../../utils/boardPageOptions";
+import { getPlainPageOptions, getTablePageOptions } from "../../utils/boardPageOptions";
 import { INVOICE_LIST, filterInvoices, presentInvoice, summarizeInvoices } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
 import { getPageWindow } from "../../utils/pageWindow";
@@ -45,11 +45,11 @@ function getMessage({ failed, search, category, onRetry, onChange }) {
   return { icon: "check", tone: "delivery", ...EMPTY[category], actions: category === "all" ? [] : [{ label: "Ver todas las facturas", onClick: () => onChange({ category: "all" }) }] };
 }
 
-export default function InvoiceBoard({ list, filters, onFiltersChange, userId, screen, collects = false, getBadge, onAction, busy = false }) {
+export default function InvoiceBoard({ list, filters, onFiltersChange, userId, screen, collects = false, onlyTable = false, getBadge, onAction, busy = false }) {
   const { all, collectedToday, creditBalance, loaded, loading, failed, refresh } = list;
   const { category } = filters;
   const search = useDeferredValue(filters.search).trim();
-  const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout(screen, userId, getPlainPageOptions);
+  const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout(screen, userId, onlyTable ? getTablePageOptions : getPlainPageOptions);
 
   // The counters are of what is always here; what a search brings does not move them.
   const summary = useMemo(() => summarizeInvoices(list.invoices), [list.invoices]);
@@ -85,7 +85,7 @@ export default function InvoiceBoard({ list, filters, onFiltersChange, userId, s
         onSearchChange={(value) => change({ search: value })}
         searchPlaceholder="Buscar cliente, número de factura u orden"
         viewMode={viewMode}
-        onViewModeChange={changeViewMode}
+        onViewModeChange={onlyTable ? undefined : changeViewMode}
         activeCategory={category}
         onCategoryChange={(value) => change({ category: value })}
         categories={CATEGORIES
@@ -98,7 +98,7 @@ export default function InvoiceBoard({ list, filters, onFiltersChange, userId, s
         renderCard={(props) => <InvoiceCard {...props} />}
         columns={INVOICE_COLUMNS}
         views={views}
-        viewMode={viewMode}
+        viewMode={onlyTable ? "table" : viewMode}
         loading={loading}
         skeletonCount={pageOptions.pageSize}
         message={isBroken || (loaded && !matching.length) ? getMessage({ failed: isBroken, search, category, onRetry: refresh, onChange: change }) : null}

@@ -5,6 +5,7 @@ import { formatWorkTime, presentProductivity } from "../utils/teamProductivityVi
 const MONTH = { kind: "month", step: 0 };
 const view = (change) => presentProductivity({ ...TEAM, ...change }, MONTH);
 const of = (key, seen = view()) => seen.departments.find((department) => department.key === key);
+const factsOf = (key, seen) => Object.fromEntries(of(key, seen).facts.map(({ label, value }) => [label, value]));
 const valuesOf = (key, seen) => Object.fromEntries(of(key, seen).figures.map(({ label, value }) => [label, value]));
 
 describe("the productivity of the team", () => {
@@ -13,10 +14,17 @@ describe("the productivity of the team", () => {
   });
 
   it("adds up a department from its people", () => {
-    expect(of("sales")).toMatchObject({ done: "100 órdenes", perPerson: "50", move: { change: 10 }, best: { name: "Carla Ruiz", of: "60%" } });
+    expect(of("sales")).toMatchObject({ move: { change: 10 }, best: { name: "Carla Ruiz", says: "el 60% del total" } });
     expect(valuesOf("sales")).toEqual({ Vendido: "RD$ 400,000", "Venta promedio": "RD$ 4,082", "Clientes nuevos": "12", "Ya cobrado": "83%" });
-    expect(of("production")).toMatchObject({ done: "200 archivos", time: "1.2 h", good: "96%" });
-    expect(of("sales").time).toBe("—");
+    expect(factsOf("sales")).toEqual({ Vendido: "RD$ 400,000", "Ya cobrado": "83%", "Le esperan": "4" });
+    expect(factsOf("quote")).toEqual({ Tardan: "40 min", "Por persona": "90", "Le esperan": "5" });
+    expect(factsOf("production")).toEqual({ Tardan: "1.2 h", "Bien hechos": "96%", "Le esperan": "23" });
+  });
+
+  it("says of Ventas what it sold and of the others how much they finished, each against the same thing of before", () => {
+    expect(of("sales").main).toMatchObject({ value: 400000, text: "RD$ 400,000", move: { text: "15% más" } });
+    expect(of("sales").people.map(({ main }) => [main.text, main.move.text])).toEqual([["RD$ 300,000", "20% más"], ["RD$ 100,000", "2% más"]]);
+    expect(of("production").main).toMatchObject({ text: "200 archivos", move: { text: "Igual" } });
   });
 
   it("puts each person beside the average of the ones who worked", () => {
@@ -61,14 +69,17 @@ describe("the productivity of the team", () => {
       expect(early.range.hasBefore).toBe(false);
       expect(Object.keys(valuesOf("sales", early))).toEqual(["Órdenes", "Clientes nuevos", "Esperan en Ventas"]);
       expect(of("sales", early).months).toHaveLength(1);
+      expect(factsOf("sales", early)).toEqual({ "Clientes nuevos": "2", "Por persona": "3", "Le esperan": "0" });
+      expect(of("sales", early).main).toEqual({ value: 3, text: "3 órdenes", move: null });
       expect(of("sales", early).figures[0].note.text).toBe("Sin comparación todavía");
       expect(early.printers.measures.map(({ key }) => key)).toEqual(["files"]);
     });
 
     it("does not judge what nobody has judged, nor a pace of three orders", () => {
-      expect(of("design", early)).toMatchObject({ good: "—", time: "30 min", best: { of: "3 de 3", isAlone: true } });
+      expect(of("design", early)).toMatchObject({ best: { says: "3 de 3 órdenes", isAlone: true } });
+      expect(factsOf("design", early)).toEqual({ Tardan: "30 min", "Bien hechos": "—", "Le esperan": "2" });
       expect(of("design", early).figures.at(-1)).toMatchObject({ value: "2", note: { text: "Se están trabajando" } });
-      expect(of("production", early)).toMatchObject({ perPerson: "—", best: undefined });
+      expect(of("production", early)).toMatchObject({ main: { value: 0, text: "" }, best: undefined });
     });
   });
 });

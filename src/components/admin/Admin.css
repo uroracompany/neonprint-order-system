@@ -18,6 +18,7 @@
 /* The bar over a list: what is seen of it, a short fact and its button */
 .ad-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
 .ad-bar > p { flex: 1; min-width: 0; font-weight: 700; }
+.ad-bar__end { margin-left: auto; }
 .sa-stages + .ad-bar { margin-top: 18px; }
 .ob-root .ad-bar .ob-search input { background: var(--ob-white); }
 .ob-root .ad-bar .ob-primary { gap: 8px; margin-left: auto; }
@@ -96,6 +97,10 @@ a.bw-button { box-sizing: border-box; text-decoration: none; }
   .ad-bar .bw-segments { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
   .ob-root .ad-bar .bw-segments button { flex: 1 0 auto; padding: 0 13px; }
   .ob-root .ad-bar .ob-primary { flex: 1 1 100%; }
+  .ad-orders .ad-bar .bw-segments { flex: 1 1 0; min-width: 0; }
+  .ad-orders .ob-row > .ob-cell--stage { grid-column: 2 / -1; margin-right: 6px; }
+  .ad-orders .ob-row > :is(.ob-cell--holder, .ob-cell--do) { grid-column: 1 / -1; margin-right: 6px; }
+  .ad-orders .ob-row > .ob-cell--do .ob-primary { width: 100%; }
   .ad-lead { flex-wrap: wrap; }
   .ad-lead > .bw-segments { flex: 1 1 100%; }
   .ad-lead > .bw-segments button { flex: 1; }

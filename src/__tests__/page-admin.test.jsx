@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +95,20 @@ describe("Inicio", () => {
     await open();
     expect(screen.getByText("El dinero empieza a contar con la primera factura que llegue a Caja.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /meta/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Órdenes", () => {
+  it("shows them in cards or in a table, and opens again as it was left", async () => {
+    const path = "/dashboard?tab=orders";
+    await open(path);
+    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en tabla" })[0]); });
+    const table = within(screen.getByRole("table", { name: "Tabla de órdenes" }));
+    expect(table.getByRole("row", { name: /Café Aurora/ })).toHaveTextContent("Mónica Pérez");
+    cleanup();
+    await open(path);
+    expect(screen.getByRole("table", { name: "Tabla de órdenes" })).toBeInTheDocument();
   });
 });
 

@@ -188,6 +188,10 @@
 .ob-row.is-returned { background: var(--ob-red-tint); }
 .ob-row.is-returned:hover { background: var(--ob-red-soft); }
 .ob-row > [role="cell"] { min-width: 0; }
+/* The band over the rows of a group */
+.ob-band { display: grid; grid-template-columns: var(--ob-columns); align-items: center; gap: 18px; min-height: 46px; padding: 0 14px 0 24px; border-top: 1.5px solid var(--ob-line); border-bottom: 1px solid var(--ob-line); background: color-mix(in srgb, var(--ob-stage) 9%, white); font-size: var(--ob-size-sm); }
+.ob-table__head + [role="rowgroup"] > .ob-band { border-top: 0; }
+.ob-root [role="rowgroup"] > .ob-row { border-radius: 0; }
 .ob-root .ob-row__open { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
 .ob-row__open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .ob-root .ob-row__open:focus-visible { outline: none; }
@@ -281,6 +285,7 @@
 @container ob (max-width: 1048px) {
   .ob-table { --ob-columns: var(--ob-columns-narrow); }
   .ob-table__head,
+  .ob-band,
   .ob-row { gap: 14px; }
   .ob-cell--payment,
   .ob-cell--reminder,
@@ -399,8 +404,10 @@
 
     .ob-table { border-radius: var(--ob-radius-lg); }
     .ob-table__head,
+    .ob-band,
     .ob-row { gap: 14px; }
     .ob-table__head { min-height: 38px; padding: 0 12px 0 20px; border-radius: var(--ob-radius-lg) var(--ob-radius-lg) 0 0; font-size: var(--ob-size-2xs); }
+    .ob-band { min-height: 40px; padding: 0 12px 0 20px; }
     .ob-row { min-height: 58px; padding: 8px 12px 8px 20px; }
     .ob-row::before,
     .ob-create--row::before { height: 32px; margin-top: -16px; }

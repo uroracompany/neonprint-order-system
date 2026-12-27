@@ -91,7 +91,7 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
       </div>
       {dialog === "count" && <CashCountWindow onClose={() => setDialog(null)} />}
       {list.loaded && <div className="ob-root op iv-flow-place"><InvoiceFlowCard enabled={list.enabled} onChanged={list.refresh} onMessage={(text) => onMessage("success", text)} /></div>}
-      <InvoiceBoard list={list} filters={filters} onFiltersChange={setFilters} userId={userId} screen="admin-invoices" onAction={(_action, chosen) => openInvoice(chosen.id)} />
+      <InvoiceBoard list={list} filters={filters} onFiltersChange={setFilters} userId={userId} screen="admin-invoices" onlyTable onAction={(_action, chosen) => openInvoice(chosen.id)} />
     </>
   );
 }
