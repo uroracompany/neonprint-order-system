@@ -33,7 +33,7 @@ describe("in what an order is", () => {
 
   it("stops pointing at Caja once Caja said yes", () => {
     const view = see(AUTHORIZED);
-    expect(view.holder).toMatchObject({ name: "Mónica Pérez", text: "Falta enviarla a Producción hace 2 días" });
+    expect(view.holder).toMatchObject({ name: "Mónica Pérez", text: "Sin enviar hace 2 días" });
     expect(getAdminSummary(view).detail).toBe("Caja ya autorizó. Falta que Mónica Pérez la envíe a Producción.");
     expect(getAdminHolders(view, NAMES, new Set()).find((holder) => holder.isNow).area).toBe("Diseño");
   });

@@ -51,8 +51,11 @@ export function movePeriod(kind, start, count) {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + count * MONTHS_IN[kind], 1) / DAY;
 }
 
+/** "7 dic al 13 dic". It says the Sunday too, because what comes in on it counts. */
+export const getWeekTitle = (start) => `${formatDay(start)} al ${formatDay(start + 6)}`;
+
 function getTitle(kind, start) {
-  if (kind === "week") return `${formatDay(start)} al ${formatDay(start + 5)}`;
+  if (kind === "week") return getWeekTitle(start);
   if (kind === "month") return getMonthTitle(toKey(start));
   const date = dateOf(start);
   return kind === "quarter" ? `Trimestre ${date.getUTCMonth() / 3 + 1}, ${date.getUTCFullYear()}` : String(date.getUTCFullYear());
@@ -85,6 +88,9 @@ export function getColumns({ kind, from, to }, isUsed = () => false) {
   return { unit, columns };
 }
 
+/** "7 a. m." from 7, always in one line. */
+export const formatHour = (hour) => `${((hour + 11) % 12) + 1}\u00a0${hour < 12 ? "a.\u00a0m." : "p.\u00a0m."}`;
+
 /** "12 min", "5 h" or "1.4 días". */
 export function formatTime(days) {
   if (days === null) return "Sin datos";
@@ -92,5 +98,5 @@ export function formatTime(days) {
   if (minutes < 60) return `${Math.max(1, minutes)} min`;
   return days < 1 ? `${Math.max(1, Math.round(days * 24))} h` : `${Number(days.toFixed(1))} ${days.toFixed(1) === "1.0" ? "día" : "días"}`;
 }
-/** What is said of a period in a sentence: "este mes", "en noviembre 2026" or "del 7 dic al 12 dic". */
+/** What is said of a period in a sentence: "este mes", "en noviembre 2026" or "del 7 dic al 13 dic". */
 export const sayPeriod = ({ kind, isNow, title }) => (isNow ? getPeriod(kind).now.toLowerCase() : `${{ week: "del", quarter: "en el" }[kind] || "en"} ${title.toLowerCase()}`);

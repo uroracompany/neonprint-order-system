@@ -142,16 +142,17 @@ export const countOpenWork = (work) => work.filter((item) => LANES.some((lane) =
 /** The printers of an area, in the order of its types. */
 export const getAreaPrinters = (printers, areaCode) => getPrintTypes(areaCode).flatMap((type) => printers.filter((printer) => printer.print_type === type.code));
 
-/** How many of these files each printer has. Without a leader who chooses it, a file is of the only printer of its type. */
-export function countPrinterWork(files, printers) {
+/** The files of each printer, and in `none` the ones that still have none. Without a leader who chooses it, a file is of the only printer of its type. */
+export function groupPrinterWork(files, printers) {
   const active = printers.filter((printer) => printer.is_active);
   const getPrinterId = (file) => {
     if (file.printer_id) return file.printer_id;
     const able = active.filter((printer) => printer.print_type === file.print_type);
     return able.length === 1 ? able[0].id : null;
   };
-  const ids = files.map(getPrinterId);
-  return Object.fromEntries(printers.map(({ id }) => [id, ids.filter((other) => other === id).length]));
+  const groups = { ...Object.fromEntries(printers.map(({ id }) => [id, []])), none: [] };
+  files.forEach((file) => (groups[getPrinterId(file)] || groups.none).push(file));
+  return groups;
 }
 
 export const countStopped = (count) => `${count} ${count === 1 ? "parado" : "parados"}`;

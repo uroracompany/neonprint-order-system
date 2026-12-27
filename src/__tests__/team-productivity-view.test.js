@@ -9,6 +9,12 @@ const factsOf = (key, seen) => Object.fromEntries(of(key, seen).facts.map(({ lab
 const valuesOf = (key, seen) => Object.fromEntries(of(key, seen).figures.map(({ label, value }) => [label, value]));
 
 describe("the productivity of the team", () => {
+  it("says which part of a department people of other departments did", () => {
+    const helper = { id: "jefa", name: "Rosa Gil", role: "admin", waiting: 0, before: {} };
+    const people = [...TEAM.people, { ...helper, department: "sales", now: { done: 3, amount: 5000.5, bills: 3 } }, { ...helper, department: "design", now: { done: 1 } }];
+    expect(["sales", "design", "delivery"].map((key) => of(key, view({ people })).guests)).toEqual(["RD$ 5,000.50", "1 orden", ""]);
+  });
+
   it("says the time in minutes, in hours and in days of ten hours of work", () => {
     expect([0.001, 0.5, 3.42, 9.98, 15].map(formatWorkTime)).toEqual(["Menos de 1 min", "30 min", "3.4 h", "10 h", "1.5 días"]);
   });

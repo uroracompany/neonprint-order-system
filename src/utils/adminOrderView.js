@@ -75,7 +75,7 @@ function getHolder(order, stage, { names, invoice, now }) {
   const { area } = STAGE_OF[stage];
   // Caja already did its part, and the order waits for whoever prepared it.
   const sender = getSender(order, invoice);
-  const place = sender ? "Falta enviarla a Producción" : `En ${area}`;
+  const place = sender ? "Sin enviar" : `En ${area}`;
   const text = isBlocked(order) ? `Bloqueada en ${area}` : getStoppedWork(order)?.notice || `${place}${days ? ` hace ${countDays(days)}` : ""}`;
   return { ...getHolderName(order, stage, sender, names), text, days, turn: sender ? sender.stage : stage };
 }

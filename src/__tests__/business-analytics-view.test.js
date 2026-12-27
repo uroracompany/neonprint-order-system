@@ -32,7 +32,7 @@ describe("the periods", () => {
   });
 
   it("is said in a sentence", () => {
-    expect(["week", "month", "quarter", "year"].map((kind) => sayPeriod(getRange(kind, -1, NOW)))).toEqual(["del 7 dic al 12 dic", "en noviembre 2026", "en el trimestre 3, 2026", "en 2025"]);
+    expect(["week", "month", "quarter", "year"].map((kind) => sayPeriod(getRange(kind, -1, NOW)))).toEqual(["del 7 dic al 13 dic", "en noviembre 2026", "en el trimestre 3, 2026", "en 2025"]);
     expect(sayPeriod(getRange("week", 0, NOW))).toBe("esta semana");
     expect([0, 0.01, 0.05, 0.5, 1, 1.44, null].map(formatTime)).toEqual(["1 min", "14 min", "1 h", "12 h", "1 día", "1.4 días", "Sin datos"]);
   });
@@ -69,7 +69,30 @@ describe("the money", () => {
     const { money } = view({ costs: [{ ...COSTS, month: "2026-10-01", payroll: 0 }, COSTS] }, { kind: "quarter", step: 0 });
     expect(money.costs.fixed).toBe(60000 + 60000 + 160000);
     expect(view({ costs: [COSTS] }, { kind: "month", step: -2 }).money.costs.fixed).toBe(160000);
-    expect(view({ costs: [COSTS] }, { kind: "week", step: 0 }).money.costs.fixed).toBeCloseTo((160000 * 12) / 52);
+    expect(view({ costs: [COSTS] }, { kind: "week", step: 0 }).money.costs.fixed).toBe(Math.round((160000 * 12) / 52));
+  });
+
+  it("shows a Sunday with orders although money was given back that day", () => {
+    const days = [...makeAnalytics().days, ["2026-12-13", 5, 0, 0, -5]];
+    const columns = (extra) => view(extra, { kind: "week", step: -1 }).columns.map(({ orders, collected }) => [orders, collected]);
+    expect(columns({ days })).toHaveLength(7);
+    expect(columns({ days }).at(-1)).toEqual([5, -5]);
+    expect(columns({ days: [...makeAnalytics().days, ["2026-12-13", 0, 0, 0, 0]] })).toHaveLength(6);
+  });
+
+  it("does not charge the costs of the days before the first invoice, nor judges them with a few days", () => {
+    const days = makeAnalytics().days.filter(([day]) => day >= "2026-12-14");
+    const recent = view({ costs: [COSTS], billed_since: "2026-12-14", days });
+    // 16 of the 27 workdays of December come from the 14th on.
+    expect(recent.money.costs).toMatchObject({ fixed: Math.round((160000 * 16) / 27), since: "14 de diciembre" });
+    expect(sign(recent, "profit").state).toBeNull();
+    expect(recent.projection.base.average).toBe(0);
+    expect(view({ costs: [COSTS] }).money.costs.since).toBeNull();
+  });
+
+  it("starts what if from the orders that have an invoice", () => {
+    const days = makeAnalytics().days.map(([day, orders, , billed, collected]) => [day, orders, 2, billed, collected]);
+    expect(view().projection.base.orders).toBeGreaterThan(4 * view({ days }).projection.base.orders);
   });
 
   it("does not compare with a period that was not all recorded", () => {
@@ -91,8 +114,8 @@ describe("the work and the clients", () => {
   it("only shows the hours in which orders come", () => {
     const { busy } = view().work;
     expect(busy.rows).toHaveLength(6);
-    expect([busy.hours[0], busy.hours.at(-1)]).toEqual(["8", "5"]);
-    expect(busy.peak).toEqual({ day: "martes", hour: "11" });
+    expect([busy.hours[0], busy.hours[1], busy.hours.find(({ name }) => name.startsWith("12")), busy.hours.at(-1)].map(({ label }) => label.replace("\u00a0", " "))).toEqual(["8 am", "9", "12 pm", "5"]);
+    expect(busy.peak).toEqual({ day: "martes", hour: "11\u00a0a.\u00a0m." });
     expect(view({ busy: [[7, 20, 9]] }).work.busy.rows.at(-1).name).toBe("Domingo");
   });
 

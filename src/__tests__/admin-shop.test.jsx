@@ -56,6 +56,20 @@ describe("the departments", () => {
     expect(screen.queryByText("DTF UV")).not.toBeInTheDocument();
   });
 
+  it("says which work is stopped and how much nobody has yet", async () => {
+    service.listOpenWork.mockResolvedValue({
+      data: [makeWork("ploteo", { printer_id: "e1", stop_reason: "Máquina dañada" }), makeWork("ploteo", { printer_id: "e1" }), makeWork("ploteo", { print_type: "estandar" }), makeWork("digital", { assigned_to: "quien-se-fue" })],
+      error: null,
+    });
+    await openAreas();
+    expect(row("Impresora 1").getByText("2 archivos, 1 parado")).toBeInTheDocument();
+    expect(screen.getByText("1 archivo sin impresora todavía")).toBeInTheDocument();
+    await press("Digital");
+    expect(screen.getByText("1 archivo sin persona todavía")).toBeInTheDocument();
+    await press("DTF");
+    expect(screen.queryByText(/todavía$/)).not.toBeInTheDocument();
+  });
+
   it("shows the printers of DTF, each one with the work of its type", async () => {
     await openAreas();
     await press("DTF");

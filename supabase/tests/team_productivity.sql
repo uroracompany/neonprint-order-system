@@ -147,6 +147,16 @@ begin
   if exists (select 1 from public.orders) then
     perform pg_temp.ok('what waits', r->'waiting' = '{"design": 1}' and (select x->>'waiting' = '1' from jsonb_array_elements(r->'people') x where x->>'id' = v_designer::text));
   end if;
+  -- Caja authorized it: it waits for whoever prepared it, not for nobody
+  update public.orders set status = 'in_Quote', production_authorized_at = null, production_authorized_by = null where status = 'in_Design';
+  r := public.admin_team_productivity(v_this, (v_this + interval '1 month')::date, (v_this - interval '1 month')::date);
+  perform pg_temp.ok('what Caja has to collect', r->'waiting' = '{"quote": 1}');
+  update public.orders set production_authorized_at = now(), production_authorized_by = v_designer, order_design_type = null where status = 'in_Quote';
+  r := public.admin_team_productivity(v_this, (v_this + interval '1 month')::date, (v_this - interval '1 month')::date);
+  perform pg_temp.ok('the designer still has to send it', r->'waiting' = '{"design": 1}' and (select x->>'waiting' = '1' from jsonb_array_elements(r->'people') x where x->>'id' = v_designer::text and x->>'department' = 'design'));
+  update public.orders set order_design_type = 'EXTERNAL_DESING' where status = 'in_Quote';
+  r := public.admin_team_productivity(v_this, (v_this + interval '1 month')::date, (v_this - interval '1 month')::date);
+  perform pg_temp.ok('or Ventas, when the client brought the design', r->'waiting' = '{"sales": 1}');
   perform pg_temp.ok('everybody who works is there', pg_temp.did(r, v_seller, 'sales') = '{}');
   raise notice 'team productivity: all checks passed';
 end $$;

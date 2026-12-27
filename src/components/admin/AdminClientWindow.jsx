@@ -70,7 +70,7 @@ export default function AdminClientWindow({ view, onEdit, onOpenOrder, onSaved, 
       />
       {client.notes && <p className="bw-muted">{client.notes}</p>}
       {failed && <BoardNote action={{ label: "Reintentar", onClick: refresh }}>No se pudieron cargar sus compras.</BoardNote>}
-      {months?.some((month) => month.value > 0) && <SmallColumns items={months} label={`Compras por mes: ${months.map((month) => `${month.label} ${month.text}`).join(", ")}`} />}
+      {months?.length > 1 && <SmallColumns items={months} label={`Compras por mes: ${months.map((month) => `${month.label} ${month.text}`).join(", ")}`} />}
       {data?.orders.length > 0 && (
         <section className="ad-part">
           <h3>Sus órdenes</h3>

@@ -14,10 +14,11 @@
 .an-health header p { color: var(--ob-on-navy); font-size: var(--ob-size-sm); font-weight: 600; }
 .an-health h2 { margin-top: 4px; font-size: clamp(24px, 2.5vw, 36px); font-weight: 800; line-height: 1.12; letter-spacing: -0.04em; text-wrap: balance; }
 .an-health ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.an-health li { container-type: inline-size; }
 .ob-root .an-health button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; padding: 15px 16px; border: 0; border-radius: var(--ob-radius-lg); background: var(--ob-on-navy-button); color: var(--ob-white); text-align: left; }
 .ob-root .an-health button:hover { background: var(--ob-on-navy-hover); }
 .an-health button > span { color: var(--ob-on-navy); font-size: var(--ob-size-xs); font-weight: 700; }
-.an-health strong { margin-top: 6px; font-size: clamp(18px, 1.65vw, 25px); font-weight: 800; line-height: 1.1; letter-spacing: -0.035em; }
+.an-health strong { margin-top: 6px; font-size: min(clamp(18px, 1.65vw, 25px), calc((100cqi - 32px) * 1.75 / var(--an-length))); font-weight: 800; line-height: 1.1; letter-spacing: -0.035em; }
 .an-health small { margin: 4px 0 13px; color: var(--ob-on-navy); font-size: var(--ob-size-xs); line-height: 1.35; }
 .an-health em { display: inline-flex; align-items: center; gap: 5px; margin-top: auto; padding: 4px 11px; border-radius: var(--ob-radius-pill); background: transparent; box-shadow: 0 0 0 1.5px var(--ob-on-navy-border) inset; font-size: var(--ob-size-2xs); font-style: normal; font-weight: 800; white-space: nowrap; }
 .an-health em.is-good { background: var(--ob-green-strong); box-shadow: none; color: var(--ob-green-text); }

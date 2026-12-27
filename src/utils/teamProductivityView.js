@@ -1,7 +1,7 @@
 // Productividad of Equipo, ready to be drawn: what each department, person and printer did in a period. The database adds everything up
 // (admin_team_productivity says what each part of its answer is); here it is compared and put in words. The components only draw this.
 import { DEPARTMENTS, getRole } from "./adminTeamView";
-import { countWorkdays, formatDay, getColumns, getPeriod, getRange, getStart, movePeriod, toDay, toKey } from "./businessPeriods";
+import { countWorkdays, formatDay, getColumns, getPeriod, getRange, getStart, getWeekTitle, movePeriod, toDay, toKey } from "./businessPeriods";
 import { compare, compareCount, countOf, FEW, formatPercent, formatShare, formatThousands, getMonthLabel, getMonthTitle, roundThousands } from "./businessSummaryView";
 import { formatMoney } from "./money";
 
@@ -29,14 +29,14 @@ const formatHours = (hours) => (hours > 0 && hours < 1 ? formatWorkTime(hours) :
 // What is measured of the people of each department: read(tally) is { value, text }. isRate: it is not added up. The first three can
 // be drawn. needsMoney: it only exists with invoices.
 const count = { key: "done", label: "Órdenes", read: ({ done = 0 }) => ({ value: done, text: done.toLocaleString("en-US") }) };
-const money = (key, label, of) => ({ key, label, needsMoney: true, read: (tally) => ({ value: of(tally) || 0, text: formatMoney(Math.round(of(tally) || 0)) }) });
+const money = (key, label, of) => ({ key, label, needsMoney: true, read: (tally) => ({ value: of(tally) || 0, text: formatMoney(of(tally)) }) });
 const time = (label) => ({ key: "time", label, isRate: true, read: ({ hours = 0, timed }) => (timed ? { value: hours / timed, text: formatWorkTime(hours / timed) } : NOTHING) });
 const share = (key, label) => ({ key, label, isRate: true, read: ({ good = 0, judged }) => (judged ? { value: good / judged, text: formatShare(good, judged) } : NOTHING) });
 const MEASURES = {
   sales: [
     money("amount", "Vendido", ({ amount }) => amount),
     count,
-    { ...money("average", "Venta promedio", ({ amount, bills }) => amount / (bills || 1)), isRate: true },
+    { ...money("average", "Venta promedio", ({ amount = 0, bills }) => Math.round(amount / (bills || 1))), isRate: true },
     { key: "fresh", label: "Clientes nuevos", read: ({ fresh = 0 }) => ({ value: fresh, text: String(fresh) }) },
     { key: "paid", label: "Ya cobrado", isRate: true, needsMoney: true, read: ({ paid = 0, amount }) => (amount ? { value: paid / amount, text: formatPercent(paid / amount) } : NOTHING) },
   ],
@@ -58,11 +58,11 @@ function getBacklog(waiting, done, workdays) {
 }
 
 // What says the most of a person or a department: what Ventas sold, once there are invoices, and how much the others finished.
-function getMain({ key, unit }, now, before, { hasMoney, note, moneyNote }, formatSold) {
+function getMain({ key, unit }, now, before, { hasMoney, note, moneyNote }) {
   const { done = 0, amount = 0 } = now;
   const text = done ? countOf(done, ...unit) : "";
   if (key !== "sales" || !hasMoney) return { value: done, text, move: note(done, before.done || 0) };
-  return { value: amount, text: amount ? formatSold(amount) : text, move: moneyNote(amount, before.amount || 0, { of: before.bills || 0 }) };
+  return { value: amount, text: amount ? formatMoney(amount) : text, move: moneyNote(amount, before.amount || 0, { of: before.bills || 0 }) };
 }
 
 // The facts of the card of a department: [label, measure], or without a measure how much each person did. Then goes what waits.
@@ -84,7 +84,7 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
   const done = now.done.toLocaleString("en-US");
   const moved = note(now.done, before.done, { tail }) || NO_COMPARISON;
   if (key === "sales") {
-    const fresh = figure("people", "Clientes nuevos", String(now.fresh), "Compraron por primera vez");
+    const fresh = figure("people", "Clientes nuevos", String(now.fresh), "Su primer pedido en el sistema");
     if (!hasMoney) return [figure("orders", "Órdenes", done, moved), fresh, figure("alert", "Esperan en Ventas", String(waiting), backlog)];
     return [
       figure("cash", "Vendido", read("amount")(now).text, moneyNote(now.amount, before.amount, { of: before.bills, tail }) || NO_COMPARISON),
@@ -136,7 +136,7 @@ function getHistory({ kind, end }, since, days) {
   const months = getLast("month", (start) => getMonthLabel(toKey(start)), (start) => getMonthTitle(toKey(start)));
   if (kind !== "week" && months.length >= COLUMNS_NEEDED) return { title: "Mes a mes", missing: 0, from: "months", columns: months };
   const missing = kind === "week" ? 0 : COLUMNS_NEEDED - months.length;
-  const weeks = getLast("week", formatDay, (start) => `${formatDay(start)} al ${formatDay(start + 5)}`);
+  const weeks = getLast("week", formatDay, getWeekTitle);
   if (kind !== "week" && weeks.length >= COLUMNS_NEEDED) return { title: "Semana a semana", missing, from: "weeks", columns: weeks };
   const from = getStart("week", last);
   const { columns } = getColumns({ kind: "week", from, to: movePeriod("week", from, 1) }, (day) => days.some(([, , start]) => start === toKey(day)));
@@ -153,7 +153,7 @@ function getSplit({ key, now: { amount, paid, judged, good } }, hasMoney) {
     parts: [part, whole - part].map((value, index) => ({ key: names[index], name: names[index], value, text: format(value) })),
   } : null);
   const inOrders = (value) => countOf(value, "orden", "órdenes");
-  if (key === "sales" && hasMoney) return split("Lo vendido", "Cuánto entró y cuánto falta", [amount, paid], "cobrado", ["Cobrado", "Por cobrar"], (value) => formatMoney(Math.round(value)));
+  if (key === "sales" && hasMoney) return split("Lo vendido", "Cuánto entró y cuánto falta", [amount, paid], "cobrado", ["Cobrado", "Por cobrar"], formatMoney);
   if (key === "design") return split("Bien a la primera", "Si Producción devolvió algún archivo", [judged, good], "bien", ["Bien", "Devueltas"], inOrders);
   if (key === "delivery") return split("A tiempo", "De las que tenían fecha", [judged, good], "a tiempo", ["A tiempo", "Tarde"], inOrders);
   return null;
@@ -226,10 +226,11 @@ export function presentProductivity(data, { kind, step }) {
         ...person,
         key: person.id,
         name: person.name || "Sin nombre",
+        isGuest: role.department !== key,
         // Somebody of another department says which one.
         area: role.department === key ? role.area || "" : role.label,
         values: Object.fromEntries(measures.map((measure) => [measure.key, measure.read(person.now)])),
-        main: getMain({ key, unit }, person.now, person.before, context, (amount) => formatMoney(Math.round(amount))),
+        main: getMain({ key, unit }, person.now, person.before, context),
         move: context.note(person.now.done || 0, person.before.done || 0),
         steps: getSteps(key, person.id),
       };
@@ -244,7 +245,9 @@ export function presentProductivity(data, { kind, step }) {
     const perPerson = active.length ? Number((all.done / active.length).toFixed(1)).toLocaleString("en-US") : "—";
     return {
       ...department,
-      main: getMain(department, all, last, context, roundThousands),
+      main: getMain(department, all, last, context),
+      // The part of it that people of other departments did.
+      guests: getMain(department, addUp(people.filter((person) => person.isGuest), "now"), {}, context).text,
       move: context.note(all.done, last.done),
       facts: [
         ...(hasMoney ? FACTS : FACTS_WITHOUT_MONEY)[key].map(([label, by]) => ({ label, value: by ? measures.find((measure) => measure.key === by).read(all).text : perPerson })),

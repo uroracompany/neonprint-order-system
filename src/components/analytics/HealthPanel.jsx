@@ -16,7 +16,7 @@ export default function HealthPanel({ health, period, onPart }) {
           <li key={key}>
             <button type="button" onClick={() => onPart(go)}>
               <span>{name}</span>
-              <strong>{value}</strong>
+              <strong style={{ "--an-length": value.length }}>{value}</strong>
               <small>{text}</small>
               {state ? <em className={`is-${state}`}><BoardIcon name={STATES[state].icon} size={14} strokeWidth={3} />{STATES[state].label}</em> : <em>Aún sin comparar</em>}
             </button>

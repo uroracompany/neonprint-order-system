@@ -2,12 +2,14 @@
 const month = (date, extra = {}) => ({ month: date, goal: null, billed: 0, billed_to_date: 0, collected: 0, sales: 0, delivered: 0, on_time: 0, clients: 0, new_clients: 0, ...extra });
 
 export const DECEMBER = { goal: 200000, billed: 120000, billed_to_date: 120000, collected: 90000, sales: 30, delivered: 20, on_time: 18, clients: 12, new_clients: 4 };
-export const NOVEMBER = { billed: 150000, billed_to_date: 100000, collected: 140000, sales: 50, delivered: 40, on_time: 30, clients: 14, new_clients: 3 };
+export const NOVEMBER = { billed: 150000, billed_to_date: 100000, collected: 140000, sales: 50, sales_to_date: 40, delivered: 40, on_time: 30, delivered_to_date: 20, on_time_to_date: 14, clients: 14, new_clients: 3 };
 
 export const makeSummary = ({ december = {}, november = {}, ...extra } = {}) => ({
   month: "2026-12-01",
   today: "2026-12-16",
   since: "2026-10-05",
+  orders_since: "2026-10-05",
+  credits: 0,
   months: [month("2026-10-01", { billed: 80000, billed_to_date: 60000 }), month("2026-11-01", { ...NOVEMBER, ...november }), month("2026-12-01", { ...DECEMBER, ...december })],
   ages: [{ from: 0, amount: 30000, invoices: 6 }, { from: 31, amount: 0, invoices: 0 }, { from: 61, amount: 9000, invoices: 1 }, { from: 91, amount: 6000, invoices: 1 }],
   oldest: { client_name: "Colegio Sur", days: 104 },

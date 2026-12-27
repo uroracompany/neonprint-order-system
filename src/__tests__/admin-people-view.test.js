@@ -26,6 +26,7 @@ describe("clients", () => {
 
   it("says a debt without amount by how many invoices it has", () => {
     expect(client({ owed: 4500 }).debt).toBe("RD$ 4,500");
+    expect(client({ owed: 4500, credits: 1 }).debt).toBe("RD$ 4,500 y 1 sin monto");
     expect(client({ credits: 2 })).toMatchObject({ debt: "2 facturas", owes: true });
     expect(client()).toMatchObject({ debt: "Nada", owes: false });
   });
@@ -41,7 +42,8 @@ describe("clients", () => {
   it("adds what was bought to the month of the shop", () => {
     const months = getPurchases([{ total: 1000, sent_at: "2026-12-01T03:30:00Z" }, { total: "500", sent_at: "2026-12-20T12:00:00Z" }], NOW);
     expect(months.map(({ label, value }) => [label, value]).slice(-2)).toEqual([["Nov", 1000], ["Dic", 500]]);
-    expect(months).toHaveLength(6);
+    expect(months).toHaveLength(2);
+    expect(getPurchases([], NOW)).toEqual([]);
   });
 });
 
@@ -50,15 +52,21 @@ describe("who owes", () => {
   const credit = (id, extra) => ({ id, order_id: `o-${id}`, client_id: "c2", invoice_number: `B-${id}`, issued_at: "2026-10-01T15:00:00Z", client: { name: "Colegio Sur", phone: null }, ...extra });
 
   it("puts the oldest debt first and joins what is of the same client", () => {
-    const debtors = getDebtors([invoice("1"), invoice("2", { status: "credit", balance: 2500, sent_at: "2026-11-26T15:00:00Z" }), invoice("3", { status: "paid", balance: 0 })], [credit("9")], NOW);
+    const debtors = getDebtors([invoice("1"), invoice("2", { status: "credit", balance: 2500, sent_at: "2026-11-26T15:00:00Z" }), invoice("3", { status: "paid", balance: 0 })], [credit("9")], [], NOW);
     expect(debtors.map(({ client: name, owed, count, days, unpriced }) => [name, owed, count, days, unpriced])).toEqual([["Colegio Sur", 0, 1, 86, 1], ["Café Aurora", 3500, 2, 30, 0]]);
     expect(presentDebtor(debtors[0])).toMatchObject({ debt: "Sin monto", age: { text: "86 días", alert: true } });
   });
 
   it("does not count twice a credit that already has an invoice", () => {
-    const debtors = getDebtors([invoice("1", { status: "credit" })], [credit("1", { client_id: "c1" })], NOW);
+    const debtors = getDebtors([invoice("1", { status: "credit" })], [credit("1", { client_id: "c1" })], [], NOW);
     expect(debtors).toHaveLength(1);
     expect(debtors[0]).toMatchObject({ count: 1, owed: 1000, unpriced: 0 });
+  });
+
+  it("reminds the client at the phone they have now, not the one of the day of the invoice", () => {
+    const current = { id: "c1", name: "Café Aurora SRL", phone: "8095550199" };
+    expect(getDebtors([invoice("1"), invoice("2")], [], [{ id: "1", client: current }, { id: "x", client: null }], NOW)).toMatchObject([{ client: "Café Aurora SRL", phone: "8095550199", count: 2 }]);
+    expect(getDebtors([invoice("1")], [], [], NOW)[0].phone).toBe(invoice("1").client_phone);
   });
 
   it("writes the message with the debt, and nothing without a phone", () => {

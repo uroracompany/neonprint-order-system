@@ -63,6 +63,8 @@
 .ah-buyers i:first-child { border-start-start-radius: 13px; border-end-start-radius: 13px; }
 .ah-buyers i:last-child { border-start-end-radius: 13px; border-end-end-radius: 13px; }
 .ah-buyers b { color: var(--ob-ink); font-size: var(--ob-size-2xl); font-weight: 800; letter-spacing: -0.03em; }
+.ah-buyers--early { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 14px 0 18px; line-height: 1.45; }
+.ah-buyers--early b { font-size: 46px; line-height: 1; }
 .ah-gone { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-bottom: -14px; }
 .ah-gone h3 { font-size: var(--ob-size-md); font-weight: 800; }
 .ah-gone + .ah-say { margin-top: 0; }
