@@ -25,8 +25,7 @@ describe("realtime de produccion", () => {
     const source = readProjectFile("src/hooks/useProductionOrders.js");
     const sharedHook = readProjectFile("src/hooks/useOrdersRealtimeSync.js");
 
-    expect(source).toContain("useOrdersRealtimeSync({ userId, scope: \"production\", refreshOrders: refresh, tables: REALTIME_TABLES })");
-    expect(source).toContain('const REALTIME_TABLES = ["orders", "order_files", "order_production_files"];');
+    expect(source).toContain("useOrdersRealtimeSync({ userId, scope: \"production\", refreshOrders: refresh })");
     expect(sharedHook).toContain("registerRealtimeListener");
     expect(sharedHook).not.toContain('addEventListener("focus"');
   });

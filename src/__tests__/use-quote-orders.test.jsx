@@ -10,6 +10,7 @@ vi.mock("../../supabaseClient", () => ({
       const query = {
         select: (columns) => { call.columns = columns; return query; },
         eq: (field, value) => { call.eq[field] = value; return query; },
+        in: (field, values) => { call.in = { [field]: values }; return query; },
         order: (field, options) => { call.order = [field, options]; return db.list(); },
       };
       return query;
@@ -70,14 +71,15 @@ describe("orders of a cashier", () => {
     expect((await setup()).current.paidToday).toBeNull();
   });
 
-  it("does not read the orders again when only a payment was written down", async () => {
-    await setup();
+  it("reads again only the order that changed, and which ones were paid", async () => {
+    const result = await setup();
     const { length } = db.calls;
-    await act(() => db.realtime.onChange({ tables: new Set(["order_events"]) }));
-    expect(db.calls).toHaveLength(length);
-    expect(db.paid).toHaveBeenCalledTimes(2);
-    await act(() => db.realtime.onChange({ tables: new Set(["orders"]) }));
+    db.list = async () => ({ data: [{ ...rows[1], payment_status: "pagado" }], error: null });
+    await act(() => db.realtime.onChange({ changes: [{ id: "b", operation: "UPDATE" }] }));
     expect(db.calls).toHaveLength(length + 1);
+    expect(db.calls.at(-1)).toMatchObject({ eq: { quote_id: "yo" }, in: { id: ["b"] } });
+    expect(result.current.orders.map((order) => order.payment_status)).toEqual(["pagado", "pagado"]);
+    expect(db.paid.mock.calls.length).toBeGreaterThan(1);
   });
 
   it("keeps the orders on screen when they cannot be read again", async () => {

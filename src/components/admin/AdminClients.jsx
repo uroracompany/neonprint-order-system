@@ -14,7 +14,6 @@ import AdminTable from "./AdminTable";
 import EditClientWindow from "./EditClientWindow";
 import "./Admin.css";
 
-const REALTIME_TABLES = ["orders", "clients"];
 const COLUMNS = [
   nameColumn("Cliente"),
   factColumn("bought", "Compró en 6 meses", (view) => view.bought),
@@ -31,7 +30,7 @@ const EMPTY = {
 
 export default function AdminClients({ userId, filter, onFilterChange, onMessage, onCreateOrder, onOpenOrder }) {
   const accounts = useLatestRead(listClientAccounts, { name: "los clientes" });
-  useOrdersRealtimeSync({ userId, scope: "admin-clients", refreshOrders: accounts.refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "admin-clients", refreshOrders: accounts.refresh });
   const [search, setSearch] = useState("");
   const written = useDeferredValue(search).trim();
   // { key: "client" | "edit" | "add", view }.

@@ -9,14 +9,12 @@ describe("reconciliación Realtime de Semi-Admin", () => {
   it("conserva invalidaciones durante una carga visible y las drena al terminar", () => {
     expect(source).toContain("pendingSellerRealtimeChangesRef = useRef(new Map())");
     expect(source).toContain("if (visibleOrdersLoadingRef.current)");
-    expect(source).toContain("pendingSellerRealtimeChangesRef.current.set(key");
+    expect(source).toContain("pendingSellerRealtimeChangesRef.current.set(change.id || \"*\", change)");
     expect(source).toContain("pendingSellerRealtimeChangesRef.current.clear()");
     expect(source).toContain("sellerRealtimeDrainRef.current?.({");
   });
 
-  it("coalesce por tabla/orden/operación y limpia el trabajo al cambiar sesión o desmontar", () => {
-    expect(source).toContain("`${change.table}:${change.id || \"*\"}:${change.operation || \"UPDATE\"}`");
+  it("limpia el trabajo al cambiar sesión o desmontar", () => {
     expect(source).toContain("useEffect(() => {\n    pendingSellerRealtimeChangesRef.current.clear();\n    return () => pendingSellerRealtimeChangesRef.current.clear();\n  }, [sellerUserId]);");
-    expect(source).toContain('productionFilesChanged');
   });
 });

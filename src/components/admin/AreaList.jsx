@@ -18,7 +18,6 @@ import AdminTable from "./AdminTable";
 import "../workbench/orderpage/OrderPage.css";
 import "./Admin.css";
 
-const REALTIME_TABLES = ["orders", "order_production_files"];
 const NOW = factColumn("now", "Ahora mismo", (view) => view.now, { isTag: true });
 const PRINTER_COLUMNS = [nameColumn("Impresora", { icon: "print" }), factColumn("type", "Imprime", (view) => view.type), NOW, doColumn("Editar la impresora")];
 const PEOPLE_COLUMNS = [nameColumn("Persona"), NOW];
@@ -49,7 +48,7 @@ function AreaLead({ area, leader, hasPrinters, onChoose }) {
 export default function AreaList({ userId, choice, onMessage }) {
   const { areas, printers, people, loaded, failed, refresh } = useShopAreas();
   const work = useLatestRead(listOpenWork, { name: "el trabajo de los departamentos" });
-  useOrdersRealtimeSync({ userId, scope: "admin-shop", refreshOrders: work.refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "admin-shop", refreshOrders: work.refresh });
   const [areaCode, setAreaCode] = useState("");
   // The open window: { key: "leader" } or { key: "printer", printer }, with null for a new one.
   const [dialog, setDialog] = useState(null);

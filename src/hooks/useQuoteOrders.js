@@ -8,7 +8,6 @@ import { useOwnOrders } from "./useOwnOrders";
 import { usePeopleNames } from "./usePeopleNames";
 import { getStartOfToday } from "../utils/deliveryDate";
 
-const REALTIME_TABLES = ["orders", "order_production_files", "order_events"];
 const NOTHING_PAID = new Set();
 
 // The ids of the orders that were paid today; null if it could not be read.
@@ -48,10 +47,9 @@ export function useQuoteOrders(userId) {
 
   const refresh = useCallback((changes) => {
     readPaidToday();
-    const onlyEvents = changes?.tables?.size === 1 && changes.tables.has("order_events");
-    return onlyEvents ? true : readOrders();
+    return readOrders(changes);
   }, [readOrders, readPaidToday]);
-  useOrdersRealtimeSync({ userId, scope: "quote", refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "quote", refreshOrders: refresh });
 
   return { ...own, refresh, names, paidToday };
 }

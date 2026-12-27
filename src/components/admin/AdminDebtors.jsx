@@ -15,7 +15,6 @@ import AdminTiles from "./AdminTiles";
 import "../workbench/orderpage/OrderPage.css";
 import "./Admin.css";
 
-const REALTIME_TABLES = ["orders", "accounts_receivable"];
 const COLUMNS = [
   nameColumn("Cliente"),
   factColumn("debt", "Debe", (view) => view.debt),
@@ -55,7 +54,7 @@ function DebtorWindow({ debtor, onOpen, onClose }) {
 export default function AdminDebtors({ userId, choice, onOpenInvoice, onOpenOrder }) {
   const invoices = useInvoiceList(userId);
   const credits = useLatestRead(listOpenCredits, { name: "los créditos" });
-  useOrdersRealtimeSync({ userId, scope: "admin-debtors", refreshOrders: credits.refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "admin-debtors", refreshOrders: credits.refresh });
   const [open, setOpen] = useState(null);
   const loading = (!invoices.loaded && !invoices.failed) || credits.loading;
   const debtors = useMemo(() => getDebtors(invoices.all, credits.data || []), [credits.data, invoices.all]);

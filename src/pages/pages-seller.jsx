@@ -234,10 +234,7 @@ export default function PageSeller() {
         if (pendingSellerRealtimeChangesRef.current.size && sellerRealtimeDrainRef.current) {
           const queuedChanges = [...pendingSellerRealtimeChangesRef.current.values()];
           pendingSellerRealtimeChangesRef.current.clear();
-          queueMicrotask(() => sellerRealtimeDrainRef.current?.({
-            tables: new Set(queuedChanges.map((change) => change.table)),
-            changes: queuedChanges,
-          }));
+          queueMicrotask(() => sellerRealtimeDrainRef.current?.({ changes: queuedChanges }));
         }
       }
     }
@@ -311,33 +308,15 @@ export default function PageSeller() {
 
   // SincronizaciÃ³n en tiempo real + refresco al volver a la pÃ¡gina
   const sellerUserId = user?.id;
-  const refreshSellerOrdersSilently = useCallback(async (changeSet) => {
+  const refreshSellerOrdersSilently = useCallback(async ({ changes = [] } = {}) => {
     if (!sellerUserId) return;
-    const changes = Array.isArray(changeSet?.changes) ? [...changeSet.changes] : [];
-    const changedTables = changeSet?.tables;
-    if (changes.length === 0 && changedTables) {
-      const tableNames = changedTables instanceof Set ? [...changedTables] : Array.isArray(changedTables) ? changedTables : [];
-      tableNames.forEach((table) => changes.push({ table, id: null, operation: "RECONCILE" }));
-    }
     if (visibleOrdersLoadingRef.current) {
-      changes.forEach((change) => {
-        if (!change?.table) return;
-        const key = `${change.table}:${change.id || "*"}:${change.operation || "UPDATE"}`;
-        pendingSellerRealtimeChangesRef.current.set(key, {
-          table: change.table,
-          id: change.id || null,
-          operation: change.operation || "UPDATE",
-        });
-      });
+      changes.forEach((change) => pendingSellerRealtimeChangesRef.current.set(change.id || "*", change));
       return;
     }
     await fetchOrders({ nextPage: page, silent: true });
-    const productionFilesChanged = changedTables instanceof Set
-      ? changedTables.has("order_production_files")
-      : Array.isArray(changedTables) && changedTables.includes("order_production_files");
     const openOrderId = selectedOrder?.id;
-    const openOrderChanged = changes.some((change) => change.table === "orders" && (!change.id || change.id === openOrderId));
-    if (!openOrderId || !(productionFilesChanged || openOrderChanged)) return;
+    if (!openOrderId || !changes.some((change) => !change.id || change.id === openOrderId)) return;
 
     try {
       const result = await runSellerOrderAction("detail", { order_id: openOrderId });
@@ -364,7 +343,6 @@ export default function PageSeller() {
     userId: sellerUserId,
     scope: "seller",
     refreshOrders: refreshSellerOrdersSilently,
-    tables: ["orders", "order_production_files"],
   });
 
   const handleLogout = async () => { await signOut(); navigate("/"); };

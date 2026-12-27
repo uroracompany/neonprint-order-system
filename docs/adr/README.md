@@ -21,5 +21,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0013](0013-factura-express.md) | La factura express crea la orden, se cobra y pasa sola a Producción | Vigente donde se enciendan las facturas |
 | [0014](0014-analitica-del-negocio.md) | Analítica: cada orden deja una línea que no se borra, y el dueño escribe sus gastos | Vigente donde se enciendan las facturas, para el dinero |
 | [0015](0015-administracion-con-el-rol-de-la-etapa.md) | Administración trabaja cualquier orden con el rol de su etapa, y quien la tiene ve qué cambió | Vigente |
+| [0016](0016-avisos-en-vivo-y-lecturas-repartidas.md) | Los avisos en vivo llegan solo a quien le toca, y las pantallas no leen todas a la vez | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

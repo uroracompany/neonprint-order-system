@@ -91,7 +91,7 @@ describe("clients that owe something", () => {
   it("keeps what it had when it cannot read again, but does not settle over it", async () => {
     await open();
     mocks.service.listCredits.mockResolvedValue(failed);
-    await act(() => mocks.realtime.onChange({ tables: new Set(["accounts_receivable"]) }));
+    await act(() => mocks.realtime.onChange({ changes: [{ id: null, operation: "RECONCILE" }] }));
     expect(screen.getByText("Colegio San Andrés")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(button(/^Saldar/, card("Colegio San Andrés"))).toBeDisabled();

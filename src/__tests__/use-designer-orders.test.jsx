@@ -10,6 +10,7 @@ vi.mock("../../supabaseClient", () => ({
       const query = {
         select: (columns) => { call.columns = columns; return query; },
         eq: (field, value) => { call.eq[field] = value; return query; },
+        in: (field, values) => { call.in = { [field]: values }; return query; },
         order: (field, options) => { call.order = [field, options]; return db.list(); },
         maybeSingle: () => db.one(),
       };
@@ -48,12 +49,32 @@ describe("orders of a designer", () => {
     expect(call.columns).toMatch(/order_production_files\(id, order_id/);
   });
 
-  it("listens to the orders and to their files", async () => {
+  it("reads all of them again when anything may have changed", async () => {
     const result = await setup();
-    expect(db.realtime.tables).toEqual(["orders", "order_files", "order_production_files", "order_production_assignments"]);
     db.list = answer([row("c")]);
-    await act(() => db.realtime.onChange({}));
+    await act(() => db.realtime.onChange({ changes: [{ id: null, operation: "RECONCILE" }] }));
+    expect(db.calls.at(-1).in).toBeUndefined();
     expect(result.current.orders.map(({ id }) => id)).toEqual(["c"]);
+  });
+
+  it("reads only the orders that changed: one arrives in its place, one is new inside, and one is no longer theirs", async () => {
+    db.list = answer([row("b", { created_at: "2026-12-20" }), row("a", { created_at: "2026-12-10" })]);
+    const result = await setup();
+    db.list = answer([row("c", { created_at: "2026-12-15" }), row("a", { created_at: "2026-12-10", status: "in_Quote" })]);
+    await act(() => db.realtime.onChange({ changes: ["a", "b", "c"].map((id) => ({ id, operation: "UPDATE" })) }));
+    expect(db.calls.at(-1)).toMatchObject({ in: { id: ["a", "b", "c"] }, eq: { designer_id: "yo" } });
+    expect(result.current.orders.map(({ id, status }) => [id, status])).toEqual([["c", "in_Design"], ["a", "in_Quote"]]);
+  });
+
+  it("never leaves the list half read when a change arrives during the first reading", async () => {
+    let answerFirst;
+    db.list = () => new Promise((resolve) => { answerFirst = resolve; });
+    const { result } = renderHook(() => useDesignerOrders("yo"));
+    db.list = answer([row("b"), row("a")]);
+    await act(() => db.realtime.onChange({ changes: [{ id: "a", operation: "UPDATE" }] }));
+    expect(db.calls.at(-1).in).toBeUndefined();
+    await act(async () => answerFirst({ data: [row("vieja")], error: null }));
+    expect(result.current.orders.map(({ id }) => id)).toEqual(["b", "a"]);
   });
 
   it("keeps on screen what was there when it cannot read again", async () => {

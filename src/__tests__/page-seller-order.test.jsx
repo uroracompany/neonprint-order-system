@@ -168,10 +168,10 @@ describe("an order of Ventas in its own page", () => {
 
   it("follows what others change in the open order, and only in that one", async () => {
     await open(`/page-seller?orderId=${listed.id}`);
-    await act(async () => mocks.realtime({ tables: new Set(["orders"]), changes: [{ table: "orders", id: other.id }] }));
+    await act(async () => mocks.realtime({ changes: [{ id: other.id, operation: "UPDATE" }] }));
     expect(count("detail")).toBe(1);
     server.detail = () => ({ order: { ...listed, status: "in_Design", order_production_files: [] } });
-    await act(async () => mocks.realtime({ tables: new Set(["orders"]), changes: [{ table: "orders", id: listed.id }] }));
+    await act(async () => mocks.realtime({ changes: [{ id: listed.id, operation: "UPDATE" }] }));
     expect(detail()).toHaveTextContent("Hotel Marea, in_Design, 0 archivos");
   });
 

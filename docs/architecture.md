@@ -20,7 +20,7 @@ Vercel Cron (03:00) ─► /api/cron/order-asset-cleanup
 |---|---|---|
 | Interfaz | React 19, react-router 7, TanStack Query, Tailwind 4 + CSS por página | `src/` |
 | API | Vercel Functions que delegan en handlers | `api/`, `server/` |
-| Datos | Supabase (Postgres, RLS, RPC, Realtime) | `supabase/migrations` (208) |
+| Datos | Supabase (Postgres, RLS, RPC, Realtime) | `supabase/migrations` (250) |
 | Archivos | Supabase Storage y Cloudflare R2 | `server/storage-gateway.js` |
 | Tareas | Vercel Cron y `pg_cron` + Edge Functions | `vercel.json`, `supabase/functions/` |
 | Calidad | Vitest (jsdom), ESLint, Playwright, Food Taster | `src/__tests__`, `e2e/`, `.github/workflows/` |
@@ -58,7 +58,7 @@ No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
 - **Semi-Administrador** (ADR 0011): `/page-seller` abre `page-semi-admin.jsx` para ese rol. `SemiAdminOrders` es la lista (contadores por etapa, y Me toca, Mis órdenes o Todas), `HoldersCard` dice quién tiene cada etapa y `TakeWindow` pide el motivo para tomar una. No repite pantallas: la orden que diseña es `DesignerOrderPage`, la factura que cobra es la de Caja, y las demás son `SemiAdminOrderPage`, hecha con las mismas piezas. Las reglas están en `semiAdminOrderRules.js`, los textos y botones en `semiAdminOrderView.js`, y sus acciones propias en `src/services/semiAdminOrdersService.js`.
 - **Lo que comparten Diseño y Caja:** `src/hooks/useOwnOrders.js` (todas las órdenes de una persona, refrescar una y mostrar un cambio al momento), `src/utils/orderListFilters.js`, `src/hooks/useClients.js` con `orderforms/ClientSearch`, y `orderpage/WorkPage`, el armazón de una pantalla de trabajo, también para lo que no es una orden.
 - **Acceso a datos:** los componentes y páginas llaman a `supabase.from/rpc` directamente (≈18 archivos de `components`/`pages`, 30 en total en `src`). No existe capa intermedia.
-- **Tiempo real:** `src/utils/realtimeCoordinator.js` agrupa suscripciones Supabase Realtime, junta cambios (100 ms), descarta duplicados (750 ms) y reconcilia al volver a la pestaña o recuperar conexión. Lo usan `useOrdersRealtimeSync` y `useFlowTrackerRealtime`.
+- **Tiempo real:** `src/utils/realtimeCoordinator.js` abre un canal privado por persona, junta los cambios, reparte las lecturas entre las ventanas y vuelve a leer al recuperar la conexión ([ADR 0016](adr/0016-avisos-en-vivo-y-lecturas-repartidas.md)). Se usa con `useOrdersRealtimeSync`.
 - **Errores al usuario:** `src/utils/userFacingError.js` (`toUserMessage`) convierte errores técnicos en un mensaje claro con referencia.
 - **Fechas civiles:** `toDisplayDate` en `src/utils/constants.js` para valores `YYYY-MM-DD`.
 - **Estilos:** CSS por página en `src/css-components/` más Tailwind 4 desde `index.css`.
@@ -88,7 +88,7 @@ Cada archivo de `api/` es una función Vercel que aplica `rateLimit` y delega en
 ## 4. Datos (Supabase)
 
 - **Esquemas:** `public` (tablas de negocio y RPC), `private` (funciones internas `SECURITY DEFINER`, p. ej. creación de órdenes con archivos), `storage`.
-- **Migraciones:** `supabase/migrations/` (208) sirven solo para cambios; no contienen las tablas base. Para crear un entorno desde cero se usa `supabase/baseline/` (ver [`docs/environments.md`](environments.md)).
+- **Migraciones:** `supabase/migrations/` (250) sirven solo para cambios; no contienen las tablas base. Para crear un entorno desde cero se usa `supabase/baseline/` (ver [`docs/environments.md`](environments.md)).
 - **Seguridad:** RLS en las tablas y RPC `SECURITY DEFINER` para las operaciones sensibles. Escrituras críticas (crear orden, enviar a Producción, resolver pagos) van por RPC.
 - **Referencia:** `production_areas` (digital, dtf, ploteo) y `order_workflow_policies` (plazos por estado y prioridad).
 

@@ -46,7 +46,6 @@ const DESIGNER_ORDER_SELECT = [
   "delivery_note",
   HANDOVER_COLUMNS,
 ].join(", ");
-const REALTIME_TABLES = ["orders", "order_files", "order_production_files", "order_production_assignments"];
 const EDITED_STORAGE_KEY = "pd_edited_orders";
 
 const readEdited = () => {
@@ -99,7 +98,7 @@ export function useDesignerOrders(userId) {
     }
   }, [edited]);
 
-  useOrdersRealtimeSync({ userId, scope: "designer", refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "designer", refreshOrders: refresh });
 
   return { ...own, refresh, edited, markSeen };
 }

@@ -312,6 +312,33 @@ describe("AuthProvider session expiration", () => {
     });
   });
 
+  it("no saca a quien ya trabaja cuando la base tarda en volver a comprobar su perfil", async () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/delivery"]}>
+          <Routes>
+            <Route path="/" element={<LoginState />} />
+            <Route path="/delivery" element={<ProtectedRoute allowed={["delivery"]}><div>Delivery ready</div></ProtectedRoute>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    expect(await screen.findByText("Delivery ready")).toBeInTheDocument();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const single = vi.fn(async () => ({ data: null, error: { message: "statement timeout" } }));
+      profileQueryMock.mockReturnValue({ select: () => ({ eq: () => ({ single }) }) });
+      act(() => authMock.authChangeHandler("SIGNED_IN", { access_token: "same", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: "delivery-user" } }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(single).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalled();
+      expect(screen.getByText("Delivery ready")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("mantiene el árbol protegido y el borrador durante una revalidación del mismo usuario", async () => {
     let resolveMaintenance;
     authManagerMock.refreshAuthSession.mockReturnValue(new Promise((resolve) => {

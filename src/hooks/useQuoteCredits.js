@@ -20,7 +20,6 @@ const NOBODY = {};
 const EMPTY = { data: NOTHING, loaded: false, error: "" };
 const MAX_TIMEOUT_MS = 2_147_483_000;
 // Caja tells its other computers about invoices and reminders as changes of orders.
-const REALTIME_TABLES = ["orders", "accounts_receivable", "clients", "credit_custom_reminders"];
 
 const say = (error, message) => toUserMessage(error, message, { context: "quote-credits" }).message;
 
@@ -99,16 +98,11 @@ export function useQuoteCredits(userId) {
   }, [groups, putAside, reminders.data]);
   const dueReminders = useMemo(() => (clock.known ? waiting.filter((item) => isReminderDue(item, clock.now)) : NOTHING), [clock.known, clock.now, waiting]);
 
-  const refresh = useCallback(async (changes) => {
-    const tables = changes?.tables;
-    const changed = (...names) => !tables?.size || names.some((name) => tables.has(name));
-    const [invoices] = await Promise.all([
-      !changed("orders", "accounts_receivable", "clients") || readCredits(),
-      !changed("orders", "credit_custom_reminders") || readReminders(),
-    ]);
+  const refresh = useCallback(async () => {
+    const [invoices] = await Promise.all([readCredits(), readReminders()]);
     return Boolean(invoices);
   }, [readCredits, readReminders]);
-  useOrdersRealtimeSync({ userId, scope: "quote-credits", refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "quote-credits", refreshOrders: refresh });
 
   const dispatch = useCallback(async () => {
     const { error } = await dispatchDueReminders();
