@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   service: Object.fromEntries(["savePayment", "authorizeProduction", "returnOrderFromQuote", "linkOrderClient", "acknowledgeReturn"].map((name) => [name, vi.fn()])),
-  invoiceService: { collectInvoice: vi.fn(), returnInvoice: vi.fn() },
+  invoiceService: { collectInvoice: vi.fn(), returnInvoice: vi.fn(), findInvoiceWithCode: async () => ({ data: null, error: null }) },
   invoices: {},
   archive: vi.fn(),
   list: {},
