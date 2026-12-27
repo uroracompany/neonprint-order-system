@@ -80,7 +80,7 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
         <div className="pw-tabs" role="group" aria-label="Paso">
           {lanes.map((step) => (
             <button key={step.key} type="button" aria-pressed={lane === step.key} onClick={() => setLane(step.key)}>
-              <strong>{step.items.length}</strong>{step.label}
+              <strong>{loading ? "" : step.items.length}</strong>{step.label}
             </button>
           ))}
         </div>
@@ -117,7 +117,7 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
           <input type="search" aria-label="Buscar trabajos" placeholder="Buscar cliente, orden o archivo" value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
         <button type="button" className="ob-pill" aria-pressed={showsDone} onClick={() => setShowsDone((shown) => !shown)}>
-          <BoardIcon name="check" />Listos hoy <span className="ob-pill__count">{getDoneWork(work, "").length}</span>
+          <BoardIcon name="check" />Listos hoy {!loading && <span className="ob-pill__count">{getDoneWork(work, "").length}</span>}
         </button>
       </div>
       {content}

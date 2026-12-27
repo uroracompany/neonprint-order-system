@@ -2,7 +2,7 @@
 // Protege rutas verificando la sesión y el perfil ya cargados por AuthProvider.
 
 import { Navigate } from "react-router-dom";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./hooks/useAuth";
 import { AUTH_NOTICE } from "./utils/authFeedback";
 
@@ -43,47 +43,70 @@ const TriSpinner = ({ size = 44 }) => (
   </div>
 );
 
-const LoadingSession = () => (
-  <div className="np-loading-root">
-    <div className="np-card">
-      <div className="np-brand">
-        <NeonLogo size={64}/>
-        <div>
-          <div className="np-brand-name">
-            neon<span className="cyan">Print</span>
-            <span style={{color:"rgba(255,255,255,.3)"}}>28</span>
+const SLOW_MS = 8_000;
+const RETRY_MS = 10_000;
+
+// While the profile arrives. When it takes long, or could not be read (`onRetry`), it says so and goes on trying by itself.
+const LoadingSession = ({ onRetry = null, onSignOut }) => {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!onRetry) return undefined;
+    const timer = setTimeout(onRetry, RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [onRetry]);
+  return (
+    <div className="np-loading-root">
+      <div className="np-card">
+        <div className="np-brand">
+          <NeonLogo size={64}/>
+          <div>
+            <div className="np-brand-name">
+              neon<span className="cyan">Print</span>
+              <span style={{color:"rgba(255,255,255,.3)"}}>28</span>
+            </div>
+            <div className="np-brand-sub">Sistema de Gestión · RD</div>
           </div>
-          <div className="np-brand-sub">Sistema de Gestión · RD</div>
         </div>
-      </div>
 
-      <TriSpinner size={48}/>
+        <TriSpinner size={48}/>
 
-      <div className="np-label" role="status" aria-live="polite">
-        Verificando sesión...
+        <div className="np-label" role="status" aria-live="polite">
+          {isSlow || onRetry ? "El sistema va lento. Tu sesión sigue abierta y lo estamos intentando." : "Verificando sesión..."}
+        </div>
+        {onRetry && (
+          <div className="np-waiting">
+            <button type="button" onClick={onRetry}>Intentar ahora</button>
+            <button type="button" onClick={onSignOut}>Salir</button>
+          </div>
+        )}
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default function ProtectedRoute({ children, allowed = [] }) {
-  const { user, profile, loading, initialLoading, authError, authNotice, mfaLevel, hasVerifiedMfaFactor } = useAuth();
+  const { user, profile, loading, initialLoading, authError, authNotice, mfaLevel, hasVerifiedMfaFactor, retryProfile, signOut } = useAuth();
   const allowedRoles = useMemo(() => allowed.filter(Boolean), [allowed]);
   const isInitialLoading = initialLoading ?? loading;
 
+  const isWaitingForProfile = Boolean(user) && profile === undefined;
   if (
     isInitialLoading
-    || (user && profile === undefined && !authError)
+    || isWaitingForProfile
     || (profile?.role === "admin" && (mfaLevel === undefined || hasVerifiedMfaFactor === undefined))
   ) {
-    return <LoadingSession />;
+    return <LoadingSession onRetry={isWaitingForProfile && authError ? retryProfile : null} onSignOut={signOut} />;
   }
 
   if (!user) {
     return <Navigate to="/" state={authNotice ? { loginNotice: authNotice } : undefined} replace />;
   }
 
-  if (authError?.code === AUTH_NOTICE.PROFILE_UNAVAILABLE || !profile) {
+  if (!profile) {
     return <Navigate to="/" state={{ loginNotice: AUTH_NOTICE.PROFILE_UNAVAILABLE }} replace />;
   }
 

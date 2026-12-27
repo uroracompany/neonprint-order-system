@@ -11,6 +11,7 @@ Lista para dejar Monday sin periodo en paralelo. Cada punto dice quién lo hace 
 | D3 | **Archivos en carpetas públicas** (`order-docs`, `order-previews`) | Quien tenga el enlace exacto de un archivo puede abrirlo sin iniciar sesión. Los enlaces no se pueden adivinar ni listar | Aceptable para la salida; pasarlas a privadas es un cambio grande que conviene hacer después |
 | D4 | **Pruebas automáticas con sesión** | Automatizar el guion de regresión exige guardar las contraseñas de las cuentas de prueba de staging como secretos de GitHub | Opcional; mientras tanto, el guion se repite a mano |
 | D5 | **Órdenes que siguen abiertas en Monday el día del cambio** | Sin periodo en paralelo, cada orden en curso debe vivir en un solo sistema | Terminar en Monday las que estén en Producción o Entrega, y crear en NeonPrint todas las nuevas desde el primer día |
+| D6 | **Servidor de Supabase.** Producción y staging están en el plan gratis | En la prueba con la sala completa las esperas llegaron a más de un minuto, y el plan gratis no hace copias de seguridad (ADR 0017) | Plan Pro y cómputo Small antes de enero; repetir la prueba después del cambio |
 
 ## 2. Configuración que hace el dueño
 

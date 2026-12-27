@@ -3,7 +3,7 @@
 import { ORDER_STATUS, isOrderStatus } from "./constants";
 import { INVOICE_STATUS, isInvoiceAuthorized } from "./invoiceRules";
 import { isExternalDesign } from "./orderPresentation";
-import { getHolderIds, getSemiAdminStage, isAuthorizedInQuote } from "./semiAdminOrderRules";
+import { getHolderIds, getSemiAdminStage, getSender } from "./semiAdminOrderRules";
 
 const HATS = [
   { key: "sales", label: "Ventas" },
@@ -25,9 +25,9 @@ export function getHats(order, invoice) {
   const isOver = stage === "done";
   const place = isOver ? "delivery" : stage;
   // Once Caja said yes, whoever prepared the order sends it to Producción.
-  const isAuthorized = isAuthorizedInQuote(order, invoice);
+  const sender = getSender(order, invoice);
   return {
-    now: isAuthorized ? (isExternalDesign(order) ? "sales" : "design") : place,
+    now: sender ? sender.stage : place,
     // When the client brought the design nobody has it in Diseño, but its files and its work are still changed there.
     roles: HATS.filter(({ key }) => PLACES.indexOf(key) <= PLACES.indexOf(place) || (key === "design" && isExternalDesign(order))),
     isOver,

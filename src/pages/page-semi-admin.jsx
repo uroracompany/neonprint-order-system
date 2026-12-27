@@ -52,6 +52,7 @@ import { canCollectInvoice, getHolderId, getSemiAdminStage } from "../utils/semi
 import { getAreaName, getHolders, getSemiAdminActions, isDesignedBy } from "../utils/semiAdminOrderView";
 import { SEMI_ADMIN_MIN_REASON_LENGTH } from "../utils/sellerOrderRules";
 import { formatToday } from "../utils/serverTime";
+import { waitBriefly } from "../utils/waitBriefly";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
@@ -125,7 +126,7 @@ export default function PageSemiAdmin() {
     setSaving(true);
     const { error: stepError } = await request();
     // Whoever has it and its button change with the step, so the page waits for the new version.
-    const fresh = !stepError || isOrderStale(stepError) ? await refreshOrder(order.id) : null;
+    const fresh = !stepError || isOrderStale(stepError) ? await waitBriefly(refreshOrder(order.id)) : null;
     setSaving(false);
     if (stepError) {
       showToast(getOrderActionError(stepError, failure, "page-semi-admin"), "error");

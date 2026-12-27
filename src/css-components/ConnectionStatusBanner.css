@@ -23,3 +23,8 @@
 }
 .csb-banner svg { flex: 0 0 auto; }
 .csb-banner strong { display: block; font-size: var(--ob-size-md); font-weight: 800; }
+.ob-root .csb-banner__button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-md); background: var(--ob-navy); color: var(--ob-white); font: inherit; font-weight: 700; cursor: pointer; pointer-events: auto; }
+/* On a phone the main button of an open order stays at the bottom. */
+@media (max-width: 860px) {
+  .csb-banner { bottom: 88px; }
+}

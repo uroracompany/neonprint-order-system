@@ -16,7 +16,7 @@ import {
   suggestFileName,
 } from "../utils/designerFileSettings";
 import { createFileThumbnail } from "../utils/fileThumbnail";
-import { getOrderActionError, isOrderStale } from "../utils/orderStale";
+import { getOrderActionError } from "../utils/orderStale";
 import { useKeptState } from "./useKeptState";
 import { useOrderThumbnails } from "./useOrderThumbnails";
 import { useProductionTeam } from "./useProductionTeam";
@@ -46,23 +46,28 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
   const [drafts, setDrafts] = useKeptState(`${orderId}/file-drafts`, NONE);
   const [saving, setSaving] = useKeptState(`${orderId}/file-saving`, NONE);
   const [errors, setErrors] = useKeptState(`${orderId}/file-errors`, NONE);
-  const [uploads, setUploads] = useKeptState(`${orderId}/file-uploads`, NO_UPLOADS);
+  const [allUploads, setUploads] = useKeptState(`${orderId}/file-uploads`, NO_UPLOADS);
 
   const records = useMemo(() => getDesignerFileRecords(order), [order]);
+  // One whose answer never came is in the order all the same: it did not fail.
+  const uploads = allUploads.filter((upload) => !(upload.status === "failed" && records.some((file) => file.productionFile?.order_file_id === upload.fileId)));
   const items = records.map((file) => {
     const key = file.productionFile?.id || file.url;
     const saved = getSavedSettings(file.productionFile, team, assignments);
     const settings = drafts[key] || saved;
     const category = file.orderFile?.category;
+    const isDirty = Boolean(drafts[key]) && !areSameSettings(drafts[key], saved);
+    const failed = errors[key];
     return {
       key,
       file,
       saved,
       settings,
       missing: team.status === "ready" ? getMissingSettings(settings, team) : [],
-      isDirty: Boolean(drafts[key]) && !areSameSettings(drafts[key], saved),
+      isDirty,
       isSaving: Boolean(saving[key]),
-      error: errors[key] || "",
+      // What could not be saved, and is saved now, is no longer an error.
+      error: failed && (isDirty || !failed.isSave) ? failed.text : "",
       canEdit: editable && Boolean(file.productionFile) && team.status === "ready",
       // The files that Producción added are not the designer's.
       canChange: editable && (!category || category === "design"),
@@ -70,7 +75,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
   });
 
   // Runs one change of a file; its row says that it is saving, and why if it fails.
-  const run = async (key, change, failure) => {
+  const run = async (key, change, failure, { isSave = false } = {}) => {
     setSaving((current) => ({ ...current, [key]: true }));
     setErrors((current) => without(current, key));
     try {
@@ -78,8 +83,9 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
       await refresh(orderId);
       return true;
     } catch (error) {
-      if (isOrderStale(error)) void refresh(orderId);
-      setErrors((current) => ({ ...current, [key]: getMessage(error, failure) }));
+      // Someone changed it first, or the server did it and its answer never came.
+      void refresh(orderId);
+      setErrors((current) => ({ ...current, [key]: { text: getMessage(error, failure), isSave } }));
       return false;
     } finally {
       setSaving((current) => without(current, key));
@@ -88,7 +94,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
 
   const save = async (item, settings) => {
     const row = { ...item.file.productionFile, url: item.file.url };
-    const saved = await run(item.key, () => configureDesignFile(orderId, row, settings), "No se pudo guardar. Inténtalo otra vez.");
+    const saved = await run(item.key, () => configureDesignFile(orderId, row, settings), "No se pudo guardar. Inténtalo otra vez.", { isSave: true });
     // What was written meanwhile stays.
     if (saved) setDrafts((current) => (current[item.key] === settings ? without(current, item.key) : current));
     return saved;
@@ -123,12 +129,13 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
         ({ fileId } = await uploadDesignFile(orderId, file, (progress) => patchUpload(key, { progress })));
         patchUpload(key, { fileId });
       }
-      await attachDesignFile(orderId, fileId);
+      await attachDesignFile(orderId, fileId, { isRetry: Boolean(uploadedId) });
       addThumbnail(fileId, await thumbnail);
       patchUpload(key, { status: "done" });
-      await refresh(orderId);
-      dismiss(key);
+      // The next file does not wait for the order to be read again.
+      void Promise.resolve(refresh(orderId)).finally(() => dismiss(key));
     } catch (error) {
+      if (fileId) void refresh(orderId);
       const message = getMessage(error, "No se pudo subir el archivo.");
       patchUpload(key, { status: "failed", progress: null, error: message });
       onUploadFailed?.(`${file.name}: ${message}`);

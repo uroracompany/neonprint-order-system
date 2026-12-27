@@ -88,7 +88,9 @@ export default function DesignerOrderPage({
     const { error } = await updateDesignerOrder(order, edits, onRefresh, { isInvoiced: isCompleting, isAdmin: Boolean(adminRights) });
     // Also after an error: if someone changed the order first, the person sees the new version.
     const current = await onRefresh(order.id);
-    const problem = error ? getOrderActionError(error, failure, "designer-order-page") : "";
+    // The server may have saved it although its answer never came.
+    const isSaved = !error || Object.entries(edits).every(([field, value]) => current?.[field] === value);
+    const problem = isSaved ? "" : getOrderActionError(error, failure, "designer-order-page");
     if (problem) warnIfAway(problem);
     else onMessage(done);
     return { problem, order: current || order };
@@ -115,8 +117,10 @@ export default function DesignerOrderPage({
   useBeforeUnload(useCallback((event) => { if (hasUnsaved) event.preventDefault(); }, [hasUnsaved]));
 
   // The page knows more than the list: what is being written, what could not be saved and a person who no longer works in an area.
+  const isSavingFiles = files.isUploading || files.items.some((item) => item.isSaving);
   const gaps = {
     ...view.gaps,
+    saving: { description: work.saving, files: isSavingFiles },
     description: work.hasChanges ? !work.text.trim() || Boolean(work.error) : view.gaps.description,
     files: files.team.status === "ready" && files.items.length
       ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length && !(item.isDirty && item.error)).length }

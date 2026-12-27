@@ -16,6 +16,8 @@ export default function DeliveryOrderPage({
   order,
   // { files: [{ name, reason }] }, while Producción makes something again.
   correction = null,
+  // { code, balance }: what its invoice still owes.
+  debt = null,
   // { [profileId]: name }
   names,
   onAction,
@@ -28,7 +30,7 @@ export default function DeliveryOrderPage({
   // For Administración: a card under the summary. It has the right to undo any delivery, and nothing to acknowledge.
   people = null,
 }) {
-  const view = presentDeliveryOrder(order, { correction });
+  const view = presentDeliveryOrder(order, { correction, debt });
   const { summary, checks, facts, primary, actions } = getDeliveryPage(view, names, { isAdmin: Boolean(people) });
   const files = order.order_production_files;
   const thumbnails = useProductionThumbnails(useMemo(() => (files || []).map((file) => file.order_file_id).filter(Boolean), [files]));

@@ -9,6 +9,7 @@ import { getInvoiceError, isInvoiceStale, saveInvoice, uploadReceipt, voidInvoic
 import { buildClientWhatsAppUrl } from "../../utils/clientWhatsApp";
 import { INVOICE_STATUS, canAdminVoidInvoice, canVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
 import { PRINT_ACTION, getInvoiceMessage } from "../../utils/invoiceView";
+import { waitBriefly } from "../../utils/waitBriefly";
 import BoardNote from "../workbench/BoardNote";
 import ConfirmWindow from "../workbench/ConfirmWindow";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
@@ -29,7 +30,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
     setBusy(true);
     const { data, error } = await request();
     // Also after an error: if someone changed it first, the person sees the new version.
-    await onSaved();
+    await (error ? onSaved() : waitBriefly(onSaved()));
     setBusy(false);
     const problem = error ? getInvoiceError(error, failure, "order-invoice") : "";
     // The form starts again with the new version, so its own message would be lost.

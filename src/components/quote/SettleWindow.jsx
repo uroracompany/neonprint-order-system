@@ -1,5 +1,5 @@
 // Marks invoices as paid, which cannot be undone. `target`: { client, items }, the chosen ones; it shrinks if one of them
-// changes. `asksMethod`: some have amounts, so each payment says how it was made. Mount it with the client's id as key.
+// changes. `debt`: what they owe together, in words. `asksMethod`: some have amounts, so each payment says how it was made. Mount it with the client's id as key.
 import { useId, useState } from "react";
 import { formatCreditAge, getCreditAgeDays } from "../../utils/creditAging";
 import { getMoment } from "../../utils/orderStage";
@@ -12,7 +12,7 @@ import BoardWindow from "../workbench/BoardWindow";
 // Of today, the day and the age say the same.
 const describe = (item) => [...new Set([getMoment(item.creditIssuedAt).day, formatCreditAge(getCreditAgeDays(item.creditIssuedAt))])].filter(Boolean).join(", ");
 
-export default function SettleWindow({ target, asksMethod = false, saving, problem, onClose, onConfirm }) {
+export default function SettleWindow({ target, debt = "", asksMethod = false, saving, problem, onClose, onConfirm }) {
   const [note, setNote] = useState("");
   const [method, setMethod] = useState("");
   const formId = useId();
@@ -25,7 +25,7 @@ export default function SettleWindow({ target, asksMethod = false, saving, probl
   return (
     <BoardWindow
       title={target.items.length ? `Saldar ${count}` : "No quedan facturas por saldar"}
-      subtitle={target.client.name || "Cliente sin nombre"}
+      subtitle={[target.client.name || "Cliente sin nombre", debt].filter(Boolean).join(" · ")}
       stage="quote"
       busy={saving}
       closeOnBackdrop={!note}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "../orders/CreateOrderModal";
 import { useSecureFileUrl } from "../../hooks/useSecureFileUrl";
 import { requiresOrderAssetGateway } from "../../utils/fileAccess";
@@ -26,6 +26,8 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
   const [originalOpenError, setOriginalOpenError] = useState(false);
   const [centeredFrameSize, setCenteredFrameSize] = useState({ width: 420, height: 560 });
   const [skipPreResolved, setSkipPreResolved] = useState(false);
+  // The address already on screen: an image that the browser had can load before the effect that says it is loading.
+  const loadedUrlRef = useRef(null);
   const managed = Boolean(asset?.url && requiresOrderAssetGateway(asset.url));
   const kind = getDesignerPreviewKind(asset);
   // The caller may hand over the signed URL its own thumbnail already loaded (the voucher). Reusing it skips a
@@ -65,11 +67,17 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
     }
     else if (secure.error && fallbackPending) setMediaState("resolving");
     else if (secure.error) setMediaState("error");
-    else if (sourceUrl && kind !== "unsupported") setMediaState("loading-media");
+    else if (sourceUrl && kind !== "unsupported") setMediaState(loadedUrlRef.current === sourceUrl ? "ready" : "loading-media");
     else if (sourceUrl) setMediaState("ready");
   }, [asset?.url, fallbackPending, kind, secure.error, secure.loading, sourceUrl, variant]);
 
+  const showLoaded = () => {
+    loadedUrlRef.current = sourceUrl;
+    setMediaState("ready");
+  };
+
   const retry = () => {
+    loadedUrlRef.current = null;
     setMediaState("resolving");
     setOriginalOpenError(false);
     setRetryNonce((value) => value + 1);
@@ -137,7 +145,7 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
                   if (naturalWidth && naturalHeight) {
                     setCenteredFrameSize(getCenteredFrameSize(naturalWidth, naturalHeight));
                   }
-                  setMediaState("ready");
+                  showLoaded();
                 }}
                 onError={() => {
                   // The handed-over URL may have expired: fall back to resolving a fresh one through the hook.
@@ -184,7 +192,7 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
               src={sourceUrl}
               alt={`Vista previa de ${asset?.name || "archivo"}`}
               className={mediaState === "ready" ? "is-ready" : "is-loading"}
-              onLoad={() => setMediaState("ready")}
+              onLoad={showLoaded}
               onError={() => setMediaState("error")}
             />
             {!centered && (
@@ -200,7 +208,7 @@ export default function DesignerAssetReviewDrawer({ asset, onClose, centered = f
             key={retryNonce}
             src={sourceUrl}
             title={`Vista previa de ${asset?.name || "archivo"}`}
-            onLoad={() => setMediaState("ready")}
+            onLoad={showLoaded}
             onError={() => setMediaState("error")}
           />
         )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isInvoiceFlowOn, listOwnInvoices, readInvoice } from "../services/invoicesService";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { mayBeAnything } from "../utils/orderChanges";
+import { useReadings } from "./useReadings";
 
 const NOTHING = [];
 const OFF = { enabled: false, invoices: NOTHING, loaded: false };
@@ -12,33 +13,34 @@ const OFF = { enabled: false, invoices: NOTHING, loaded: false };
  */
 export function useOrderInvoices(userId) {
   const [state, setState] = useState(OFF);
-  const versionRef = useRef(0);
+  const { begin, reset } = useReadings();
   // The switch, which a change of an order never moves.
   const enabledRef = useRef(false);
 
   const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId) return false;
-    const version = ++versionRef.current;
+    const { accept, fail } = begin(changes);
     const [flow, list] = await Promise.all([mayBeAnything(changes) ? isInvoiceFlowOn() : { data: enabledRef.current }, listOwnInvoices()]);
-    if (version !== versionRef.current) return true;
     const error = flow.error || list.error;
     if (error) {
+      if (!fail(error)) return true;
       console.warn("No se pudieron leer las facturas:", error.message || error);
       setState((current) => ({ ...current, loaded: true }));
       return false;
     }
+    if (!accept()) return true;
     enabledRef.current = flow.data;
     setState({ enabled: flow.data === true, invoices: list.data, loaded: true });
     return true;
-  }, [userId]);
+  }, [begin, userId]);
 
   useEffect(() => {
     void refresh();
     return () => {
-      versionRef.current += 1;
+      reset();
       setState(OFF);
     };
-  }, [refresh]);
+  }, [refresh, reset]);
   useOrdersRealtimeSync({ userId, scope: "order-invoices", refreshOrders: refresh });
 
   const byOrder = useMemo(() => Object.fromEntries(state.invoices.map((invoice) => [invoice.order_id, invoice])), [state.invoices]);

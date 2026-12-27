@@ -153,11 +153,12 @@ const normalizeAssetUrl = (item) => {
 };
 
 const MAX_DOWNLOAD_NAME = 150;
-// The name the person will find in their folder. The type is always the one of the stored file.
+// The name the person will find in their folder. The type is always the one of the stored file. It goes in the address of the file,
+// where accents and signs such as & lose the rest of the name.
 const getDownloadName = (wanted, storedName) => {
   const extension = storedName.match(/\.[a-z0-9]{1,5}$/i)?.[0] || "";
-  // eslint-disable-next-line no-control-regex
-  const clean = (typeof wanted === "string" ? wanted : "").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ").trim();
+  const clean = (typeof wanted === "string" ? wanted : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, "y").replace(/[^\x20-\x7e]+|[\\/:*?"<>|#%+]+/g, " ").replace(/\s+/g, " ").trim();
   if (!clean) return storedName;
   const name = extension && clean.toLowerCase().endsWith(extension.toLowerCase()) ? clean.slice(0, -extension.length) : clean;
   return `${name.slice(0, MAX_DOWNLOAD_NAME).trim()}${extension}`;

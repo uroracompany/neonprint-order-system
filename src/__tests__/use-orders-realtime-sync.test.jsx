@@ -216,6 +216,24 @@ describe('useOrdersRealtimeSync', () => {
     expect(supabase.removeChannel).toHaveBeenCalledExactlyOnceWith(channels[0])
   })
 
+  it('asks again by itself, each time later, when the server could not answer', async () => {
+    const { refreshOrders } = await setup()
+    await connect(refreshOrders)
+    refreshOrders.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+    tell('o1')
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledOnce()
+    await pass(8_000)
+    expect(refreshOrders).toHaveBeenCalledTimes(2)
+    expect(refreshOrders).toHaveBeenLastCalledWith({ changes: [{ id: 'o1', operation: 'UPDATE' }] })
+    await pass(8_000)
+    expect(refreshOrders).toHaveBeenCalledTimes(2)
+    await pass(8_000)
+    expect(refreshOrders).toHaveBeenCalledTimes(3)
+    await pass(60_000)
+    expect(refreshOrders).toHaveBeenCalledTimes(3)
+  })
+
   it('goes on after a reading that fails', async () => {
     const { refreshOrders } = await setup()
     await connect(refreshOrders)

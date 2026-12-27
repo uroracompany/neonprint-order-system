@@ -86,9 +86,15 @@ describe("client utilities", () => {
 
     expect(errors).toEqual({
       name: "El nombre debe tener al menos 2 caracteres.",
-      phone: "El telefono debe tener al menos 3 digitos.",
-      email: "Escribe un correo valido.",
+      phone: "El teléfono debe tener al menos 3 dígitos.",
+      email: "Escribe un correo válido.",
     });
+  });
+
+  it("no acepta letras en el teléfono, salvo una extensión", () => {
+    const errorOf = (phone) => validateClientForm({ name: "Cliente", phone }).errors.phone;
+    expect(errorOf("abc/809")).toBe("El teléfono lleva solo números.");
+    expect(errorOf("(809) 555-0142 ext. 5")).toBeUndefined();
   });
 
   it("incluye created_by solo cuando el flujo lo solicita", () => {

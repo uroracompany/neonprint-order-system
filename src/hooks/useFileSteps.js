@@ -52,8 +52,8 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
     saving.end(item.id);
     if (error) {
       onMessage(String(error.message).includes("FILE_STALE")
-        ? "Alguien cambió este archivo antes que tú. Ya tienes la versión nueva: inténtalo otra vez."
-        : getOrderActionError(error, failure, CONTEXT), "error");
+        ? `Alguien cambió ${item.name} antes que tú. Ya tienes la versión nueva: inténtalo otra vez.`
+        : `${item.name}. ${getOrderActionError(error, failure, CONTEXT)}`, "error");
       return false;
     }
     if (data?.id === item.id) patchFile?.(data);

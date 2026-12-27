@@ -27,6 +27,7 @@
 .dl-gallery .pw-art { display: block; height: 132px; margin-bottom: 9px; border: 0; border-bottom: 1.5px solid var(--ob-line); border-radius: 0; }
 .dl-gallery :is(b, small) { display: block; overflow: hidden; padding: 0 13px; text-overflow: ellipsis; white-space: nowrap; }
 .dl-gallery b { font-size: var(--ob-size-sm); font-weight: 700; }
+.dl-gallery__again { display: block; padding: 8px 13px 0; }
 .dl-gallery small { color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
 .dl-strip { display: flex; flex: 0 0 auto; gap: 6px; }
 .dl-strip .pw-art { flex: 0 0 44px; height: 44px; border-radius: var(--ob-radius-sm); }

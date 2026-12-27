@@ -240,7 +240,8 @@ describe("work of the order", () => {
     await write("Otro texto");
     await act(async () => unmount());
     await setup();
-    expect(screen.getByText("Guardando…")).toBeInTheDocument();
+    // Its card, and what the order still needs.
+    expect(screen.getAllByText("Guardando…")).toHaveLength(2);
     await act(async () => finish({ data: {}, error: null }));
     expect(mocks.updateDesignerOrder).toHaveBeenCalledOnce();
     expect(screen.queryByText("Guardando…")).not.toBeInTheDocument();

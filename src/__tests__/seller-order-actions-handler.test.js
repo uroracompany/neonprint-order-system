@@ -1087,6 +1087,7 @@ describe("handleSellerOrderAction", () => {
     ["#E2AB77B0", "and(id.gte.E2AB77B0-0000-0000-0000-000000000000,id.lte.E2AB77B0-ffff-ffff-ffff-ffffffffffff)"],
     ["12345", "order_code.eq.12345"],
     ["9999999999", "invoice_number.ilike.%9999999999%"],
+    ["(809) 555-0142", "client_contact.ilike.%8%0%9%5%5%5%0%1%4%2%"],
   ])("uses typed filters for order search %s without changing seller scope", async (search, expected) => {
     const onOrderPage = vi.fn();
     currentClient = makeSellerOrderClient({ onOrderPage });

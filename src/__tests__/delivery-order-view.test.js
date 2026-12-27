@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterDeliveryOrders, summarizeDeliveryOrders } from "../utils/deliveryOrderFilters";
-import { getDeliveryPage, getDeliveryStep, presentDeliveryOrder } from "../utils/deliveryOrderView";
+import { getDeliveryPage, getHandoverFiles, getDeliveryStep, presentDeliveryOrder } from "../utils/deliveryOrderView";
 import { canDeliver, describeHandover, getDeliverAction, getHandover, getHandoverFacts, isOwnToDeliver } from "../utils/handover";
 import { NOW, makeDeliveryOrder, makeDelivered } from "../test-utils/delivery-orders";
 import { makeWorkFile } from "../test-utils/production-work";
@@ -83,6 +83,20 @@ describe("an order as Entrega sees it", () => {
     expect(present(makeDelivered()).notice).toBe("Ya la entregó Mónica Pérez, de Diseño");
     const correction = { files: [{ name: "Banner", reason: "Mal cortado" }, { name: "Vinil", reason: "Mal cortado" }] };
     expect(present(makeDeliveryOrder({ status: "in_Production" }), { correction }).notice).toBe("Mal cortado");
+  });
+
+  it("says how much is missing and of which invoice, to tell the client", () => {
+    const view = present(makeDeliveryOrder({ payment_status: "parcial" }), { debt: { code: "F-1013", balance: "2600.00" } });
+    expect(view.notice).toBe("Falta pagar RD$ 2,600");
+    expect(getDeliveryPage(view, {}).summary).toMatchObject({ title: "Falta pagar RD$ 2,600", detail: "De la factura F-1013. Cuando Caja lo registre, aquí se activa el botón." });
+  });
+
+  it("names the work that is being repeated", () => {
+    const files = [makeWorkFile("Banner", { status: "in_production" }), makeWorkFile("Vinil", { status: "completed" })];
+    const view = present(makeDeliveryOrder({ status: "in_Production" }, files), { correction: { files: [{ name: "Banner", reason: "Mal cortado" }] } });
+    expect(view.repeated).toBe("Banner");
+    expect(getDeliveryPage(view, {}).summary.detail).toBe("Banner: Mal cortado");
+    expect(getHandoverFiles(view.order).map((file) => file.isReady)).toEqual([false, true]);
   });
 
   it("names what is handed over, and writes the message to the client", () => {

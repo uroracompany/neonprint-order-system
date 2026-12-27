@@ -102,7 +102,7 @@ const isOld = (issuedAt, now) => getCreditAgingTone(getCreditAgeDays(issuedAt, n
  * What is owed, in words. `balances`: { [orderId]: amount } of the invoices that have one; the older ones were never written
  * with their amount.
  */
-function getDebt(open, balances) {
+export function getDebt(open, balances) {
   const known = open.filter((item) => item.order_id in balances);
   if (!known.length) return "";
   const missing = open.length - known.length;

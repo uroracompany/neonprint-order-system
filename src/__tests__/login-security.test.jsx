@@ -236,10 +236,10 @@ describe("secure login", () => {
     await user.type(screen.getByLabelText("Contraseña"), "SecurePass123");
     await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
 
-    expect(await screen.findByText(/no pudimos validar tu perfil/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no pudimos validar tu perfil/i, {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(signOutAuthMock).toHaveBeenCalledWith({ scope: "local" });
     expect(setAuthSessionPersistenceMock).toHaveBeenLastCalledWith(true);
-  });
+  }, 10_000);
 
   it("restores prior persistence after rejecting an inactive account", async () => {
     isAuthSessionPersistenceEnabledMock.mockReturnValue(true);

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
 import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
 import { getCodeAction, getInvoiceName, getReturnAction, isExpressToCollect } from "../../utils/invoiceView";
+import { waitBriefly } from "../../utils/waitBriefly";
 import CollectExpressWindow from "../express/CollectExpressWindow";
 import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
@@ -40,7 +41,8 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
     const { error } = await request();
     if (!error) onMessage(done);
     const reading = onSaved();
-    if (!error || isInvoiceStale(error)) await reading;
+    if (isInvoiceStale(error)) await reading;
+    else if (!error) await waitBriefly(reading);
     setSaving(false);
     return error ? { problem: getInvoiceError(error, failure, "quote-invoices"), isStale: isInvoiceStale(error) } : { problem: "" };
   };

@@ -28,6 +28,17 @@ beforeEach(() => {
 });
 
 describe("adminApiFetch authentication failures", () => {
+  it("does not mistake the browser check of the hosting for a lack of permission", async () => {
+    getFreshAccessTokenMock.mockResolvedValue("token");
+    globalThis.fetch.mockResolvedValue({
+      ok: false, status: 403, headers: new Headers({ "x-vercel-mitigated": "challenge" }), text: async () => "<html>Security Checkpoint</html>",
+    });
+    const { adminApiFetch } = await loadAdminApi();
+    const { result } = await adminApiFetch("/api/files", {});
+    expect(result).toMatchObject({ code: "BROWSER_CHECK", error: expect.stringContaining("Recarga la página") });
+    expect(expireAuthSessionMock).not.toHaveBeenCalled();
+  });
+
   it("refreshes and retries once after a structured expired-session 401", async () => {
     getFreshAccessTokenMock
       .mockResolvedValueOnce("old-token")

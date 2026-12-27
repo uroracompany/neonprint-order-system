@@ -127,7 +127,7 @@ describe("board of an area", () => {
     mocks.service.startFile.mockResolvedValue({ data: null, error: { message: "FILE_STALE" } });
     await open();
     await press("Empezar");
-    expect(screen.getByText(/Alguien cambió este archivo antes que tú/)).toBeInTheDocument();
+    expect(screen.getByText(/Alguien cambió .+ antes que tú/)).toBeInTheDocument();
     expect(mocks.list.refresh).toHaveBeenCalled();
   });
 });

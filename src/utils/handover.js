@@ -3,6 +3,7 @@
 import { ORDER_STATUS, isOrderStatus, isPaymentDeliveryEligible } from "./constants";
 import { getFirstName } from "./orderPresentation";
 import { formatMoment } from "./orderStage";
+import { formatMoney } from "./money";
 import { getNow } from "./serverTime";
 
 export const HANDOVER_COLUMNS = "delivery_confirmations(order_id,assigned_delivery_id,executor_type,executor_name,receiver_type,receiver_name,delivery_comment,confirmed_by,confirmed_at,acknowledged_at)";
@@ -35,11 +36,19 @@ export function getDeliverAction(order) {
   return reason ? { key: null, label: "Entregar", disabled: true, reason } : { key: "deliver", label: "Entregar" };
 }
 
-/** What the dark card of an open order says while it waits for its client. `detail`: who else can hand it over. */
-export function getDeliverSummary(order, detail = "") {
+/**
+ * What the dark card of an open order says while it waits for its client. `detail`: who else can hand it over. `debt`: its invoice,
+ * { code, balance }, to tell the client how much is missing.
+ */
+export function getDeliverSummary(order, { detail = "", debt = null } = {}) {
   const reason = getDeliverProblem(order);
   if (!reason) return { eyebrow: "Siguiente paso", title: "Entregarla al cliente", detail };
-  return { eyebrow: "Todavía no se entrega", title: reason, detail: isPaymentDeliveryEligible(order.payment_status) ? "" : "Cuando Caja lo registre, aquí se activa el botón." };
+  const eyebrow = "Todavía no se entrega";
+  if (isPaymentDeliveryEligible(order.payment_status)) return { eyebrow, title: reason, detail: "" };
+  const wait = "Cuando Caja lo registre, aquí se activa el botón.";
+  return debt?.balance > 0
+    ? { eyebrow, title: `Falta pagar ${formatMoney(debt.balance)}`, detail: `De la factura ${debt.code}. ${wait}` }
+    : { eyebrow, title: reason, detail: wait };
 }
 
 const SECTIONS = { assigned_delivery: ", de Entrega", designer: ", de Diseño", semi_admin: ", Semi-Administrador", admin: ", Administración" };

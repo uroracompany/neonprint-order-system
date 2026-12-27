@@ -32,8 +32,21 @@ export const configureDesignFile = (orderId, row, settings) => call("designer_co
   p_print_type: settings.type || null,
 });
 
+const findDesignFile = async (orderId, fileId) => {
+  const { data, error } = await supabase
+    .from("order_production_files")
+    .select("id,url")
+    .eq("order_id", orderId)
+    .eq("order_file_id", fileId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+};
+
 // Adds an uploaded file to the order. It enters without a name, so that the designer writes the one the client will see.
-export async function attachDesignFile(orderId, fileId) {
+// `isRetry`: the first try may have added it, and what the designer already wrote in it stays.
+export async function attachDesignFile(orderId, fileId, { isRetry = false } = {}) {
+  if (isRetry && await findDesignFile(orderId, fileId)) return;
   await call("designer_mutate_order_file", {
     p_order_id: orderId,
     p_action: "add",
@@ -44,13 +57,8 @@ export async function attachDesignFile(orderId, fileId) {
     p_assigned_to: null,
     p_public_label: "",
   });
-  const { data: row, error } = await supabase
-    .from("order_production_files")
-    .select("id,url")
-    .eq("order_id", orderId)
-    .eq("order_file_id", fileId)
-    .single();
-  if (error) throw error;
+  const row = await findDesignFile(orderId, fileId);
+  if (!row) throw new Error("El archivo se subió, pero la orden no lo recibió. Inténtalo otra vez.");
   await configureDesignFile(orderId, row, { name: "", area: "", type: "", responsible: "" });
 }
 

@@ -104,6 +104,8 @@ describe("voucher link resolution latency (F1-05)", () => {
     const extension = fileRecord.original_filename.match(/\.\w+$/)[0];
     expect(await nameOf({ download: true, downloadName: "106B1F9B Colmado - Banner.exe" })).toBe(`106B1F9B Colmado - Banner.exe${extension}`);
     expect(await nameOf({ download: true, downloadName: `../a:b${extension}` })).toBe(`.. a b${extension}`);
+    expect(await nameOf({ download: true, downloadName: `47055AD2 Peluquería Doña Iris & Ñico #2 100% - Baño${extension}` }))
+      .toBe(`47055AD2 Peluqueria Dona Iris y Nico 2 100 - Bano${extension}`);
     expect(await nameOf({ download: true })).toBe(fileRecord.original_filename);
     expect(await nameOf({ downloadName: "Banner" })).toBe(false);
   });

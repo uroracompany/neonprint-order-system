@@ -5,6 +5,7 @@ import { getInvoiceError, uploadReceipt } from "../services/invoicesService";
 import { FILE_UPLOAD } from "../utils/expressRules";
 import { isPaidRemotely } from "../utils/invoiceRules";
 import { getOrderActionError } from "../utils/orderStale";
+import { waitBriefly } from "../utils/waitBriefly";
 
 const NONE = {};
 
@@ -61,7 +62,7 @@ export function useExpressOrders({ onChanged, onMessage }) {
     // The order exists: from here it goes on as any other, with its invoice as a draft.
     if (problem) onMessage(`La orden quedó guardada en Diseño, pero su factura no se envió: ${problem}`, "error");
     else onMessage(`Factura${invoice.code ? ` ${invoice.code}` : ""} enviada a Caja`);
-    await onChanged();
+    await waitBriefly(onChanged());
     return {};
   };
 

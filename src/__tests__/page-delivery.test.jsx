@@ -33,7 +33,7 @@ beforeEach(() => {
   mocks.newOrders = {};
   mocks.list = {
     orders: [makeDeliveryOrder()], loaded: true, loading: false, error: null, names: { carla: "Carla Ruiz", monica: "Mónica Pérez", yo: "Eladio Díaz" },
-    corrections: {}, corrected: {}, forgetCorrected: vi.fn(), refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null),
+    corrections: {}, corrected: {}, debts: {}, forgetCorrected: vi.fn(), refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(),
   };
 });
 afterEach(() => vi.useRealTimers());
@@ -69,6 +69,20 @@ describe("handing an order over", () => {
     await press("Confirmar entrega");
     expect(screen.getByLabelText("Comentario (opcional)")).toHaveValue("En el local");
     expect(mocks.list.refreshOrder).toHaveBeenCalledWith(ORDER_ID);
+  });
+
+  it("shows it delivered at once, and closes the window if another one did it first", async () => {
+    mocks.rpc.mockResolvedValue({ data: { id: ORDER_ID, updated_at: "v2", delivered_at: "2026-12-26T16:00:00Z" }, error: null });
+    await open();
+    await press("Entregar");
+    await press("Confirmar entrega");
+    expect(mocks.list.patchOrder).toHaveBeenCalledWith(ORDER_ID, { status: "in_Delivered", updated_at: "v2", delivered_at: "2026-12-26T16:00:00Z" });
+
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "ORDER_STALE" } });
+    mocks.list.refreshOrder.mockResolvedValue(makeDelivered());
+    await press("Entregar");
+    await press("Confirmar entrega");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("is off while something is owed", async () => {

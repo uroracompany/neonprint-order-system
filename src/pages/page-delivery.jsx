@@ -17,10 +17,12 @@ import { useOrderPage } from "../hooks/useOrderPage";
 import { useToast } from "../hooks/useToast";
 import { acknowledgeCorrected, acknowledgeHandover, deliverOrder, returnToProduction, undoDelivery } from "../services/deliveryService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
+import { ORDER_STATUS } from "../utils/constants";
 import { copyText } from "../utils/copyText";
-import { getOrderActionError, isOrderStale } from "../utils/orderStale";
+import { getOrderActionError } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { formatToday } from "../utils/serverTime";
+import { waitBriefly } from "../utils/waitBriefly";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
@@ -28,7 +30,7 @@ export default function PageDelivery() {
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
   const userId = user?.id;
-  const { orders, loaded, loading, error, names, corrections, corrected, forgetCorrected, refresh, refreshOrder } = useDeliveryOrders(userId);
+  const { orders, loaded, loading, error, names, corrections, corrected, debts, forgetCorrected, refresh, refreshOrder, patchOrder } = useDeliveryOrders(userId);
   // The window over the list or the order: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -55,17 +57,21 @@ export default function PageDelivery() {
   const isOrderOpen = Boolean(openOrder) || (Boolean(openId) && loading);
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
-  const run = async (order, { request, done, failure }) => {
+  // `patch(data)`: how the order looks after the step, before it is read again.
+  const run = async (order, { request, patch, done, failure }) => {
     if (saving) return false;
     setSaving(true);
-    const { error: stepError } = await request();
+    const { data, error: stepError } = await request();
     if (stepError) {
       setSaving(false);
       showToast(getOrderActionError(stepError, failure, "page-delivery"), "error");
-      if (isOrderStale(stepError)) void refreshOrder(order.id);
+      // Someone did it first, or the server did and its answer never came: there is nothing left to confirm.
+      const fresh = await refreshOrder(order.id);
+      if (fresh && fresh.status !== order.status) setDialog(null);
       return false;
     }
-    await refresh();
+    if (patch) patchOrder(order.id, patch(data));
+    await waitBriefly(refresh());
     setSaving(false);
     setDialog(null);
     showToast(done);
@@ -76,6 +82,7 @@ export default function PageDelivery() {
     const { order } = dialog;
     const saved = await run(order, {
       request: () => deliverOrder(order, draft),
+      patch: (row) => ({ status: ORDER_STATUS.IN_DELIVERED, ...(row?.updated_at ? { updated_at: row.updated_at, delivered_at: row.delivered_at } : {}) }),
       done: "Orden entregada",
       failure: "No se pudo registrar la entrega.",
     });
@@ -91,6 +98,7 @@ export default function PageDelivery() {
   };
   const undo = () => run(dialog.order, {
     request: () => undoDelivery(dialog.order),
+    patch: () => ({ status: ORDER_STATUS.IN_COMPLETED, delivery_confirmations: [] }),
     done: "La orden volvió a Para entregar",
     failure: "No se pudo deshacer la entrega.",
   });
@@ -150,6 +158,7 @@ export default function PageDelivery() {
           error={error}
           corrections={corrections}
           corrected={corrected}
+          debts={debts}
           newOrders={newOrders.pendingByOrder}
           reviews={reviews.pendingByOrder}
           onRetry={refresh}
@@ -163,6 +172,7 @@ export default function PageDelivery() {
             <DeliveryOrderPage
               order={openOrder}
               correction={corrections[openId] || null}
+              debt={debts[openId] || null}
               names={names}
               onAction={handleAction}
               onBack={closeOrder}

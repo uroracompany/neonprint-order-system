@@ -5,6 +5,7 @@ import { useState } from "react";
 import { countWorks } from "../../utils/deliveryOrderView";
 import DesignerAssetReviewDrawer from "../designer/DesignerAssetReviewDrawer";
 import WorkArt from "../production/WorkArt";
+import { WorkTag } from "../production/WorkTags";
 import OrderEmpty from "../workbench/orderpage/OrderEmpty";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 import "../production/WorkCard.css";
@@ -30,6 +31,7 @@ export default function HandoverGallery({ files, thumbnails }) {
                 <span className="pw-art"><WorkArt file={item.file} thumbnails={thumbnails} /></span>
                 <b title={item.name}>{item.name}</b>
                 <small>{item.place}</small>
+                {!item.isReady && <span className="dl-gallery__again"><WorkTag tone="late">Se está repitiendo</WorkTag></span>}
               </button>
             </li>
           ))}

@@ -59,7 +59,7 @@ describe("adding files", () => {
     fireEvent.change(picker(view), { target: { files: [pdf, new File(["y"], "logo.png", { type: "image/png" })] } });
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     expect(service.uploadDesignFile.mock.calls.map(([orderId, file]) => [orderId, file.name])).toEqual([[ORDER_ID, "banner-frontal.pdf"], [ORDER_ID, "logo.png"]]);
-    expect(service.attachDesignFile).toHaveBeenCalledWith(ORDER_ID, "f1");
+    expect(service.attachDesignFile).toHaveBeenCalledWith(ORDER_ID, "f1", { isRetry: false });
     await waitFor(() => expect(screen.queryByText("banner-frontal.pdf")).not.toBeInTheDocument());
   });
 
@@ -93,8 +93,21 @@ describe("adding files", () => {
     expect(await screen.findByRole("alert")).not.toHaveTextContent("constraint");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(service.attachDesignFile).toHaveBeenCalledTimes(2));
+    expect(service.attachDesignFile).toHaveBeenLastCalledWith(ORDER_ID, "f1", { isRetry: true });
     expect(service.uploadDesignFile).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("does not say that a file failed when it is in the order", async () => {
+    service.attachDesignFile.mockRejectedValueOnce({ code: "57014", message: "canceling statement due to statement timeout" });
+    const file = makeFile("banner-frontal.pdf");
+    const view = await setup({ files: [] });
+    fireEvent.change(picker(view), { target: { files: [pdf] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("El servidor está lento y no llegó a hacerlo");
+    expect(refresh).toHaveBeenCalledWith(ORDER_ID);
+    view.rerender(<Files order={makeDesignerOrder({}, [{ ...file, productionFile: { ...file.productionFile, order_file_id: "f1" } }])} editable />);
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(screen.getByText("banner-frontal.pdf")).toBeInTheDocument();
   });
 
   it("goes on uploading if the person leaves the order, and says there what failed", async () => {
