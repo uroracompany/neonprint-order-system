@@ -62,8 +62,6 @@ export const PRODUCTION_FILE_STATUS_LABELS = {
   [PRODUCTION_FILE_STATUS.COMPLETED]: "Completado",
 };
 
-export const TERMINATION_COLOR = "#0284C7";
-
 export const getProductionAreaForRole = (role) => PRODUCTION_AREA_ROLES[String(role || "").trim()] || null;
 export const getProductionAreaLabel = (code) => PRODUCTION_AREA_LABELS[code] || "Sin clasificar";
 
@@ -164,8 +162,6 @@ export const isPaymentProductionEligible = (value) => (
 export const isPaymentDeliveryEligible = (value) => (
   isPaymentPaid(value) || isPaymentCredit(value)
 );
-export const isPaymentFinanciallySettled = (value) => isPaymentPaid(value);
-
 export const PAYMENT_OPTIONS = [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.PARTIAL, PAYMENT_STATUS.CREDIT, PAYMENT_STATUS.PAID];
 
 export const UI_TERMS = {
@@ -203,17 +199,6 @@ export const formatUiTerms = (value) => {
   ));
 };
 
-export const STATUS_LABELS = {
-  [ORDER_STATUS.PENDING]: "Pendiente",
-  [ORDER_STATUS.IN_DESIGN]: "Diseño",
-  [ORDER_STATUS.IN_QUOTE]: UI_TERMS.cotizacion,
-  [ORDER_STATUS.IN_PRODUCTION]: "Producción",
-  [ORDER_STATUS.IN_TERMINATION]: "Terminación",
-  [ORDER_STATUS.IN_DELIVERED]: "Entregado",
-  [ORDER_STATUS.IN_COMPLETED]: "Completada",
-  [ORDER_STATUS.CANCELLED]: "Cancelada",
-};
-
 // Etiquetas legibles para estados de pago, mapeados a los valores de PAYMENT_OPTIONS
 export const PAYMENT_LABELS = {
   [PAYMENT_STATUS.PENDING]: "Pendiente",
@@ -221,11 +206,6 @@ export const PAYMENT_LABELS = {
   [PAYMENT_STATUS.CREDIT]: "Pago a crédito",
   [PAYMENT_STATUS.PAID]: "Pagado",
 };
-
-// Resuelve el texto visible de un estado de pago sin exponer claves internas.
-export const getPaymentStatusLabel = (value) => (
-  PAYMENT_LABELS[normalizePaymentStatus(value)] || "Estado de pago no disponible"
-);
 
 // Flujo simplificado para vistas Internas (sin diseño, solo etapas clave)
 export const FLOW_STEPS = [
@@ -248,33 +228,6 @@ export const FLOW_STEPS_EXTERNAL = [
   { key: ORDER_STATUS.IN_DELIVERED, label: "Entregado" },
 ];
 
-// Colores y estilos para estados de orden
-// Estos colores se muestran en los badges de estado en toda la aplicación
-export const STATUS_COLORS = {
-  [ORDER_STATUS.PENDING]: { label: "Pendiente", color: "#92620A", bg: "#FEF3C7", dot: "#F59E0B" },
-  [ORDER_STATUS.IN_DESIGN]: { label: "Diseño", color: "#5B21B6", bg: "#EDE9FE", dot: "#8B5CF6" },
-  [ORDER_STATUS.IN_QUOTE]: { label: UI_TERMS.cotizacion, color: "#0369A1", bg: "#E0F2FE", dot: "#0EA5E9" },
-  [ORDER_STATUS.IN_PRODUCTION]: { label: "Producción", color: "#9A3412", bg: "#FFF7ED", dot: "#F97316" },
-  [ORDER_STATUS.IN_TERMINATION]: { label: "Terminación", color: "#0284C7", bg: "#E0F2FE", dot: "#0284C7" },
-  [ORDER_STATUS.IN_DELIVERED]: { label: "Entregado", color: "#065F46", bg: "#ECFDF5", dot: "#10B981" },
-  [ORDER_STATUS.IN_COMPLETED]: { label: "Completada", color: "#14532D", bg: "#DCFCE7", dot: "#22C55E" },
-  [ORDER_STATUS.CANCELLED]: { label: "Cancelada", color: "#991B1B", bg: "#FEF2F2", dot: "#EF4444" },
-};
-
-// Obtiene el label legible de un estado de orden (normalizado)
-export const getOrderStatusLabel = (value) => STATUS_LABELS[normalizeOrderStatus(value)] || value || "Sin estado";
-// Obtiene la configuración de colores para un estado de orden (bg, color, label)
-export const getOrderStatusConfig = (value) => STATUS_COLORS[normalizeOrderStatus(value)] || STATUS_COLORS[ORDER_STATUS.PENDING];
-
-// COLORES Y ESTILOS PARA ESTADOS DE PAGO
-// Estos colores se muestran en los badges de pago en toda la aplicación
-export const PAYMENT_COLORS = {
-  [PAYMENT_STATUS.PAID]: { label: "Pagado", color: "#14532D", bg: "#DCFCE7", dot: "#16A34A" },
-  [PAYMENT_STATUS.PENDING]: { label: "Pago Pendiente", color: "#92620A", bg: "#FEF3C7", dot: "#D97706" },
-  [PAYMENT_STATUS.PARTIAL]: { label: "Pago parcial", color: "#0369A1", bg: "#E0F2FE", dot: "#0284C7" },
-  [PAYMENT_STATUS.CREDIT]: { label: "Pago a crédito", color: "#6D28D9", bg: "#F3E8FF", dot: "#7C3AED" },
-};
-
 // FUNCIONES UTILIDAD PARA FORMATEO
 export const normalizeText = (value) => String(value || "").trim().toLowerCase();
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -295,7 +248,6 @@ export const toDisplayDate = (value) => {
   return new Date(value);
 };
 
-export const formatDate = (value) => value ? toDisplayDate(value).toLocaleDateString("es-DO", { day: "2-digit", month: "short", year: "numeric" }) : "Sin fecha";
 // Parsea URLs de archivos (puede ser JSON array o string)
 export const parseFileUrls = (value) => {
   if (!value) return [];
@@ -317,9 +269,6 @@ export const getFileNameFromUrl = (value) => {
     return String(value).split("/").pop() || "Archivo";
   }
 };
-export const resolveSellerId = (order) => order?.seller_id || order?.created_by || null;
-// Orders created directly by a designer have no seller: label the person as their creator.
-export const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");
 export const ARCHIVE_MODULES = {
   PRODUCTION: "production",
   ADMIN: "admin",

@@ -72,20 +72,6 @@ export const isDesignerPreviewableRaster = (fileRecord = {}) => {
     && RASTER_CONTENT_TYPES.has(contentType);
 };
 
-export const isDesignerBrowserPdf = (fileRecord = {}) => {
-  const contentType = String(fileRecord.content_type || "").split(";", 1)[0].trim().toLowerCase();
-  const fileName = String(fileRecord.original_filename || fileRecord.object_key || "");
-  const orderId = String(fileRecord.order_id || "");
-  const objectKey = String(fileRecord.object_key || "");
-
-  return ORDER_ID_PATTERN.test(orderId)
-    && ["supabase", "r2"].includes(fileRecord.provider)
-    && Boolean(fileRecord.bucket)
-    && isCanonicalOrderAssetObjectKey({ orderId, objectKey })
-    && ["design", "reference"].includes(fileRecord.category)
-    && (contentType === "application/pdf" || /\.pdf$/i.test(fileName));
-};
-
 export const getDesignerPreviewObjectPath = ({ orderId, provider, bucket, objectKey } = {}) => {
   const normalizedOrderId = String(orderId || "");
   const normalizedProvider = String(provider || "");

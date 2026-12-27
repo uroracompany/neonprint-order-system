@@ -2,7 +2,6 @@ import { handleAdminListUsers } from "../server/admin-list-users-handler.js";
 import { handleAdminCreateUser } from "../server/admin-create-user-handler.js";
 import { handleAdminUpdateUser } from "../server/admin-update-user-handler.js";
 import { handleAdminSetUserStatus } from "../server/admin-set-user-status-handler.js";
-import { handleAdminOperationsSummary } from "../server/admin-operations-handler.js";
 import {
   handleAdminRetireClient,
   handleAdminRetireUser,
@@ -17,7 +16,6 @@ const ACTIONS = {
   "create-user": handleAdminCreateUser,
   "update-user": handleAdminUpdateUser,
   "set-user-status": handleAdminSetUserStatus,
-  "operations-summary": handleAdminOperationsSummary,
   "retirement-preflight": handleAdminUserRetirementPreflight,
   "retire-user": handleAdminRetireUser,
   "restore-user": handleAdminRestoreUser,

@@ -16,7 +16,7 @@ vi.mock("../utils/uploadOrderAsset", () => ({
   getStoragePathFromPublicUrl: vi.fn(),
 }));
 
-import { clearSecureUrlCache, getSecureUrlRefreshDelay, prefetchSecureImage, resolveBatchSecureUrls, useSecureFileUrl } from "../hooks/useSecureFileUrl";
+import { clearSecureUrlCache, prefetchSecureImage, useSecureFileUrl } from "../hooks/useSecureFileUrl";
 
 describe("secure file URL cache", () => {
   beforeEach(() => {
@@ -36,16 +36,21 @@ describe("secure file URL cache", () => {
       .mockResolvedValueOnce("https://signed.example.com/first")
       .mockResolvedValueOnce("https://signed.example.com/second");
 
-    await expect(resolveBatchSecureUrls([assetRef])).resolves.toEqual(new Map([[assetRef, "https://signed.example.com/first"]]));
-    vi.advanceTimersByTime(getSecureUrlRefreshDelay() + 1);
-    await expect(resolveBatchSecureUrls([assetRef])).resolves.toEqual(new Map([[assetRef, "https://signed.example.com/second"]]));
+    const { result } = renderHook(() => useSecureFileUrl(assetRef));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(result.current.resolvedUrl).toBe("https://signed.example.com/first");
+    // The link lasts ten minutes: the next one is asked for before they are over.
+    await act(async () => { await vi.advanceTimersByTimeAsync(600_000 - 1); });
 
     expect(resolveOrderAssetUrl).toHaveBeenCalledTimes(2);
+    expect(result.current.resolvedUrl).toBe("https://signed.example.com/second");
   });
 
   it("does not send an external URL to the asset resolver", async () => {
-    await expect(resolveBatchSecureUrls(["https://example.com/untrusted.pdf"])).resolves.toEqual(new Map([["https://example.com/untrusted.pdf", null]]));
+    const { result } = renderHook(() => useSecureFileUrl("https://example.com/untrusted.pdf"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(resolveOrderAssetUrl).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ resolvedUrl: null, error: "Archivo no reconocido" });
   });
 
   it("reuses a managed URL until explicit retry, then resolves a fresh signed URL", async () => {

@@ -17,13 +17,11 @@ const authMock = vi.hoisted(() => ({
 }));
 const fromMock = vi.hoisted(() => vi.fn());
 const authManagerMock = vi.hoisted(() => ({
-  clearCachedAuthSession: vi.fn(),
   consumeAuthNotice: vi.fn(() => null),
   expireAuthSession: vi.fn(),
   getAuthSession: vi.fn(),
   isInvalidRefreshTokenError: vi.fn(() => false),
   refreshAuthSession: vi.fn(),
-  setCachedAuthSession: vi.fn(),
   signOutAuth: vi.fn(),
   subscribeToAuthInvalidation: vi.fn(() => () => undefined),
 }));

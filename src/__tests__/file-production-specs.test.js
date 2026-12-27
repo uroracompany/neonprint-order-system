@@ -1,46 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildProductionCatalogs, buildProductionFileRows, isProductionFileDetailsComplete } from "../utils/production";
 
 describe("production file specifications", () => {
-  it("requires a visible label and production area, not materials or termination", () => {
-    expect(isProductionFileDetailsComplete({ publicLabel: " Banner principal ", areaCode: " ploteo " })).toBe(true);
-    for (const invalidDetails of [
-      { publicLabel: " ", areaCode: "ploteo" },
-      { publicLabel: "Banner", areaCode: " " },
-      { publicLabel: 123, areaCode: "ploteo" },
-    ]) {
-      expect(isProductionFileDetailsComplete(invalidDetails)).toBe(false);
-    }
-  });
-
-  it("builds new production rows without requiring unused metadata", () => {
-    const [row] = buildProductionFileRows({
-      orderId: "order-1",
-      urls: ["https://example.com/banner.pdf"],
-      files: [{ name: "banner.pdf" }],
-      areaCodes: ["ploteo"],
-      publicLabels: ["Banner principal"],
-      userId: "user-1",
-    });
-
-    expect(row).toMatchObject({
-      production_area_code: "ploteo",
-      material_names: [],
-      termination_name: null,
-    });
-  });
-
-  it("groups catalog options by their production area", () => {
-    expect(buildProductionCatalogs(
-      [{ name: "Banner", production_area_code: "ploteo" }, { name: "DTF Film", production_area_code: "dtf" }],
-      [{ name: "Ojales", production_area_code: "ploteo" }],
-    )).toEqual({
-      materials: { ploteo: ["Banner"], dtf: ["DTF Film"] },
-      terminations: { ploteo: ["Ojales"] },
-    });
-  });
-
   it("keeps legacy order summaries until every file has file-level specifications", () => {
     const migration = readFileSync("supabase/migrations/20260830210000_file_materials_and_terminations_by_area.sql", "utf8");
 

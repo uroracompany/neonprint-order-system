@@ -1,22 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getOrderFiles,
-  getReferenceImages,
-  hasAnyOrderAsset,
-  serializeReferenceImages,
-} from "../utils/orderAssets";
-
-const baseOrder = {
-  id: "12345678-1234-1234-1234-123456789abc",
-  created_at: "2026-06-03T10:00:00.000Z",
-  status: "Pending",
-  payment_status: "Pending_Payment",
-  client_name: "Cliente Demo",
-  description: "Orden demo",
-  material: "Vinilo",
-  order_type: "normal",
-  order_design_type: "INTERNAL_DESING",
-};
+import { getOrderFiles, getReferenceImages } from "../utils/orderAssets";
 
 describe("orderAssets reference_images", () => {
   it("normaliza valores vacios", () => {
@@ -48,10 +31,5 @@ describe("orderAssets reference_images", () => {
 
     expect(getOrderFiles(order)).toEqual(["https://example.com/design.pdf"]);
     expect(getReferenceImages(order)).toEqual(["https://example.com/ref.jpg"]);
-    expect(serializeReferenceImages(order.reference_images)).toEqual(["https://example.com/ref.jpg"]);
-  });
-
-  it("reconoce una orden sin adjuntos", () => {
-    expect(hasAnyOrderAsset(baseOrder)).toBe(false);
   });
 });

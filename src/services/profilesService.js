@@ -8,7 +8,6 @@
 import { supabase } from "../../supabaseClient";
 
 const TABLE = "profiles";
-const STAFF_COLUMNS = "id, name, email, role, employment_status, deleted_at";
 
 // One display name by id. `.single()` errors when the row is missing.
 export const getProfileName = (id) => supabase.from(TABLE).select("name").eq("id", id).single();
@@ -27,13 +26,6 @@ export const getNotificationSoundPreference = (id) => supabase
   .select("notification_sound_enabled")
   .eq("id", id)
   .maybeSingle();
-
-// Active, non-deleted staff of any role.
-export const listActiveStaff = () => supabase
-  .from(TABLE)
-  .select(STAFF_COLUMNS)
-  .eq("employment_status", true)
-  .is("deleted_at", null);
 
 // Active, non-deleted staff limited to the given roles.
 export const listActiveProfilesByRoles = (roles) => supabase

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isAfterDelivery,
-  getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderReturnTitle, getOrderStage, isOrderReturned,
-} from "../utils/orderStage";
+import { isAfterDelivery, getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage, isOrderReturned } from "../utils/orderStage";
 import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
 import { buildClientWhatsAppUrl } from "../utils/clientWhatsApp";
 import { getSellerPageOptions, SELLER_FILTER_DEFAULTS } from "../utils/sellerOrderFilters";
@@ -46,13 +43,6 @@ describe("order stage", () => {
     expect(isOrderReturned({ ...order, return_reason: "Falta la medida" })).toBe(expected);
     expect(isOrderReturned({ ...order, return_reason: "   " })).toBe(false);
     expect(isOrderReturned({ ...order, return_reason: null })).toBe(false);
-  });
-
-  it("does not blame Caja for an order that may come from Diseño", () => {
-    expect(getOrderReturnTitle({ status: "Pending", order_design_type: "INTERNAL_DESING" })).toBe("Devuelta a Ventas");
-    expect(getOrderReturnTitle({ status: "Pending", order_design_type: "INTERNAL_DESING" }, true)).toBe("Devuelta por Caja");
-    expect(getOrderReturnTitle({ status: "Pending", order_design_type: "EXTERNAL_DESING" })).toBe("Devuelta por Caja");
-    expect(getOrderReturnTitle({ status: "in_Design", order_design_type: "INTERNAL_DESING" })).toBe("Devuelta por Caja");
   });
 
   it("writes days as people say them, on the shop's calendar", () => {

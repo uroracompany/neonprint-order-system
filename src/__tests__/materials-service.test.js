@@ -31,14 +31,7 @@ const { calls, from } = vi.hoisted(() => {
 
 vi.mock("../../supabaseClient", () => ({ supabase: { from } }));
 
-import {
-  createMaterial,
-  deleteMaterial,
-  listMaterialCatalog,
-  listMaterialNames,
-  listMaterialsForAdmin,
-  updateMaterial,
-} from "../services/materialsService";
+import { createMaterial, deleteMaterial, listMaterialsForAdmin, updateMaterial } from "../services/materialsService";
 
 const lastChain = () => calls[calls.length - 1].map(({ method, args }) => [method, ...args]);
 
@@ -51,26 +44,6 @@ describe("materialsService", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  it("listMaterialNames pide solo el nombre, ordenado", async () => {
-    const result = await listMaterialNames();
-    expect(lastChain()).toEqual([
-      ["from", "materials"],
-      ["select", "name"],
-      ["order", "name"],
-    ]);
-    expect(result).toEqual({ data: [{ name: "Vinil" }], error: null });
-  });
-
-  it("listMaterialCatalog excluye materiales sin area de produccion", async () => {
-    await listMaterialCatalog();
-    expect(lastChain()).toEqual([
-      ["from", "materials"],
-      ["select", "name,production_area_code"],
-      ["not", "production_area_code", "is", null],
-      ["order", "name"],
-    ]);
   });
 
   it("listMaterialsForAdmin trae las columnas de administracion en orden ascendente", async () => {

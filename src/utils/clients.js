@@ -103,16 +103,6 @@ export const orderMatchesClientFilter = (order, clientFilter) => {
   return order?.client_id === clientFilter;
 };
 
-export const getSelectedClientOrderFields = (client, phoneField = "client_phone") => {
-  if (!client) return { client_id: null };
-
-  return {
-    client_id: client.id,
-    client_name: client.name || "",
-    [phoneField]: client.phone || "",
-  };
-};
-
 export const loadClients = async (supabase, { onError } = {}) => {
   const { data, error } = await supabase
     .from("clients")
