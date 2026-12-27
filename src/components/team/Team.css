@@ -1,0 +1,43 @@
+@import "../workbench/tokens.css";
+
+/* Personas: a box for each department */
+.tm-people { display: grid; gap: 14px; }
+.tm-people .ad-bar { margin: 0; }
+.tm-department { padding: 16px 20px 12px; border-radius: var(--ob-radius-xl); background: var(--ob-white); }
+.tm-department header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tm-department header::before { content: ""; width: 26px; height: 9px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
+.tm-department h2 { font-size: var(--ob-size-xl); font-weight: 800; letter-spacing: -0.03em; }
+.tm-department header :is(p, .op-link) { white-space: nowrap; }
+.tm-department header p { color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }
+.tm-department header .op-link { margin-left: auto; }
+.tm-department ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 10px; margin: 0 -8px; padding: 0; list-style: none; }
+.ob-root .tm-department li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 8px; border: 0; border-radius: var(--ob-radius-md); background: none; text-align: left; }
+.ob-root .tm-department li button:hover { background: var(--ob-soft); }
+.tm-department li small { color: var(--ob-text); }
+.tm-department .is-out :is(.po-avatar, .po-copy) { opacity: 0.62; }
+.tm-department li i { display: grid; flex: 0 0 34px; place-items: center; height: 34px; margin-left: auto; border: 1.5px solid var(--ob-border); border-radius: 50%; background: var(--ob-white); color: var(--ob-blue); }
+
+/* Productividad: tables whose first cell opens the department or the person */
+.ob-root .tm-table th button { display: flex; align-items: center; gap: 11px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; }
+.ob-root .tm-table th button:hover span { text-decoration: underline; }
+.tm-table .po-avatar { flex: 0 0 34px; width: 34px; height: 34px; font-size: var(--ob-size-2xs); }
+.tm-table td b { font-size: var(--ob-size-lg); font-weight: 800; white-space: nowrap; }
+.tm-departments th i { width: 10px; height: 34px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
+.tm-says { display: grid; gap: 4px; }
+
+@media (max-width: 860px) {
+  .tm-people .ob-search { flex-basis: 100%; }
+  .ob-root.tm-people .ad-bar .ob-primary { flex: 1 1 auto; }
+  .tm-department { padding: 16px 14px 8px; }
+  .tm-department header { gap: 8px; }
+  .tm-department header::before { width: 12px; height: 12px; }
+  .tm-department ul { grid-template-columns: minmax(0, 1fr); }
+  .tm-table, .tm-table tbody { display: block; }
+  .tm-table thead { display: none; }
+  .an-table.tm-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--ob-line); }
+  .an-table.tm-table tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .an-table.tm-table :is(th, td) { display: block; padding: 0; border: 0; text-align: left; }
+  .an-table.tm-table th { grid-column: 1 / -1; }
+  .ob-root .tm-table th button { width: 100%; min-height: 44px; }
+  .an-table.tm-table td::before { content: attr(data-label); display: block; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+}

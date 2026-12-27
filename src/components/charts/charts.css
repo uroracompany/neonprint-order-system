@@ -50,6 +50,7 @@ button:is(:hover, :focus-visible) .cg-tip { opacity: 1; transform: translate(-50
 .ob-root .cg-bars button:hover { background: var(--ob-soft); }
 .cg-bars--buttons b { min-width: 0; font-size: var(--ob-size-lg); }
 .cg-bars--buttons li:has(small) button > * { grid-row: 1; }
+.ob-root .cg-bars--buttons:not(:has(small)) button { grid-template-columns: clamp(96px, 30%, 200px) minmax(40px, 1fr) minmax(64px, auto); }
 .cg-bars--buttons small { grid-column: 4; color: var(--ob-red-text); font-weight: 700; text-align: left; }
 
 /* One column for each week or month */

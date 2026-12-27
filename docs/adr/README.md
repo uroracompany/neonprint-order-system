@@ -25,5 +25,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0017](0017-servidor-lento.md) | Cuando el servidor va lento, las pantallas lo dicen y nadie pierde lo que hizo | Vigente |
 | [0018](0018-lo-que-se-decia-por-fuera.md) | El pedido del cliente, los problemas de Producción, el cuadre y las correcciones quedan en el sistema | Vigente |
 | [0019](0019-trabajo-parado-y-cartas-pequenas.md) | Un trabajo de Producción se puede parar con su motivo, y sus cartas son pequeñas | Vigente |
+| [0020](0020-equipo-y-productividad.md) | El equipo se ve por departamento, y lo que hace cada persona e impresora se guarda y se compara | Vigente |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

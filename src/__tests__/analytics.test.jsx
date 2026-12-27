@@ -127,7 +127,6 @@ describe("Analítica", () => {
     await part("Operación");
     expect(screen.getByText("2 de 2")).toBeInTheDocument();
     expect(screen.getByText("6 de 30 órdenes guardadas")).toBeInTheDocument();
-    expect(screen.getByText("7 de 30 archivos en 6 meses")).toBeInTheDocument();
     await part("Clientes");
     expect(screen.getByText(/La mayoría de las órdenes todavía no tiene factura/)).toBeInTheDocument();
     await part("Proyección");

@@ -96,12 +96,6 @@ describe("the work and the clients", () => {
     expect(view({ busy: [[7, 20, 9]] }).work.busy.rows.at(-1).name).toBe("Domingo");
   });
 
-  it("measures each printer with its best weeks, and each person with before", () => {
-    const { printers, people } = view().work;
-    expect(printers[0].use).toBe(0.5);
-    expect(people.map(({ area, move }) => [area, move.text])).toEqual([["Diseño", "+100%"], ["Ploteo", "+4"]]);
-  });
-
   it("says on whom the business depends", () => {
     const { clients } = view();
     expect([clients.top[0].share, clients.first3, clients.back, clients.value]).toEqual([0.25, 0.4, 54, 10000]);
@@ -163,9 +157,5 @@ describe("a shop with only a few orders and one invoice", () => {
     expect(few.projection).toMatchObject({ closing: null, base: { average: 0 } });
     expect(few.clients).toMatchObject({ isByAmount: false, isMixed: true, top: [] });
     expect(few.work.busy.peak).toBeNull();
-  });
-
-  it("an area without printers is not a printer, and few files do not say how much one can do", () => {
-    expect(few.work).toMatchObject({ printers: [], busiest: 7 });
   });
 });

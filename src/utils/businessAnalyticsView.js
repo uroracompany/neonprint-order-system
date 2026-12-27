@@ -8,7 +8,7 @@ import { getMethodLabel } from "./invoiceView";
 import { forecastSales } from "./salesForecast";
 
 // With fewer days than these there is not enough to tell.
-export const NEEDS = { onTime: 14, collect: 30, leadWeeks: 42, printers: 56, clients: 60, usual: 120, cohorts: 120, forecast: 180, year: 300 };
+export const NEEDS = { onTime: 14, collect: 30, leadWeeks: 42, clients: 60, usual: 120, cohorts: 120, forecast: 180, year: 300 };
 /** And how many orders, or files of a printer, for what is measured week by week. */
 export const ORDERS_NEEDED = 30;
 // An hour is the strongest one when orders came in it at least this many times.
@@ -213,11 +213,6 @@ function getWork({ data, known, note, range }) {
   const { now, before } = data.work;
   // Of only a few, how many of them: "2 de 3". It is not a percent to judge or to compare.
   const onTime = now.dated < FEW ? null : now.on_time / now.dated;
-  // An area that has no printers comes with its own name, and it is not one.
-  const printers = data.printers.filter(({ name, area }) => name !== AREAS[area]).map(({ name, area, weeks }) => {
-    const list = toWeeks(weeks, 26);
-    return { key: `${area}-${name}`, name, files: sum(list), use: Math.min(1, mean(list.slice(0, 4)) / best(list)) };
-  });
   const returned = Number(((now.repeated / now.finished) * 100).toFixed(1));
   return {
     lead: now.lead,
@@ -231,9 +226,6 @@ function getWork({ data, known, note, range }) {
     ...getStages(data.stages, known),
     leadWeeks: data.lead_weeks.filter(({ week }) => toDay(week) >= range.end - known).map(({ week, half, most }) => ({ key: week, label: formatDay(toDay(week)), half, most })),
     busy: getBusyHours(data.busy),
-    printers: printers.filter(({ files }) => files >= ORDERS_NEEDED).sort((one, other) => other.use - one.use),
-    busiest: Math.max(0, ...printers.map(({ files }) => files)),
-    people: data.people.map((person) => ({ ...person, key: `${person.name}-${person.area}`, area: AREAS[person.area] || (person.area ? "Producción" : "Diseño"), move: range.hasBefore ? getMove(person.done, person.before) : null })),
   };
 }
 
