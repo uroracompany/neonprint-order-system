@@ -6,6 +6,7 @@ import { getFileModeError } from "../../utils/fileValidation";
 import BoardNote from "../workbench/BoardNote";
 import ConfirmWindow from "../workbench/ConfirmWindow";
 import DropField from "../workbench/orderforms/DropField";
+import ReasonWindow from "../workbench/orderforms/ReasonWindow";
 import UploadProgress from "../workbench/orderforms/UploadProgress";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderEmpty from "../workbench/orderpage/OrderEmpty";
@@ -13,6 +14,8 @@ import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 import DesignerAssetReviewDrawer from "./DesignerAssetReviewDrawer";
 import DesignerFileRow from "./DesignerFileRow";
 import "./DesignerOrderFiles.css";
+
+const ANSWERS = ["El archivo está bien, se hace así", "Ya lo hablé con ustedes"];
 
 function UploadRow({ upload, onRetry, onDismiss }) {
   const { file, status, progress, error, preview } = upload;
@@ -37,11 +40,12 @@ function UploadRow({ upload, onRetry, onDismiss }) {
   );
 }
 
-// `readiness`: { total, ready }, for the title. `takesPaste`: what is pasted in the page is for the files.
-export default function DesignerOrderFiles({ files, assignments, editable, readiness, takesPaste = true, partRef }) {
+// `order`: the one of the files, for the answer to Producción. `readiness`: { total, ready }, for the title. `takesPaste`: what is pasted in the page is for the files.
+export default function DesignerOrderFiles({ order, files, assignments, editable, readiness, takesPaste = true, partRef }) {
   const { items, team, uploads, suggestion } = files;
   const [viewed, setViewed] = useState(null);
   const [removing, setRemoving] = useState(null);
+  const [answering, setAnswering] = useState(null);
   const [replaceError, setReplaceError] = useState("");
 
   const replace = (item, file) => {
@@ -52,6 +56,10 @@ export default function DesignerOrderFiles({ files, assignments, editable, readi
   const remove = async () => {
     await files.remove(removing);
     setRemoving(null);
+  };
+  const answer = async (text) => {
+    await files.answer(answering, text);
+    setAnswering(null);
   };
 
   return (
@@ -93,6 +101,7 @@ export default function DesignerOrderFiles({ files, assignments, editable, readi
               onDiscard={() => files.discard(item)}
               onReplace={(file) => replace(item, file)}
               onRemove={() => setRemoving(item)}
+              onAnswer={() => setAnswering(item)}
             />
           ))}
         </ul>
@@ -103,6 +112,22 @@ export default function DesignerOrderFiles({ files, assignments, editable, readi
       )}
       {replaceError && <BoardNote>{replaceError}</BoardNote>}
       {viewed && <DesignerAssetReviewDrawer key={viewed.url} asset={viewed} centered onClose={() => setViewed(null)} />}
+      {answering && (
+        <ReasonWindow
+          order={order}
+          title="Responder a Producción"
+          question={`Sobre ${answering.settings.name || answering.file.name}, dijeron: ${answering.problem}`}
+          reasons={ANSWERS}
+          placeholder="Escribe la respuesta"
+          hint="Le llega a quien lo hace, y el archivo vuelve a Por hacer."
+          confirmLabel="Responder"
+          busyLabel="Enviando…"
+          onTop
+          busy={answering.key in files.savingKeys}
+          onClose={() => setAnswering(null)}
+          onConfirm={answer}
+        />
+      )}
       {removing && (
         <ConfirmWindow
           title="Quitar archivo"

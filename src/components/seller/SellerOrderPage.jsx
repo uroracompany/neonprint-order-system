@@ -1,10 +1,11 @@
 // The page of an order of Sales: the same one of Diseño, to read and to take the order to its next
 // step. Mount it with the order's id as key, inside BoardPage; the page of the section runs the actions.
 import { useProfileName } from "../../hooks/useProfileName";
-import { isExternalDesign } from "../../utils/orderPresentation";
+import { getClosedReason, isExternalDesign } from "../../utils/orderPresentation";
 import { getSellerPage, presentSellerOrder } from "../../utils/sellerOrderView";
 import OrderInvoiceCard from "../invoices/OrderInvoiceCard";
 import OrderReviewCard from "../orders/OrderReviewCard";
+import OrderRequestsCard from "../requests/OrderRequestsCard";
 import { PaymentPill } from "../workbench/orderboard/OrderStatusParts";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderHistoryCard from "../workbench/orderpage/OrderHistoryCard";
@@ -89,6 +90,7 @@ export default function SellerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
+      <OrderRequestsCard order={order} canWrite={!getClosedReason(order)} />
       {(invoicing.invoice || invoicing.canWrite) && (
         <OrderInvoiceCard invoice={invoicing.invoice} canWrite={invoicing.canWrite || canCorrectInvoice} onOpen={() => onAction({ key: "invoice" }, order)} />
       )}

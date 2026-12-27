@@ -84,6 +84,17 @@ export const collectInvoice = (invoice, { mode, amount, method, reference, code,
 
 export const changeBillingCode = (invoice, code) => supabase.rpc("change_invoice_billing_code", withVersion(invoice, { p_code: code }));
 
+/** Only Administración: what an invoice that was already collected charges. `items` and `discount`: as in toInvoiceInput. */
+export const correctInvoice = (invoice, { items, discount, reason, refundMethod }) => supabase.rpc("correct_collected_invoice", withVersion(invoice, {
+  p_items: items,
+  p_discount: discount,
+  p_reason: reason,
+  p_refund_method: refundMethod,
+}));
+
+/** The payments received on a day ("2026-12-27") of Santo Domingo, for Caja and Administración. */
+export const getCashCount = (day) => supabase.rpc("get_cash_count", { p_day: day });
+
 /** Another invoice that already has this billing code: { data: { code, client_name } } or null. */
 export const findInvoiceWithCode = (code, invoiceId) => supabase
   .from("order_invoices")

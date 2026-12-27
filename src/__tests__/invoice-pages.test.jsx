@@ -3,12 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ service: {}, list: null }));
-vi.mock("../../supabaseClient", () => ({ supabase: {} }));
+const mocks = vi.hoisted(() => ({ service: {}, list: null, requests: [] }));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc: async () => ({ data: mocks.requests, error: null }) } }));
+vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ name }) => <img alt={name} /> }));
 vi.mock("../services/invoicesService", async (original) => {
   const { getInvoiceError, isInvoiceStale } = await original();
   const call = (name) => (...args) => mocks.service[name](...args);
-  return { getInvoiceError, isInvoiceStale, ...Object.fromEntries(["saveInvoice", "voidInvoice", "readInvoice", "uploadReceipt", "collectInvoice", "changeBillingCode", "findInvoiceWithCode", "returnInvoice", "setInvoiceFlow", "readLastFlowChange"].map((name) => [name, call(name)])) };
+  return { getInvoiceError, isInvoiceStale, ...Object.fromEntries(["saveInvoice", "voidInvoice", "readInvoice", "uploadReceipt", "collectInvoice", "correctInvoice", "getCashCount", "changeBillingCode", "findInvoiceWithCode", "returnInvoice", "setInvoiceFlow", "readLastFlowChange"].map((name) => [name, call(name)])) };
 });
 vi.mock("../utils/imageValidation", async (original) => ({ ...await original(), validateImage: async () => ({ isValid: true }) }));
 vi.mock("../hooks/useInvoiceList", () => ({
@@ -20,6 +21,8 @@ vi.mock("../components/invoices/InvoiceBoard", () => ({
 }));
 
 import AdminInvoicesModule from "../components/admin-invoices/AdminInvoicesModule";
+import CashCountWindow from "../components/invoices/CashCountWindow";
+import CorrectInvoiceWindow from "../components/invoices/CorrectInvoiceWindow";
 import OrderInvoice from "../components/invoices/OrderInvoice";
 import CollectInvoicePage from "../components/quote/CollectInvoicePage";
 import QuoteInvoices from "../components/quote/QuoteInvoices";
@@ -37,6 +40,7 @@ const write = (field, value) => fireEvent.change(field, { target: { value } });
 const paste = () => act(async () => { fireEvent.paste(document.body, { clipboardData: { files: [new File(["x"], "recibo.png", { type: "image/png" })] } }); });
 
 beforeEach(() => {
+  mocks.requests = [];
   mocks.service = {
     saveInvoice: vi.fn(async () => ({ data: { ...invoice }, error: null })),
     voidInvoice: vi.fn(async () => ({ error: null })),
@@ -80,6 +84,19 @@ describe("whoever has the order", () => {
     await paste();
     await press("Enviar a Caja");
     expect(mocks.service.saveInvoice).toHaveBeenCalledWith(expect.objectContaining({ send: true, input: expect.objectContaining({ client_location: "whatsapp", payment_plan: "partial", planned_amount: 4000, receipt_file_id: "r1" }) }));
+  });
+
+  it("takes as the receipt a photo that Ventas already sent, without uploading it again", async () => {
+    mocks.requests = [{ id: "q1", body: "Ya pagó", files: [{ id: "p9", name: "pago.jpg", reference: "r2://files/pago.jpg" }] }];
+    await open();
+    write(screen.getByRole("textbox", { name: /^Descripción/ }), "Letrero");
+    write(screen.getByRole("textbox", { name: /^Precio/ }), "10000");
+    await press(/WhatsApp/);
+    await press("Usar pago.jpg");
+    expect(screen.queryByRole("button", { name: "Usar pago.jpg" })).not.toBeInTheDocument();
+    await press("Enviar a Caja");
+    expect(mocks.service.uploadReceipt).not.toHaveBeenCalled();
+    expect(mocks.service.saveInvoice).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ receipt_file_id: "p9" }) }));
   });
 
   it("keeps what was written if it could not be sent", async () => {
@@ -207,6 +224,27 @@ describe("Caja", () => {
   });
 });
 
+describe("the day of Caja", () => {
+  const pay = (id, amount, method, person, more = {}) => ({ id, amount, method, reference: null, received_at: "2026-12-26T15:00:00Z", received_by: person, received_by_name: person, invoice_code: "F-1", billing_code: null, client_name: "Boutique Lía", voided: false, ...more });
+  it("adds it by person and by way, without what was voided and with what was given back", async () => {
+    mocks.service.getCashCount = vi.fn(async () => ({ data: [pay("1", 1000, "cash", "Rosa"), pay("2", 500, "card", "Rosa"), pay("3", 700, "cash", "Ana"), pay("4", -200, "cash", "Ana"), pay("5", 9000, "cash", "Ana", { voided: true })], error: null }));
+    await act(async () => { render(<CashCountWindow onClose={vi.fn()} />); });
+    const rows = screen.getAllByRole("row").map((row) => [...row.cells].map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["Quién cobró", "Efectivo", "Tarjeta", "Transferencia", "Total"],
+      ["Ana", "RD$ 500", "RD$ 0", "RD$ 0", "RD$ 500"],
+      ["Rosa", "RD$ 1,000", "RD$ 500", "RD$ 0", "RD$ 1,500"],
+      ["Total del día", "RD$ 1,500", "RD$ 500", "RD$ 0", "RD$ 2,000"],
+    ]);
+    expect(screen.getByText("Devuelto RD$ 200")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /No cuentan/ })).toBeInTheDocument();
+    await act(async () => write(screen.getByLabelText("Día"), "2026-12-20"));
+    expect(mocks.service.getCashCount).toHaveBeenLastCalledWith("2026-12-20");
+    await act(async () => write(screen.getByLabelText("Día"), "2099-01-01"));
+    expect(mocks.service.getCashCount).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("Administración", () => {
   const open = async (path = "/dashboard?tab=invoices") => {
     const onMessage = vi.fn();
@@ -235,6 +273,32 @@ describe("Administración", () => {
     await press("Hay un monto equivocado");
     await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Anular factura" })); });
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith("success", "Factura F-1001 anulada"));
+  });
+
+  it("corrects one that is collected: what is left to collect, or what is given back and how", async () => {
+    const paid = { ...invoice, status: "paid", paid: 10000, balance: 0, order: { ...order, status: "in_Production" } };
+    mocks.service.correctInvoice = vi.fn(async () => ({ data: {}, error: null }));
+    const spies = { onSaved: vi.fn(async () => {}), onMessage: vi.fn(), onClose: vi.fn() };
+    render(<CorrectInvoiceWindow invoice={paid} {...spies} />);
+    const save = () => button("Guardar corrección");
+    expect(save()).toHaveAttribute("title", "Todavía no cambias nada");
+    write(screen.getByRole("textbox", { name: /^Precio/ }), "12000");
+    expect(screen.getByText("Queda por cobrar").nextSibling).toHaveTextContent("RD$ 2,000");
+    write(screen.getByRole("textbox", { name: /^Precio/ }), "8,500");
+    expect(screen.getByText("Se le devuelve").nextSibling).toHaveTextContent("RD$ 1,500");
+    write(screen.getByLabelText("¿Por qué se corrige?"), "Era más pequeño");
+    expect(save()).toBeDisabled();
+    await press("Efectivo");
+    await press("Guardar corrección");
+    expect(mocks.service.correctInvoice).toHaveBeenCalledWith(paid, { items: [{ description: "Letrero", quantity: 1, unit_price: 8500 }], discount: 0, reason: "Era más pequeño", refundMethod: "cash" });
+    expect(spies.onMessage).toHaveBeenCalledWith("Factura F-1001 corregida", "success");
+    expect(spies.onClose).toHaveBeenCalled();
+  });
+
+  it("does not leave a delivered order owing", () => {
+    render(<CorrectInvoiceWindow invoice={{ ...invoice, status: "paid", paid: 10000, balance: 0, order: { ...order, status: "in_Delivered" } }} onSaved={vi.fn()} onMessage={vi.fn()} onClose={vi.fn()} />);
+    write(screen.getByRole("textbox", { name: /^Precio/ }), "12000");
+    expect(button("Guardar corrección")).toHaveAttribute("title", "La orden ya se entregó: cobra la diferencia en otra orden");
   });
 
   it("corrects the billing code of one that is collected", async () => {

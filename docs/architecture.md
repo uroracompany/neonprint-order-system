@@ -20,7 +20,7 @@ Vercel Cron (03:00) ─► /api/cron/order-asset-cleanup
 |---|---|---|
 | Interfaz | React 19, react-router 7, TanStack Query, Tailwind 4 + CSS por página | `src/` |
 | API | Vercel Functions que delegan en handlers | `api/`, `server/` |
-| Datos | Supabase (Postgres, RLS, RPC, Realtime) | `supabase/migrations` (250) |
+| Datos | Supabase (Postgres, RLS, RPC, Realtime) | `supabase/migrations` (256) |
 | Archivos | Supabase Storage y Cloudflare R2 | `server/storage-gateway.js` |
 | Tareas | Vercel Cron y `pg_cron` + Edge Functions | `vercel.json`, `supabase/functions/` |
 | Calidad | Vitest (jsdom), ESLint, Playwright, Food Taster | `src/__tests__`, `e2e/`, `.github/workflows/` |
@@ -58,6 +58,7 @@ No hay TypeScript, ni capa de servicios en el front: `src/lib`, `src/services` y
 - **Semi-Administrador** (ADR 0011): `/page-seller` abre `page-semi-admin.jsx` para ese rol. `SemiAdminOrders` es la lista (contadores por etapa, y Me toca, Mis órdenes o Todas), `HoldersCard` dice quién tiene cada etapa y `TakeWindow` pide el motivo para tomar una. No repite pantallas: la orden que diseña es `DesignerOrderPage`, la factura que cobra es la de Caja, y las demás son `SemiAdminOrderPage`, hecha con las mismas piezas. Las reglas están en `semiAdminOrderRules.js`, los textos y botones en `semiAdminOrderView.js`, y sus acciones propias en `src/services/semiAdminOrdersService.js`.
 - **Lo que comparten Diseño y Caja:** `src/hooks/useOwnOrders.js` (todas las órdenes de una persona, refrescar una y mostrar un cambio al momento), `src/utils/orderListFilters.js`, `src/hooks/useClients.js` con `orderforms/ClientSearch`, y `orderpage/WorkPage`, el armazón de una pantalla de trabajo, también para lo que no es una orden.
 - **Acceso a datos:** los componentes y páginas llaman a `supabase.from/rpc` directamente (≈18 archivos de `components`/`pages`, 30 en total en `src`). No existe capa intermedia.
+- **Lo que antes se decía por fuera** ([ADR 0018](adr/0018-lo-que-se-decia-por-fuera.md)): `src/components/requests/` tiene lo que pidió el cliente (`OrderRequestsCard` y `RequestWindow`; `RequestFields` es también el campo de `NewOrderWindow`), con `useOrderRequests`, `useRequestDraft` y `orderRequestsService.js`. `useOrderPriority` marca y quita el 911. En Producción, `ProblemWindow` devuelve un archivo y Diseño responde en su fila (`DesignerFileRow`); `getReturnReason` (`orderStage.js`) es la única que dice si una orden está devuelta y por qué. En `src/components/invoices/`, `CashCountWindow` es el cuadre del día (suma `cashCount.js`) y `CorrectInvoiceWindow` corrige una factura cobrada (`checkCorrection`, en `invoiceRules.js`).
 - **Tiempo real:** `src/utils/realtimeCoordinator.js` abre un canal privado por persona, junta los cambios, reparte las lecturas entre las ventanas y vuelve a leer al recuperar la conexión ([ADR 0016](adr/0016-avisos-en-vivo-y-lecturas-repartidas.md)). Se usa con `useOrdersRealtimeSync` y, para lo que es solo de una persona, con `useOwnRowsRealtime`.
 - **Errores al usuario:** `src/utils/userFacingError.js` (`toUserMessage`) convierte errores técnicos en un mensaje claro con referencia.
 - **Fechas civiles:** `toDisplayDate` en `src/utils/constants.js` para valores `YYYY-MM-DD`.

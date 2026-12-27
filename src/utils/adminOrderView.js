@@ -7,7 +7,7 @@ import { getRulingInvoice } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { getDaysStalled } from "./orderAttention";
 import { getLinkReason, isExternalDesign, presentOrder } from "./orderPresentation";
-import { formatMoment, getOrderCode, isOrderReturned } from "./orderStage";
+import { formatMoment, getOrderCode, getReturnReason } from "./orderStage";
 import { buildOrderTrackingUrl } from "./orderTrackingUrl";
 import { getFileName } from "./productionWork";
 import { getHolderId, getHolderIds, getSemiAdminStage, getSender } from "./semiAdminOrderRules";
@@ -93,7 +93,7 @@ function getDebt(order, stage, invoice) {
  */
 export function presentAdminOrder(order, { names = {}, invoice = null, userId = null, now = getNow() } = {}) {
   const step = getSemiAdminStage(order);
-  const returned = isOrderReturned(order);
+  const returned = Boolean(getReturnReason(order));
   const base = presentOrder(order, { returned, now });
   const isOver = !step || step === "done";
   const { owes, amount } = getDebt(order, step, invoice);
@@ -168,6 +168,6 @@ export function getAdminSummary(view) {
   if (step === "done") return { eyebrow, title: answer, detail: "" };
   const since = holder.days ? ` hace ${countDays(holder.days)}` : "";
   const toSend = `Caja ya autorizó. Falta que ${holder.isPerson ? holder.name : STAGE_OF[holder.turn].area} la envíe a Producción.`;
-  const detail = holder.turn !== step ? toSend : view.returned ? order.return_reason.trim() : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
+  const detail = holder.turn !== step ? toSend : view.returned ? getReturnReason(order) : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
   return { eyebrow, title: answer, detail };
 }

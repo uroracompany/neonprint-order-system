@@ -38,6 +38,12 @@ describe("in what an order is", () => {
     expect(getAdminHolders(view, NAMES, new Set()).find((holder) => holder.isNow).area).toBe("Diseño");
   });
 
+  it("says which file waits for Diseño", () => {
+    const view = see({ status: "in_Production", order_production_files: [{ id: "a", public_label: "Banner", problem: "No abre" }] });
+    expect(view.returned).toBe(true);
+    expect(getAdminSummary(view).detail).toBe("Banner: No abre");
+  });
+
   it("says what is owed by the invoice, and without one only after Caja", () => {
     expect(see({}, { invoice: invoice() })).toMatchObject({ owes: true, debt: 2000 });
     expect(see({ status: "in_Delivered", payment_status: "credito" })).toMatchObject({ owes: true, debt: null });

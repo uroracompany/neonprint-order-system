@@ -10,9 +10,11 @@ import { updateDesignerOrder, uploadVoucher } from "../../services/designerOrder
 import { canChangeDesignerFiles } from "../../utils/designerOrderRules";
 import { getDesignerPage, presentDesignerOrder } from "../../utils/designerOrderView";
 import { canEditDesignerFullOrder } from "../../utils/designerFullOrderEdit";
+import { getClosedReason } from "../../utils/orderPresentation";
 import { getOrderActionError } from "../../utils/orderStale";
 import OrderInvoiceCard from "../invoices/OrderInvoiceCard";
 import OrderReviewCard from "../orders/OrderReviewCard";
+import OrderRequestsCard from "../requests/OrderRequestsCard";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderHistoryCard from "../workbench/orderpage/OrderHistoryCard";
 import OrderPage from "../workbench/orderpage/OrderPage";
@@ -56,6 +58,8 @@ export default function DesignerOrderPage({
   moreActions = [],
   canArchive = true,
   canCollect = false,
+  // Whether this person also attends the client, and so writes what they ask for.
+  attendsClient = false,
   // For Administración: what it can change at this stage, { work, files, invoice }, and what it changes of the page:
   // { checks, summary, primary, actions, menu }.
   adminRights = null,
@@ -189,6 +193,7 @@ export default function DesignerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
+      <OrderRequestsCard order={order} canWrite={attendsClient && !getClosedReason(order)} hideEmpty={!attendsClient} />
       {(view.invoicing.invoice || view.invoicing.canWrite) && (
         <OrderInvoiceCard
           canCollect={canCollect}
@@ -201,6 +206,7 @@ export default function DesignerOrderPage({
       <DesignerOrderWork order={order} editable={canEdit} isRecord={adminRights?.work === false} work={work} partRef={workRef} />
       <DesignerOrderVoucher order={order} editable={canEdit} onSave={saveVoucher} partRef={voucherRef} />
       <DesignerOrderFiles
+        order={order}
         files={files}
         assignments={order.order_production_assignments}
         editable={canChangeFiles}

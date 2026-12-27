@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import CashCountWindow from "../components/invoices/CashCountWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
 import LinkClientWindow from "../components/quote/LinkClientWindow";
@@ -55,6 +56,7 @@ export default function PageQuote() {
   const invoiceAddress = useInvoiceAddress();
   // The window over the list: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
+  const [isCounting, setIsCounting] = useState(false);
   // The order whose client is being chosen; the payment behind it keeps what was written.
   const [linkingId, setLinkingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -236,6 +238,7 @@ export default function PageQuote() {
         ? [{ label: "Órdenes", icon: invoices.isInUse ? "box" : "receipt", active: !address.isOpen && !showsInvoices, onClick: invoices.isInUse ? address.openOrders : address.openFirst }]
         : []),
       { label: "Créditos", icon: "clock", active: address.isOpen, onClick: address.openList },
+      ...(invoices.isInUse ? [{ label: "Cuadre", icon: "cash", onClick: () => setIsCounting(true) }] : []),
     ],
     onRefresh: reload,
   };
@@ -322,6 +325,7 @@ export default function PageQuote() {
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
+      {isCounting && <CashCountWindow onClose={() => setIsCounting(false)} />}
       {payingOrder && (
         <PaymentWindow
           key={payingOrder.id}

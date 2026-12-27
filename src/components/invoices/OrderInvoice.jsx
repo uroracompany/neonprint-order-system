@@ -2,18 +2,19 @@
 // can, and then only shows it. Mount it with the order's id as key, inside BoardPage.
 // - invoice: the one of useOrderInvoices, or null. canWrite: canWriteInvoice. onSaved(): the order and its invoice changed.
 // - share: Ventas sends it to its client by WhatsApp. isAdmin: Administración also corrects the one that Caja has not collected, and
-//   voids one with payments.
+//   voids or corrects one with payments.
 import { useState } from "react";
 import { useInvoiceDetail } from "../../hooks/useOrderInvoices";
 import { getInvoiceError, isInvoiceStale, saveInvoice, uploadReceipt, voidInvoice } from "../../services/invoicesService";
 import { buildClientWhatsAppUrl } from "../../utils/clientWhatsApp";
-import { INVOICE_STATUS, canAdminVoidInvoice, canVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
-import { PRINT_ACTION, getInvoiceMessage } from "../../utils/invoiceView";
+import { INVOICE_STATUS, canAdminVoidInvoice, canCorrectCollected, canVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { CORRECT_ACTION, PRINT_ACTION, getInvoiceMessage } from "../../utils/invoiceView";
 import { waitBriefly } from "../../utils/waitBriefly";
 import BoardNote from "../workbench/BoardNote";
 import ConfirmWindow from "../workbench/ConfirmWindow";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
 import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
+import CorrectInvoiceWindow from "./CorrectInvoiceWindow";
 import InvoiceEditorPage from "./InvoiceEditorPage";
 import InvoicePage from "./InvoicePage";
 
@@ -24,6 +25,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
   const { invoice: detail, isLatest, failed, retry } = useInvoiceDetail(invoice);
   const [busy, setBusy] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [isCorrecting, setIsCorrecting] = useState(false);
 
   // Runs one step; "" or why it was not saved.
   const run = async (request, failure) => {
@@ -61,6 +63,8 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
   if (invoice && !detail) return <OrderPageLoading />;
 
   const canVoid = canVoidInvoice(invoice, { actorId, canWrite }) || (isAdmin && canAdminVoidInvoice(invoice && { ...invoice, order }));
+  const collected = detail && { ...detail, order };
+  const canCorrect = isAdmin && canCorrectCollected(collected);
   const isDraft = invoice?.status === INVOICE_STATUS.DRAFT;
   const whatsApp = share && detail && buildClientWhatsAppUrl(detail.client_phone);
   return (
@@ -81,9 +85,10 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
         <InvoicePage
           invoice={detail}
           actions={[PRINT_ACTION, ...(whatsApp ? [SHARE_ACTION] : [])]}
-          menu={canVoid ? [{ key: "void", label: "Anular factura", icon: "cancel", danger: true }] : []}
+          menu={[...(canCorrect ? [CORRECT_ACTION] : []), ...(canVoid ? [{ key: "void", label: "Anular factura", icon: "cancel", danger: true }] : [])]}
           onAction={(action) => {
             if (action.key === "share") window.open(`${whatsApp}?text=${encodeURIComponent(getInvoiceMessage(detail))}`, "_blank", "noopener,noreferrer");
+            else if (action.key === "correct") setIsCorrecting(true);
             else setIsLeaving(true);
           }}
           backLabel="Regresar a la orden"
@@ -91,6 +96,7 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
           busy={busy}
         />
       )}
+      {isCorrecting && <CorrectInvoiceWindow invoice={collected} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCorrecting(false)} />}
       {isLeaving && isDraft && (
         <ConfirmWindow title="¿Descartar este borrador?" hint="Se borra lo que escribiste en la factura. La orden no cambia." confirmLabel="Descartar" busyLabel="Descartando…" danger busy={busy} onConfirm={() => leave("")} onClose={() => setIsLeaving(false)} />
       )}

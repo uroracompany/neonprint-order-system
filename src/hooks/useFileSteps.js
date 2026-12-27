@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { assignPrinter, isLastFile, setFileStatus, setFileType, startFile } from "../services/productionService";
+import { assignPrinter, isLastFile, reportFileProblem, setFileStatus, setFileType, startFile } from "../services/productionService";
 import { PRODUCTION_FILE_STATUS } from "../utils/constants";
 import { openOrderAssetUrl } from "../utils/fileAccess";
 import { getOrderActionError } from "../utils/orderStale";
@@ -32,15 +32,17 @@ function useBusyFiles() {
  * done and offers the way back.
  * - returns: what Entrega sent back, by order; null while it could not be read. onMessage: showToast. onForward(item): it left its step.
  * - refresh(): reads the work again. patchFile(row): shows what a step just answered; without it, the step waits for `refresh`.
- * Answers { actions, run, saving, downloading, movedId, delivering, deliver, stopDelivering }: `actions` by the key of the button;
+ * Answers { actions, run, saving, downloading, movedId, delivering, deliver, stopDelivering, reporting, report, stopReporting }:
+ * `actions` by the key of the button;
  * `saving` and `downloading`: Sets of ids, because a file that waits must not stop the others; `delivering`: the last file of its
- * order, while who receives it in Entrega is chosen (LastFileWindow).
+ * order, while who receives it in Entrega is chosen (LastFileWindow); `reporting`: the one whose problem is being written (ProblemWindow).
  */
 export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward }) {
   const saving = useBusyFiles();
   const downloading = useBusyFiles();
   const [movedId, setMovedId] = useState(null);
   const [delivering, setDelivering] = useState(null);
+  const [reporting, setReporting] = useState(null);
 
   // Runs one step of a file. `undo`: how to go back, offered beside the confirmation.
   const run = async (item, request, { done, failure, undo = null }) => {
@@ -108,6 +110,14 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
     ? run(item, () => startFile(item.id, false), { done: `${item.name}: por hacer`, failure: "No se pudo devolver a Por hacer." })
     : run(item, () => setFileStatus(item.id, IN_PRODUCTION), { done: `${item.name}: en máquina`, failure: "No se pudo devolver a En máquina." }));
 
+  const report = async (problem) => {
+    const saved = await run(reporting, () => reportFileProblem(reporting.id, problem), { done: `${reporting.name}: espera a Diseño`, failure: "No se pudo avisar el problema." });
+    if (!saved) return;
+    onForward?.(reporting);
+    setReporting(null);
+  };
+  const withdraw = (item) => run(item, () => reportFileProblem(item.id, null), { done: `${item.name}: ya se puede hacer`, failure: "No se pudo retirar el aviso." });
+
   const unassign = (item) => run(item, () => assignPrinter(item.id, null), { done: `${item.name}: por repartir`, failure: "No se pudo cambiar la impresora." });
   const assign = async (item, printer) => {
     const saved = await run(item, () => assignPrinter(item.id, printer.id), {
@@ -137,7 +147,7 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
   };
 
   return {
-    actions: { next, reopen, stepBack, assign, unassign, type, download },
+    actions: { next, reopen, stepBack, assign, unassign, type, download, withdraw, problem: setReporting },
     run,
     saving: saving.ids,
     downloading: downloading.ids,
@@ -145,5 +155,8 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
     delivering,
     deliver,
     stopDelivering: () => setDelivering(null),
+    reporting,
+    report,
+    stopReporting: () => setReporting(null),
   };
 }

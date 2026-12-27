@@ -8,6 +8,7 @@ import { getAcceptForMode } from "../../utils/fileValidation";
 import { formatFileSize } from "../../utils/uploadOrderAsset";
 import { OrderMenu } from "../workbench/orderboard/OrderActions";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
+import BoardNote from "../workbench/BoardNote";
 import { PersonLabel } from "../workbench/PersonOption";
 import Segments from "../workbench/Segments";
 import OrderFileCard from "../workbench/orderpage/OrderFileCard";
@@ -42,7 +43,7 @@ function getStatus({ file, error, isSaving, isDirty, missing, canEdit }, team, e
   return isDirty ? { text: "Sin guardar" } : { text: "Guardado", tone: "done" };
 }
 
-export default function DesignerFileRow({ item, team, assignments, editable, thumbnail, onThumbnail, onView, onChange, onCommit, onDiscard, onReplace, onRemove }) {
+export default function DesignerFileRow({ item, team, assignments, editable, thumbnail, onThumbnail, onView, onChange, onCommit, onDiscard, onReplace, onRemove, onAnswer }) {
   const inputRef = useRef(null);
   const { file, settings, missing, canEdit, canChange, isDirty, isSaving } = item;
   const area = team.areas.find((option) => option.code === settings.area);
@@ -73,6 +74,12 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
     picture: <DesignerFileThumb file={file} thumbnail={thumbnail} onGenerated={onThumbnail} />,
     onView,
   };
+  // Another file, or another area, is already an answer.
+  const problem = item.problem && (
+    <BoardNote action={editable ? { label: "Responder", onClick: onAnswer, disabled: isSaving } : null}>
+      <b>Producción lo devolvió: {item.problem}</b>{editable && canChange && <><br />Reemplázalo, cambia su área o responde.</>}
+    </BoardNote>
+  );
 
   if (!editable) {
     const where = settings.area && describeWorkPlace({ production_area_code: settings.area, print_type: settings.type });
@@ -84,6 +91,7 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
         details={<span>{place || size}</span>}
         aside={<button type="button" className="op-button" onClick={onView}>Ver</button>}
         hasEye={false}
+        note={problem}
       />
     );
   }
@@ -92,6 +100,7 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
     <OrderFileCard
       {...card}
       busy={isSaving}
+      note={problem}
       details={(
         <>
           {size && <span>{size}</span>}

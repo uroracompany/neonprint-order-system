@@ -2,17 +2,18 @@
 // because an invoice also opens from Créditos and from the bell.
 // - list: useInvoiceList, or nothing when only one is opened (CollectOrderInvoice). open: the invoice that is open, or null. isShown: its list is the one in sight.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
-// - canCredit, people, backLabel: as in CollectInvoicePage. bar: goes over the open invoice. onReturned(): it was sent back.
+// - canCorrect: Administración also corrects one that was collected. canCredit, people, backLabel: as in CollectInvoicePage. bar: goes over the open invoice. onReturned(): it was sent back.
 // - onSaved(): something changed. onMessage: showToast.
 import { useState } from "react";
 import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
-import { INVOICE_STATUS, canChangeBillingCode, isInvoiceAuthorized } from "../../utils/invoiceRules";
-import { getCodeAction, getInvoiceName, getReturnAction, isExpressToCollect } from "../../utils/invoiceView";
+import { INVOICE_STATUS, canChangeBillingCode, canCorrectCollected, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { CORRECT_ACTION, getCodeAction, getInvoiceName, getReturnAction, isExpressToCollect } from "../../utils/invoiceView";
 import { waitBriefly } from "../../utils/waitBriefly";
 import CollectExpressWindow from "../express/CollectExpressWindow";
 import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import BillingCodeWindow from "../invoices/BillingCodeWindow";
+import CorrectInvoiceWindow from "../invoices/CorrectInvoiceWindow";
 import InvoiceBoard from "../invoices/InvoiceBoard";
 import BoardPage from "../workbench/orderboard/BoardPage";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
@@ -26,12 +27,13 @@ function getAuthorizedMessage({ code, order }) {
   return order.is_ready ? `Factura ${code} cobrada. La orden pasó a Producción` : `Factura ${code} cobrada. Diseño completa lo que falta`;
 }
 
-export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCredit, people, backLabel, bar = null, onReturned = onClose }) {
+export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCorrect = false, canCredit, people, backLabel, bar = null, onReturned = onClose }) {
   const [returning, setReturning] = useState(null);
   // The express invoice that is collected over the list, and what the list says about it now.
   const [collectingId, setCollectingId] = useState(null);
   const collecting = list?.all.find((invoice) => invoice.id === collectingId && isExpressToCollect(invoice));
   const [isCoding, setIsCoding] = useState(false);
+  const [isCorrecting, setIsCorrecting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Runs one step and says at once how it went: { problem }, "" or why it was not saved. The buttons wait for the new version when
@@ -62,10 +64,12 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
   const handleAction = (action, invoice) => {
     if (action.key === "return") setReturning(invoice);
     else if (action.key === "code") setIsCoding(true);
+    else if (action.key === "correct") setIsCorrecting(true);
     else if (action.key === "collect") setCollectingId(invoice.id);
     else onOpen(invoice);
   };
   const getMenu = (invoice) => [
+    ...(canCorrect && canCorrectCollected(invoice) ? [CORRECT_ACTION] : []),
     ...(invoice.status === INVOICE_STATUS.SENT ? [getReturnAction(invoice)] : []),
     ...(canChangeBillingCode(invoice) ? [getCodeAction(invoice)] : []),
   ];
@@ -113,6 +117,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
         </BoardPage>
       )}
       {open && isCoding && <BillingCodeWindow invoice={open} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCoding(false)} />}
+      {open && isCorrecting && <CorrectInvoiceWindow invoice={open} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCorrecting(false)} />}
       {collecting && (
         <CollectExpressWindow
           key={collecting.id}

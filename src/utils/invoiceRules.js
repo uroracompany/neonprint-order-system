@@ -52,6 +52,10 @@ export const canAdminVoidInvoice = (invoice) => {
   return !isInvoiceAuthorized(invoice) || (Boolean(invoice.order) && isOrderStatus(invoice.order.status, ORDER_STATUS.IN_QUOTE));
 };
 
+// Administración corrects what was already collected, without collecting it again (ADR 0018).
+export const canCorrectCollected = (invoice) => isInvoiceAuthorized(invoice) && Boolean(invoice.order)
+  && !isOrderStatus(invoice.order.status, ORDER_STATUS.CANCELLED) && invoice.order.operational_status !== "blocked";
+
 // The billing code is written with the first payment; afterwards Caja or Administración can only correct it.
 export const canChangeBillingCode = isInvoiceAuthorized;
 export const MAX_BILLING_CODE = 40;
@@ -160,6 +164,28 @@ export function toInvoiceInput(draft) {
     note: draft.note.trim() || null,
     receipt_file_id: isRemote && plan !== "credit" ? draft.receiptId : null,
   };
+}
+
+/**
+ * The correction of an invoice that was collected: { input: { items, discount }, total, left, refund, problem }. `draft`: the one of
+ * getInvoiceDraft, with `reason` and `refundMethod`.
+ */
+export function checkCorrection(invoice, draft) {
+  // The payment is already made: only what it charges is checked.
+  const read = (written) => toInvoiceInput({ ...written, location: "shop" });
+  const { total, badNumber, ...check } = checkInvoiceDraft({ ...draft, location: "shop" }, { hasClient: true });
+  const { items, discount } = read(draft);
+  const before = read(getInvoiceDraft(invoice));
+  const paid = Number(invoice.paid);
+  const left = Math.max(roundMoney(total - paid), 0);
+  const refund = badNumber || !total ? 0 : Math.max(roundMoney(paid - total), 0);
+  let { problem } = check;
+  if (!problem && JSON.stringify([items, discount]) === JSON.stringify([before.items, before.discount])) problem = "Todavía no cambias nada";
+  else if (!problem && left > 0 && invoice.status !== CREDIT && isOrderStatus(invoice.order?.status, ORDER_STATUS.IN_DELIVERED)) {
+    problem = "La orden ya se entregó: cobra la diferencia en otra orden";
+  } else if (!problem && !draft.reason.trim()) problem = "Escribe por qué se corrige";
+  else if (!problem && refund > 0 && !draft.refundMethod) problem = "Elige cómo se le devuelve el dinero";
+  return { input: { items, discount }, total, left, refund, problem };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

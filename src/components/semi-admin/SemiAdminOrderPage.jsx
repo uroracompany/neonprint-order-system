@@ -7,12 +7,14 @@ import { useBeforeUnload } from "react-router-dom";
 import { usePaymentForm } from "../../hooks/usePaymentForm";
 import { useProductionThumbnails } from "../../hooks/useProductionThumbnails";
 import { getHandoverFiles } from "../../utils/deliveryOrderView";
+import { getClosedReason } from "../../utils/orderPresentation";
 import { canCollectInvoice, canCollectOrder } from "../../utils/semiAdminOrderRules";
 import { getHolders, getSemiAdminPage, presentSemiAdminOrder } from "../../utils/semiAdminOrderView";
 import HandoverGallery from "../delivery/HandoverFiles";
 import OrderInvoiceCard from "../invoices/OrderInvoiceCard";
 import OrderReviewCard from "../orders/OrderReviewCard";
 import PaymentCard from "../quote/PaymentCard";
+import OrderRequestsCard from "../requests/OrderRequestsCard";
 import SellerOrderFiles from "../seller/SellerOrderFiles";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderHistoryCard from "../workbench/orderpage/OrderHistoryCard";
@@ -105,6 +107,7 @@ export default function SemiAdminOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
+      <OrderRequestsCard order={order} canWrite={!getClosedReason(order, order.is_archived || order.is_archived_admin)} />
       {isHandedOver && <HandoverGallery files={files} thumbnails={thumbnails} />}
       {isHandedOver ? [work, payment] : payment ? [payment, voucher, work] : [work, voucher]}
       {!isHandedOver && <SellerOrderFiles order={order} withAllFiles empty={missing.files} onRetry={onRetry} />}

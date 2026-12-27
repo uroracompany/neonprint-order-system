@@ -3,7 +3,7 @@
 import { canArchiveOrder } from "./archive";
 import { ARCHIVE_MODULES, ORDER_STATUS, isPaymentProductionEligible, normalizeOrderStatus } from "./constants";
 import { canEditDesignerFullOrder } from "./designerFullOrderEdit";
-import { isReturnedDesignerOrder } from "./designerOrderEdits";
+import { getDesignerReturnReason } from "./designerOrderEdits";
 import {
   canDesignerReturnToSales,
   canDesignerRouteToProduction,
@@ -31,7 +31,7 @@ import {
   getWhatsAppAction,
   presentOrder,
 } from "./orderPresentation";
-import { getOrderStepLabel } from "./orderStage";
+import { getOrderStepLabel, getReturnedFiles } from "./orderStage";
 import { getNow } from "./serverTime";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -72,7 +72,7 @@ function getExpressNotice({ ruling, lacksFile, fileUpload }) {
 }
 
 function getNotice(order, status, { returned, gapsText, invoicing }) {
-  if (returned) return order.return_reason.trim();
+  if (returned) return returned;
   if (invoicing.canWrite) return getWritingNotice(invoicing.invoice);
   if (status === ORDER_STATUS.IN_DESIGN) return gapsText || "Lista para enviar a Caja";
   if (order.express && status === ORDER_STATUS.IN_QUOTE && invoicing.ruling) return getExpressNotice(invoicing);
@@ -114,6 +114,7 @@ function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicin
     if (canDesignerSendToQuote(order, actorId)) return { key: "send_to_quote", label: "Enviar a Caja" };
     return { key: null, label: "Enviar a Caja", disabled: true, reason: "Revisa los archivos: ninguno sirve para este tipo de diseño" };
   }
+  if (returned) return { key: "files", label: "Corregir archivo" };
   // Diseño can hand over what it designed, once it is in Entrega (ADR 0011).
   if (status === ORDER_STATUS.IN_COMPLETED || status === ORDER_STATUS.IN_DELIVERED) return getDeliverAction(order);
   if (canDesignerRouteToProduction(order, actorId)) return { key: "route_production", label: "Enviar a Producción" };
@@ -133,7 +134,7 @@ function getEditReason(order, status, actorId) {
  */
 export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false, fileUpload = "" } = {}) {
   const status = normalizeOrderStatus(order.status);
-  const returned = isReturnedDesignerOrder(order);
+  const returned = getDesignerReturnReason(order);
   const gaps = getDesignerGaps(order);
   const gapsText = describeDesignerGaps(gaps);
   const canWrite = canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId });
@@ -152,7 +153,7 @@ export function presentDesignerOrder(order, { actorId, now = getNow(), invoice =
   const whatsApp = getWhatsAppAction(order);
 
   return {
-    ...presentOrder(order, { returned, now }),
+    ...presentOrder(order, { returned: Boolean(returned), now }),
     notice: getNotice(order, status, { returned, gapsText, invoicing }),
     invoicing,
     gaps,
@@ -256,9 +257,10 @@ const PLACE_DETAILS = {
 function getSummary(view, { handoff, checks, primary }) {
   const { order } = view;
   const status = normalizeOrderStatus(order.status);
+  const files = getReturnedFiles(order).length;
   const stopped = getStoppedSummary(view, {
     archived: order.is_archived || order.is_archived_designer,
-    returnedBy: handoff || view.returned ? { name: handoff?.cashier_name, section: "Caja" } : null,
+    returnedBy: files ? { section: "Producción", what: files === 1 ? "un archivo" : `${files} archivos` } : handoff || view.returned ? { name: handoff?.cashier_name, section: "Caja" } : null,
     reason: handoff?.return_reason,
   });
   if (stopped) return view.invoicing.invoice?.status === INVOICE_STATUS.RETURNED ? { ...stopped, title: "Devolvió la factura" } : stopped;
@@ -287,7 +289,9 @@ function getSummary(view, { handoff, checks, primary }) {
  */
 export function getDesignerPage(view, { actorId, handoff = null, gaps = view.gaps }) {
   const { order } = view;
-  const checks = canEditDesignerFullOrder(order, actorId) || view.invoicing.isCompleting ? getDesignerChecks(gaps, view) : [];
+  const files = getReturnedFiles(order).length;
+  const checks = files ? [{ key: "files", label: "Archivos", done: false, state: `${files} por corregir` }]
+    : canEditDesignerFullOrder(order, actorId) || view.invoicing.isCompleting ? getDesignerChecks(gaps, view) : [];
   const primary = getPagePrimary(view, { actorId, handoff, checks });
   const isReturned = Boolean(handoff) || view.returned;
   return {

@@ -127,8 +127,8 @@ describe("an order as the Sales list shows it", () => {
   });
 
   it("lists in the menu only what is allowed, always starting with the detail", () => {
-    expect(menuOf(present(internal))).toEqual(["view", "whatsapp", "cancel"]);
-    expect(menuOf(present({ ...internal, client_contact: "" }))).toEqual(["view", "cancel"]);
+    expect(menuOf(present(internal))).toEqual(["view", "whatsapp", "priority", "cancel"]);
+    expect(menuOf(present({ ...internal, client_contact: "" }))).toEqual(["view", "priority", "cancel"]);
     expect(menuOf(present({ ...internal, status: "in_Delivered", payment_status: "pagado" }))).toEqual(["view", "whatsapp", "archive"]);
   });
 });

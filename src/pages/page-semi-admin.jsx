@@ -32,6 +32,7 @@ import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
+import { useOrderPriority } from "../hooks/useOrderPriority";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useProductionThumbnails } from "../hooks/useProductionThumbnails";
 import { useSemiAdminOrders } from "../hooks/useSemiAdminOrders";
@@ -202,6 +203,7 @@ export default function PageSemiAdmin() {
     done: "Orden cancelada",
     failure: "No se pudo cancelar la orden.",
   });
+  const changePriority = useOrderPriority({ onSaved: (order) => refreshOrder(order.id), onMessage: showToast });
   const copyLink = async (order) => {
     const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
     showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Inténtalo de nuevo.", copied ? "success" : "error");
@@ -236,6 +238,7 @@ export default function PageSemiAdmin() {
     else if (action.key === "files") viewOrder(order, "files");
     else if (["invoice", "collect"].includes(action.key)) invoicePage.open(order);
     else if (action.key === "copy_link") void copyLink(order);
+    else if (action.key === "priority") void changePriority(order);
     else if (action.key === "authorize") void authorize(order);
     // With nobody in the stage there is nobody to tell.
     else if (action.key === "take" && !getHolderId(order)) void take(order, "");
@@ -357,6 +360,7 @@ export default function PageSemiAdmin() {
               people={<HoldersCard holders={getHolders(openOrder, context)} myName={person} busy={saving} onAction={(action) => handleAction(action, openOrder)} />}
               moreActions={getSemiAdminActions(openOrder, userId)}
               canArchive={false}
+              attendsClient
               canCollect={canCollectInvoice(openOrder, context.invoice, userId)}
             />
           )}

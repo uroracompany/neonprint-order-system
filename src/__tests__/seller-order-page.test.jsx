@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ openOrderAssetUrl: vi.fn(), timeline: [] }));
 
-vi.mock("../../supabaseClient", () => ({ supabase: { rpc: vi.fn() } }));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc: async () => ({ data: [], error: null }) } }));
 vi.mock("../utils/fileAccess", async (importOriginal) => ({ ...(await importOriginal()), openOrderAssetUrl: mocks.openOrderAssetUrl }));
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
 vi.mock("../services/invoicesService", () => ({ listInvoiceSteps: async () => ({ data: mocks.invoiceSteps || [], error: null }) }));
@@ -86,7 +86,7 @@ describe("the page of an order of Sales", () => {
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key: "edit" }), shown);
     expect(screen.getAllByRole("link", { name: /WhatsApp/ })).toHaveLength(1);
     fireEvent.click(button(/Más acciones/));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cancelar orden"]);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Marcar 911", "Cancelar orden"]);
   });
 
   it("copies the phone and says so in the same place", async () => {

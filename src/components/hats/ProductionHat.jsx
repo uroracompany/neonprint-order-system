@@ -9,6 +9,7 @@ import { useShopAreas } from "../../hooks/useShopAreas";
 import { listOpenWork, listReturnedWork } from "../../services/productionService";
 import { STEP, getAreaPrinters, getFileStep, getPrinterQueues, getProductionWork } from "../../utils/productionWork";
 import LastFileWindow from "../production/LastFileWindow";
+import ProblemWindow from "../production/ProblemWindow";
 import ProductionOrderPage from "../production/ProductionOrderPage";
 import BoardNote from "../workbench/BoardNote";
 import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
@@ -84,6 +85,7 @@ export default function ProductionHat({ view, names, people, primary, draw, onPl
           onBack={onBack}
         />,
       )}
+      {steps.reporting && <ProblemWindow item={steps.reporting} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
       {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[order.id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
     </>
   );

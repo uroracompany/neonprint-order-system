@@ -52,6 +52,23 @@ describe("whose turn it is", () => {
   });
 });
 
+describe("a file that Producción returned", () => {
+  const files = [{ id: "a", public_label: "Banner", problem: "La medida está mal" }, { id: "b", public_label: "Logo", problem: null }];
+  const order = make({ status: "in_Production", designer_id: "yo", order_production_files: files });
+
+  it("comes back to whoever designed it", () => {
+    const view = present(order);
+    expect(view).toMatchObject({ isMine: true, returned: true });
+    expect(isDesignedBy(order, { actorId: "yo" })).toBe(true);
+    expect(present({ ...order, designer_id: "monica" }).isMine).toBe(false);
+  });
+
+  it("stops being returned once Diseño answered or the order is ready", () => {
+    expect(present({ ...order, order_production_files: [files[1]] }).returned).toBe(false);
+    expect(present({ ...order, status: "in_Completed" }).returned).toBe(false);
+  });
+});
+
 describe("who has it", () => {
   it.each([
     ["themselves", make({ status: "in_Quote", quote_id: "yo" }), { name: "La tienes tú", isMe: true }],

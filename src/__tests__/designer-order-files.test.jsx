@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const service = vi.hoisted(() => ({ uploadDesignFile: vi.fn(), attachDesignFile: vi.fn(), configureDesignFile: vi.fn(), replaceDesignFile: vi.fn(), removeDesignFile: vi.fn() }));
+const service = vi.hoisted(() => ({ uploadDesignFile: vi.fn(), attachDesignFile: vi.fn(), configureDesignFile: vi.fn(), replaceDesignFile: vi.fn(), removeDesignFile: vi.fn(), answerFileProblem: vi.fn() }));
 const team = vi.hoisted(() => ({ areas: vi.fn(), producers: vi.fn() }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
 vi.mock("../services/designerFilesService", () => service);
@@ -22,7 +22,7 @@ const onUploadFailed = vi.fn();
 function Files({ order, editable }) {
   const files = useDesignerFiles({ order, editable, refresh, onUploadFailed });
   return (
-    <DesignerOrderFiles files={files} assignments={order.order_production_assignments} editable={editable} readiness={{ total: 2, ready: 1 }} />
+    <DesignerOrderFiles order={order} files={files} assignments={order.order_production_assignments} editable={editable} readiness={{ total: 2, ready: 1 }} />
   );
 }
 async function setup({ order = {}, files, editable = true } = {}) {
@@ -237,6 +237,18 @@ describe("preparing files", () => {
 });
 
 describe("changing files", () => {
+  it("answers Producción about a file that does not have to change", async () => {
+    await setup({ files: [makeFile("banner.png", { problem: "La medida está mal" })] });
+    expect(screen.getByRole("alert")).toHaveTextContent("Producción lo devolvió: La medida está mal");
+    await ready(() => screen.getByRole("button", { name: "Responder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Responder" }));
+    const inWindow = within(screen.getByRole("dialog"));
+    fireEvent.change(inWindow.getByRole("textbox"), { target: { value: "Es 3 x 5, confirmado" } });
+    fireEvent.click(inWindow.getByRole("button", { name: "Responder" }));
+    await waitFor(() => expect(service.answerFileProblem).toHaveBeenCalledWith(expect.objectContaining({ problem: "La medida está mal" }), "Es 3 x 5, confirmado"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("replaces a file with its same name, area and person", async () => {
     const view = await setup();
     await ready(() => field("Nombre", "banner.png"));

@@ -2,8 +2,7 @@
 import { useState } from "react";
 import { getFileNameFromUrl } from "../../../utils/constants";
 import { getReferenceImages } from "../../../utils/orderAssets";
-import OrderFileThumbnail from "../../orders/OrderFileThumbnail";
-import BoardWindow from "../BoardWindow";
+import ImagesWindow from "./ImagesWindow";
 
 export default function OrderReferences({ order }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -14,13 +13,7 @@ export default function OrderReferences({ order }) {
       <dt>Referencias</dt>
       <dd>
         <button type="button" className="op-link" onClick={() => setIsOpen(true)}>{images.length === 1 ? "Ver la imagen" : `Ver las ${images.length}`}</button>
-        {isOpen && (
-          <BoardWindow title="Referencias del cliente" wide onClose={() => setIsOpen(false)}>
-            <div className="op-gallery">
-              {images.map((url) => <OrderFileThumbnail key={url} url={url} name={getFileNameFromUrl(url)} />)}
-            </div>
-          </BoardWindow>
-        )}
+        {isOpen && <ImagesWindow title="Referencias del cliente" images={images.map((url) => ({ url, name: getFileNameFromUrl(url) }))} onClose={() => setIsOpen(false)} />}
       </dd>
     </div>
   );

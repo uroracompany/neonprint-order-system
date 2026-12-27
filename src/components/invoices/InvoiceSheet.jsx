@@ -30,7 +30,7 @@ export default function InvoiceSheet({ invoice }) {
       <InvoiceTable invoice={invoice} />
       <footer>
         {invoice.payments.map((payment) => (
-          <p key={payment.id}><span>Pago, {formatPaperDate(payment.received_at)}, {getMethodLabel(payment.method).toLowerCase()}</span><b>{formatMoney(payment.amount)}</b></p>
+          <p key={payment.id}><span>{Number(payment.amount) < 0 ? "Devolución" : "Pago"}, {formatPaperDate(payment.received_at)}, {getMethodLabel(payment.method).toLowerCase()}</span><b>{formatMoney(payment.amount)}</b></p>
         ))}
         <p className="iv-sheet__left"><span>Queda por pagar</span><b>{formatMoney(invoice.balance)}</b></p>
         <small>Documento interno, sin valor fiscal.</small>
