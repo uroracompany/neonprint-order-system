@@ -6,7 +6,6 @@ import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { useOwnOrders } from "./useOwnOrders";
 import { usePeopleNames } from "./usePeopleNames";
 
-const REALTIME_TABLES = ["orders", "order_production_files"];
 const NOTHING = {};
 const byOrder = (rows) => Object.fromEntries((rows || []).map((row) => [row.order_id, row]));
 
@@ -42,6 +41,6 @@ export function useDeliveryOrders(userId) {
   const names = usePeopleNames(people);
   const [corrections] = useOrderRows(own.orders, DELIVERY_STEP.FIX, listCorrections);
   const [corrected, readCorrected] = useOrderRows(own.orders, DELIVERY_STEP.READY, listCorrected);
-  useOrdersRealtimeSync({ userId, scope: "delivery", refreshOrders: own.refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "delivery", refreshOrders: own.refresh });
   return { ...own, names, corrections, corrected, forgetCorrected: readCorrected };
 }

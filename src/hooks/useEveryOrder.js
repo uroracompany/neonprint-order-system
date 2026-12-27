@@ -4,7 +4,6 @@ import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { useOwnOrders } from "./useOwnOrders";
 import { usePeopleNames } from "./usePeopleNames";
 
-const REALTIME_TABLES = ["orders", "order_files", "order_production_files", "order_production_assignments"];
 const NOTHING = [];
 const SEARCH_DELAY_MS = 300;
 const SEARCH_LENGTH = 3;
@@ -72,7 +71,7 @@ export function useEveryOrder({ userId, narrow, select, section, scope, search =
     return () => { current = false; };
   }, [isKnown, loaded, openId, refreshOrder]);
 
-  useOrdersRealtimeSync({ userId, scope, refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope, refreshOrders: refresh });
 
   const people = useMemo(() => [userId, ...orders.flatMap(getPeople)], [orders, userId]);
   const names = usePeopleNames(people);

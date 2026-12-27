@@ -162,7 +162,6 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
     userId: authUser?.id,
     scope: "production-profile",
     refreshOrders: () => fetchProfile({ silent: true }),
-    tables: ["orders", "order_production_files", "order_production_assignments"],
   });
 
   const profile = data?.profile || fallbackProfile || null;

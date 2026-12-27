@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isInvoiceFlowOn, listInvoices } from "../services/invoicesService";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
+import { mayBeAnything } from "../utils/orderChanges";
 
 const NOTHING = [];
 const EMPTY = { enabled: false, invoices: NOTHING, ownOrderIds: NOTHING, collectedToday: 0, creditBalance: 0, loaded: false, failed: false };
-const REALTIME_TABLES = ["orders"];
 const SEARCH_DELAY_MS = 300;
 const SEARCH_LENGTH = 3;
 
@@ -19,11 +19,13 @@ export function useInvoiceList(userId, search = "") {
   const [state, setState] = useState(EMPTY);
   const [found, setFound] = useState(NOTHING);
   const versionRef = useRef(0);
+  // The switch, which a change of an order never moves.
+  const enabledRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId) return false;
     const version = ++versionRef.current;
-    const [flow, list] = await Promise.all([isInvoiceFlowOn(), listInvoices()]);
+    const [flow, list] = await Promise.all([mayBeAnything(changes) ? isInvoiceFlowOn() : { data: enabledRef.current }, listInvoices()]);
     if (version !== versionRef.current) return true;
     const error = flow.error || list.error;
     if (error) {
@@ -31,6 +33,7 @@ export function useInvoiceList(userId, search = "") {
       setState((current) => ({ ...current, failed: true }));
       return false;
     }
+    enabledRef.current = flow.data;
     setState({
       enabled: flow.data === true,
       invoices: toList(list.data),
@@ -50,7 +53,7 @@ export function useInvoiceList(userId, search = "") {
       setState(EMPTY);
     };
   }, [refresh]);
-  useOrdersRealtimeSync({ userId, scope: "invoices", refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "invoices", refreshOrders: refresh });
 
   const text = search.trim();
   useEffect(() => {

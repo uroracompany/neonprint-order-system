@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isInvoiceFlowOn, listOwnInvoices, readInvoice } from "../services/invoicesService";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
+import { mayBeAnything } from "../utils/orderChanges";
 
 const NOTHING = [];
 const OFF = { enabled: false, invoices: NOTHING, loaded: false };
-// The database tells about an invoice as a change of its order.
-const REALTIME_TABLES = ["orders"];
 
 /**
  * The invoices of the orders of one person, by order, and whether new ones are made (the switch of Administración). While they
@@ -14,11 +13,13 @@ const REALTIME_TABLES = ["orders"];
 export function useOrderInvoices(userId) {
   const [state, setState] = useState(OFF);
   const versionRef = useRef(0);
+  // The switch, which a change of an order never moves.
+  const enabledRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId) return false;
     const version = ++versionRef.current;
-    const [flow, list] = await Promise.all([isInvoiceFlowOn(), listOwnInvoices()]);
+    const [flow, list] = await Promise.all([mayBeAnything(changes) ? isInvoiceFlowOn() : { data: enabledRef.current }, listOwnInvoices()]);
     if (version !== versionRef.current) return true;
     const error = flow.error || list.error;
     if (error) {
@@ -26,6 +27,7 @@ export function useOrderInvoices(userId) {
       setState((current) => ({ ...current, loaded: true }));
       return false;
     }
+    enabledRef.current = flow.data;
     setState({ enabled: flow.data === true, invoices: list.data, loaded: true });
     return true;
   }, [userId]);
@@ -37,7 +39,7 @@ export function useOrderInvoices(userId) {
       setState(OFF);
     };
   }, [refresh]);
-  useOrdersRealtimeSync({ userId, scope: "order-invoices", refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "order-invoices", refreshOrders: refresh });
 
   const byOrder = useMemo(() => Object.fromEntries(state.invoices.map((invoice) => [invoice.order_id, invoice])), [state.invoices]);
   return { enabled: state.enabled, loaded: state.loaded, byOrder, refresh };

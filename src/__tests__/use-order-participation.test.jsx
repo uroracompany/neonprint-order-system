@@ -1,24 +1,16 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthContext } from "../contexts/authStateContext";
 import { useOrderParticipation } from "../hooks/useOrderParticipation";
 
-const { rpc, channel, removeChannel } = vi.hoisted(() => ({
-  rpc: vi.fn(),
-  channel: vi.fn(),
-  removeChannel: vi.fn(),
-}));
+const { rpc, live } = vi.hoisted(() => ({ rpc: vi.fn(), live: { listener: null } }));
 
-vi.mock("../../supabaseClient", () => ({ supabase: { rpc, channel, removeChannel } }));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc } }));
+vi.mock("../utils/realtimeCoordinator", () => ({ registerRealtimeListener: (listener) => { live.listener = listener; return () => {}; } }));
 
 describe("useOrderParticipation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    const channelInstance = {
-      on: vi.fn(function on() { return this; }),
-      subscribe: vi.fn(function subscribe() { return this; }),
-    };
-    channel.mockReturnValue(channelInstance);
-    removeChannel.mockResolvedValue();
   });
 
   it("exposes the RPC timeline after a successful response", async () => {
@@ -75,36 +67,17 @@ describe("useOrderParticipation", () => {
     expect(result.current.timeline).toEqual([{ action: "new order" }]);
   });
 
-  it("coalesces realtime bursts and cancels a pending refresh when unmounted", async () => {
-    vi.useFakeTimers();
+  it("reads the history again only when this order changes", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
-    const { unmount } = renderHook(() => useOrderParticipation("order-3"));
-
-    try {
-      await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-      });
-      expect(rpc).toHaveBeenCalledTimes(1);
-
-      const channelInstance = channel.mock.results[0].value;
-      const callbacks = channelInstance.on.mock.calls.map(([, , callback]) => callback);
-      act(() => callbacks.forEach((callback) => callback()));
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(100);
-      });
-      expect(rpc).toHaveBeenCalledTimes(2);
-
-      act(() => callbacks[0]());
-      unmount();
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(100);
-      });
-      expect(rpc).toHaveBeenCalledTimes(2);
-    } finally {
-      unmount();
-      vi.useRealTimers();
-    }
+    const wrapper = ({ children }) => <AuthContext value={{ user: { id: "ana" } }}>{children}</AuthContext>;
+    renderHook(() => useOrderParticipation("order-3"), { wrapper });
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    expect(live.listener.userId).toBe("ana");
+    await act(() => live.listener.onChange({ changes: [{ id: "other", operation: "UPDATE" }] }));
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(() => live.listener.onChange({ changes: [{ id: "order-3", operation: "UPDATE" }] }));
+    expect(rpc).toHaveBeenCalledTimes(2);
+    await act(() => live.listener.onChange({ changes: [{ id: null, operation: "RECONCILE" }] }));
+    expect(rpc).toHaveBeenCalledTimes(3);
   });
 });

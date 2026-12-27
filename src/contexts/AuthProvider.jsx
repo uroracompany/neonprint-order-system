@@ -13,7 +13,7 @@ import {
   subscribeToAuthInvalidation,
 } from "../utils/authManager";
 import { AUTH_NOTICE, getLoginErrorCode } from "../utils/authFeedback";
-import { getAuthProfile } from "../utils/authProfile";
+import { getAuthProfilePatiently } from "../utils/authProfile";
 import { getAuthMfaState } from "../utils/authMfa";
 import { keepServerTime } from "../services/serverTimeService";
 
@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
 
     let data;
     try {
-      data = await getAuthProfile(userId);
+      data = await getAuthProfilePatiently(userId);
     } catch (error) {
       throw Object.assign(error, { code: AUTH_NOTICE.PROFILE_UNAVAILABLE });
     }
@@ -169,7 +169,12 @@ export function AuthProvider({ children }) {
     let nextProfile = profileRef.current;
     try {
       if (shouldLoadProfile) {
-        nextProfile = await loadProfile(nextUser.id, isCurrent);
+        nextProfile = await loadProfile(nextUser.id, isCurrent).catch((error) => {
+          // Someone who is already working goes on with the profile that was checked before: the database decides what they may do.
+          if (!isSameUser || !profileRef.current) throw error;
+          console.warn("No se pudo volver a comprobar el perfil:", error.message || error);
+          return profileRef.current;
+        });
       }
       if (!isCurrent()) return;
 

@@ -19,7 +19,6 @@ describe("modulo de gestion de creditos", () => {
     const sharedHook = readProjectFile("src/hooks/useOrdersRealtimeSync.js");
 
     expect(sharedHook).toContain("registerRealtimeListener");
-    expect(sharedHook).toContain("tables: realtimeTables");
   });
 
   it("keeps credit settlement in Caja and makes the administrative follow-up read-only", () => {

@@ -3,9 +3,11 @@ import { listPrinters, listProductionOrders, listReturnedWork, readProductionAre
 import { getAreaPrinters } from "../utils/productionWork";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { usePeopleNames } from "./usePeopleNames";
+import { mayBeAnything } from "../utils/orderChanges";
 
-const REALTIME_TABLES = ["orders", "order_files", "order_production_files"];
 const EMPTY = { orders: [], returns: {}, area: null, loaded: false, error: null };
+
+const readShop = (areaCode) => Promise.all([readProductionArea(areaCode), listPrinters()]);
 
 /**
  * The orders of Producción that this person works on and the area they work in, kept up to date in real time.
@@ -19,12 +21,14 @@ export function useProductionOrders(userId, areaCode) {
   const [state, setState] = useState(EMPTY);
   const [revision, setRevision] = useState(0);
   const versionRef = useRef(0);
+  // The area and its printers, which a change of an order never moves.
+  const shopRef = useRef(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId || !areaCode) return false;
     const version = ++versionRef.current;
     setState((current) => (current.error ? { ...current, error: null } : current));
-    const [orders, area, printers] = await Promise.all([listProductionOrders(), readProductionArea(areaCode), listPrinters()]);
+    const [orders, [area, printers]] = await Promise.all([listProductionOrders(), !shopRef.current || mayBeAnything(changes) ? readShop(areaCode) : shopRef.current]);
     const returned = orders.data ? await listReturnedWork(orders.data.map((order) => order.id)) : null;
     if (version !== versionRef.current) return true;
     const error = orders.error || area.error || printers.error || (area.data ? null : new Error("Área no encontrada"));
@@ -34,6 +38,7 @@ export function useProductionOrders(userId, areaCode) {
       return false;
     }
     if (returned.error) console.warn("No se pudieron leer las devoluciones de Entrega:", returned.error.message || returned.error);
+    shopRef.current = [area, printers];
     const leaderId = area.data.leader_id || null;
     setState({
       orders: orders.data.filter((order) => !order.is_archived && !order.is_archived_admin),
@@ -57,11 +62,12 @@ export function useProductionOrders(userId, areaCode) {
 
   useEffect(() => {
     versionRef.current += 1;
+    shopRef.current = null;
     setState(EMPTY);
     void refresh();
     return () => { versionRef.current += 1; };
   }, [refresh]);
-  useOrdersRealtimeSync({ userId, scope: "production", refreshOrders: refresh, tables: REALTIME_TABLES });
+  useOrdersRealtimeSync({ userId, scope: "production", refreshOrders: refresh });
 
   const people = useMemo(() => state.orders.flatMap((order) => [
     order.seller_id || order.created_by, order.designer_id, ...order.order_production_files.map((file) => file.assigned_to),

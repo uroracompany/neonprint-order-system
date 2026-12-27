@@ -2,21 +2,17 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { supabase } from '../../supabaseClient'
 import useOrdersRealtimeSync from '../hooks/useOrdersRealtimeSync'
-import { __resetRealtimeCoordinatorForTests } from '../utils/realtimeCoordinator'
+import { __resetRealtimeCoordinatorForTests, MIN_GAP_MS, STALE_MS } from '../utils/realtimeCoordinator'
 
 vi.mock('../../supabaseClient', () => ({
-  supabase: {
-    realtime: { setAuth: vi.fn() },
-    channel: vi.fn(),
-    removeChannel: vi.fn(),
-  },
+  supabase: { realtime: { setAuth: vi.fn() }, channel: vi.fn(), removeChannel: vi.fn() },
 }))
 
-const flushConnection = async () => {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
+const EVERYTHING = { changes: [{ id: null, operation: 'RECONCILE' }] }
+const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+const setVisible = (value) => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: value ? 'visible' : 'hidden' })
+  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 describe('useOrdersRealtimeSync', () => {
@@ -24,24 +20,18 @@ describe('useOrdersRealtimeSync', () => {
 
   beforeEach(() => {
     vi.useFakeTimers()
+    // The most that a window waits to spread the readings.
+    vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     channels = []
     supabase.realtime.setAuth.mockResolvedValue()
-    supabase.removeChannel.mockResolvedValue()
-    supabase.channel.mockImplementation((name, options) => {
-      const handlers = { broadcast: [], postgres_changes: [] }
+    supabase.removeChannel.mockReset()
+    supabase.channel.mockReset().mockImplementation((name, options) => {
       const channel = {
         name,
         options,
-        handlers,
-        statusCallback: null,
-        on: vi.fn((type, filter, callback) => {
-          handlers[type].push({ filter, callback })
-          return channel
-        }),
-        subscribe: vi.fn((callback) => {
-          channel.statusCallback = callback
-          return channel
-        }),
+        on: vi.fn((type, { event }, callback) => { channel[`${type}:${event}`] = callback; return channel }),
+        subscribe: vi.fn((callback) => { channel.status = callback; return channel }),
       }
       channels.push(channel)
       return channel
@@ -49,170 +39,170 @@ describe('useOrdersRealtimeSync', () => {
   })
 
   afterEach(() => {
+    setVisible(true)
     __resetRealtimeCoordinatorForTests()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
-  it('shares one Broadcast and one Postgres Changes channel for the same user', async () => {
-    const firstRefresh = vi.fn().mockResolvedValue()
-    const secondRefresh = vi.fn().mockResolvedValue()
-    const first = renderHook(() => useOrdersRealtimeSync({ userId: 'user-1', scope: 'quote', refreshOrders: firstRefresh }))
-    const second = renderHook(() => useOrdersRealtimeSync({ userId: 'user-1', scope: 'delivery', refreshOrders: secondRefresh }))
-    await flushConnection()
+  const setup = async (props = {}) => {
+    const refreshOrders = vi.fn().mockResolvedValue()
+    const view = renderHook(() => useOrdersRealtimeSync({ userId: 'ana', scope: 'quote', refreshOrders, ...props }))
+    await pass(0)
+    return { refreshOrders, ...view }
+  }
+  const tell = (id, operation = 'UPDATE') => act(() => channels[0]['broadcast:order_changed']({ payload: { order_id: id, operation } }))
+  const connect = async (refreshOrders) => {
+    act(() => channels[0].status('SUBSCRIBED'))
+    await pass(MIN_GAP_MS)
+    refreshOrders.mockClear()
+    await pass(MIN_GAP_MS)
+  }
 
-    expect(supabase.channel).toHaveBeenCalledTimes(2)
-    expect(channels[0].name).toBe('orders:user:user-1')
-    expect(channels[1].name).toBe('realtime:data:user-1:orders')
-
-    act(() => {
-      channels[0].handlers.broadcast[0].callback({
-        payload: { order_id: 'order-1', operation: 'UPDATE' },
-      })
-    })
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-
-    expect(firstRefresh).toHaveBeenCalledTimes(1)
-    expect(secondRefresh).toHaveBeenCalledTimes(1)
-
-    // Broadcast is primary and Postgres Changes is the fallback. The fallback
-    // copy of the same update must not cause a second full reconciliation.
-    act(() => {
-      channels[1].handlers.postgres_changes[0].callback({
-        eventType: 'UPDATE', new: { id: 'order-1' },
-      })
-    })
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-
-    expect(firstRefresh).toHaveBeenCalledTimes(1)
-    expect(secondRefresh).toHaveBeenCalledTimes(1)
-    // A rapid second UPDATE could be a real new write, not the fallback copy.
-    // The trailing reconciliation reads the final value once the burst settles.
-    await act(async () => vi.advanceTimersByTimeAsync(850))
-    expect(firstRefresh).toHaveBeenCalledTimes(2)
-    expect(secondRefresh).toHaveBeenCalledTimes(2)
-    first.unmount()
-    second.unmount()
+  it('listens in one private channel, whatever screens the window shows', async () => {
+    const one = await setup()
+    const other = await setup({ scope: 'invoices' })
+    expect(channels).toHaveLength(1)
+    expect(channels[0]).toMatchObject({ name: 'orders:user:ana', options: { config: { private: true } } })
+    await connect(one.refreshOrders)
+    other.refreshOrders.mockClear()
+    tell('o1')
+    await pass(1_000)
+    expect(one.refreshOrders).toHaveBeenCalledExactlyOnceWith({ changes: [{ id: 'o1', operation: 'UPDATE' }] })
+    expect(other.refreshOrders).toHaveBeenCalledOnce()
   })
 
-  it('does not lose a second update of the same order within the duplicate window', async () => {
-    const refreshOrders = vi.fn().mockResolvedValue()
-    renderHook(() => useOrdersRealtimeSync({ userId: 'quote-rapid-updates', scope: 'quote', refreshOrders }))
-    await flushConnection()
-    const emit = () => channels[0].handlers.broadcast[0].callback({ payload: { order_id: 'order-1', operation: 'UPDATE' } })
-    act(emit)
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-    expect(refreshOrders).toHaveBeenCalledTimes(1)
-    act(emit)
-    await act(async () => vi.advanceTimersByTimeAsync(850))
+  it('reads once for all that one action writes, and no more often than the gap while changes keep coming', async () => {
+    const { refreshOrders } = await setup()
+    await connect(refreshOrders)
+    tell('o1')
+    await pass(100)
+    tell('o1')
+    tell('o2', 'INSERT')
+    await pass(900)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith({ changes: [{ id: 'o1', operation: 'UPDATE' }, { id: 'o2', operation: 'INSERT' }] })
+
+    // The last change is never lost.
+    for (let i = 0; i < 10; i += 1) {
+      tell('o3')
+      await pass(200)
+    }
+    expect(refreshOrders).toHaveBeenCalledOnce()
+    await pass(MIN_GAP_MS)
     expect(refreshOrders).toHaveBeenCalledTimes(2)
-    expect(refreshOrders).toHaveBeenLastCalledWith(expect.objectContaining({ changes: [{ table: 'orders', id: null, operation: 'RECONCILE' }] }))
+    expect(refreshOrders).toHaveBeenLastCalledWith({ changes: [{ id: 'o3', operation: 'UPDATE' }] })
   })
 
-  it('reconciles once after the initial subscription and again after a reconnect', async () => {
-    const refreshOrders = vi.fn().mockResolvedValue()
-    const { unmount } = renderHook(() => useOrdersRealtimeSync({
-      userId: 'user-2', scope: 'quote', refreshOrders,
-    }))
-    await flushConnection()
+  it('waits for the reading that is on its way before it asks again', async () => {
+    const { refreshOrders } = await setup()
+    await connect(refreshOrders)
+    let finish
+    refreshOrders.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+    tell('o1')
+    await pass(1_000)
+    tell('o2')
+    await pass(30_000)
+    expect(refreshOrders).toHaveBeenCalledOnce()
+    await act(async () => finish())
+    await pass(MIN_GAP_MS)
+    expect(refreshOrders).toHaveBeenCalledTimes(2)
+  })
 
-    act(() => {
-      channels.forEach(channel => channel.statusCallback('SUBSCRIBED'))
-    })
-    await act(async () => vi.advanceTimersByTimeAsync(100))
+  it('lets an expensive screen read less often', async () => {
+    const { refreshOrders } = await setup({ gapMs: 30_000 })
+    await pass(30_000)
+    refreshOrders.mockClear()
+    tell('o1')
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledOnce()
+    tell('o2')
+    await pass(20_000)
+    expect(refreshOrders).toHaveBeenCalledOnce()
+    await pass(10_000)
+    expect(refreshOrders).toHaveBeenCalledTimes(2)
+  })
 
-    expect(refreshOrders).toHaveBeenCalledTimes(1)
-    expect(refreshOrders).toHaveBeenLastCalledWith(expect.objectContaining({
-      tables: new Set(['orders']),
-      changes: [{ table: 'orders', id: null, operation: 'RECONCILE' }],
-    }))
-
+  it('reads everything when a change does not say its order, and after connecting', async () => {
+    const { refreshOrders } = await setup()
+    act(() => channels[0].status('SUBSCRIBED'))
+    await pass(MIN_GAP_MS)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
+    refreshOrders.mockClear()
+    await pass(MIN_GAP_MS)
+    tell('o1')
+    tell(undefined, 'RECONCILE')
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
     refreshOrders.mockClear()
     act(() => {
-      channels[0].statusCallback('TIMED_OUT', new Error('connection lost'))
-      channels[0].statusCallback('SUBSCRIBED')
+      channels[0].status('CHANNEL_ERROR', new Error('sin red'))
+      channels[0].status('SUBSCRIBED')
     })
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-
-    expect(refreshOrders).toHaveBeenCalledTimes(1)
-    unmount()
+    await pass(MIN_GAP_MS)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
   })
 
-  it('reconciles once when online, focused, or visible without a buffered event', async () => {
-    const refreshOrders = vi.fn().mockResolvedValue()
-    renderHook(() => useOrdersRealtimeSync({
-      userId: 'user-recovery-events', scope: 'designer', refreshOrders,
-    }))
-    await flushConnection()
-
-    act(() => channels.forEach(channel => channel.statusCallback('SUBSCRIBED')))
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-    refreshOrders.mockClear()
-
-    act(() => {
-      window.dispatchEvent(new Event('focus'))
-      window.dispatchEvent(new Event('online'))
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-
-    expect(refreshOrders).toHaveBeenCalledTimes(1)
-    expect(refreshOrders).toHaveBeenCalledWith(expect.objectContaining({
-      tables: new Set(['orders']),
-      changes: [{ table: 'orders', id: null, operation: 'RECONCILE' }],
-    }))
-  })
-
-  it('reconciles a listener that joins an already subscribed user group', async () => {
-    const firstRefresh = vi.fn().mockResolvedValue()
-    const secondRefresh = vi.fn().mockResolvedValue()
-    renderHook(() => useOrdersRealtimeSync({
-      userId: 'user-late-listener', scope: 'quote', refreshOrders: firstRefresh,
-    }))
-    await flushConnection()
-
-    act(() => channels.forEach(channel => channel.statusCallback('SUBSCRIBED')))
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-    firstRefresh.mockClear()
-
-    renderHook(() => useOrdersRealtimeSync({
-      userId: 'user-late-listener', scope: 'delivery', refreshOrders: secondRefresh,
-    }))
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-
-    expect(secondRefresh).toHaveBeenCalledTimes(1)
-    expect(firstRefresh).toHaveBeenCalledTimes(1)
-  })
-
-  it('defers a real change received while hidden until the document becomes visible', async () => {
-    const refreshOrders = vi.fn().mockResolvedValue()
-    renderHook(() => useOrdersRealtimeSync({
-      userId: 'user-3', scope: 'production', refreshOrders,
-      tables: ['orders', 'order_production_files'],
-    }))
-    await flushConnection()
-    act(() => channels.forEach(channel => channel.statusCallback('SUBSCRIBED')))
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-    refreshOrders.mockClear()
-
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
-    act(() => channels[1].handlers.postgres_changes.find(({ filter }) => filter.table === 'order_production_files').callback({
-      eventType: 'UPDATE', new: { id: 'file-1' },
-    }))
-    await act(async () => vi.advanceTimersByTimeAsync(200))
+  it('still reads now and then while it cannot connect, and not while it is connected', async () => {
+    const { refreshOrders } = await setup()
+    act(() => channels[0].status('CHANNEL_ERROR'))
+    await pass(STALE_MS + 1_000)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
+    await connect(refreshOrders)
+    await pass(STALE_MS * 3)
     expect(refreshOrders).not.toHaveBeenCalled()
+  })
 
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
-    act(() => document.dispatchEvent(new Event('visibilitychange')))
-    await act(async () => vi.advanceTimersByTimeAsync(100))
-    expect(refreshOrders).toHaveBeenCalledTimes(1)
-    const changeSet = refreshOrders.mock.calls[0][0]
-    expect(changeSet.tables).toEqual(new Set(['orders', 'order_production_files']))
-    expect(changeSet.changes).toContainEqual({
-      table: 'order_production_files', id: 'file-1', operation: 'UPDATE',
-    })
-    expect(changeSet.changes).toContainEqual({
-      table: 'order_production_files', id: null, operation: 'RECONCILE',
-    })
+  it('keeps a hidden page still and reads what changed when it is seen', async () => {
+    const { refreshOrders } = await setup()
+    await connect(refreshOrders)
+    act(() => setVisible(false))
+    tell('o1')
+    await pass(20_000)
+    expect(refreshOrders).not.toHaveBeenCalled()
+    act(() => setVisible(true))
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith({ changes: [{ id: 'o1', operation: 'UPDATE' }] })
+  })
+
+  it('does not read again for looking at another window for a moment, but it does after a while away', async () => {
+    const { refreshOrders } = await setup()
+    await connect(refreshOrders)
+    act(() => window.dispatchEvent(new Event('focus')))
+    await pass(MIN_GAP_MS)
+    expect(refreshOrders).not.toHaveBeenCalled()
+    await pass(STALE_MS)
+    act(() => window.dispatchEvent(new Event('focus')))
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
+    refreshOrders.mockClear()
+    await pass(MIN_GAP_MS)
+    act(() => window.dispatchEvent(new Event('online')))
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
+  })
+
+  it('keeps the channel when the page changes, and closes it when nobody listens', async () => {
+    const first = await setup()
+    first.unmount()
+    await pass(1_000)
+    const second = await setup({ scope: 'delivery' })
+    await pass(10_000)
+    expect(channels).toHaveLength(1)
+    expect(supabase.removeChannel).not.toHaveBeenCalled()
+    second.unmount()
+    await pass(6_000)
+    expect(supabase.removeChannel).toHaveBeenCalledExactlyOnceWith(channels[0])
+  })
+
+  it('goes on after a reading that fails', async () => {
+    const { refreshOrders } = await setup()
+    await connect(refreshOrders)
+    refreshOrders.mockRejectedValueOnce(new Error('sin red'))
+    tell('o1')
+    await pass(1_000)
+    await pass(MIN_GAP_MS)
+    tell('o1')
+    await pass(1_000)
+    expect(refreshOrders).toHaveBeenCalledTimes(2)
   })
 })
