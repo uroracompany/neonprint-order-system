@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ calls: [], list: null, one: null, realtime: null }));
+const db = vi.hoisted(() => ({ calls: [], list: null, one: null, realtime: null, found: null }));
 vi.mock("../../supabaseClient", () => ({
   supabase: {
     from: (table) => {
@@ -11,7 +11,11 @@ vi.mock("../../supabaseClient", () => ({
         select: (columns) => { call.columns = columns; return query; },
         eq: (field, value) => { call.eq[field] = value; return query; },
         in: (field, values) => { call.in = { [field]: values }; return query; },
-        order: (field, options) => { call.order = [field, options]; return db.list(); },
+        or: (conditions) => { call.or = conditions; return query; },
+        // By date and then by number, so that two readings go one after the other.
+        order: (field, options) => { call.order = [field, options]; if (call.match) return query; const reading = db.list(); return Object.assign(reading, { order: () => reading }); },
+        match: (owner) => { call.match = owner; return query; },
+        limit: (count) => { call.limit = count; return db.found(); },
         maybeSingle: () => db.one(),
       };
       return query;
@@ -31,8 +35,8 @@ beforeEach(() => {
   Object.assign(db, { calls: [], list: answer([row("b"), row("a")]), one: answer(null) });
 });
 
-const setup = async () => {
-  const { result } = renderHook(() => useDesignerOrders("yo"));
+const setup = async (options) => {
+  const { result } = renderHook(() => useDesignerOrders("yo", options));
   await waitFor(() => expect(result.current.loading).toBe(false));
   return result;
 };
@@ -47,6 +51,16 @@ describe("orders of a designer", () => {
     // The files say which order they belong to, and the rules check it.
     expect(call.columns).toMatch(/order_files\(id, order_id/);
     expect(call.columns).toMatch(/order_production_files\(id, order_id/);
+  });
+
+  it("leaves out what was over a month ago, and finds it when it is searched or it is the one of the address", async () => {
+    db.found = answer([row("vieja"), row("a")]);
+    db.one = answer(row("de la dirección"));
+    const result = await setup({ search: "Aurora", openId: "de la dirección" });
+    expect(db.calls[0].or).toMatch(/^status\.not\.in\.\(in_Delivered,cancelled\),updated_at\.gte\./);
+    await waitFor(() => expect(result.current.orders.map(({ id }) => id)).toEqual(["de la dirección", "b", "a", "vieja"]));
+    expect(result.current.isReady).toBe(true);
+    expect(db.calls.find((call) => call.limit)).toMatchObject({ match: { designer_id: "yo" }, or: expect.stringContaining("client_name.ilike") });
   });
 
   it("reads all of them again when anything may have changed", async () => {

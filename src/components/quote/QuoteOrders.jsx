@@ -61,9 +61,8 @@ function getSellers(orders, names) {
   return ids.filter((id) => names[id]).map((id) => ({ value: id, label: names[id] })).sort((a, b) => a.label.localeCompare(b.label, "es"));
 }
 
-/** `answered`: the returns that came back corrected and Caja has not seen, by order. */
-export default function QuoteOrders({ orders, userId, loading, error, names, paidToday, reviews, newOrders, answered, onRetry, onAction, busy }) {
-  const [search, setSearch] = useState("");
+/** `search`: the page has it, because it also asks the server. `answered`: the returns that came back corrected and Caja has not seen, by order. */
+export default function QuoteOrders({ orders, userId, loading, error, search, onSearchChange, isSearching, names, paidToday, reviews, newOrders, answered, onRetry, onAction, busy }) {
   const [filters, setFilters] = useState(QUOTE_FILTER_DEFAULTS);
   const appliedSearch = useDeferredValue(search).trim();
   const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout(
@@ -89,7 +88,7 @@ export default function QuoteOrders({ orders, userId, loading, error, names, pai
 
   // Searching or filtering always starts again from page 1.
   const changeSearch = (value) => {
-    setSearch(value);
+    onSearchChange(value);
     setPage(1);
   };
   const changeFilters = (patch) => {
@@ -101,6 +100,7 @@ export default function QuoteOrders({ orders, userId, loading, error, names, pai
     changeFilters(QUOTE_FILTER_DEFAULTS);
   };
   const activeStat = appliedSearch ? undefined : getQuoteActiveStat(filters);
+  const isLoading = loading || (Boolean(appliedSearch) && isSearching && !matching.length);
   const count = (value) => (loading || error ? "—" : value);
 
   return (
@@ -157,9 +157,9 @@ export default function QuoteOrders({ orders, userId, loading, error, names, pai
         views={views}
         viewMode={viewMode}
         columns={TABLE_COLUMNS}
-        loading={loading}
+        loading={isLoading}
         skeletonCount={pageOptions.pageSize}
-        message={error || (!loading && matching.length === 0) ? getBoardMessage({
+        message={error || (!isLoading && matching.length === 0) ? getBoardMessage({
           error,
           search: appliedSearch,
           filtered: hasQuoteFilters(filters),

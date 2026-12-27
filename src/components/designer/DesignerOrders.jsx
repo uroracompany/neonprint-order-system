@@ -52,10 +52,9 @@ const SETTLED = {
 };
 const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Llegan cuando Ventas te las envía o cuando creas una." };
 
-/** `invoices`: useOrderInvoices. `uploads`: the ones of useExpressOrders. */
-export default function DesignerOrders({ orders, invoices, uploads = NONE, userId, loading, error, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
+/** `search`: the page has it, because it also asks the server. `invoices`: useOrderInvoices. `uploads`: the ones of useExpressOrders. */
+export default function DesignerOrders({ orders, invoices, uploads = NONE, userId, loading, error, search, onSearchChange, isSearching, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
   const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
-  const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(DESIGNER_FILTER_DEFAULTS);
   const appliedSearch = useDeferredValue(search).trim();
   const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout(
@@ -77,7 +76,7 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
 
   // Searching or filtering always starts again from page 1.
   const changeSearch = (value) => {
-    setSearch(value);
+    onSearchChange(value);
     setPage(1);
   };
   const changeFilters = (patch) => {
@@ -89,6 +88,7 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
     changeFilters(DESIGNER_FILTER_DEFAULTS);
   };
   const activeStat = appliedSearch ? undefined : getDesignerActiveStat(filters);
+  const isLoading = loading || (Boolean(appliedSearch) && isSearching && !matching.length);
   const count = (value) => (loading || error ? "—" : value);
 
   return (
@@ -141,9 +141,9 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
         views={views}
         viewMode={viewMode}
         columns={TABLE_COLUMNS}
-        loading={loading}
+        loading={isLoading}
         skeletonCount={pageOptions.pageSize}
-        message={error || (!loading && matching.length === 0) ? getBoardMessage({
+        message={error || (!isLoading && matching.length === 0) ? getBoardMessage({
           error,
           search: appliedSearch,
           filtered: hasDesignerFilters(filters),

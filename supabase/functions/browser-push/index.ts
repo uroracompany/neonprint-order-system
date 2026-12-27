@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import webPush from "npm:web-push@3.6.7";
 import { isAllowedBrowserPushEndpoint } from "./push-endpoint.ts";
 import { buildPushPayload } from "./push-payload.ts";
+import { getServerKey } from "./server-key.ts";
 
 type PushSubscription = {
   endpoint?: string;
@@ -21,7 +22,7 @@ const json = (status: number, value: Record<string, unknown>) => new Response(JS
 
 const getEnvironment = () => ({
   url: Deno.env.get("SUPABASE_URL"),
-  serviceRoleKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+  serviceRoleKey: getServerKey((name) => Deno.env.get(name)),
   publicKey: Deno.env.get("VAPID_PUBLIC_KEY"),
   privateKey: Deno.env.get("VAPID_PRIVATE_KEY"),
   subject: Deno.env.get("VAPID_SUBJECT"),

@@ -40,16 +40,22 @@ const saveOrder = (order, changes) => supabase.rpc("designer_update_full_order",
   p_new_production_files: [],
 });
 
+const SAVE_ATTEMPTS = 5;
+
 // Saves some fields of an order in Diseño. The database refuses it if the order changed after it was read; when what
 // changed was something else (a file that finished uploading, for example) it saves over the version that `reload` brings.
 // `isInvoiced`: Caja has it with its invoice, so only the work and the Voucher can change. `isAdmin`: Administración saves it, at any stage.
 export async function updateDesignerOrder(order, changes, reload, { isInvoiced = false, isAdmin = false } = {}) {
   const save = isAdmin ? editOrder : isInvoiced ? updateInvoicedOrder : saveOrder;
-  const answer = await save(order, changes);
-  if (!isOrderStale(answer.error)) return answer;
-  const fresh = await reload(order.id);
-  const isSame = (field) => JSON.stringify(fresh[field] ?? null) === JSON.stringify(order[field] ?? null);
-  return fresh && Object.keys(changes).every(isSame) ? save(fresh, changes) : answer;
+  const isSame = (fresh) => fresh && Object.keys(changes).every((field) => JSON.stringify(fresh[field] ?? null) === JSON.stringify(order[field] ?? null));
+  let answer = await save(order, changes);
+  // Several times: files that upload together, or Caja while it collects, change the order again before the next save arrives.
+  for (let attempt = 1; attempt < SAVE_ATTEMPTS && isOrderStale(answer.error); attempt += 1) {
+    const fresh = await reload(order.id);
+    if (!isSame(fresh)) return answer;
+    answer = await save(fresh, changes);
+  }
+  return answer;
 }
 
 const getVoucherUpload = (orderId, file, onProgress) => ({

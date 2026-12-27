@@ -76,7 +76,7 @@ beforeEach(() => {
   mocks.express = { uploads: {}, create: vi.fn(async () => ({})), upload: vi.fn() };
   mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
   mocks.list = {
-    orders: [order], loaded: true, loading: false, error: null, edited: {},
+    orders: [order], isReady: true, loading: false, error: null, edited: {},
     refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(), markSeen: vi.fn(),
   };
 });
@@ -97,7 +97,7 @@ describe("page of Diseño", () => {
   });
 
   it("shows that the order is on its way while the list loads", async () => {
-    mocks.list = { ...mocks.list, orders: [], loaded: false, loading: true };
+    mocks.list = { ...mocks.list, orders: [], isReady: false, loading: true };
     await open(`/designer?orderId=${ORDER_ID}`);
     expect(screen.getByRole("status", { name: "Cargando la orden" })).toBeInTheDocument();
   });

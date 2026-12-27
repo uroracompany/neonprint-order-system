@@ -6,6 +6,7 @@
 // - covered: an order is open over it. quiet: something else is being done, so the notices wait.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePendingCreditsAlert } from "../../hooks/usePendingCreditsAlert";
+import { getCreditAgeDays } from "../../utils/creditAging";
 import { CREDIT_LIST, getDebt } from "../../utils/quoteCreditView";
 import DueRemindersWindow from "../credits/DueRemindersWindow";
 import PendingCreditsWindow from "../credits/PendingCreditsWindow";
@@ -42,7 +43,10 @@ export default function QuoteCredits({ credits, balances, address, userId, order
     latestRef.current.address.openList();
   }, [isMissing]);
 
-  const owing = useMemo(() => groups.filter((item) => item.open.length).map(({ id, client, open }) => ({ id, name: client.name, phone: client.phone, count: open.length })), [groups]);
+  // The ones of today do not count: whoever gave that credit already knows.
+  const owing = useMemo(() => groups
+    .map(({ id, client, open }) => ({ id, name: client.name, phone: client.phone, count: open.filter((item) => getCreditAgeDays(item.creditIssuedAt) >= 1).length }))
+    .filter((item) => item.count > 0), [groups]);
   const pending = usePendingCreditsAlert(userId, owing.length > 0);
   const canNotify = !quiet && !dialog && !isClientOpen;
   const showsPending = canNotify && pending.isDue && owing.length > 0;

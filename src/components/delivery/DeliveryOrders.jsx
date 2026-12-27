@@ -28,9 +28,8 @@ const NO_DELIVERIES = { ...EMPTY.done, title: "No hay entregas aquí" };
 // Only what is still here can be new; what somebody else handed over has its own dark card.
 const isWaiting = (order) => [DELIVERY_STEP.READY, DELIVERY_STEP.UNPAID].includes(getDeliveryStep(order));
 
-/** `corrections`: what is still in Producción, `corrected`: what came back and was not opened yet, and `debts`: what is owed, all by order. */
-export default function DeliveryOrders({ orders, userId, loading, error, corrections, corrected, debts, newOrders, reviews, onRetry, onAction, busy }) {
-  const [search, setSearch] = useState("");
+/** `search`: the page has it, because it also asks the server. `corrections`: what is still in Producción, `corrected`: what came back and was not opened yet, and `debts`: what is owed, all by order. */
+export default function DeliveryOrders({ orders, userId, loading, error, search, onSearchChange, isSearching, corrections, corrected, debts, newOrders, reviews, onRetry, onAction, busy }) {
   const [group, setGroup] = useState("ready");
   const [period, setPeriod] = useState("today");
   const appliedSearch = useDeferredValue(search).trim();
@@ -51,6 +50,7 @@ export default function DeliveryOrders({ orders, userId, loading, error, correct
     setValue(value);
     setPage(1);
   };
+  const isLoading = loading || (Boolean(appliedSearch) && isSearching && !matching.length);
   const count = (value) => (loading || error ? "—" : value);
   const isDone = group === "done" && !appliedSearch;
 
@@ -60,7 +60,7 @@ export default function DeliveryOrders({ orders, userId, loading, error, correct
         busy={loading}
         active={appliedSearch ? undefined : group}
         onToggle={(id) => {
-          change(setSearch)("");
+          change(onSearchChange)("");
           setGroup(id);
           setPeriod("today");
         }}
@@ -73,7 +73,7 @@ export default function DeliveryOrders({ orders, userId, loading, error, correct
       />
       <OrderToolbar
         search={search}
-        onSearchChange={change(setSearch)}
+        onSearchChange={change(onSearchChange)}
         searchPlaceholder="Buscar por cliente, teléfono o número de orden"
         viewMode={viewMode}
         onViewModeChange={changeViewMode}
@@ -90,14 +90,14 @@ export default function DeliveryOrders({ orders, userId, loading, error, correct
           views={views}
           viewMode={viewMode}
           columns={TABLE_COLUMNS}
-          loading={loading}
+          loading={isLoading}
           skeletonCount={pageOptions.pageSize}
-          message={error || (!loading && matching.length === 0) ? getBoardMessage({
+          message={error || (!isLoading && matching.length === 0) ? getBoardMessage({
             error,
             search: appliedSearch,
             empty: group === "done" && period !== "today" ? NO_DELIVERIES : EMPTY[group],
             onRetry,
-            onClearSearch: () => change(setSearch)(""),
+            onClearSearch: () => change(onSearchChange)(""),
           }) : null}
           onAction={onAction}
           busy={busy}

@@ -2,20 +2,17 @@
 import { supabase } from "../../supabaseClient";
 import { PRODUCTION_TRACKING_STATUS_OPTIONS } from "../utils/constants";
 import { PRODUCTION_ORDER_SELECT } from "../utils/orderListSelect";
-import { getNow } from "../utils/serverTime";
-
-const DAYS_KEPT = 30;
+import { readAllRows } from "../utils/readAllRows";
+import { getRecentStart } from "../utils/recentOrders";
 
 // The orders in Producción, and the ones that left it in the last days, to find a file that was finished.
-export const listProductionOrders = () => {
-  const since = new Date(getNow().getTime() - DAYS_KEPT * 24 * 60 * 60 * 1000).toISOString();
-  return supabase
-    .from("orders")
-    .select(PRODUCTION_ORDER_SELECT)
-    .in("status", PRODUCTION_TRACKING_STATUS_OPTIONS)
-    .or(`status.in.(in_Production,in_Termination),updated_at.gte.${since}`)
-    .order("created_at", { ascending: false });
-};
+export const listProductionOrders = () => readAllRows(() => supabase
+  .from("orders")
+  .select(PRODUCTION_ORDER_SELECT)
+  .in("status", PRODUCTION_TRACKING_STATUS_OPTIONS)
+  .or(`status.in.(in_Production,in_Termination),updated_at.gte."${getRecentStart()}"`)
+  .order("created_at", { ascending: false })
+  .order("id"));
 
 // What Entrega sent back and is not finished yet: [{ order_id, returning_delivery_id, returned_files }].
 export const listReturnedWork = (orderIds) => (

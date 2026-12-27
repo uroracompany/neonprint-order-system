@@ -38,12 +38,6 @@ const PRODUCTION_AREA_ROLES = {
   ploteo_producer: "ploteo",
 };
 
-const FALLBACK_PRODUCTION_AREA_LABELS = {
-  digital: "Digital",
-  dtf: "DTF",
-  ploteo: "Ploteo",
-};
-
 const PRODUCTION_FILE_STATUS_LABELS = {
   pending: "Pendiente",
   in_production: "En produccion",

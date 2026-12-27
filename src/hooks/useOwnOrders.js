@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
+import { readAllRows } from "../utils/readAllRows";
 import { useReadings } from "./useReadings";
 
 const EMPTY = { orders: [], loaded: false, error: null };
@@ -40,8 +41,10 @@ export function useOwnOrders({ userId, column, narrow, select, section, onShow }
     const { ids: changedIds, accept, fail } = begin(changes);
     setState((current) => (current.error ? { ...current, error: null } : current));
     const { narrow: narrowList = (query) => query } = latestRef.current;
-    const query = narrowList(readOrders());
-    const { data, error } = await (changedIds ? query.in("id", changedIds) : query).order("created_at", { ascending: false });
+    const { data, error } = await readAllRows(() => {
+      const query = narrowList(readOrders());
+      return (changedIds ? query.in("id", changedIds) : query).order("created_at", { ascending: false }).order("id");
+    });
     if (error || !data) {
       if (!fail(error)) return true;
       console.warn(`No se pudieron cargar las órdenes de ${section}:`, error?.message || "sin datos");

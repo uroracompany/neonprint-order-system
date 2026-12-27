@@ -1,6 +1,7 @@
 import { jsonResponse, requireAuthenticated } from "./auth-middleware.js";
 import { createClient } from "@supabase/supabase-js";
 import { areOrderTimestampsEquivalent } from "../src/utils/orderTimestamp.js";
+import { readAllRows } from "../src/utils/readAllRows.js";
 import { BUSINESS_TIME_ZONE } from "../src/utils/businessTimeZone.js";
 import { getPageWindow } from "../src/utils/pageWindow.js";
 import { isOrderReturned } from "../src/utils/orderStage.js";
@@ -1403,12 +1404,12 @@ async function handleList(payload, auth, env) {
 
   let [listResult, summaryResult, recentResult] = await Promise.all([
     fetchPage(pageWindow),
-    (globalOrderView ? (query) => query : applySellerOwnershipFilter)(
+    readAllRows(() => (globalOrderView ? (query) => query : applySellerOwnershipFilter)(
       auth.supabaseAdmin
         .from("orders")
         .select(SELLER_SUMMARY_COLUMNS, { count: "exact" }),
       sellerId
-    ),
+    ).order("id")),
     payload.includeDashboard === false
       ? Promise.resolve({ data: [], error: null })
       : (globalOrderView ? (query) => query : applySellerOwnershipFilter)(

@@ -78,7 +78,7 @@ beforeEach(() => {
   mocks.copyText.mockResolvedValue(true);
   Object.assign(mocks, { redraw: null, newOrderId: ORDER_ID, answered: {}, reviews: {}, toasts: [] });
   mocks.list = {
-    orders: [makeQuoteOrder()], loaded: true, loading: false, error: null, names: { carla: "Carla Ruiz", monica: "Mónica Pérez" }, paidToday: new Set(),
+    orders: [makeQuoteOrder()], loaded: true, isReady: true, loading: false, error: null, names: { carla: "Carla Ruiz", monica: "Mónica Pérez" }, paidToday: new Set(),
     refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(),
   };
   mocks.invoices = { enabled: false, isInUse: false, invoices: [], all: [], ownOrderIds: [], collectedToday: 0, creditBalance: 0, loaded: true, loading: false, failed: false, refresh: vi.fn(async () => true) };
@@ -116,13 +116,13 @@ describe("list of Caja", () => {
   });
 
   it("never shows a zero while it does not know", async () => {
-    mocks.list = { ...mocks.list, orders: [], loaded: false, loading: true };
+    mocks.list = { ...mocks.list, orders: [], loaded: false, isReady: false, loading: true };
     await open();
     expect(button(/Por cobrar/)).not.toHaveTextContent(/\d/);
   });
 
   it("offers to try again when the orders could not be read", async () => {
-    mocks.list = { ...mocks.list, orders: [], loaded: false, error: new Error("sin red") };
+    mocks.list = { ...mocks.list, orders: [], loaded: false, isReady: false, error: new Error("sin red") };
     await open();
     await press("Reintentar");
     expect(mocks.list.refresh).toHaveBeenCalledOnce();
@@ -321,7 +321,7 @@ describe("page of an order", () => {
   });
 
   it("shows that the order is on its way while the list loads", async () => {
-    mocks.list = { ...mocks.list, orders: [], loaded: false, loading: true };
+    mocks.list = { ...mocks.list, orders: [], loaded: false, isReady: false, loading: true };
     await open(path);
     expect(screen.getByRole("status", { name: "Cargando la orden" })).toBeInTheDocument();
   });

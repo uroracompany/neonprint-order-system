@@ -3,6 +3,7 @@ import {
   NO_CLIENT_FILTER_VALUE,
   buildClientPayload,
   clientMatchesQuery,
+  filterClientsByQuery,
   formatClientPhoneForStorage,
   getSelectedClientOrderFields,
   formatPhoneForDisplay,
@@ -28,6 +29,12 @@ describe("client utilities", () => {
 
   it("busca clientes por teléfono usando solo dígitos", () => {
     expect(clientMatchesQuery(client, "5551234")).toBe(true);
+  });
+
+  it("un número dentro del nombre no busca en los teléfonos", () => {
+    const farmacia = { id: "client-2", name: "Farmacia 4", phone: "829-000-0000" };
+    expect(filterClientsByQuery([client, farmacia], "Farmacia 4", 1)).toEqual([farmacia]);
+    expect(filterClientsByQuery([client, farmacia], "809 555")).toEqual([client]);
   });
 
   it("filtra órdenes por cliente registrado", () => {

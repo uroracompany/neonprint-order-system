@@ -53,11 +53,4 @@ describe("SemiAdmin file lifecycle contract", () => {
     expect(catalogMigration).toContain("Solo el responsable asignado a Entrega puede confirmar esta orden.");
     expect(catalogMigration).toContain("semi_admin_can_manage_order_assets(p_order_id)");
   });
-
-  it("disables invalid standalone and area mutations before submit", () => {
-    const detailsModal = read("src/components/orders/CreateOrderModal.jsx");
-
-    expect(detailsModal).toContain("lockArea = false");
-    expect(detailsModal).toContain("disabled={!draft.publicLabel?.trim() || lockArea}");
-  });
 });

@@ -29,7 +29,7 @@ import useNotifications from "../hooks/useNotifications";
 import { useProfileName } from "../hooks/useProfileName";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
-import { useOrderPage } from "../hooks/useOrderPage";
+import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useToast } from "../hooks/useToast";
 import { deliverOrder } from "../services/deliveryService";
@@ -56,7 +56,10 @@ export default function PageDesigner() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const userId = user?.id;
-  const { orders, loaded, loading, error, edited, refresh, refreshOrder, patchOrder, markSeen } = useDesignerOrders(userId);
+  const { id: addressId } = useOrderAddress();
+  // What is written in the search of the list.
+  const [search, setSearch] = useState("");
+  const { orders, isReady, isSearching, loading, error, edited, refresh, refreshOrder, patchOrder, markSeen } = useDesignerOrders(userId, { search: search.trim(), openId: addressId });
   // The window over the list: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -77,7 +80,7 @@ export default function PageDesigner() {
   // An order opens in its own page, over the list, with its own address.
   const { id: openId, order: openOrder, part, open: viewOrder, close: closeOrder } = useOrderPage({
     orders,
-    ready: loaded,
+    ready: isReady,
     onOpen: (order) => {
       markSeen(order.id);
       if (newOrders.pendingByOrder[order.id]) void newOrders.acknowledgeOrder(order.id);
@@ -85,9 +88,9 @@ export default function PageDesigner() {
     },
     onMissing: () => showToast(LOST_ORDER, "error"),
   });
-  const invoicePage = useInvoicePage({ findOrder: (id) => orders.find((order) => order.id === id), ready: loaded, invoices, actorId: userId });
+  const invoicePage = useInvoicePage({ findOrder: (id) => orders.find((order) => order.id === id), ready: isReady, invoices, actorId: userId });
   const isInvoiceOpen = Boolean(invoicePage.order) || invoicePage.isOpening;
-  const isOverList = isInvoiceOpen || Boolean(openOrder) || (Boolean(openId) && loading);
+  const isOverList = isInvoiceOpen || Boolean(openOrder) || (Boolean(openId) && !isReady && !error);
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, patch, done, failure }) => {
@@ -246,6 +249,9 @@ export default function PageDesigner() {
           userId={userId}
           loading={loading}
           error={error}
+          search={search}
+          onSearchChange={setSearch}
+          isSearching={isSearching}
           reviews={reviews.pendingByOrder}
           newOrders={newOrders.pendingByOrder}
           edited={edited}

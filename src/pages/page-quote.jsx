@@ -22,7 +22,7 @@ import { forgetKeptState } from "../hooks/useKeptState";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
-import { useOrderPage } from "../hooks/useOrderPage";
+import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useQuoteCredits } from "../hooks/useQuoteCredits";
 import { useQuoteOrders } from "../hooks/useQuoteOrders";
@@ -48,7 +48,10 @@ export default function PageQuote() {
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
   const userId = user?.id;
-  const { orders, loaded, loading, error, names, paidToday, refresh, refreshOrder, patchOrder } = useQuoteOrders(userId);
+  const { id: addressId } = useOrderAddress();
+  // What is written in the search of the list.
+  const [search, setSearch] = useState("");
+  const { orders, loaded, isReady, isSearching, loading, error, names, paidToday, refresh, refreshOrder, patchOrder } = useQuoteOrders(userId, { search: search.trim(), openId: addressId });
   const credits = useQuoteCredits(userId);
   const address = useCreditsAddress();
   const [invoiceFilters, setInvoiceFilters] = useState(INVOICE_LIST);
@@ -89,7 +92,7 @@ export default function PageQuote() {
   // An order opens in its own page, over the list, with its own address.
   const { id: openId, order: openOrder, open: viewOrder, close: closeOrder } = useOrderPage({
     orders: reachableOrders,
-    ready: loaded && !invoices.loading,
+    ready: isReady && !invoices.loading,
     onOpen: (order) => {
       if (newOrders.pendingByOrder[order.id]) void newOrders.acknowledgeOrder(order.id);
       void refreshOrder(order.id);
@@ -102,7 +105,7 @@ export default function PageQuote() {
   });
   const openInvoice = invoiceAddress.id ? listedInvoice : (openId && invoiceByOrder[openId]) || null;
   const isInvoiceOpening = Boolean(invoiceAddress.id) && !listedInvoice && !invoices.failed;
-  const isOrderOpen = !openInvoice && !isInvoiceOpening && (Boolean(openOrder) || (Boolean(openId) && (loading || invoices.loading)));
+  const isOrderOpen = !openInvoice && !isInvoiceOpening && (Boolean(openOrder) || (Boolean(openId) && !error && (!isReady || invoices.loading)));
   const isOverList = Boolean(openInvoice) || isInvoiceOpening || isOrderOpen;
   // The first list is the one of the invoices as soon as there is one.
   const showsInvoices = invoices.isInUse && !address.isOpen && !address.isOrders;
@@ -293,6 +296,9 @@ export default function PageQuote() {
             userId={userId}
             loading={loading || invoices.loading}
             error={error}
+            search={search}
+            onSearchChange={setSearch}
+            isSearching={isSearching}
             names={names}
             paidToday={paidToday}
             reviews={reviews.pendingByOrder}

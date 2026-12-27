@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,10 +14,16 @@ const returned = makeDesignerOrder({ id: "cccccccc-1", client_name: "Óptica Sol
 const button = (name) => screen.getByRole("button", { name });
 const shown = () => screen.queryAllByRole("button", { name: /^Ver .*(Aurora|Marea|Sol)/ }).length;
 
+// The page keeps what is written in the search.
+function Screen(props) {
+  const [search, setSearch] = useState("");
+  return <DesignerOrders search={search} onSearchChange={setSearch} isSearching={false} {...props} />;
+}
+
 function setup(props = {}) {
   const spies = { onRetry: vi.fn(), onCreate: vi.fn(), onAction: vi.fn() };
   render(
-    <DesignerOrders orders={[ready, incomplete, returned]} invoices={{ byOrder: {}, enabled: false }} userId={ME} loading={false} error={null} reviews={{}} newOrders={{}} edited={{}} busy={false} {...spies} {...props} />
+    <Screen orders={[ready, incomplete, returned]} invoices={{ byOrder: {}, enabled: false }} userId={ME} loading={false} error={null} reviews={{}} newOrders={{}} edited={{}} busy={false} {...spies} {...props} />
   );
   return spies;
 }

@@ -25,7 +25,7 @@ Cada rol tiene una pantalla con identidad visual propia. El proyecto usa Tailwin
 1. Prefijar todo selector nuevo con el de su pantalla o componente.
 2. No introducir reglas globales dentro de una hoja de página.
 3. Para componentes compartidos nuevos, preferir una hoja junto al componente
-   (como `FileCard.css`) en lugar de ampliar la hoja de la página.
+   (como `BoardHeader.css`) en lugar de ampliar la hoja de la página.
 4. En la Fase 4, mover estilos junto a cada feature al modularizar.
 
 ## Alternativas consideradas

@@ -70,6 +70,17 @@ describe("steps of an order in Diseño", () => {
     expect(rpc.mock.calls.map(([, args]) => args.p_expected_updated_at)).toEqual([order.updated_at, "nueva"]);
   });
 
+  it("keeps trying while files that upload together go on changing the order", async () => {
+    rpc.mockResolvedValueOnce(STALE).mockResolvedValueOnce(STALE).mockResolvedValueOnce(STALE);
+    let version = 0;
+    const answer = await updateDesignerOrder(order, { description: "Otro" }, async () => ({ ...order, updated_at: `v${(version += 1)}` }));
+    expect(answer.error).toBeNull();
+    expect(rpc.mock.calls.map(([, args]) => args.p_expected_updated_at)).toEqual([order.updated_at, "v1", "v2", "v3"]);
+    rpc.mockResolvedValue(STALE);
+    expect((await updateDesignerOrder(order, { description: "Otro" }, async () => order)).error).toBe(STALE.error);
+    expect(rpc).toHaveBeenCalledTimes(9);
+  });
+
   it.each([
     ["changed the same thing", { ...order, updated_at: "nueva", description: "De otra persona" }],
     ["took the order away", null],
