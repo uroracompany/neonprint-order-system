@@ -1,5 +1,7 @@
 # Publicar los rediseños en producción
 
+**Publicado el 2026-12-27:** la base a las 11:41 UTC y el código (PR 67) a las 11:49 UTC. Quedan los pasos 4, 5 y 6, del dueño.
+
 Preparado el 2026-12-27. El PR 67 lleva todo junto: el Login (PR 66) y los rediseños de cada área. Su contenido es el mismo que la rama `staging`.
 
 ## Qué se comprobó antes

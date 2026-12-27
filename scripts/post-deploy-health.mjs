@@ -74,7 +74,7 @@ export function isAllowedProductionReadRequest(value, method, expectedOrigin) {
   if (url.origin !== expectedOrigin || url.username || url.password || url.port || url.search || url.hash) return false;
   return url.pathname === "/"
     || url.pathname.startsWith("/assets/")
-    || ["/favicon.ico", "/favicon-32.png", "/favicon-48.png", "/favicon-180.png", "/vite.svg"].includes(url.pathname);
+    || ["/favicon.ico", "/favicon-32.png", "/favicon-48.png", "/favicon-128.png", "/favicon-180.png", "/vite.svg"].includes(url.pathname);
 }
 
 function fail(reason, deploymentId = "unknown", sha = "unknown") {
