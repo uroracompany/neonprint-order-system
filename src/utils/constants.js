@@ -1,9 +1,6 @@
 import { fixSpanishAccents } from "./spanishText.js";
 // LISTADO DE CONSTANTES Y CONFIGURACIONES PARA LA APLICACIÓN DE GESTIÓN DE ÓRDENES DE NEONPRINT
 
-// Opciones de materiales disponibles para las órdenes
-export const MATERIAL_OPTIONS =["Vinilo", "Banner", "Lona", "Papel Fotografico", "Carton", "Adhesivo", "PVC", "Acrilico", "Tela", "Foam", "Otro"];
-
 /* Valores de estado de orden estandarizados para toda la aplicación
 estos valores son usados en la base de datos, lógica de negocio y para normalizar entradas de usuario (alias) */
 export const ORDER_STATUS = {
@@ -68,7 +65,6 @@ export const PRODUCTION_FILE_STATUS_LABELS = {
 export const TERMINATION_COLOR = "#0284C7";
 
 export const getProductionAreaForRole = (role) => PRODUCTION_AREA_ROLES[String(role || "").trim()] || null;
-export const isProductionRole = (role) => Boolean(getProductionAreaForRole(role));
 export const getProductionAreaLabel = (code) => PRODUCTION_AREA_LABELS[code] || "Sin clasificar";
 
 
@@ -131,41 +127,9 @@ export const STATUS_OPTIONS = [
   ORDER_STATUS.CANCELLED,
 ];
 
-// Estados que representan cualquier fase activa del flujo de trabajo, usados para filtrar órdenes activas en vistas generales
-export const ACTIVE_WORKFLOW_STATUSES = [
-  ORDER_STATUS.IN_DESIGN,
-  ORDER_STATUS.IN_QUOTE,
-  ORDER_STATUS.IN_PRODUCTION,
-  ORDER_STATUS.IN_TERMINATION,
-  ORDER_STATUS.IN_DELIVERED,
-  ORDER_STATUS.IN_COMPLETED,
-];
-
-// Estados que representan la fase de cotización, usados para filtrar órdenes en la vista de cotización
-export const QUOTE_STATUS_OPTIONS = [
-  ORDER_STATUS.IN_DESIGN,
-  ORDER_STATUS.IN_QUOTE,
-  ORDER_STATUS.IN_PRODUCTION,
-  ORDER_STATUS.CANCELLED,
-  ORDER_STATUS.IN_COMPLETED,
-];
-
-// Estados que representan la fase de producción, usados para filtrar órdenes en la vista de producción y para validar transiciones de estado relacionadas con la producción
-export const PRODUCTION_STATUS_OPTIONS = [
-  ORDER_STATUS.IN_PRODUCTION,
-  ORDER_STATUS.IN_TERMINATION,
-];
-
 // Estados que representan la fase de producción, usados para filtrar órdenes en la vista de producción y para validar transiciones de estado
 export const PRODUCTION_TRACKING_STATUS_OPTIONS = [
   ORDER_STATUS.IN_PRODUCTION,
-  ORDER_STATUS.IN_TERMINATION,
-  ORDER_STATUS.IN_DELIVERED,
-  ORDER_STATUS.IN_COMPLETED,
-];
-
-// Estados que representan la fase de entrega, usados para filtrar órdenes en la vista de entrega y para validar transiciones de estado relacionadas con la entrega
-export const DELIVERY_STATUS_OPTIONS = [
   ORDER_STATUS.IN_TERMINATION,
   ORDER_STATUS.IN_DELIVERED,
   ORDER_STATUS.IN_COMPLETED,
@@ -263,9 +227,6 @@ export const getPaymentStatusLabel = (value) => (
   PAYMENT_LABELS[normalizePaymentStatus(value)] || "Estado de pago no disponible"
 );
 
-// Campos relevantes para asignación de cotizaciones, usados en lógica de negocio y formularios de asignación
-export const QUOTE_ASSIGNMENT_FIELDS = ["quote_id", "quotation_id", "quote_user_id"];
-
 // Flujo simplificado para vistas Internas (sin diseño, solo etapas clave)
 export const FLOW_STEPS = [
   { key: ORDER_STATUS.PENDING, label: "Pendiente" },
@@ -345,8 +306,6 @@ export const parseFileUrls = (value) => {
     return String(value).split(/\r?\n|,/).map(item => item.trim()).filter(Boolean);
   }
 };
-// Serializa URLs de archivos a JSON string
-export const serializeFileUrls = (value) => JSON.stringify(parseFileUrls(value));
 // Extrae el nombre de archivo de una URL (sin parámetros de query)
 export const isUrgentOrder = (order) => String(order?.order_type || "").toLowerCase().includes("911");
 
@@ -361,9 +320,6 @@ export const getFileNameFromUrl = (value) => {
 export const resolveSellerId = (order) => order?.seller_id || order?.created_by || null;
 // Orders created directly by a designer have no seller: label the person as their creator.
 export const getOrderOriginLabel = (order) => (order?.seller_id ? "Vendedor" : "Creada por");
-// Determina si una orden puede ser archivada por el admin (debe estar completada o cancelada)
-export const isAdminArchivable = (order) => isOrderStatusIn(order?.status, [ORDER_STATUS.CANCELLED, ORDER_STATUS.IN_COMPLETED]);
-
 export const ARCHIVE_MODULES = {
   PRODUCTION: "production",
   ADMIN: "admin",

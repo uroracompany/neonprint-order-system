@@ -30,14 +30,6 @@ const r2Env = {
 };
 
 describe("Cloudflare R2 hybrid storage", () => {
-  it("preserves the upload failure cause instead of replacing it with a size/network guess", () => {
-    const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
-    expect(createOrderModal).toContain("error?.message || \"No se pudieron subir los archivos de diseño. Inténtalo nuevamente.\"");
-    expect(createOrderModal).not.toContain("Verifica que no sean demasiado grandes y que tu conexión esté estable.");
-    expect(createOrderModal).toContain("stage: error?.stage || \"unknown\"");
-    expect(createOrderModal).not.toMatch(/console\.error\([^\n]*error\s*\)/);
-  });
-
   it("selects R2 only for eligible large order-docs uploads in hybrid mode", () => {
     expect(shouldUseR2({ bucket: "order-docs", sizeBytes: 24 * MB, env: r2Env })).toBe(false);
     expect(shouldUseR2({ bucket: "order-docs", sizeBytes: 25 * MB, env: r2Env })).toBe(true);

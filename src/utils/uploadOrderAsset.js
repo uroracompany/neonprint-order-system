@@ -2,7 +2,6 @@ import { supabase } from "../../supabaseClient";
 import { adminApiFetch } from "./adminApi";
 
 const MB = 1024 * 1024;
-const DEFAULT_SIGNED_URL_TTL = 60 * 30;
 const R2_SCHEME = "r2://";
 const SUPABASE_SCHEME = "supabase://";
 
@@ -349,25 +348,4 @@ export const getStoragePathFromPublicUrl = ({ bucket, url }) => {
   } catch {
     return null;
   }
-};
-
-export const createSignedOrderAssetUrl = async ({ bucket, path, expiresIn = DEFAULT_SIGNED_URL_TTL }) => {
-  if (!bucket || !path) return null;
-  const { response, result } = await adminApiFetch("/api/files", {
-    action: "resolve-download",
-    assetRef: `${SUPABASE_SCHEME}${bucket}/${encodeURI(path)}`,
-    expiresIn,
-  });
-  return response.ok ? result?.url || null : null;
-};
-
-export const createSignedOrderAssetUrlFromStoredUrl = async ({ bucket, url, expiresIn = DEFAULT_SIGNED_URL_TTL }) => {
-  if (!url) return null;
-  const { response, result } = await adminApiFetch("/api/files", {
-    action: "resolve-download",
-    assetRef: url,
-    bucket,
-    expiresIn,
-  });
-  return response.ok ? result?.url || null : null;
 };

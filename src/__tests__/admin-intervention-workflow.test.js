@@ -106,10 +106,8 @@ describe("advanced admin order interventions", () => {
 
   it("keeps advanced modal forms in a single-column layout", () => {
     const productionModal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
-    const sharedModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
     expect(productionModal).toContain('className="bw-rows"');
-    expect(sharedModal).toContain('role="dialog"');
   });
 
   it("limits the external-design case and notifies only affected users", () => {

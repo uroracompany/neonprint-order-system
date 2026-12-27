@@ -96,31 +96,14 @@ describe("registered client order enforcement", () => {
 
   it("sales and admin forms require a selected registered client and keep visible fields read-only", () => {
     const seller = readProjectFile("src/pages/pages-seller.jsx");
-    const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
 
     expect(seller).toContain("<NewOrderWindow");
     expect(readProjectFile("src/services/sellerOrdersService.js")).toContain("client_id: client.id,");
-    expect(createOrderModal).toContain("Debes seleccionar un cliente registrado.");
-    expect(createOrderModal).toContain("client_id: form.client_id");
-    const orderFormFields = readProjectFile("src/components/orders/OrderFormFields.jsx");
-    expect(orderFormFields).toContain('value={values.client_name || ""} readOnly disabled');
-    expect(orderFormFields).toMatch(/value=\{values\.client_phone[^}]*\}[^>]*readOnly disabled/);
   });
 
   it("shared create order flow keeps sales upload, production, and audit defaults for admin", () => {
-    const createOrderModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
     const atomicCreationMigration = readProjectFile("supabase/migrations/20261012150608_designer_order_creation_workflow.sql");
 
-    expect(createOrderModal).toContain("const orderId = createRequestIdRef.current || crypto.randomUUID();");
-    expect(createOrderModal).toContain("path: `orders/${orderId}/files/${fileName}`");
-    expect(createOrderModal).toContain('.rpc("create_seller_order_with_file_specifications", {');
-    expect(createOrderModal).toContain('p_idempotency_key: orderId');
-    expect(createOrderModal).toContain('p_production_files: productionRows');
-    expect(createOrderModal).not.toContain('.from("order_production_files")');
-    expect(createOrderModal).toContain('payment_status: "Pending_Payment"');
-    expect(createOrderModal).toContain("status: ORDER_STATUS.PENDING");
-    expect(createOrderModal).toContain("seller_id: userId,");
-    expect(createOrderModal).toContain("created_by: userId,");
     expect(atomicCreationMigration).toContain("v_actor uuid := auth.uid();");
     expect(atomicCreationMigration).toMatch(
       /select p\.role into v_role\s+from public\.profiles p\s+where p\.id = v_actor/

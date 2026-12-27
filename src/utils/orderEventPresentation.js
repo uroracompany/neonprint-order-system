@@ -25,7 +25,3 @@ export const getActivityChangeValue = (field, value) => {
   if (UUID_PATTERN.test(text) || INTERNAL_VALUE_PATTERN.test(text)) return "No disponible";
   return text;
 };
-
-export const getActivityChangeLabel = (field, label) => (
-  String(label || "").trim() || "Campo actualizado"
-);

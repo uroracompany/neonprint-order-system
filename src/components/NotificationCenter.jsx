@@ -8,18 +8,6 @@ import { filterActiveNotifications, findNotificationOrder, isCreditNotification,
 import { describePushUnsupportedReason } from "../hooks/useBrowserPush";
 import "./NotificationCenter.css";
 
-const TYPE_CONFIG = {
-  new_order:       { label: "Nueva orden", icon: "order" },
-  order_cancelled: { label: "Cancelada", icon: "cancel" },
-  order_returned:  { label: "Devuelta", icon: "return" },
-  order_updated:   { label: "Actualizada", icon: "update" },
-  order_archived:  { label: "Archivada", icon: "archive" },
-  order_completed: { label: "Completada", icon: "complete" },
-  order_assigned:  { label: "Asignada", icon: "assign" },
-  info:            { label: "Información", icon: "info" },
-  system:          { label: "Sistema", icon: "system" },
-};
-
 const SUCCESS_EVENT_KINDS = new Set([
   "designer_assigned_confirmation",
   "designer_assigned",
