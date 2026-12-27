@@ -17,7 +17,18 @@ drop policy if exists order_production_files_select_room on public.order_product
 drop trigger if exists trg_broadcast_production_file_work_change on public.order_production_files;
 drop trigger if exists trg_settle_production_file_work on public.order_production_files;
 
-select pg_temp.patch('public.producer_can_access_order(uuid)',
+-- Who can read the orders of Producción: in my_production_orders since 20261227010000, whose reverse leaves that function.
+do $do$ begin
+if to_regprocedure('public.my_production_orders()') is not null then
+  perform pg_temp.patch('public.my_production_orders()',
+  $s$  -- The room sees the orders of its area once they are in Producción.
+  union
+  select file.order_id from public.order_production_files file join public.orders room_order on room_order.id = file.order_id
+  where file.production_area_code = (select public.my_production_room())
+    and room_order.status in ('in_Production', 'in_Termination', 'in_Completed', 'in_Delivered')
+$s$, '');
+else
+  perform pg_temp.patch('public.producer_can_access_order(uuid)',
   $s$-- The room sees the orders of its area once they are in Producción.
     or exists (
       select 1
@@ -33,6 +44,8 @@ select pg_temp.patch('public.producer_can_access_order(uuid)',
   $s$or exists (
       select 1
       from public.delivery_rework_handoffs handoff$s$);
+end if;
+end $do$;
 select pg_temp.patch('public.update_production_file_status(uuid,text,uuid)',
   'and (opf.assigned_to = v_uid or opf.production_area_code = public.my_production_room())',
   'and opf.assigned_to = v_uid');
