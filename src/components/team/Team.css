@@ -37,6 +37,7 @@
 .tm-card__done { margin-top: 8px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }
 .tm-card__done strong { margin-right: 2px; color: var(--ob-navy); font-size: var(--ob-size-4xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.04em; }
 .tm-card .cg-small { height: 104px; min-height: 0; margin: 8px 0 6px; }
+.tm-card .cg-small:has(> :nth-child(7)) { column-gap: 4px; }
 .tm-card .cg-small i { min-height: 4px; background: var(--ob-stage); }
 .tm-card .cg-small > span:not(.is-now) i { background: color-mix(in srgb, var(--ob-stage) 30%, white); }
 .tm-card .cg-small b { display: none; }
