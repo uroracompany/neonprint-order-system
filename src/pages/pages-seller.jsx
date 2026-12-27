@@ -17,7 +17,8 @@ import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import useOrdersRealtimeSync from "../hooks/useOrdersRealtimeSync";
-import { applyOrdersSnapshot } from "../utils/orderRealtime";
+import { applyOrdersSnapshot, mergeOrder } from "../utils/orderRealtime";
+import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import OrderInvoice from "../components/invoices/OrderInvoice";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
@@ -151,6 +152,33 @@ export default function PageSeller() {
 
     return result;
   }, []);
+
+  // An order as it is now, in the list and in its page, without waiting for their next reading.
+  const showOrder = useCallback((order) => {
+    if (!order?.id) return;
+    const merge = (current) => (current?.id === order.id ? mergeOrder(current, order) : current);
+    setOrders((current) => current.map(merge));
+    setSelectedOrder(merge);
+  }, []);
+
+  // Someone changed the order first: this brings its new version, or null.
+  const readNewVersion = useCallback(async (orderId) => {
+    try {
+      const { order } = await runSellerOrderAction("detail", { order_id: orderId });
+      showOrder(order);
+      return order;
+    } catch (error) {
+      console.warn("No se pudo leer la versión nueva de la orden:", error?.message || error);
+      return null;
+    }
+  }, [runSellerOrderAction, showOrder]);
+
+  // Says why an action on an order failed. Its window gets the new version if there is one, so that trying again works.
+  const reportOrderError = useCallback(async (error, fallback, { orderId, setWindowOrder }) => {
+    showToast(getOrderActionError(error, fallback, "pages-seller"), "error");
+    const order = isOrderStale(error) && await readNewVersion(orderId);
+    if (order) setWindowOrder((current) => (current?.id === orderId ? mergeOrder(current, order) : current));
+  }, [readNewVersion, showToast]);
 
   const { page, setPage, viewMode, changeViewMode, cardColumns, changeCardColumns, pageOptions, isPageSizeKnown } = useBoardLayout(
     "seller-orders",
@@ -321,11 +349,11 @@ export default function PageSeller() {
     try {
       const result = await runSellerOrderAction("detail", { order_id: openOrderId });
       if (!result?.order) return;
-      setSelectedOrder((current) => current?.id === openOrderId ? result.order : current);
+      showOrder(result.order);
     } catch (error) {
       console.warn("No se pudo refrescar el detalle tras un cambio:", error?.message || error);
     }
-  }, [fetchOrders, page, runSellerOrderAction, selectedOrder?.id, sellerUserId]);
+  }, [fetchOrders, page, runSellerOrderAction, selectedOrder?.id, sellerUserId, showOrder]);
 
   useEffect(() => {
     sellerRealtimeDrainRef.current = refreshSellerOrdersSilently;
@@ -383,11 +411,11 @@ export default function PageSeller() {
 
       setCancelingOrder(null);
       showToast(`Orden ${getOrderCode(cancelingOrder)} cancelada`);
-      if (result?.order) setSelectedOrder((current) => current?.id === result.order.id ? { ...current, ...result.order } : current);
+      showOrder(result?.order);
       await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
-      showToast(toUserMessage(error, "Error al cancelar la orden", { context: "pages-seller" }).message, "error");
+      await reportOrderError(error, "Error al cancelar la orden", { orderId: cancelingOrder.id, setWindowOrder: setCancelingOrder });
     } finally {
       setCancelLoading(false);
     }
@@ -403,7 +431,7 @@ export default function PageSeller() {
     try {
       const result = await runSellerOrderAction("detail", { order_id: orderId });
       if (!result?.order) throw new Error("ORDER_NOT_FOUND");
-      if (latestRef.current.wantedId === orderId) setSelectedOrder(result.order);
+      if (latestRef.current.wantedId === orderId) setSelectedOrder((current) => mergeOrder(current, result.order));
     } catch (error) {
       const { wantedId: currentId, selectedOrder: shown, leaveOrder: leave } = latestRef.current;
       if (currentId !== orderId) return;
@@ -435,13 +463,13 @@ export default function PageSeller() {
       return;
     }
     // A notification may only bring the id.
-    if (order.status) setSelectedOrder(order);
+    if (order.status) setSelectedOrder((current) => mergeOrder(current, order));
     setLoadingDetailId(order.id);
     openAddress(order.id);
   };
 
   const handleOpenInvoice = (order) => {
-    setSelectedOrder(order);
+    setSelectedOrder((current) => mergeOrder(current, order));
     invoicePage.open(order);
   };
 
@@ -476,16 +504,16 @@ export default function PageSeller() {
         expected_updated_at: sellerProductionOrder.updated_at,
       });
       if (result?.order) {
-        setSelectedOrder((current) => current?.id === result.order.id ? { ...current, ...result.order } : current);
+        showOrder(result.order);
         setSellerProductionOrder(null);
         await fetchOrders({ nextPage: page, silent: true });
       }
     } catch (error) {
-      showToast(toUserMessage(error, "No se pudo enviar la orden a Producción.", { context: "pages-seller" }).message, "error");
+      await reportOrderError(error, "No se pudo enviar la orden a Producción.", { orderId: sellerProductionOrder.id, setWindowOrder: setSellerProductionOrder });
     } finally {
       setSellerProductionSaving(false);
     }
-  }, [fetchOrders, page, runSellerOrderAction, sellerProductionOrder, sellerProductionSaving, showToast]);
+  }, [fetchOrders, page, reportOrderError, runSellerOrderAction, sellerProductionOrder, sellerProductionSaving, showOrder]);
 
   const handleCopyTrackingLink = async (order) => {
     const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
@@ -516,19 +544,20 @@ export default function PageSeller() {
     setSendingLoading(true);
 
     try {
-      await runSellerOrderAction("send_to_quote", {
+      const result = await runSellerOrderAction("send_to_quote", {
         order_id: sendingToQuotation.id,
         quote_user_id: quoteUserId,
         expected_updated_at: sendingToQuotation.updated_at,
       });
 
       setSendingToQuotation(null);
+      showOrder(result?.order);
       if (sendingToQuotation.id === openId) void loadOpenOrder(openId);
       showToast("Enviada a Caja");
       await fetchOrders({ nextPage: page, silent: true });
       await notif.refresh({ showNewToasts: true });
     } catch (error) {
-      showToast(toUserMessage(error, "Error al enviar a caja", { context: "pages-seller" }).message, "error");
+      await reportOrderError(error, "Error al enviar a caja", { orderId: sendingToQuotation.id, setWindowOrder: setSendingToQuotation });
     } finally {
       setSendingLoading(false);
     }
@@ -569,7 +598,7 @@ export default function PageSeller() {
       const sentOrder = result?.order || order;
 
       setSendingToDesigner(null);
-      setSelectedOrder((current) => current?.id === sentOrder.id ? { ...current, ...sentOrder } : current);
+      showOrder(result?.order);
       showToast(
         `Enviada a ${getFirstName(designer.name)}`,
         "success",
@@ -580,7 +609,7 @@ export default function PageSeller() {
       return true;
     } catch (err) {
       console.error("Error inesperado:", err);
-      showToast(toUserMessage(err, "No se pudo completar la operación por un error inesperado.", { context: "pages-seller" }).message, "error");
+      await reportOrderError(err, "No se pudo enviar la orden a Diseño.", { orderId: order.id, setWindowOrder: setSendingToDesigner });
       return false;
     } finally {
       setSendingLoading(false);
@@ -604,34 +633,28 @@ export default function PageSeller() {
     const orderId = updatedOrder?.id;
     if (!orderId) return;
 
-    const applyConfirmedOrder = (current) => {
-      if (current?.id !== orderId || !updatedOrder) return current;
-      // The mutation response can omit relations loaded by the detail endpoint.
-      // Preserve those until the authoritative detail refresh below completes.
-      return { ...current, ...updatedOrder };
-    };
-
     // The confirmed change shows at once; the whole order comes right after.
-    setSelectedOrder(applyConfirmedOrder);
+    showOrder(updatedOrder);
 
     try {
       const result = await runSellerOrderAction("detail", { order_id: orderId });
-      const refreshedOrder = result?.order || updatedOrder;
-      if (refreshedOrder) {
-        setSelectedOrder((current) => current?.id === orderId ? refreshedOrder : current);
-      }
+      showOrder(result?.order);
     } catch (error) {
-      if (updatedOrder) {
-        setSelectedOrder((current) => current?.id === orderId ? updatedOrder : current);
-      }
       console.warn("No se pudo recargar el detalle actualizado de la orden:", error?.message || error);
     }
 
     await fetchOrders({ nextPage: page, silent: true });
-  }, [fetchOrders, page, runSellerOrderAction]);
+  }, [fetchOrders, page, runSellerOrderAction, showOrder]);
 
   const handleSaveEditedOrder = async (order, changes) => {
-    const result = await runSellerOrderAction("update", { order_id: order.id, expected_updated_at: order.updated_at, changes });
+    let result;
+    try {
+      result = await runSellerOrderAction("update", { order_id: order.id, expected_updated_at: order.updated_at, changes });
+    } catch (error) {
+      // Its window says it; the next try goes over the new version.
+      if (isOrderStale(error)) setOrderToEdit(await readNewVersion(order.id) || order);
+      throw error;
+    }
     setOrderToEdit(null);
     showToast(`Cambios guardados en la orden ${getOrderCode(order)}`);
     void handleOrderUpdated(result?.order || order);
@@ -653,11 +676,11 @@ export default function PageSeller() {
         order_id: archivingOrder.id,
         expected_updated_at: archivingOrder.updated_at,
       });
-      if (result?.order) setSelectedOrder((current) => current?.id === result.order.id ? { ...current, ...result.order } : current);
+      showOrder(result?.order);
       await fetchOrders({ nextPage: page, silent: true });
       setArchivingOrder(null);
     } catch (error) {
-      showToast(toUserMessage(error, "Error al archivar la orden", { context: "pages-seller" }).message, "error");
+      await reportOrderError(error, "Error al archivar la orden", { orderId: archivingOrder.id, setWindowOrder: setArchivingOrder });
     } finally {
       setArchiveLoading(false);
     }

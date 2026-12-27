@@ -101,6 +101,7 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
               {status.text}
             </span>
           )}
+          {item.error && isDirty && !missing.length && <button type="button" className="of-soft is-main df-retry" onClick={onCommit}>Reintentar</button>}
         </>
       )}
       aside={<OrderMenu items={menu} name={file.name} onAction={(action) => actions[action.key]()} />}

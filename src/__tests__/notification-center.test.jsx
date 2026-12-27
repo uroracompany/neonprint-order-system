@@ -59,6 +59,14 @@ describe("NotificationCenter", () => {
     vi.restoreAllMocks();
   });
 
+  it("closes with Escape, as the windows do", () => {
+    render(<NotificationCenter {...baseProps} notifications={notifications} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Notificaciones/ }));
+    expect(screen.getByText("Notificacion persistente.")).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByText("Notificacion persistente.")).not.toBeInTheDocument();
+  });
+
   it("renders floating toasts in document.body so modal stacking contexts cannot cover them", () => {
     const onDismissToast = vi.fn();
     const { container } = render(

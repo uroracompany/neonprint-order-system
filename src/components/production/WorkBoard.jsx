@@ -1,6 +1,7 @@
 // The board of an area: its files in three steps, and the ones finished today. The same for DTF, Digital and the room of
 // Ploteo; `filter` is what each one adds before the search.
 // - work: utils/productionWork.js, only what the filter lets through. movedId: the file that has just changed of step.
+// - saving, downloading: Sets of the files that wait (useFileSteps).
 import { useState } from "react";
 import { LANES, STEP, getDoneWork, matchesWork } from "../../utils/productionWork";
 import EmptyArt from "../workbench/EmptyArt";
@@ -24,7 +25,7 @@ export function WorkEmpty({ icon, title, hint }) {
 
 const plural = (count) => `${count} ${count === 1 ? "archivo" : "archivos"}`;
 
-function DoneList({ items, title, thumbnails, busy, onAction }) {
+function DoneList({ items, title, thumbnails, saving, onAction }) {
   return (
     <OrderPageCard title={title} aside={<small>{plural(items.length)}</small>}>
       {items.length ? (
@@ -39,7 +40,7 @@ function DoneList({ items, title, thumbnails, busy, onAction }) {
               hasEye={false}
               onView={() => onAction("view", item)}
               aside={item.isOpen && (
-                <button type="button" className="op-button" disabled={busy} onClick={() => onAction("reopen", item)}>
+                <button type="button" className="op-button" disabled={saving.has(item.id)} onClick={() => onAction("reopen", item)}>
                   <BoardIcon name="back" size={16} /><span>Volver a terminación</span>
                 </button>
               )}
@@ -55,7 +56,7 @@ const Skeleton = () => (
   <div className="ob-card ob-card--skeleton pw-card" aria-hidden="true">{[0, 1, 2, 3].map((line) => <span key={line} className="ob-skeleton" />)}</div>
 );
 
-export default function WorkBoard({ work, filter = null, showPrinter = false, thumbnails, movedId, busy, loading = false, error = null, onRetry, onAction }) {
+export default function WorkBoard({ work, filter = null, showPrinter = false, thumbnails, movedId, saving, downloading, loading = false, error = null, onRetry, onAction }) {
   const [search, setSearch] = useState("");
   const [showsDone, setShowsDone] = useState(false);
   // A phone shows one step at a time.
@@ -71,7 +72,7 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
   if (error) content = <BoardMessage {...getBoardMessage({ error, onRetry })} />;
   // What was searched may be finished.
   else if (showsDone || (isSearch && isEmpty && done.length)) {
-    content = <DoneList items={done} title={isSearch ? "Listos" : "Listos hoy"} thumbnails={thumbnails} busy={busy} onAction={onAction} />;
+    content = <DoneList items={done} title={isSearch ? "Listos" : "Listos hoy"} thumbnails={thumbnails} saving={saving} onAction={onAction} />;
   } else if (isSearch && isEmpty) content = <BoardMessage {...getBoardMessage({ search: search.trim(), onClearSearch: () => setSearch("") })} />;
   else {
     content = (
@@ -96,7 +97,7 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
               {step.items.length > 0 && (
                 <div className="pw-list">
                   {step.items.map((item) => (
-                    <WorkCard key={item.id} item={item} thumbnails={thumbnails} showPrinter={showPrinter} isMoved={movedId === item.id} busy={busy} onAction={onAction} />
+                    <WorkCard key={item.id} item={item} thumbnails={thumbnails} showPrinter={showPrinter} isMoved={movedId === item.id} busy={saving.has(item.id)} downloading={downloading.has(item.id)} onAction={onAction} />
                   ))}
                 </div>
               )}

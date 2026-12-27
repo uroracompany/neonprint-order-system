@@ -1,5 +1,5 @@
 // One file of Producción as a card: its picture, whose it is and what to do with it. `children`: what goes instead of its
-// two buttons, for whoever shares the work.
+// two buttons, for whoever shares the work. `busy`: this file is being saved; `downloading`: its link is being prepared.
 import { getStepAction } from "../../utils/productionWork";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
@@ -8,7 +8,7 @@ import WorkTags from "./WorkTags";
 import "../workbench/orderboard/OrderBoard.css";
 import "./WorkCard.css";
 
-export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved = false, busy = false, onAction, children }) {
+export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved = false, busy = false, downloading = false, onAction, children }) {
   const { order } = item;
   return (
     <article className={`ob-card pw-card${isMoved ? " is-moved" : ""}`} data-stage="production" data-item-id={item.id}>
@@ -30,8 +30,8 @@ export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved
       <WorkTags item={item} showPrinter={showPrinter} short={short} />
       {children || (
         <div className="pw-card__buttons">
-          <button type="button" className="ob-quick__button ob-quick__button--file" aria-label={`Descargar ${item.name}`} onClick={() => onAction("download", item)}>
-            <BoardIcon name="download" />Descargar
+          <button type="button" className="ob-quick__button ob-quick__button--file" aria-label={`Descargar ${item.name}`} disabled={downloading} onClick={() => onAction("download", item)}>
+            <BoardIcon name="download" />{downloading ? "Preparando…" : "Descargar"}
           </button>
           <button
             type="button"
@@ -40,7 +40,7 @@ export default function WorkCard({ item, thumbnails, showPrinter, short, isMoved
             title={item.isBlocked ? "Administración bloqueó esta orden" : undefined}
             onClick={() => onAction("next", item)}
           >
-            {getStepAction(item.step)}
+            {busy ? "Guardando…" : getStepAction(item.step)}
           </button>
         </div>
       )}

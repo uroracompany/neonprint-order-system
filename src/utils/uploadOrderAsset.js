@@ -70,14 +70,12 @@ const inferCategoryFromPath = ({ bucket, path }) => {
 const buildStorageUploadError = ({ bucket, file, error }) => {
   const message = error?.message || "No se pudo subir el archivo.";
   const isSizeError = /maximum allowed size|exceeded.*size|max.*size|file size|tamano|tama\u00f1o/i.test(message);
-  if (!isSizeError) return new Error("No se pudo subir el archivo. Intentalo nuevamente.");
+  if (!isSizeError) return new Error("No se pudo subir el archivo. Inténtalo nuevamente.");
 
   const appLimit = getOrderAssetLimit(bucket);
-  const sizeLabel = file?.size ? ` Tamano del archivo: ${formatFileSize(file.size)}.` : "";
-  const limitLabel = appLimit ? ` Limite esperado en la app: ${formatFileSize(appLimit)}.` : "";
-  return new Error(
-    `Supabase rechazo "${file?.name || "el archivo"}" porque excede el limite real configurado en Storage para el bucket "${bucket}".${sizeLabel}${limitLabel} Revisa el limite global y el limite del bucket en Supabase.`
-  );
+  const size = file?.size ? ` (${formatFileSize(file.size)})` : "";
+  const limit = appLimit ? ` El máximo es ${formatFileSize(appLimit)}.` : "";
+  return new Error(`"${file?.name || "El archivo"}"${size} es demasiado grande y no se pudo subir.${limit}`);
 };
 
 const putFileToSignedUrlWithProgress = ({ upload, file, onProgress }) => new Promise((resolve, reject) => {

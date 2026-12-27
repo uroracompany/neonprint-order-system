@@ -159,6 +159,40 @@ describe("an order of Ventas in its own page", () => {
     expect(detail()).toHaveTextContent("Hotel Marea, cancelled, 1 archivos");
   });
 
+  it("tries again over the new version when somebody changed the order first", async () => {
+    const newer = "2026-12-24T12:05:00Z";
+    const sent = [];
+    server.detail = () => ({ order: { ...listed, updated_at: sent.length ? newer : listed.updated_at, order_production_files: [file] } });
+    server.cancel = (body) => {
+      sent.push(body.expected_updated_at);
+      return body.expected_updated_at === newer ? { order: { ...listed, status: "cancelled", updated_at: "2026-12-24T12:06:00Z" } } : null;
+    };
+    const answer = mocks.api.getMockImplementation();
+    mocks.api.mockImplementation(async (path, body) => {
+      const result = await answer(path, body);
+      return body.action === "cancel" && !result.response.ok ? { response: { ok: false, status: 409 }, result: { error: "La orden cambió mientras la editabas.", code: "ORDER_STALE" } } : result;
+    });
+    await open(`/page-seller?orderId=${listed.id}`);
+    await press("Cancelar la abierta");
+    await press("confirmar cancelar");
+    expect(sent).toEqual([listed.updated_at]);
+    await press("confirmar cancelar");
+    expect(sent).toEqual([listed.updated_at, newer]);
+    expect(detail()).toHaveTextContent("Hotel Marea, cancelled, 1 archivos");
+  });
+
+  it("does not go back to an old reading that arrives after a change", async () => {
+    let answer;
+    await open(`/page-seller?orderId=${listed.id}`);
+    server.detail = () => new Promise((resolve) => { answer = resolve; });
+    await act(async () => { void mocks.realtime({ changes: [{ id: listed.id, operation: "UPDATE" }] }); });
+    server.cancel = () => ({ order: { ...listed, status: "cancelled", updated_at: "2026-12-24T12:06:00Z" } });
+    await press("Cancelar la abierta");
+    await press("confirmar cancelar");
+    await act(async () => answer({ order: { ...listed, order_production_files: [file] } }));
+    expect(detail()).toHaveTextContent("Hotel Marea, cancelled");
+  });
+
   it("answers the return of Caja from the order", async () => {
     mocks.handoffs = { [listed.id]: { id: "h1" } };
     await open(`/page-seller?orderId=${listed.id}`);

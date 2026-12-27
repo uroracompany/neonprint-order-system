@@ -184,6 +184,9 @@ describe("the list of invoices", () => {
 
 it("reads and writes money, and puts the whole date on paper", () => {
   expect(["1,250.5", "", "abc", "-3"].map(parseMoney)).toEqual([1250.5, 0, null, null]);
+  // A comma before one or two digits is the cents: "12,50" was charged as 1,250.
+  expect(["12,50", "1,5", "6,200", "RD$ 1,234,567.89", "350,"].map(parseMoney)).toEqual([12.5, 1.5, 6200, 1234567.89, 350]);
+  expect(["1.250", "62,00,5", "6,2000", "1,250,5"].map(parseMoney)).toEqual([null, null, null, null]);
   expect(formatMoney(1250.5)).toBe("RD$ 1,250.50");
   expect(formatPaperDate("2026-12-26T02:00:00Z")).toBe("25/12/2026");
 });

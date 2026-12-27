@@ -1,9 +1,11 @@
 // The one dark card of the page: what the order needs now and the button that takes it to the next step. On a phone the
 // button stays at the bottom of the screen.
-// - summary: { eyebrow, title, detail }, from the presenter of the section.
+// - summary: { eyebrow, title, detail }, from the presenter of the section. `problem`: why its button did not work, said beside it.
+// - primary: { label, busyLabel, disabled, reason }, as in OrderPage.
 // - steps: [{ key, label, done, current }], the way it goes, when it is worked one step at a time.
 // - facts: [{ label, value, late }], under what it needs. `delivery`: the one of an order.
 // - checks: [{ key, label, done, state }], what is needed one by one; `onCheck(key)`, if there is one, leads to its part.
+import BoardNote from "../BoardNote";
 import BoardIcon from "../orderboard/BoardIcon";
 
 const getDelivery = (delivery) => [{ label: "Entrega", value: delivery.longLabel, late: delivery.late }];
@@ -55,7 +57,8 @@ export default function OrderSummary({ summary, checks = [], onCheck, steps = []
       ))}
       {primary && (
         <div className="op-main">
-          <button type="button" disabled={busy || primary.disabled} title={primary.reason || undefined} onClick={() => onPrimary(primary)}>{primary.label}</button>
+          {summary.problem && <BoardNote>{summary.problem}</BoardNote>}
+          <button type="button" disabled={busy || primary.disabled} title={primary.reason || undefined} onClick={() => onPrimary(primary)}>{(busy && primary.busyLabel) || primary.label}</button>
         </div>
       )}
     </section>

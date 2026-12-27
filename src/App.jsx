@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Routes, Route, BrowserRouter } from 'react-router-dom'
+import { Navigate, Routes, Route, BrowserRouter } from 'react-router-dom'
 import ProtectedRoute from './ProtectedRoute'
 import ErrorBoundary from './components/ErrorBoundary'
 import { AuthProvider } from './contexts/AuthProvider'
@@ -57,6 +57,8 @@ function App() {
               <Route path="/quote" element={<ProtectedRoute allowed={["quote"]}><PageQuote /></ProtectedRoute>} />
               <Route path="/production" element={<ProtectedRoute allowed={["digital_producer", "dtf_producer", "ploteo_producer"]}><PageProduction /></ProtectedRoute>} />
               <Route path="/delivery" element={<ProtectedRoute allowed={["delivery"]}><PageDelivery /></ProtectedRoute>} />
+              {/* An address that does not exist: the start, which takes who is signed in to their section. */}
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

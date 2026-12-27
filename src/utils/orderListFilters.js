@@ -8,7 +8,7 @@ const digits = (value) => String(value || "").replace(/\D/g, "");
 
 // `values`: where the text is looked for. `phone`: found with or without its dashes.
 export function matchesText(search, values, phone) {
-  const text = plainText(search).trim();
+  const text = plainText(search).trim().replace(/\s+/g, " ");
   if (!text) return true;
   const number = digits(text);
   return values.some((value) => plainText(value).includes(text)) || (number.length >= 3 && digits(phone).includes(number));

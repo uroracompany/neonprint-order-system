@@ -112,6 +112,17 @@ describe("page of an order of Diseño", () => {
     expect(button(/^Archivos ?0 de 1/)).toBeInTheDocument();
   });
 
+  it("does not say that it is ready with a file or a description that could not be saved", async () => {
+    mocks.files = { ...mocks.files, items: [{ missing: [], isDirty: true, error: "Sin conexión" }], team: { ...TEAM, status: "ready" } };
+    mocks.updateDesignerOrder.mockResolvedValue({ data: null, error: { message: "Failed to fetch" } });
+    await setup();
+    expect(button(/^Archivos ?0 de 1/)).toBeInTheDocument();
+    await write("Otro trabajo");
+    await press("Guardar cambios");
+    expect(button(/^Descripción ?Falta/)).toBeInTheDocument();
+    expect(button("Enviar a Caja")).toBeDisabled();
+  });
+
   it("puts first why Caja returned it", async () => {
     await setup({}, { handoff: { cashier_name: "Julia Mota", return_reason: "Cambia el archivo" } });
     expect(screen.getByText("Julia, de Caja")).toBeInTheDocument();

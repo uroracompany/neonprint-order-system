@@ -1,5 +1,6 @@
 // The files of one order in Producción for whoever is not of an area, each one with its button. Goes inside BoardPage.
 // - work: getProductionWork of its areas. unplaced: how many files have no area yet; onPlace: goes to choose it.
+// - saving, downloading: Sets of the files that wait (useFileSteps).
 // - getQueues(item): the printers of its area with their work, for what waits for one.
 import { STEP, describeWorkPlace, getStepLabel } from "../../utils/productionWork";
 import SendTo from "../production/SendTo";
@@ -13,13 +14,13 @@ import OrderVoucher from "../workbench/orderpage/OrderVoucher";
 import OrderWorkCard from "../workbench/orderpage/OrderWorkCard";
 import "./HatBar.css";
 
-export default function ProductionHatPage({ view, work, unplaced = 0, thumbnails, movedId, busy = false, people, primary = null, getQueues, onAction, onPlace, onPrimary, onBack }) {
+export default function ProductionHatPage({ view, work, unplaced = 0, thumbnails, movedId, saving, downloading, people, primary = null, getQueues, onAction, onPlace, onPrimary, onBack }) {
   const { order } = view;
   const ready = work.filter((item) => item.step === STEP.DONE).length;
   const isReady = work.length > 0 && ready === work.length;
-  const plain = (key, label, item) => <button type="button" className="op-button" disabled={busy} onClick={() => onAction(key, item)}>{label}</button>;
+  const plain = (key, label, item) => <button type="button" className="op-button" disabled={saving.has(item.id)} onClick={() => onAction(key, item)}>{label}</button>;
   const getButtons = (item) => {
-    if (item.step === STEP.SHARE) return <SendTo item={item} queues={getQueues(item)} busy={busy} onAction={onAction} />;
+    if (item.step === STEP.SHARE) return <SendTo item={item} queues={getQueues(item)} busy={saving.has(item.id)} onAction={onAction} />;
     if (item.step === STEP.DONE) return item.isOpen ? plain("reopen", "Volver a terminación", item) : plain("view", "Ver archivo", item);
     return null;
   };
@@ -46,7 +47,7 @@ export default function ProductionHatPage({ view, work, unplaced = 0, thumbnails
       <OrderPageCard title="Archivos" className="op-wide" aside={<small>Cada uno con su botón, como lo ve quien lo hace</small>}>
         <div className="ht-files">
           {work.map((item) => (
-            <WorkCard key={item.id} item={{ ...item, place: describeWorkPlace(item.file) }} thumbnails={thumbnails} showPrinter isMoved={movedId === item.id} busy={busy} onAction={onAction}>{getButtons(item)}</WorkCard>
+            <WorkCard key={item.id} item={{ ...item, place: describeWorkPlace(item.file) }} thumbnails={thumbnails} showPrinter isMoved={movedId === item.id} busy={saving.has(item.id)} downloading={downloading.has(item.id)} onAction={onAction}>{getButtons(item)}</WorkCard>
           ))}
         </div>
       </OrderPageCard>

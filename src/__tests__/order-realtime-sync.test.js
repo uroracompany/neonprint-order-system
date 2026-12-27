@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { applyOrdersSnapshot } from "../utils/orderRealtime";
+import { applyOrdersSnapshot, mergeOrder } from "../utils/orderRealtime";
 
 const readProjectFile = (path) => readFileSync(join(process.cwd(), path), "utf8");
 const readLatestMigration = (suffix) => {
@@ -61,9 +61,22 @@ describe("order realtime synchronization", () => {
       setSelectedOrder,
       preserveOpenOrderState: false,
     });
-    expect(setOrders).toHaveBeenCalledWith([freshOrder]);
+    expect(setOrders.mock.calls[0][0]([])).toEqual([freshOrder]);
     expect(setSelectedOrder.mock.calls[0][0]({ id: "order-1", payment_status: "Pending_Payment" })).toEqual(freshOrder);
     expect(setSelectedOrder.mock.calls[0][0]({ id: "order-2" })).toBeNull();
+  });
+
+  it("keeps the newest version of an order, whichever reading arrives last", () => {
+    const setOrders = vi.fn();
+    const saved = { id: "order-1", material: "Vinil", updated_at: "2026-12-26T10:00:05Z" };
+    const late = { id: "order-1", material: "Lona", files: 2, updated_at: "2026-12-26T10:00:01Z" };
+    const newer = { id: "order-1", material: "Papel", updated_at: "2026-12-26T10:00:09Z" };
+
+    applyOrdersSnapshot({ orders: [late, { id: "order-2" }], setOrders });
+    expect(setOrders.mock.calls[0][0]([saved, { id: "order-3" }])).toEqual([{ ...saved, files: 2 }, { id: "order-2" }]);
+    expect(mergeOrder({ ...saved, files: 2 }, newer)).toEqual({ ...newer, files: 2 });
+    expect(mergeOrder(null, newer)).toBe(newer);
+    expect(mergeOrder({ id: "order-2" }, newer)).toBe(newer);
   });
 
   it("keeps an open modal during a silent snapshot that transiently omits its order", () => {
@@ -89,7 +102,7 @@ describe("order realtime synchronization", () => {
 
     applyOrdersSnapshot({ orders: [freshOrder], setOrders, setSelectedOrder });
 
-    expect(setOrders).toHaveBeenCalledWith([freshOrder]);
+    expect(setOrders.mock.calls[0][0]([])).toEqual([freshOrder]);
     expect(setSelectedOrder.mock.calls[0][0](openOrder)).toBe(openOrder);
   });
 

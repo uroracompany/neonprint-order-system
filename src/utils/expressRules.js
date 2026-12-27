@@ -7,6 +7,8 @@ import { parseMoney } from "./money";
 import { describeWorkPlace } from "./productionWork";
 
 export const MAX_EXPRESS_PRODUCTS = 2;
+// How the files of an order go after their window closes. SAVED: they are in, but the list could not be read again yet.
+export const FILE_UPLOAD = { UPLOADING: "uploading", SAVED: "saved", FAILED: "failed" };
 const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
 
 /** A line of the invoice that also says who makes it and with what file. */
@@ -53,10 +55,13 @@ export const toExpressProducts = ({ products }) => products.map((product) => ({
   person: product.personId || null,
 }));
 
+// "50 volantes" already says how many: with the quantity before it would read "50 x 50 volantes".
+const withQuantity = (description, quantity) => (quantity && quantity !== "1" && !description.startsWith(`${quantity} `) ? `${quantity} x ${description}` : description);
+
 /** What was written, as the work of a normal order. */
 export const describeExpressWork = ({ products }) => products
   .filter((product) => product.description.trim())
-  .map(({ description, quantity }) => (quantity.trim() && quantity.trim() !== "1" ? `${quantity.trim()} x ${description.trim()}` : description.trim()))
+  .map(({ description, quantity }) => withQuantity(description.trim(), quantity.trim()))
   .join("\n");
 
 const getPlace = ({ area, type }) => describeWorkPlace({ production_area_code: area, print_type: type });

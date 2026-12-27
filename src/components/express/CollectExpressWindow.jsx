@@ -3,14 +3,14 @@
 // - onCollect(payment) answers { problem }, and the page closes the window. onReturn: back to Diseño. onOpen: the whole page.
 import { useId, useRef, useState } from "react";
 import { describeExpress } from "../../utils/expressRules";
-import { MAX_BILLING_CODE, checkPaymentDraft, getPaymentDraft } from "../../utils/invoiceRules";
+import { checkPaymentDraft, getPaymentDraft } from "../../utils/invoiceRules";
 import { METHOD_OPTIONS, getReturnAction, isPaymentClaimed } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
+import BillingCodeField from "../invoices/BillingCodeField";
 import OrderVoucherPreview from "../orders/OrderVoucherPreview";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import ChoiceField from "../workbench/ChoiceField";
-import TextField from "../workbench/TextField";
 import ExpressTag from "./ExpressTag";
 import "../invoices/invoices.css";
 import "../workbench/orderpage/OrderPage.css";
@@ -61,7 +61,7 @@ export default function CollectExpressWindow({ invoice, busy = false, onClose, o
           <p><span>{describeExpress(invoice.order.express)}</span><strong>{formatMoney(invoice.total)}</strong></p>
         </div>
         {invoice.receipt_reference && <OrderVoucherPreview order={{ preview_image: invoice.receipt_reference }} title="Comprobante de pago" className="op-voucher iv-receipt ex-receipt" bare />}
-        <TextField ref={codeRef} label="Código de facturación" placeholder="El de la factura que le das al cliente" maxLength={MAX_BILLING_CODE} value={draft.code} disabled={busy} onChange={(code) => change({ code })} />
+        <BillingCodeField ref={codeRef} invoice={invoice} placeholder="El de la factura que le das al cliente" value={draft.code} disabled={busy} onChange={(code) => change({ code })} />
         <ChoiceField label="Forma de pago" value={draft.method} options={METHOD_OPTIONS} disabled={busy} onChange={(method) => change({ method })} />
         <p className="ex-more">¿Paga una parte o a crédito? <button type="button" className="bw-link" disabled={busy} onClick={onOpen}>Abrir la factura completa</button></p>
       </form>

@@ -33,8 +33,9 @@ function getSummary(item, area) {
   return { ...summary, title: getStepLabel(item.step) };
 }
 
-function getPrimary(item, isLeader) {
+function getPrimary(item, { isLeader, busy }) {
   if (item.isBlocked) return null;
+  if (busy) return { key: "next", label: "Guardando…" };
   if (item.step === STEP.SHARE) return isLeader ? { key: "back", label: "Volver a repartir" } : null;
   return item.step === STEP.DONE ? null : { key: "next", label: getStepAction(item.step) };
 }
@@ -74,7 +75,9 @@ export default function ProductionOrderPage({
   onAction,
   onOpenFile,
   onBack,
+  // This file is being saved, or its link prepared.
   busy = false,
+  downloading = false,
   review = null,
   onAcknowledgeReview,
   acknowledging = false,
@@ -86,11 +89,13 @@ export default function ProductionOrderPage({
   const { files } = useProductionOrderFiles(order.id, revision);
   const others = files.filter((other) => other.id !== file.id);
 
+  const previous = { [STEP.MACHINE]: "Volver a Por hacer", [STEP.FINISH]: "Volver a En máquina" }[item.step];
   const actions = [
+    ...(previous && !item.isBlocked ? [{ key: "stepBack", label: previous, icon: "back", plain: true, disabled: busy }] : []),
     ...(item.step === STEP.DONE && item.isOpen ? [{ key: "reopen", label: "Volver a terminación", icon: "back", plain: true, disabled: busy }] : []),
     ...(isLeader && area.isRoom && item.step === STEP.TODO && item.printer ? [{ key: "unassign", label: "Cambiar impresora", icon: "print", plain: true, disabled: busy }] : []),
     ...(canTransfer ? [{ key: "transfer", label: "Transferir", icon: "user", plain: true, disabled: busy }] : []),
-    { key: "download", label: "Descargar archivo", icon: "download", description: `Descargar ${item.name}` },
+    { key: "download", label: downloading ? "Preparando…" : "Descargar archivo", icon: "download", description: `Descargar ${item.name}`, disabled: downloading },
   ];
   const run = (action) => (action.key === "back" ? onBack() : onAction(action.key, item));
 
@@ -128,7 +133,7 @@ export default function ProductionOrderPage({
           {others.length > 0 && <OtherFiles files={others} own={own} onOpen={onOpenFile} />}
         </div>
         <aside className="op-side">
-          <OrderSummary summary={getSummary(item, area)} steps={getSteps(item.step)} delivery={view.delivery} primary={getPrimary(item, isLeader)} onPrimary={run} busy={busy} />
+          <OrderSummary summary={getSummary(item, area)} steps={getSteps(item.step)} delivery={view.delivery} primary={getPrimary(item, { isLeader, busy })} onPrimary={run} busy={busy} />
           <OrderClientCard order={order} hasReferences={false} facts={[["Vendedor", names[order.seller_id || order.created_by]], ["Diseñador", names[order.designer_id]]]} />
         </aside>
       </div>

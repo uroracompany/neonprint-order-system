@@ -52,7 +52,7 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
   // First the invoice, because the stage of the order decides which page shows it.
   const refresh = async () => {
     await onChanged();
-    await onRefresh(order.id);
+    return Boolean(await onRefresh(order.id));
   };
   const express = useExpressOrders({ onChanged: refresh, onMessage });
   const step = async (request, words) => {
@@ -111,7 +111,7 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
           onMessage={onMessage}
           invoice={invoice}
           invoicesOn={invoicesOn}
-          isUploading={Boolean(express.uploading[order.id])}
+          fileUpload={express.uploads[order.id]}
           canArchive={false}
           adminRights={getDesignRights(order, invoice)}
           changes={changes || (holderId ? null : LACKS_DESIGNER)}

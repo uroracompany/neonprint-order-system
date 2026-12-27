@@ -1,6 +1,7 @@
 // First look of a design file. It paints the saved WebP at once; a file that does not have one yet is drawn once in the
 // browser, when it scrolls into view, and `onGenerated` saves it for the next visit.
 import { useEffect, useRef, useState } from "react";
+import { useRetry } from "../../hooks/useRetry";
 import { resolveOrderAssetUrl } from "../../utils/fileAccess";
 import { createThumbnailFromUrl, getThumbnailKind, isTooLargeForRemoteThumbnail } from "../../utils/fileThumbnail";
 import { getFileExtension } from "../../utils/fileValidation";
@@ -35,6 +36,8 @@ export default function DesignerFileThumb({ file, thumbnail, onGenerated }) {
       });
     return () => { live = false; };
   }, [thumbnail, inView, fileId, unsupported, failed, file, onGenerated]);
+
+  useRetry(failed && !thumbnail, () => setFailed(false));
 
   return (
     <div ref={ref} className="designer-file-thumbnail">

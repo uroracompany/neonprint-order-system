@@ -87,9 +87,17 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
   return work.sort(compareWork);
 }
 
+/** "106B1F9B Colmado La Esquina - Banner 3x2.jpg": whose it is and what it is, for a folder with many downloads. */
+export function getDownloadName({ order, name, file }) {
+  const extension = /\.[a-z0-9]{1,5}$/i.exec(file.filename || "")?.[0] || "";
+  const work = extension && name.toLowerCase().endsWith(extension.toLowerCase()) ? name.slice(0, -extension.length) : name;
+  return `${order.code.replace("#", "")} ${order.client} - ${work}`.replace(/[\\/:*?"<>|\s]+/g, " ").trim() + extension;
+}
+
 export const isTypeMissing = (item) => !item.type && getPrintTypes(item.file.production_area_code).length > 0;
 
-const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Without accents, and a phone without its hyphens.
+const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d)-(?=\d)/g, "$1").toLowerCase();
 export function matchesWork(item, search) {
   const words = plain(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;

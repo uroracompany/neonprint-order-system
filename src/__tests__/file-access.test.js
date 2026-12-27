@@ -47,34 +47,42 @@ describe("file access", () => {
     }));
   });
 
-  it("reserves a browser destination before resolving a protected download", async () => {
+  const REF = "supabase://order-docs/orders/order-1/files/arte.pdf";
+  const SIGNED = "https://signed.example.com/file.pdf";
+  const reserveTab = () => {
     const destination = { opener: "parent", location: { assign: vi.fn() }, close: vi.fn() };
-    const open = vi.spyOn(window, "open").mockReturnValue(destination);
-    adminApiFetch.mockResolvedValue({ response: { ok: true }, result: { url: "https://signed.example.com/file.pdf" } });
+    return { destination, open: vi.spyOn(window, "open").mockReturnValue(destination) };
+  };
 
-    await openOrderAssetUrl({
-      url: "supabase://order-docs/orders/order-1/files/arte.pdf",
-      fileName: "arte.pdf",
-      download: true,
-    });
+  it("downloads without opening a tab, with the name that was asked for", async () => {
+    const { open } = reserveTab();
+    adminApiFetch.mockResolvedValue({ response: { ok: true }, result: { url: SIGNED } });
 
-    expect(open).toHaveBeenCalledWith("", "_blank");
-    expect(destination.opener).toBeNull();
-    expect(destination.location.assign).toHaveBeenCalledWith("https://signed.example.com/file.pdf");
+    await openOrderAssetUrl({ url: REF, fileName: "F-1001 arte.pdf", download: true });
+
+    expect(adminApiFetch.mock.calls[0][1]).toMatchObject({ download: true, downloadName: "F-1001 arte.pdf" });
+    expect(open).not.toHaveBeenCalled();
+    expect(document.querySelector("iframe[hidden]").src).toBe(SIGNED);
+    document.querySelector("iframe").remove();
     open.mockRestore();
   });
 
-  it("closes the reserved destination if the protected resolver fails", async () => {
-    const destination = { opener: "parent", location: { assign: vi.fn() }, close: vi.fn() };
-    const open = vi.spyOn(window, "open").mockReturnValue(destination);
+  it("says why a download could not be prepared", async () => {
     adminApiFetch.mockResolvedValue({ response: { ok: false }, result: { error: "No autorizado" } });
+    await expect(openOrderAssetUrl({ url: REF, fileName: "arte.pdf", download: true })).rejects.toThrow("No autorizado");
+    expect(document.querySelector("iframe")).toBeNull();
+  });
 
-    await expect(openOrderAssetUrl({
-      url: "r2://order-docs/orders/order-1/files/arte.pdf",
-      fileName: "arte.pdf",
-      download: true,
-    })).rejects.toThrow("No autorizado");
+  it("reserves the tab before resolving a file to look at, and closes it if that fails", async () => {
+    const { destination, open } = reserveTab();
+    adminApiFetch.mockResolvedValueOnce({ response: { ok: true }, result: { url: SIGNED } });
+    await openOrderAssetUrl({ url: REF });
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(destination.opener).toBeNull();
+    expect(destination.location.assign).toHaveBeenCalledWith(SIGNED);
 
+    adminApiFetch.mockResolvedValueOnce({ response: { ok: false }, result: { error: "No autorizado" } });
+    await expect(openOrderAssetUrl({ url: REF })).rejects.toThrow("No autorizado");
     expect(destination.close).toHaveBeenCalledTimes(1);
     open.mockRestore();
   });

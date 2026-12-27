@@ -17,7 +17,7 @@ import {
   getRulingInvoice,
   isInvoiceAuthorized,
 } from "./invoiceRules";
-import { getMissingExpressFiles } from "./expressRules";
+import { FILE_UPLOAD, getMissingExpressFiles } from "./expressRules";
 import { describeHandover, getDeliverAction, getDeliverProblem, getDeliverSummary, getHandoverFacts } from "./handover";
 import { getCollectingNotice, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
 import {
@@ -63,8 +63,10 @@ export function describeFilesReady({ total, ready }) {
 }
 
 // An express order in Caja: the rest that it needs was asked for in its window.
-function getExpressNotice({ ruling, lacksFile, isUploading }) {
-  if (isUploading) return "Subiendo su archivo…";
+function getExpressNotice({ ruling, lacksFile, fileUpload }) {
+  if (fileUpload === FILE_UPLOAD.UPLOADING) return "Subiendo su archivo…";
+  if (lacksFile && fileUpload === FILE_UPLOAD.SAVED) return "Su archivo quedó guardado";
+  if (lacksFile && fileUpload === FILE_UPLOAD.FAILED) return `${isInvoiceAuthorized(ruling) ? "Ya pagó, pero su" : "Su"} archivo no se pudo subir. Súbelo otra vez`;
   if (isInvoiceAuthorized(ruling)) return lacksFile ? "Ya pagó. Sube el archivo y pasa a Producción" : "Ya pagó. Envíala a Producción";
   return lacksFile ? "En Caja. Falta el archivo" : "Espera su pago en Caja";
 }
@@ -99,7 +101,9 @@ function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicin
   if (invoicing.canWrite) return getInvoiceStep(invoicing.invoice);
   if (invoicing.lacksFile) {
     const action = { key: "express_file", label: "Subir archivo" };
-    return invoicing.isUploading ? { ...action, label: "Subiendo…", disabled: true, reason: "El archivo se está subiendo" } : action;
+    if (invoicing.fileUpload === FILE_UPLOAD.UPLOADING) return { ...action, label: "Subiendo…", disabled: true, reason: "El archivo se está subiendo" };
+    if (invoicing.fileUpload === FILE_UPLOAD.SAVED) return { ...action, label: "Archivo guardado", disabled: true, reason: "Falta que la lista se actualice" };
+    return action;
   }
   if (invoicing.isCompleting && gapsText) return { key: "view", label: "Completar orden" };
   if (status === ORDER_STATUS.IN_DESIGN) {
@@ -125,9 +129,9 @@ function getEditReason(order, status, actorId) {
 
 /**
  * One order for its card, its row and its page. `invoice`: the one of the order, or null; `invoicesOn`: new orders go to Caja
- * with one (ADR 0009). `isUploading`: the files of an express one are on their way.
+ * with one (ADR 0009). `fileUpload`: how the files of an express one go, see FILE_UPLOAD.
  */
-export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false, isUploading = false } = {}) {
+export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false, fileUpload = "" } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = isReturnedDesignerOrder(order);
   const gaps = getDesignerGaps(order);
@@ -141,7 +145,7 @@ export function presentDesignerOrder(order, { actorId, now = getNow(), invoice =
     ruling: getRulingInvoice(invoice),
     isCompleting,
     lacksFile: isCompleting && getMissingExpressFiles(order).length > 0,
-    isUploading,
+    fileUpload,
   };
   const primary = getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing });
   const editReason = getEditReason(order, status, actorId);

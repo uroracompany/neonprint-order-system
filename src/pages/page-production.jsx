@@ -143,7 +143,7 @@ export default function ProductionPage() {
       onOpenOrder={(order) => openPage.open(order)}
     />
   );
-  const board = { thumbnails, busy: steps.saving, loading, error, onRetry: refresh, onAction: handleAction };
+  const board = { thumbnails, saving: steps.saving, downloading: steps.downloading, loading, error, onRetry: refresh, onAction: handleAction };
 
   return (
     <div className="pd-root">
@@ -166,7 +166,8 @@ export default function ProductionPage() {
               onAction={handleAction}
               onOpenFile={(fileId) => openPage.open(openItem.order.order, fileId)}
               onBack={openPage.close}
-              busy={steps.saving}
+              busy={steps.saving.has(openItem.id)}
+              downloading={steps.downloading.has(openItem.id)}
               review={reviews.pendingByOrder[openPage.id] || null}
               onAcknowledgeReview={() => reviews.acknowledgeOrder(openPage.id)}
               acknowledging={reviews.acknowledgingOrderId === openPage.id}
@@ -175,8 +176,8 @@ export default function ProductionPage() {
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
-      {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
-      {transferring && <TransferWindow item={transferring} busy={steps.saving} onConfirm={transfer} onClose={() => setTransferring(null)} />}
+      {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
+      {transferring && <TransferWindow item={transferring} busy={steps.saving.has(transferring.id)} onConfirm={transfer} onClose={() => setTransferring(null)} />}
       {/* A window hides the confirmation of the step before, not what went wrong in it. */}
       <BoardToast toast={(transferring || steps.delivering) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
     </div>

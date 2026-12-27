@@ -73,7 +73,7 @@ beforeEach(() => {
   mocks.user = { id: ME, email: "sofia@example.com" };
   mocks.newOrderId = ORDER_ID;
   mocks.handoffs = {};
-  mocks.express = { uploading: {}, create: vi.fn(async () => ({})), upload: vi.fn() };
+  mocks.express = { uploads: {}, create: vi.fn(async () => ({})), upload: vi.fn() };
   mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
   mocks.list = {
     orders: [order], loaded: true, loading: false, error: null, edited: {},

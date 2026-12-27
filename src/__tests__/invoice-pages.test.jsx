@@ -8,7 +8,7 @@ vi.mock("../../supabaseClient", () => ({ supabase: {} }));
 vi.mock("../services/invoicesService", async (original) => {
   const { getInvoiceError, isInvoiceStale } = await original();
   const call = (name) => (...args) => mocks.service[name](...args);
-  return { getInvoiceError, isInvoiceStale, ...Object.fromEntries(["saveInvoice", "voidInvoice", "readInvoice", "uploadReceipt", "collectInvoice", "changeBillingCode", "returnInvoice", "setInvoiceFlow", "readLastFlowChange"].map((name) => [name, call(name)])) };
+  return { getInvoiceError, isInvoiceStale, ...Object.fromEntries(["saveInvoice", "voidInvoice", "readInvoice", "uploadReceipt", "collectInvoice", "changeBillingCode", "findInvoiceWithCode", "returnInvoice", "setInvoiceFlow", "readLastFlowChange"].map((name) => [name, call(name)])) };
 });
 vi.mock("../utils/imageValidation", async (original) => ({ ...await original(), validateImage: async () => ({ isValid: true }) }));
 vi.mock("../hooks/useInvoiceList", () => ({
@@ -22,6 +22,7 @@ vi.mock("../components/invoices/InvoiceBoard", () => ({
 import AdminInvoicesModule from "../components/admin-invoices/AdminInvoicesModule";
 import OrderInvoice from "../components/invoices/OrderInvoice";
 import CollectInvoicePage from "../components/quote/CollectInvoicePage";
+import QuoteInvoices from "../components/quote/QuoteInvoices";
 
 const order = { id: "9f3a409f-1111-4111-8111-111111111111", status: "in_Design", client_id: "c1", client_name: "Boutique Lía", client_contact: "8095550111", updated_at: "v1" };
 const invoice = {
@@ -41,6 +42,7 @@ beforeEach(() => {
     voidInvoice: vi.fn(async () => ({ error: null })),
     readInvoice: vi.fn(async () => ({ data: invoice, error: null })),
     changeBillingCode: vi.fn(async () => ({ data: invoice, error: null })),
+    findInvoiceWithCode: vi.fn(async () => ({ data: null, error: null })),
     uploadReceipt: vi.fn(async () => ({ receipt: { fileId: "r1", storedUrl: "r2://files/recibo.png" } })),
     setInvoiceFlow: vi.fn(async () => ({ data: true, error: null })),
     readLastFlowChange: vi.fn(async () => ({ data: null })),
@@ -168,8 +170,40 @@ describe("Caja", () => {
     await press("Efectivo");
     write(code(), "B-77");
     await press("Registrar pago y autorizar");
-    expect(await screen.findByText("Revisa tu conexión.")).toBeInTheDocument();
+    // Beside the button that was pressed.
+    expect(within(screen.getByRole("region", { name: "Siguiente paso" })).getByRole("alert")).toHaveTextContent("Revisa tu conexión.");
     expect(code()).toHaveValue("B-77");
+  });
+
+  it("says which invoice already has the code, without stopping whoever writes it", async () => {
+    mocks.service.findInvoiceWithCode.mockResolvedValue({ data: { code: "F-1002", client_name: "Colmado La Esquina" }, error: null });
+    setup();
+    await press("Todo");
+    await press("Efectivo");
+    write(code(), "B-77");
+    expect(await screen.findByText(/ya lo tiene la F-1002 de Colmado La Esquina/)).toBeInTheDocument();
+    expect(mocks.service.findInvoiceWithCode).toHaveBeenCalledExactlyOnceWith("B-77", "f1");
+    expect(button("Registrar pago y autorizar")).toBeEnabled();
+    write(code(), "B-78");
+    expect(screen.queryByText(/ya lo tiene/)).not.toBeInTheDocument();
+  });
+
+  it("says at once that the payment was saved or that it failed, while the lists are read again", async () => {
+    const onMessage = vi.fn();
+    mocks.service.collectInvoice = vi.fn(async () => ({ data: null, error: new Error("Failed to fetch") }));
+    // A reading that does not end.
+    const onSaved = vi.fn(() => new Promise(() => {}));
+    await act(async () => { render(<MemoryRouter><QuoteInvoices open={invoice} newOrders={{}} header={{ page: {}, list: {} }} onOpen={vi.fn()} onClose={vi.fn()} onSaved={onSaved} onMessage={onMessage} /></MemoryRouter>); });
+    await press("Todo");
+    await press("Efectivo");
+    write(code(), "B-77");
+    await press("Registrar pago y autorizar");
+    expect(within(screen.getByRole("region", { name: "Siguiente paso" })).getByRole("alert")).toBeInTheDocument();
+    mocks.service.collectInvoice.mockResolvedValue({ data: invoice, error: null });
+    await press("Registrar pago y autorizar");
+    expect(onMessage).toHaveBeenCalledExactlyOnceWith("Factura F-1001 autorizada");
+    expect(button("Guardando…")).toBeDisabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 

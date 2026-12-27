@@ -33,29 +33,28 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
   const [isCoding, setIsCoding] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Runs one step; "" or why it was not saved.
-  const run = async (request, failure) => {
+  // Runs one step and says at once how it went: { problem }, "" or why it was not saved. The buttons wait for the new version when
+  // there is one; after any other error, the person can try again right away.
+  const run = async (request, failure, done) => {
     setSaving(true);
     const { error } = await request();
-    // Also after an error: if someone changed it first, the person sees the new version.
-    await onSaved();
+    if (!error) onMessage(done);
+    const reading = onSaved();
+    if (!error || isInvoiceStale(error)) await reading;
     setSaving(false);
     return error ? { problem: getInvoiceError(error, failure, "quote-invoices"), isStale: isInvoiceStale(error) } : { problem: "" };
   };
   const collect = async (invoice, payment) => {
     const isFirst = invoice.status === INVOICE_STATUS.SENT;
-    const answer = await run(() => collectInvoice(invoice, payment), "No se pudo registrar el pago.");
-    if (!answer.problem) onMessage(isFirst ? getAuthorizedMessage(invoice) : "Pago registrado");
-    return answer;
+    return run(() => collectInvoice(invoice, payment), "No se pudo registrar el pago.", isFirst ? getAuthorizedMessage(invoice) : "Pago registrado");
   };
   const sendBack = async (reason) => {
-    const { problem, isStale } = await run(() => returnInvoice(returning, reason), "No se pudo devolver la factura.");
+    const { problem, isStale } = await run(() => returnInvoice(returning, reason), "No se pudo devolver la factura.", `Factura ${returning.code} devuelta`);
     if (!problem || isStale) setReturning(null);
     if (problem) {
       onMessage(problem, "error");
       return;
     }
-    onMessage(`Factura ${returning.code} devuelta`);
     if (open) onReturned();
   };
   const handleAction = (action, invoice) => {
