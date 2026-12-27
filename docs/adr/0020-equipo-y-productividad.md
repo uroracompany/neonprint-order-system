@@ -10,8 +10,8 @@ estuvo parado. Sin eso no hay con qué comparar un año.
 
 ## Decisión
 
-1. **Equipo tiene dos partes.** Personas: un bloque por departamento, un buscador y una sola ventana para todo lo de alguien.
-   Productividad: todos los departamentos o uno, por semana, mes, trimestre o año.
+1. **Equipo tiene dos partes.** Personas: una tabla con una franja por departamento, un buscador y una sola ventana para todo lo
+   de alguien. Productividad: todos los departamentos, uno al lado del otro, o uno, por semana, mes, trimestre o año.
 2. **Se guarda sin nombres de clientes ni archivos.** `private.order_history` y `order_history_works` suman quién hizo cada paso y lo
    que se repitió; `order_history_stops`, cada parada con su impresora y su motivo. Lo llenan disparadores y sobrevive a la limpieza.
 3. **La base de datos suma y el navegador compara.** `admin_team_productivity(desde, hasta, antes)`, solo para administradores;

@@ -14,13 +14,14 @@
 .ob-root.sa .ob-toolbar .bw-segments button { min-height: 44px; }
 .sa .ob-cards { --ob-card-min: 300px; }
 
-.sa-holder { display: flex; align-items: center; gap: 11px; box-sizing: border-box; height: 58px; padding: 0 12px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); background: var(--ob-white); }
+.sa-holder { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.sa-holder--box { box-sizing: border-box; height: 58px; padding: 0 12px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); background: var(--ob-white); }
 .sa-holder .po-avatar { flex-basis: 36px; width: 36px; height: 36px; font-size: var(--ob-size-xs); }
 .sa-holder p { flex: 1; min-width: 0; line-height: 1.3; }
 .sa-holder :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sa-holder b { font-size: var(--ob-size-sm); font-weight: 700; }
 .sa-holder small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
-.sa-holder.is-me { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
+.sa-holder--box.is-me { border-color: var(--ob-blue); background: var(--ob-blue-tint); }
 :is(.sa-holder, .sa-people) .po-avatar.is-me { background: var(--ob-blue); color: var(--ob-white); }
 :is(.sa-holder, .sa-people) .po-avatar.is-none { background: var(--ob-control); color: var(--ob-text-soft); }
 

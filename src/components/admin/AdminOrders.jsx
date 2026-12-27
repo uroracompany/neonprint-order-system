@@ -1,4 +1,4 @@
-// Órdenes: the ones of everybody, by stage and by what they need. The page owns the orders and runs the actions.
+// Órdenes: the ones of everybody, by stage and by what they need, in cards or in a table. The page owns the orders and runs the actions.
 // - views: presentAdminOrder of each one, or null while they load. list: { scope, stage, search }, kept by the page, so that Inicio
 //   and the search of the header can choose what is seen.
 import { useMemo } from "react";
@@ -7,19 +7,28 @@ import { ALL_ORDERS, ADMIN_SCOPES, filterAdminOrders, summarizeAdminOrders } fro
 import { RECENT_DAYS } from "../../utils/recentOrders";
 import { getPlainPageOptions } from "../../utils/boardPageOptions";
 import { getPageWindow } from "../../utils/pageWindow";
+import OrderHolder from "../semi-admin/OrderHolder";
 import SemiAdminCard from "../semi-admin/SemiAdminCard";
 import StageCounters from "../semi-admin/StageCounters";
 import Segments from "../workbench/Segments";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
+import ViewSwitch from "../workbench/orderboard/ViewSwitch";
+import { doColumn } from "./AdminColumns";
 import "./Admin.css";
+import "./AdminTable.css";
 
-// This list only has cards.
-const getCardOptions = (layout) => getPlainPageOptions({ ...layout, viewMode: "cards" });
+const HOLDER = {
+  key: "holder",
+  label: "Quién la tiene",
+  widths: ["minmax(200px, 1fr)", "minmax(180px, 1fr)", "minmax(160px, 1fr)"],
+  render: ({ view }) => <OrderHolder holder={view.holder} />,
+};
+const COLUMNS = ["client", "stage", HOLDER, "payment", "delivery", doColumn("Administrar")];
 
 export default function AdminOrders({ views, error, list, onListChange, isSearching, userId, onRetry, onAction }) {
   const { scope, stage, search } = list;
-  const { page, setPage, changeCardColumns, pageOptions } = useBoardLayout("admin-orders", userId, getCardOptions);
+  const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout("admin-orders", userId, getPlainPageOptions);
   const summary = useMemo(() => views && summarizeAdminOrders(views, scope), [scope, views]);
   const matching = useMemo(() => (views ? filterAdminOrders(views, list) : []), [list, views]);
   const shown = getPageWindow({ ...pageOptions, page, total: matching.length });
@@ -51,7 +60,7 @@ export default function AdminOrders({ views, error, list, onListChange, isSearch
   };
 
   return (
-    <div className="ob-root">
+    <div className="ob-root ad-orders">
       <StageCounters stages={summary?.stages || null} active={search ? "" : stage} doneNote={`Últimos ${RECENT_DAYS} días`} onToggle={toggleStage} />
       <div className="ad-bar">
         <Segments
@@ -61,10 +70,12 @@ export default function AdminOrders({ views, error, list, onListChange, isSearch
           onChange={(value) => show({ scope: value })}
         />
         {search && <p>Las que tienen «{search}». <button type="button" className="op-link" onClick={() => show({})}>Quitar la búsqueda</button></p>}
+        <div className="ad-bar__end"><ViewSwitch viewMode={viewMode} onChange={changeViewMode} /></div>
       </div>
       <OrderBoard
         views={visible}
-        viewMode="cards"
+        columns={COLUMNS}
+        viewMode={viewMode}
         loading={isLoading}
         skeletonCount={pageOptions.pageSize}
         message={error || (!isLoading && !matching.length) ? getBoardMessage({ error, search, empty, onRetry, onClearSearch: () => show({}) }) : null}

@@ -15,6 +15,7 @@ vi.mock("../hooks/useInvoiceList", () => ({ useInvoiceList: () => invoices.list 
 import AdminClients from "../components/admin/AdminClients";
 import AdminDebtors from "../components/admin/AdminDebtors";
 import AdminTeam from "../components/admin/AdminTeam";
+import { TEAM } from "../test-utils/team-productivity";
 import { getNow } from "../utils/serverTime";
 
 const answer = (data) => ({ data, error: null });
@@ -92,7 +93,7 @@ describe("Equipo", () => {
   const openTeam = () => open(<AdminTeam userId="yo" tab="users" onTab={onTab} onMessage={onMessage} />);
   beforeEach(() => {
     people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", email: "rosa@food.test", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
-    business.readTeamProductivity.mockResolvedValue(answer({ people: [] }));
+    business.readTeamProductivity.mockResolvedValue(answer(TEAM));
   });
 
   it("adds an employee only with a password that is long enough", async () => {
@@ -169,8 +170,23 @@ describe("Equipo", () => {
 
   it("leads from a department to its productivity", async () => {
     await openTeam();
-    await press("Ver productividad");
+    await press("Ver la productividad de Ventas");
     expect(onTab).toHaveBeenCalledWith("productivity");
+  });
+
+  it("puts each person in the table with what they did this month", async () => {
+    await openTeam();
+    const sales = within(screen.getByRole("rowgroup", { name: "Ventas" }));
+    expect(sales.getByRole("row", { name: /Carla Ruiz/ })).toHaveTextContent("RD$ 300,000");
+    expect(screen.getByRole("columnheader", { name: "Contra el mes anterior" })).toBeInTheDocument();
+  });
+
+  it("shows only the department that is chosen, but searches in all of them", async () => {
+    await openTeam();
+    await press("Administración");
+    expect(screen.queryByText("Carla Ruiz")).not.toBeInTheDocument();
+    await act(async () => write("Buscar a un empleado", "carla"));
+    expect(screen.getByText("Carla Ruiz")).toBeInTheDocument();
   });
 
   it("shows who left only when asked", async () => {

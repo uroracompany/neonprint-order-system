@@ -26,3 +26,6 @@ export function getBoardPageOptions({ viewMode, columns, search, filters, defaul
 
 // The same sizes for a list without a "create" card nor filters that change it.
 export const getPlainPageOptions = ({ viewMode, columns }) => ({ pageSize: viewMode === "cards" ? getCardPageSize(columns) : TABLE_PAGE_SIZE });
+
+// The ones of a list that is only seen as a table.
+export const getTablePageOptions = (layout) => getPlainPageOptions({ ...layout, viewMode: "table" });
