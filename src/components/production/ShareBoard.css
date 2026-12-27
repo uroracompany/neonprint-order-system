@@ -4,7 +4,7 @@
 .pw-share__title h2 { font-size: var(--ob-size-3xl); font-weight: 800; letter-spacing: -0.035em; }
 .pw-share__title p { color: var(--ob-text-soft); font-size: var(--ob-size-sm); }
 .pw-share__title > .op-button { margin-left: auto; }
-.pw-share .pw-printers { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.pw-share .pw-printers { position: sticky; top: calc(var(--ob-page-top) + 16px); max-height: calc(100vh - var(--ob-page-top) - 32px); overflow-y: auto; }
 .ob-root .pw-share__go { display: none; }
 
 /* A file to pick */
@@ -42,7 +42,7 @@
 @media (max-width: 860px) {
   .pw-share { grid-template-columns: minmax(0, 1fr); }
   .pw-share__title { flex-wrap: wrap; gap: 0 10px; }
-  .pw-share .pw-printers { position: static; max-height: none; scroll-margin-top: 16px; }
+  .pw-share .pw-printers { position: static; max-height: none; }
   .pw-pick { grid-template-columns: 26px 56px minmax(0, 1fr) 44px; gap: 8px 12px; }
   .pw-pick .pw-art { width: 56px; height: 56px; }
   .pw-pick .pw-tags { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; max-width: none; }

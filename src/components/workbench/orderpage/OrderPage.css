@@ -138,7 +138,7 @@
 .op-top .op-blank__name { width: 280px; height: 36px; }
 
 @media (min-width: 941px) {
-  .op-side { position: sticky; top: 16px; }
+  .op-side { position: sticky; top: calc(var(--ob-page-top) + 16px); }
   /* Few cards, all in the same three columns: the ones of a row end together */
   .op-grid--rows { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; align-items: stretch; }
   .op-grid--rows > :is(.op-work, .op-side) { display: contents; }
