@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getPreselectedAssignments } from "../utils/productionAssignmentPreselection";
 
@@ -29,11 +28,5 @@ describe("Production assignment preselection (F1-07 / F1-08)", () => {
 
   it("leaves areas with several producers and no known owner for the person to choose", () => {
     expect(getPreselectedAssignments(areas, users, {})).toEqual({ dtf: "dtf-1" });
-  });
-
-  it("the designer's file step preselects the only producer of a newly chosen area", () => {
-    const source = readFileSync("src/components/designer/DesignerOrderFiles.jsx", "utf8");
-    expect(source).toContain("const areaProducers = producers.filter((user) => user.role === area?.role);");
-    expect(source).toContain(": areaProducers.length === 1 ? areaProducers[0].id : \"\";");
   });
 });

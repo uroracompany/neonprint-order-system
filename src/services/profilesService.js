@@ -46,6 +46,15 @@ export const listActiveProfilesByRoles = (roles) => supabase
 // Base query by role; the caller adds its own status filters.
 export const listProfilesByRole = (role) => supabase.from(TABLE).select("id, name, role").eq("role", role);
 
+// Designers able to take an order: active (or status not set) and not deleted, by name.
+export const listActiveDesigners = () => supabase
+  .from(TABLE)
+  .select("id, name, role")
+  .eq("role", "designer")
+  .or("employment_status.eq.true,employment_status.is.null")
+  .is("deleted_at", null)
+  .order("name");
+
 export const listActiveSemiAdmins = () => supabase
   .from(TABLE)
   .select("id, name, role")

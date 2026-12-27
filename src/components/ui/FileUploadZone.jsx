@@ -76,6 +76,9 @@ export default function FileUploadZone({
   doubleClickToSelect = false,
   dropScopeRef,
   onScopeDragChange,
+  // Images or files pasted anywhere in the same window, except while writing.
+  pasteAnywhere = false,
+  // What it shows, or a function that draws it and gets { isDragging }.
   children = null,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
@@ -94,6 +97,8 @@ export default function FileUploadZone({
   const label = buttonLabel || (mode === "image" ? "Subir imagen" : "Subir archivos");
   const Icon = mode === "image" ? Icons.Image : Icons.Upload;
   const isCompact = variant === "compact";
+  // The children bring their own look and their own button.
+  const isPlain = variant === "plain";
   const isHiddenPicker = className.split(/\s+/).includes("file-upload-zone--hidden-picker");
   const isPickerAvailable = doubleClickToSelect && !isHiddenPicker;
 
@@ -192,8 +197,28 @@ export default function FileUploadZone({
 
   // Keep the latest callbacks for the native listeners below, which are registered once per scope element.
   useEffect(() => {
-    scopeHandlersRef.current = { handleDropFiles, onScopeDragChange };
+    scopeHandlersRef.current = { handleDropFiles, handleFiles, onScopeDragChange };
   });
+
+  useEffect(() => {
+    if (!pasteAnywhere || disabled) return undefined;
+    const onPaste = (event) => {
+      const { target, clipboardData } = event;
+      const frame = zoneRef.current?.closest('[role="dialog"]') || null;
+      const topWindow = [...document.querySelectorAll('[role="dialog"]')].at(-1) || null;
+      const isWriting = target instanceof Element && target.closest("input, textarea");
+      // The body gets the paste when the button that had the focus is gone: it is for the window on top. A zone of the page
+      // itself takes it only while no window is open.
+      const isForThisWindow = frame ? frame.contains(target) || (target === document.body && topWindow === frame) : !topWindow;
+      // A page that is covered by another one stays mounted, but what is pasted is for the one on top.
+      const isCovered = Boolean(zoneRef.current?.closest("[inert]"));
+      if (event.defaultPrevented || isWriting || isCovered || !isForThisWindow || !clipboardData?.files?.length) return;
+      event.preventDefault();
+      scopeHandlersRef.current.handleFiles(clipboardData.files, "paste");
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [disabled, pasteAnywhere]);
 
   // Optional wider drop area (e.g. a whole tab): real files dropped anywhere inside `dropScopeRef` are handled like a
   // drop on this zone (same validation, same onFilesAccepted). Native listeners are used because the scope is an
@@ -209,10 +234,18 @@ export default function FileUploadZone({
       setScopeDragOver(next);
       scopeHandlersRef.current.onScopeDragChange?.(next);
     };
-    const isFilePickerTarget = (target) => target instanceof Element && Boolean(target.closest('input[type="file"]'));
+    // Another zone inside the scope takes its own drops.
+    const belongsElsewhere = (target) => target instanceof Element && (
+      Boolean(target.closest('input[type="file"]'))
+      || ![null, zoneRef.current].includes(target.closest(".file-upload-zone"))
+    );
 
     const onDragEnterOrOver = (event) => {
-      if (!hasFileDrag(event.dataTransfer) || isFilePickerTarget(event.target)) return;
+      if (!hasFileDrag(event.dataTransfer)) return;
+      if (belongsElsewhere(event.target)) {
+        setActive(false);
+        return;
+      }
       event.preventDefault();
       setActive(true);
     };
@@ -221,7 +254,7 @@ export default function FileUploadZone({
     };
     const onDrop = (event) => {
       setActive(false);
-      if (!hasFileDrag(event.dataTransfer) || isFilePickerTarget(event.target)) return;
+      if (!hasFileDrag(event.dataTransfer) || belongsElsewhere(event.target)) return;
       // Always cancel the default so the browser never opens the dropped file in the tab.
       event.preventDefault();
       // A drop on the zone itself is handled by its own React handlers: do not process it twice.
@@ -265,7 +298,7 @@ export default function FileUploadZone({
     <div
       ref={zoneRef}
       className={classes}
-      tabIndex={disabled || isHiddenPicker ? -1 : 0}
+      tabIndex={disabled || isHiddenPicker || isPlain ? -1 : 0}
       role={isPickerAvailable ? "button" : "group"}
       aria-label={ariaLabel || label}
       aria-disabled={disabled || undefined}
@@ -275,7 +308,7 @@ export default function FileUploadZone({
       aria-describedby={ariaDescribedBy}
       onClick={(event) => {
         if (event.target === inputRef.current) return;
-        if (disabled || isHiddenPicker) return;
+        if (disabled || isHiddenPicker || isPlain) return;
         zoneRef.current?.focus();
       }}
       onDoubleClick={() => {
@@ -299,12 +332,14 @@ export default function FileUploadZone({
         if (files?.length) {
           event.preventDefault();
           handleFiles(files, "paste");
+        } else if (isPlain && !disabled) {
+          showError(mode === "image" ? "Lo que copiaste no es una imagen." : "Lo que copiaste no es un archivo.", "paste");
         }
       }}
       onDragOver={(event) => {
         if (disabled) return;
         event.preventDefault();
-        zoneRef.current?.focus();
+        if (!isPlain) zoneRef.current?.focus();
         setDragOver(true);
       }}
       onDragLeave={(event) => {
@@ -335,7 +370,7 @@ export default function FileUploadZone({
           event.target.value = "";
         }}
       />
-      {children || (
+      {(typeof children === "function" ? children({ isDragging: dragOver || scopeDragOver }) : children) || (
         <>
           {!isCompact && <div className="file-upload-zone__icon"><Icon /></div>}
           <button

@@ -1,0 +1,21 @@
+/* The printers of an area and what each one has (PrintersPanel.jsx) */
+.pw-printers { padding: 18px 20px 8px; border-radius: var(--ob-radius-2xl); background: var(--ob-white); }
+.pw-printers h2 { margin-bottom: 4px; font-size: var(--ob-size-xl); font-weight: 800; letter-spacing: -0.03em; }
+.pw-printers ul { margin: 0; padding: 0; list-style: none; }
+.pw-printers > ul > li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 13px 0; }
+.pw-printers > ul > li + li { border-top: 1px solid var(--ob-line); }
+.pw-printers__icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--ob-control); color: var(--ob-text); }
+.pw-printers .is-on .pw-printers__icon { background: var(--ob-blue); color: var(--ob-white); }
+.pw-printers b { display: block; font-size: var(--ob-size-md); font-weight: 800; }
+.pw-printers p { overflow: hidden; color: var(--ob-text); font-size: var(--ob-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.pw-printers small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; text-align: right; }
+.pw-printers ul ul { grid-column: 2 / -1; margin-top: 6px; }
+.pw-printers ul ul li { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: var(--ob-size-sm); font-weight: 600; }
+.pw-printers ul ul li + li { border-top: 1px solid var(--ob-line); }
+.pw-printers ul ul span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-root .pw-printers button { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; }
+.ob-root .pw-printers button:hover:enabled { text-decoration: underline; }
+@media (max-width: 860px) {
+  .pw-printers ul ul li,
+  .ob-root .pw-printers button { min-height: 44px; }
+}

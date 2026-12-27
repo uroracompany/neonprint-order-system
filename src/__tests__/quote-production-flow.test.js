@@ -21,18 +21,6 @@ describe("flujo de produccion en caja", () => {
     expect(isPaymentDeliveryEligible(PAYMENT_STATUS.PARTIAL)).toBe(false);
   });
 
-  it("mantiene a Caja fuera del envio a produccion", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    expect(quote).not.toContain("ProductionAssignmentModal");
-    expect(quote).not.toContain("send_order_to_production");
-    expect(quote).not.toContain("Dar paso a producción");
-    // The guidance moved from a bottom note to the next-action banner (quoteNextAction.js).
-    const nextAction = readProjectFile("src/utils/quoteNextAction.js");
-    expect(nextAction).toContain("Autoriza la orden para enviarla a Producción");
-    expect(nextAction).toContain("Falta que el responsable operativo la envíe a Producción.");
-    expect(quote).toContain("authorize_order_for_production");
-  });
-
   it("persiste la autorización financiera y exige factura más imagen para pagos pagados", () => {
     const migration = readLatestMigration("_production_file_metadata_optional.sql");
     const authorizationSchema = readLatestMigration("_payment_authorization_production_gate.sql");
@@ -79,69 +67,14 @@ describe("flujo de produccion en caja", () => {
     expect(lifecycle).toContain("new.production_authorized_by := null;");
   });
 
-  it("no confunde editar el pago con autorizar Producción", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    const authorizationStart = quote.indexOf("const isAuthorizationContextVisible =");
-    const authorizationEnd = quote.indexOf("const returnedReason", authorizationStart);
-    const authorization = quote.slice(authorizationStart, authorizationEnd);
-
-    expect(authorization).not.toContain("canManagePayment");
-    expect(authorization).toContain("const isPaymentEligibleForAuthorization = isPaymentProductionEligible(order?.payment_status)");
-    expect(authorization).toContain("const canAuthorizeProductionBase = isAuthorizationContextVisible && isPaymentEligibleForAuthorization");
-    expect(authorization).toContain("productionFilesReadyForAuthorization");
-    for (const archiveField of [
-      "is_archived",
-      "is_archived_admin",
-      "is_archived_designer",
-      "is_archived_quote",
-      "is_archived_production",
-      "is_archived_delivery",
-    ]) {
-      expect(authorization).toContain(`!order?.${archiveField}`);
-    }
-    expect(quote).toContain("hasVerifiedPaymentReceipt(paymentModalOrder)");
-  });
-
-  it("describe solo la falta de archivo o área en las acciones de autorización", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-
-    expect(quote).toContain("Agrega al menos un archivo de producción para continuar.");
-    expect(quote).toContain("Completa el área de producción de cada archivo para continuar.");
-    expect(quote).toContain('"Agrega al menos un archivo de producción para autorizar."');
-    expect(quote).toContain('"Completa el área de producción de cada archivo para autorizar."');
-    expect(quote).not.toMatch(/materiales y la terminación|Completa los datos de los archivos para autorizar Producción/);
-  });
-
   it("muestra solo areas participantes en el modal de asignacion de produccion", () => {
     const modal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
-    const shell = readProjectFile("src/components/ui/AssignmentModalShell.jsx");
 
     expect(modal).toContain("getParticipatingProductionAreaCodes");
     expect(modal).toContain("source.filter((item) => participating.includes(item.code))");
     expect(modal).toContain("hasUnclassifiedProductionFiles");
     expect(modal).toContain("Clasifica todos los archivos antes de continuar.");
-    expect(modal).toContain("pq-dialog--production-assignment pq-dialog--return-designer");
-    expect(modal).toContain("<AssignmentModalShell");
-    expect(modal).toContain('titleId="pam-title" descriptionId="pam-description"');
-    expect(shell).toContain('role="dialog" aria-modal="true"');
-    expect(shell).toContain("aria-labelledby={titleId}");
-    expect(shell).toContain("aria-describedby={descriptionId}");
-    expect(shell).toContain('aria-label="Cerrar"');
-    expect(modal).not.toContain("pq-dialog-icon production");
-    expect(modal).toContain("pq-dialog-actions");
-  });
-
-  it("rehidrata archivos de produccion despues de registrar credito", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    const applyCreditStart = quote.indexOf("const applyCreditToOrder = async");
-    const applyCreditEnd = quote.indexOf("const openCreditClientRegistration", applyCreditStart);
-    const applyCredit = quote.slice(applyCreditStart, applyCreditEnd);
-    expect(quote).toContain("const fetchOrderWithProductionFiles = useCallback(async (orderId) => {");
-    expect(quote).toContain("QUOTE_ORDER_SELECT");
-    expect(quote).toContain("const mergeOrderWithProductionFiles = (baseOrder, nextOrder) => {");
-    expect(applyCredit).toContain('rpc("mark_order_as_credit"');
-    expect(applyCredit).toContain("const hydratedOrder = await fetchOrderWithProductionFiles(updatedOrder.id);");
-    expect(applyCredit).toContain("mergeOrderWithProductionFiles(order, hydratedOrder || updatedOrder)");
+    expect(modal).toContain("<BoardWindow");
   });
 
   it("define el envio a produccion desde areas participantes y rechaza areas extra", () => {
@@ -183,45 +116,5 @@ describe("flujo de produccion en caja", () => {
     expect(normalizedMigration).toContain("not exists ( select 1 from public.order_production_files opf where opf.order_id = opa.order_id and opf.production_area_code = opa.production_area_code )");
     expect(migration).toContain("public.handle_order_change_notification()");
     expect(migration).toContain("Could not remove generic printer recipients");
-  });
-
-  it("mantiene visibles las acciones correctas en las tarjetas de caja", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    // ADR 0008 stage 4: the Caja card actions are the shared WorkbenchCardActions ("Ver orden" first, then the Caja
-    // buttons passed as children).
-    const cardStart = quote.indexOf('<WorkbenchCardActions section="pq" onView={() => handleViewOrder(order)}>');
-    const cardEnd = quote.indexOf("</WorkbenchCardActions>", cardStart);
-    const cardActions = quote.slice(cardStart, cardEnd);
-    const sharedActions = readProjectFile("src/components/workbench/WorkbenchCard.jsx");
-
-    expect(cardStart).toBeGreaterThan(-1);
-    expect(sharedActions).toContain('{section === "pq" ? "Ver orden" : <span className="ps-order-card-view-label">Ver orden</span>}');
-    expect(cardActions).toContain("handleViewOrder(order)");
-    expect(cardActions).toContain("canArchiveQuoteOrder(order, user?.id)");
-    expect(cardActions).toContain("setArchivingOrder(order)");
-    expect(cardActions).toContain("Archivar");
-    expect(quote).toContain('<StatusBadge status={order.status} className="pq-badge" order={order} />');
-    expect(quote).toContain('<td className="td-pad"><StatusBadge status={order.status} className="pq-badge" /></td>');
-    // ADR 0008 stage 4: the Caja card is the shared OrderWorkbenchCard, which renders the bordered acm-badge status
-    // (without the overdue pill) in the base card's status slot.
-    expect(quote).toMatch(/<OrderWorkbenchCard\s+key=\{order\.id\}\s+as="article"\s+order=\{order\}/);
-    expect(readProjectFile("src/components/workbench/OrderWorkbenchCard.jsx")).toContain('status={<StatusBadge status={order?.status} className="acm-badge" bordered labelOverride={statusLabel} />}');
-    expect(readProjectFile("src/components/workbench/WorkbenchCard.jsx")).toContain('<div className="ps-order-card-header-item ps-order-card-status-item">');
-    expect(quote).toContain('<PaymentBadge status={order.payment_status} labelOverride={CASHIER_PAYMENT_LABEL_OVERRIDES[order.payment_status]} className="acm-badge" bordered showDot={false} />');
-  });
-
-  it("elimina el circulo decorativo de las metricas de caja sin quitar sus iconos", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    // ADR 0008: Caja renders the shared WorkbenchMetricCard with section="pq" (adds pq-metric-icon) and its own
-    // accents, which have no glow color: the glow keeps the icon background, as before.
-    const shared = readProjectFile("src/components/workbench/WorkbenchPrimitives.jsx");
-    const metricCard = shared.slice(shared.indexOf("export function WorkbenchMetricCard"), shared.indexOf("export function WorkbenchSkeletonLine"));
-
-    expect(quote).not.toContain("pq-metric-glow");
-    expect(quote).toContain('<WorkbenchMetricCard section="pq" accents={QUOTE_METRIC_ACCENTS}');
-    expect(metricCard).toContain('withSection("metric-icon")');
-    expect(metricCard).toContain("acc.glow || acc.bg");
-    const accents = quote.slice(quote.indexOf("const QUOTE_METRIC_ACCENTS = ["), quote.indexOf("];", quote.indexOf("const QUOTE_METRIC_ACCENTS = [")));
-    expect(accents).not.toContain("glow");
   });
 });

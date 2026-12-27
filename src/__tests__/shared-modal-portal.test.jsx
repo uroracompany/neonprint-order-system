@@ -1,8 +1,9 @@
 import { act, useState } from "react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { Modal } from "../components/orders/CreateOrderModal";
+import Modal from "../components/ui/Modal";
 
 vi.mock("../../supabaseClient", () => ({
   supabase: {
@@ -200,5 +201,15 @@ describe("shared Modal portal behavior", () => {
 
     view.unmount();
     expect(document.body.style.overflow).toBe("");
+  });
+});
+
+describe("Shared Modal header actions", () => {
+  it("renders optional actions beside the header while keeping the dialog name tied to its title", () => {
+    render(<Modal open title="Orden #1234" onClose={() => {}} headerActions={<button type="button">Link de seguimiento</button>}><p>Contenido</p></Modal>);
+    const dialog = screen.getByRole("dialog", { name: "Orden #1234" });
+    const action = screen.getByRole("button", { name: "Link de seguimiento" });
+    expect(dialog.querySelector(".ps-modal-header")).toContainElement(action);
+    expect(dialog.querySelector(`#${dialog.getAttribute("aria-labelledby")}`)).not.toContainElement(action);
   });
 });

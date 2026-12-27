@@ -1,19 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const quotePage = readFileSync("src/pages/page-quote.jsx", "utf8");
+const files = ["src/pages/page-quote.jsx", ...readdirSync("src/components/quote").filter((name) => name.endsWith(".jsx")).map((name) => `src/components/quote/${name}`)];
 
-describe("Caja customer creation boundaries", () => {
-  it("does not expose or mount customer creation from the Caja page", () => {
-    expect(quotePage).not.toContain("CreateClientModal");
-    expect(quotePage).not.toContain("showNewClientModal");
-    expect(quotePage).not.toContain("handleNewClientCreated");
-    expect(quotePage).not.toMatch(/Nuevo\s+Cliente/i);
-  });
-
-  it("keeps registered-client lookup and linking available for existing customers", () => {
-    expect(quotePage).toContain("RegisteredClientLinkModal");
-    expect(quotePage).toContain("clients={clients}");
-    expect(quotePage).toContain("onSearchClient={handleClientSearch}");
+describe("Caja does not create clients", () => {
+  it.each(files)("%s has no way to register one", (file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(/CreateClient|createClient|Nuevo\s+Cliente/i);
   });
 });

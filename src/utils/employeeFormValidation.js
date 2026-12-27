@@ -4,7 +4,7 @@ export function getAdminPasswordPolicyError(password) {
   const value = String(password || "");
 
   if (value.length < ADMIN_PASSWORD_MIN_LENGTH) {
-    return "La contrasena debe tener mas de 12 caracteres.";
+    return "La contraseña debe tener más de 12 caracteres.";
   }
 
   return null;
@@ -20,7 +20,7 @@ export function validateEmployeeForm(form = {}, mode = "create") {
   const credentialsTouched = Boolean(password || confirmPassword);
   const passwordPolicyError = password ? getAdminPasswordPolicyError(password) : null;
   const passwordError = !isEdit && !password
-    ? "La contrasena es obligatoria."
+    ? "La contraseña es obligatoria."
     : passwordPolicyError;
   const passwordsMatch = password === confirmPassword;
   const credentialsValid = isEdit

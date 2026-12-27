@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 const migrationPath = resolve("supabase/migrations/20261204175028_designer_operational_edits_and_browser_push.sql");
 const migration = readFileSync(migrationPath, "utf8");
-const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
 
 describe("designer operational order editing", () => {
   it("allows only operational fields while retaining assignment, stage and concurrency guards", () => {
@@ -31,13 +30,5 @@ describe("designer operational order editing", () => {
       dateValidation.indexOf("v_delivery_date := v_delivery_date_text::date"),
     );
     expect(dateValidation).toContain("exception when others");
-  });
-
-  it("renders editable fields only in the design stage and keeps the Caja asset requirements", () => {
-    expect(designerPage).toContain("const canEditDesignerAssets = isOrderStatus(order.status, ORDER_STATUS.IN_DESIGN)");
-    // Order fields are edited in DesignerEditOrderModal; the drawer only gates assets and the Caja handoff.
-    expect(designerPage).not.toContain("value={orderFields.description}");
-    expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets");
-    expect(designerPage).toContain("const hasConfiguredFile = hasConfiguredDesignerFile(order);");
   });
 });

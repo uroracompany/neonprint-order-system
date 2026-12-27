@@ -8,13 +8,9 @@ const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 describe("separación de Caja y Producción", () => {
   const migration = read("supabase/migrations/20260925120000_separate_caja_production_routing.sql");
   const metadataMigration = read("supabase/migrations/20261210181337_production_file_metadata_optional.sql");
-  const quote = read("src/pages/page-quote.jsx");
-  const designer = read("src/pages/page-designer.jsx");
   const seller = read("src/pages/pages-seller.jsx");
+  const sellerView = read("src/utils/sellerOrderView.js");
   const handler = read("server/seller-order-actions-handler.js");
-  const adminActions = read("src/components/orders/AdminOrderActions.jsx");
-  const detailStyles = read("src/components/orders/OrderDetailModal.css");
-  const assignmentAction = read("src/components/orders/OrderAssignmentAction.jsx");
 
   it("mantiene centralizada la autorización sin gatear por metadata histórica", () => {
     const canSend = metadataMigration.slice(
@@ -31,26 +27,9 @@ describe("separación de Caja y Producción", () => {
     expect(migration).toContain("Este rol no puede enviar ordenes a produccion.");
   });
 
-  it("retira el flujo de Producción de Caja y deja confirmación informativa", () => {
-    expect(quote).not.toContain("ProductionAssignmentModal");
-    expect(quote).not.toContain('rpc("send_order_to_production"');
-    expect(quote).not.toContain("Dar paso a producción");
-    // The guidance now lives in the next-action banner helper.
-    const nextAction = read("src/utils/quoteNextAction.js");
-    expect(nextAction).toContain("Falta que el responsable operativo la envíe a Producción.");
-    expect(quote).toContain("Autorizar para Producción");
-  });
-
-  it("expone Producción para Diseñador interno y Ventas externo", () => {
-    expect(designer).toContain("onOpenProductionAssignment");
-    expect(designer).toContain('order?.order_design_type === "INTERNAL_DESING"');
-    expect(designer).toContain("isPaymentProductionEligible(order?.payment_status)");
-    expect(designer).toContain('"payment_status"');
-    expect(designer).toContain('"operational_status"');
+  it("expone Producción para Ventas con diseño externo", () => {
     expect(seller).toContain("handleOpenSellerProductionAssignment");
-    expect(seller).toContain("onClick={() => handleOpenSellerProductionAssignment(selectedOrder)}");
-    expect(seller).not.toContain("onClick={handleOpenSellerProductionAssignment}");
-    expect(seller).toContain('order.order_design_type === "EXTERNAL_DESING"');
+    expect(seller).toContain("route_production: handleOpenSellerProductionAssignment,");
     expect(seller).toContain('runSellerOrderAction("seller_route_production"');
     expect(handler).toContain("handleSellerRouteProduction");
     expect(handler).toContain("SELLER_PRODUCTION_ROLE_FORBIDDEN");
@@ -70,27 +49,9 @@ describe("separación de Caja y Producción", () => {
   });
 
   it("expone el envio directo en los registros solo para ordenes elegibles", () => {
-    expect(seller).toContain("canSellerRouteExternalOrderToProduction");
-    expect(seller).toContain('className="table-action-btn production"');
-    expect(seller).toContain('className="card-action-btn production"');
-    expect(seller).toContain("handleOpenSellerProductionAssignment(o)");
-    expect(designer).toContain("canDesignerRouteInternalOrderToProduction");
-    expect(designer).toContain('className="table-action-btn production"');
-    expect(designer).toContain("handleOpenProductionAssignment(order)");
-    expect(adminActions).toContain("onProduction && isReadyForProduction && isAuthorized");
-    expect(adminActions).toContain("onAuthorizeProduction && isReadyForProduction && !order.production_authorized_at");
-    expect(adminActions).toContain('label: "Enviar a producción"');
+    expect(sellerView).toContain("canSellerRouteExternalOrderToProduction");
+    // Which orders show the button is tested in seller-order-view.test.js.
+    expect(sellerView).toContain('{ key: "route_production", label: "Enviar a Producción" }');
   });
 
-  it("usa en el detalle el mismo permiso de Producción que en la bandeja de Diseño", () => {
-    expect(designer).toMatch(/const canRouteToProduction = Boolean\(\s*onOpenProductionAssignment\s*&& canDesignerRouteInternalOrderToProduction\(order, currentUserId\)\s*\);/);
-    expect(designer).toContain('order?.order_design_type === "EXTERNAL_DESING" && order?.created_by === actorId');
-    expect(designer).toContain('order?.order_design_type === "INTERNAL_DESING"');
-  });
-
-  it("reutiliza el contrato visual primario en acciones de detalle", () => {
-    expect(seller).toContain("pa-order-action pa-order-action-production");
-    expect(detailStyles).toContain(".pa-order-action-production");
-    expect(assignmentAction).toContain("pa-order-action pa-order-action-production");
-  });
 });

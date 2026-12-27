@@ -6,7 +6,6 @@ const read = (file) => readFileSync(resolve(file), "utf8");
 
 describe("retorno de Diseño a Ventas", () => {
   const migration = read("supabase/migrations/20260926212705_designer_return_order_to_sales.sql");
-  const page = read("src/pages/page-designer.jsx");
 
   it("preserva el retorno atómico y limitado al diseñador asignado", () => {
     expect(migration).toContain("create or replace function public.designer_return_order_to_sales");
@@ -41,11 +40,5 @@ describe("retorno de Diseño a Ventas", () => {
     for (const condition of strictReturnGuard) expect(migration).toContain(condition);
     expect(migration).toContain("v_definition := replace(v_definition, v_original_condition, v_return_condition)");
     expect(migration).toContain("and not (");
-  });
-
-  it("usa el modal y la RPC, sin una actualización directa del navegador", () => {
-    expect(page).toContain('rpc("designer_return_order_to_sales"');
-    expect(page).toContain('targetOverride="sales"');
-    expect(page).toContain("canDesignerReturnInternalOrderToSales");
   });
 });

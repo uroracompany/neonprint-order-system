@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
 import { listProfileContacts } from "../services/profilesService";
+import useOwnRowsRealtime from "./useOwnRowsRealtime";
 
 const enrichHandoffs = async (handoffs) => {
   const ids = [...new Set(handoffs.flatMap((handoff) => [handoff.cashier_id, handoff.recipient_id, handoff.responded_by, handoff.acknowledged_by]).filter(Boolean))];
@@ -76,14 +77,7 @@ export default function useOrderReturnHandoffs(userId) {
     return () => { versionRef.current += 1; };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!userId) return undefined;
-    const channel = supabase
-      .channel(`order-return-handoffs-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "order_return_handoffs" }, refresh)
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [refresh, userId]);
+  useOwnRowsRealtime({ userId, table: "order_return_handoffs", refresh });
 
   return useMemo(() => {
     const grouped = groupOrderReturnHandoffs(handoffs, userId);

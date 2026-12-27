@@ -8,9 +8,10 @@ Lista para dejar Monday sin periodo en paralelo. Cada punto dice quién lo hace 
 |---|---|---|---|
 | D1 | **Plan de Vercel.** Hoy está en Hobby | Las condiciones de Vercel limitan Hobby a uso personal no comercial, y NeonPrint es un negocio. Además Hobby guarda solo 1 hora de registros, así que un fallo de anoche ya no se puede investigar | Pasar a Pro antes de la salida |
 | D2 | **Retención de órdenes.** Una tarea diaria (3:00 a. m.) borra definitivamente, con sus archivos, las órdenes **entregadas, canceladas o archivadas con más de 3 meses** | Con datos reales se pierde el historial de trabajos y vouchers después de 3 meses | Confirmar los 3 meses, ampliar el plazo o pausar la tarea hasta decidirlo |
-| D3 | **Archivos en carpetas públicas** (`order-docs`, `order-previews`) | Quien tenga el enlace exacto de un archivo puede abrirlo sin iniciar sesión. Los enlaces no se pueden adivinar ni listar | Aceptable para la salida; pasarlas a privadas es un cambio grande que conviene hacer después |
+| D3 | **Archivos en carpetas públicas** (`order-docs`, `order-previews`) | Quien tenga el enlace exacto de un archivo puede abrirlo sin iniciar sesión. Los enlaces no se pueden adivinar ni listar | Resuelto con la migración `20261227130000`: las carpetas son privadas y cada archivo se abre con un enlace temporal |
 | D4 | **Pruebas automáticas con sesión** | Automatizar el guion de regresión exige guardar las contraseñas de las cuentas de prueba de staging como secretos de GitHub | Opcional; mientras tanto, el guion se repite a mano |
 | D5 | **Órdenes que siguen abiertas en Monday el día del cambio** | Sin periodo en paralelo, cada orden en curso debe vivir en un solo sistema | Terminar en Monday las que estén en Producción o Entrega, y crear en NeonPrint todas las nuevas desde el primer día |
+| D6 | **Servidor de Supabase.** Producción y staging están en el plan gratis | En la prueba con la sala completa las esperas llegaron a más de un minuto, y el plan gratis no hace copias de seguridad (ADR 0017) | Plan Pro y cómputo Small antes de enero; repetir la prueba después del cambio |
 
 ## 2. Configuración que hace el dueño
 

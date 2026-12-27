@@ -2,7 +2,6 @@ import { supabase } from "../../supabaseClient";
 import { adminApiFetch } from "./adminApi";
 
 const MB = 1024 * 1024;
-const DEFAULT_SIGNED_URL_TTL = 60 * 30;
 const R2_SCHEME = "r2://";
 const SUPABASE_SCHEME = "supabase://";
 
@@ -70,14 +69,12 @@ const inferCategoryFromPath = ({ bucket, path }) => {
 const buildStorageUploadError = ({ bucket, file, error }) => {
   const message = error?.message || "No se pudo subir el archivo.";
   const isSizeError = /maximum allowed size|exceeded.*size|max.*size|file size|tamano|tama\u00f1o/i.test(message);
-  if (!isSizeError) return new Error("No se pudo subir el archivo. Intentalo nuevamente.");
+  if (!isSizeError) return new Error("No se pudo subir el archivo. Inténtalo nuevamente.");
 
   const appLimit = getOrderAssetLimit(bucket);
-  const sizeLabel = file?.size ? ` Tamano del archivo: ${formatFileSize(file.size)}.` : "";
-  const limitLabel = appLimit ? ` Limite esperado en la app: ${formatFileSize(appLimit)}.` : "";
-  return new Error(
-    `Supabase rechazo "${file?.name || "el archivo"}" porque excede el limite real configurado en Storage para el bucket "${bucket}".${sizeLabel}${limitLabel} Revisa el limite global y el limite del bucket en Supabase.`
-  );
+  const size = file?.size ? ` (${formatFileSize(file.size)})` : "";
+  const limit = appLimit ? ` El máximo es ${formatFileSize(appLimit)}.` : "";
+  return new Error(`"${file?.name || "El archivo"}"${size} es demasiado grande y no se pudo subir.${limit}`);
 };
 
 const putFileToSignedUrlWithProgress = ({ upload, file, onProgress }) => new Promise((resolve, reject) => {
@@ -351,30 +348,4 @@ export const getStoragePathFromPublicUrl = ({ bucket, url }) => {
   } catch {
     return null;
   }
-};
-
-export const createSignedOrderAssetUrl = async ({ bucket, path, expiresIn = DEFAULT_SIGNED_URL_TTL }) => {
-  if (!bucket || !path) return null;
-  const { response, result } = await adminApiFetch("/api/files", {
-    action: "resolve-download",
-    assetRef: `${SUPABASE_SCHEME}${bucket}/${encodeURI(path)}`,
-    expiresIn,
-  });
-  return response.ok ? result?.url || null : null;
-};
-
-export const createSignedOrderAssetUrlFromStoredUrl = async ({ bucket, url, expiresIn = DEFAULT_SIGNED_URL_TTL }) => {
-  if (!url) return null;
-  const { response, result } = await adminApiFetch("/api/files", {
-    action: "resolve-download",
-    assetRef: url,
-    bucket,
-    expiresIn,
-  });
-  return response.ok ? result?.url || null : null;
-};
-
-
-export const buildPaymentReceiptPath = (orderId, fileName) => {
-  return `orders/${orderId}/${buildStorageSafeFileName({ name: fileName }, "payment-")}`;
 };

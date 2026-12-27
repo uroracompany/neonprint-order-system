@@ -6,8 +6,6 @@ import path from "node:path";
 const read = (file) => fs.readFileSync(path.resolve(process.cwd(), file), "utf8");
 
 const migration = read("supabase/migrations/20260831100000_simplify_admin_advanced_settings.sql");
-const actionModal = read("src/components/orders/AdminAdvancedActionModal.jsx");
-const presentation = read("src/utils/adminActionPresentation.js");
 
 describe("admin advanced-settings simplification contract", () => {
   it("publishes only the contextual commercial actions for Sales, Design and Caja", () => {
@@ -32,10 +30,6 @@ describe("admin advanced-settings simplification contract", () => {
     expect(migration).toContain("v_target_user_id := null;");
     expect(migration).toContain("if v_target_user_id <> v_actor and not exists");
     // The database rejects an admin as designer, so the form no longer offers it.
-    expect(actionModal).not.toContain("Administración (yo)");
-    expect(actionModal).not.toContain('actionKey === "route_sales" && !targetUserId');
-    expect(presentation).toContain('seller: { label: "Vendedor responsable", users: "seller", optional: true');
-    expect(presentation).toContain('designer: { label: "Diseñador responsable", users: "designer", optional: false }');
   });
 
   it("includes seller ownership in human-readable audit data and limits payment notices to Caja and seller", () => {

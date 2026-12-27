@@ -100,6 +100,18 @@ export function useSecureFileUrl(url, options = {}) {
   return { resolvedUrl, loading, error, refresh: () => resolve({ force: true }), openInNewTab: (fileName) => openOrderAssetUrl({ url, fileName, download: false }), download: (fileName) => openOrderAssetUrl({ url, fileName, download: true }) };
 }
 
+/** Brings an image the person is about to open: its link and its light copy wait in the cache. A failure is not shown; opening it asks again. */
+export async function prefetchSecureImage(url) {
+  const assetRef = getManagedAssetRef(url || "");
+  if (!assetRef) return;
+  const cacheKey = getCacheKey(assetRef, { expiresIn: DEFAULT_EXPIRES_IN, download: false, variant: "preview" });
+  if (getCachedEntry(cacheKey)) return;
+  try {
+    const entry = await resolveAndCacheUrl(assetRef, cacheKey, DEFAULT_EXPIRES_IN, false, "preview");
+    new Image().src = entry.url;
+  } catch { /* opening it asks again */ }
+}
+
 export async function resolveBatchSecureUrls(urls, options = {}) {
   const results = new Map(); const toResolve = new Map();
   const expiresIn = normalizeExpiresIn(options.expiresIn); const download = options.download === true;

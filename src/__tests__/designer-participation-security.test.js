@@ -11,7 +11,6 @@ const activityMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261211210002_designer_file_activity_timeline.sql"),
   "utf8",
 );
-const designerPage = readFileSync(resolve(process.cwd(), "src/pages/page-designer.jsx"), "utf8");
 
 describe("Designer participation history access contract", () => {
   it("checks authentication before reading an order and matches its existing visibility boundary", () => {
@@ -24,7 +23,7 @@ describe("Designer participation history access contract", () => {
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.get_order_participation_timeline(uuid) TO authenticated");
   });
 
-  it("keeps the RPC payload contract and identifies a designer creator for the modal flow", () => {
+  it("keeps the RPC payload contract and identifies a designer creator", () => {
     expect(migration).toContain("FUNCTION public.get_order_participation_timeline(p_order_id uuid)");
     expect(migration).toContain("RETURNS jsonb");
     expect(migration).toContain("CASE WHEN v_creator_role = 'designer' THEN 'design' ELSE 'seller' END");
@@ -32,13 +31,6 @@ describe("Designer participation history access contract", () => {
     for (const key of ["role", "role_label", "user_name", "user_id", "action", "timestamp", "metadata"]) {
       expect(migration).toContain(`'${key}'`);
     }
-
-    expect(designerPage.match(/useOrderParticipation\(/g)).toHaveLength(1);
-    expect(designerPage).toContain("OrderParticipationTimelineContent");
-    expect(designerPage).toContain("OrderTrackingLink");
-    expect(designerPage).toContain("entry?.action === \"Creó la orden\" && entry.user_id === order?.created_by");
-    expect(designerPage).toContain("{ ...entry, role: \"design\", role_label: \"Diseñador\" }");
-    expect(designerPage).toContain("FLOW_STEPS.filter((step) => step.key !== ORDER_STATUS.PENDING)");
   });
 
   it("rejects inactive or deleted profiles before reading the activity timeline order", () => {

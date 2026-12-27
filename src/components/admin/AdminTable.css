@@ -1,0 +1,23 @@
+@import "../workbench/tokens.css";
+
+/* The tables of Administración (AdminTable.jsx, AdminColumns.jsx). A client or a printer has no stage. */
+.ad-table .ob-row::before { display: none; }
+.ad-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ad-name .po-avatar { flex-basis: 40px; width: 40px; height: 40px; font-size: var(--ob-size-xs); }
+.ad-name > i { display: grid; flex: 0 0 40px; place-items: center; height: 40px; border-radius: 50%; background: var(--ob-blue-soft); color: var(--ob-blue); }
+.ad-name > span:last-child { min-width: 0; line-height: 1.3; }
+.ad-name :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ad-name b { font-size: var(--ob-size-md); font-weight: 700; }
+.ad-name small { color: var(--ob-text); font-size: var(--ob-size-xs); }
+.ad-value { font-size: var(--ob-size-md); font-weight: 700; }
+.ad-value.is-alert { color: var(--ob-red-text); }
+.ad-fact { display: none; }
+.ob-cell--do { display: flex; justify-content: flex-end; }
+
+@media (max-width: 860px) {
+  .ad-table .ob-row { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 16px 18px; }
+  .ad-table .ob-row > .ob-cell--client { padding-bottom: 3px; }
+  .ad-table .ob-row > [role="cell"]:not(.ob-cell--client, .ob-cell--do) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ad-fact { display: block; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
+  .ad-table .ob-cell--do .ob-primary { width: 100%; margin-top: 4px; }
+}

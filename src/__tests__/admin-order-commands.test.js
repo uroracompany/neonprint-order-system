@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { executeAdminOrderBatch, executeAdminOrderCommand } from "../utils/adminOrderCommands";
+import { executeAdminOrderCommand } from "../utils/adminOrderCommands";
 
 describe("admin order command client", () => {
   it("maps a single command to the canonical RPC", async () => {
@@ -19,22 +19,6 @@ describe("admin order command client", () => {
       p_order_id: "order-1",
       p_action: "set_priority",
       p_idempotency_key: "command-1",
-    }));
-  });
-
-  it("keeps one idempotency key for an entire batch", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: { total: 2, results: [] }, error: null });
-    await executeAdminOrderBatch({ rpc }, {
-      orderIds: ["order-1", "order-2"],
-      action: "resume_order",
-      reasonCategory: "workflow_correction",
-      reasonDetail: "Incidencia resuelta por operaciones.",
-      idempotencyKey: "batch-1",
-    });
-
-    expect(rpc).toHaveBeenCalledWith("admin_execute_order_batch", expect.objectContaining({
-      p_order_ids: ["order-1", "order-2"],
-      p_idempotency_key: "batch-1",
     }));
   });
 

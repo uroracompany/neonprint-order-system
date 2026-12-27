@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignModal } from "../components/ui/AssignModal";
 
@@ -18,55 +18,55 @@ const makeQuery = (result) => {
   return query;
 };
 
-describe("AssignModal fetch error state", () => {
+const setup = (props) => {
+  const spies = { onClose: vi.fn(), onConfirm: vi.fn() };
+  render(<AssignModal open order={{ id: "12345678-order", client_name: "Cliente" }} loading={false} role="quote" {...spies} {...props} />);
+  return spies;
+};
+
+describe("AssignModal", () => {
   beforeEach(() => {
     from.mockReset();
   });
 
-  it("shows the actual candidate-loading error instead of an empty-state message", async () => {
-    from.mockReturnValue(makeQuery({ data: null, error: { message: "profiles unavailable" } }));
+  it("shows the candidate-loading error instead of an empty-state message, and tries again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    from.mockReturnValueOnce(makeQuery({ data: null, error: { code: "42501", message: "permission denied for table profiles" } }))
+      .mockReturnValueOnce(makeQuery({ data: [{ id: "cashier-1", name: "Caja Uno", role: "quote" }], error: null }));
+    setup();
 
-    render(
-      <AssignModal
-        open
-        onClose={vi.fn()}
-        onConfirm={vi.fn()}
-        order={{ id: "12345678-order", client_name: "Cliente" }}
-        loading={false}
-        role="quote"
-      />,
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar la lista de personas.");
+    expect(screen.queryByText(/No hay nadie activo en Caja/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar a Caja" })).toBeDisabled();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Error al cargar usuarios");
-    expect(screen.queryByText("No hay Cajas disponibles")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: "Caja Uno" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("keeps the native selector operable and shows a decorative chevron at its right edge", async () => {
-    from.mockReturnValue(makeQuery({
-      data: [{ id: "cashier-1", name: "Caja Uno", role: "quote" }],
-      error: null,
-    }));
+  it.each([
+    ["designer", "Enviar a Diseño"],
+    ["quote", "Enviar a Caja"],
+    ["delivery", "Enviar a Entrega"],
+  ])("names the window of %s and its button alike, and shows which order it is", async (role, action) => {
+    from.mockReturnValue(makeQuery({ data: [{ id: "person-1", name: "Ana Ruiz", role }], error: null }));
+    const { onConfirm, onClose } = setup({ role });
 
-    render(
-      <AssignModal
-        open
-        onClose={vi.fn()}
-        onConfirm={vi.fn()}
-        order={{ id: "12345678-order", client_name: "Cliente" }}
-        loading={false}
-        role="quote"
-      />,
-    );
+    expect(screen.getByRole("dialog", { name: action })).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByText("Orden #12345678")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ana Ruiz" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(onConfirm).toHaveBeenCalledWith("person-1");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 
-    const select = await screen.findByRole("combobox", { name: "Responsable de caja" });
-    const wrapper = select.parentElement;
-    const chevron = wrapper.querySelector("svg");
-
-    expect(select).toBeInstanceOf(HTMLSelectElement);
-    expect(select).toHaveClass("ams-assign-select");
-    expect(chevron).toHaveAttribute("aria-hidden", "true");
-    expect(chevron).toHaveAttribute("focusable", "false");
-    expect(wrapper).toHaveClass("ams-assign-select-wrap");
+  it("stays open and locked while it saves", async () => {
+    from.mockReturnValue(makeQuery({ data: [{ id: "cashier-1", name: "Caja Uno", role: "quote" }], error: null }));
+    const { onClose } = setup({ loading: true });
+    expect(await screen.findByRole("button", { name: "Caja Uno" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Guardando…" })).toBeDisabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

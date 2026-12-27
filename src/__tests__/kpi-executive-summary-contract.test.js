@@ -52,12 +52,4 @@ describe('verified executive KPI contract', () => {
     expect(sql).toContain("['order_events', 'profiles', 'clients']")
   })
 
-  it('compares each preset period with an equally sized previous period', async () => {
-    const { getComparePeriodBounds, getPeriodBounds } = await import('../utils/kpiHelpers.js')
-    const current = getPeriodBounds('week')
-    const previous = getComparePeriodBounds('week')
-
-    expect(new Date(current.dateTo) - new Date(current.dateFrom)).toBe(new Date(previous.dateTo) - new Date(previous.dateFrom))
-    expect(previous.dateTo).toBe(current.dateFrom)
-  })
 })

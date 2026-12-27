@@ -95,38 +95,19 @@ describe("advanced admin order interventions", () => {
   });
 
   it("connects the Admin panel, filters and immediate review modal", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const settings = readProjectFile("src/components/admin-orders/AdminOrderControlPanel.jsx");
-    const actionModal = readProjectFile("src/components/orders/AdminAdvancedActionModal.jsx");
     const alert = readProjectFile("src/components/orders/AdminInterventionAlert.jsx");
     const hook = readProjectFile("src/hooks/useOrderEventReviews.js");
     const app = readProjectFile("src/App.jsx");
 
-    expect(dashboard).toContain("<AdminOrderControlPanel");
-    expect(settings).toContain('rpc("admin_get_order_command_catalog"');
-    expect(dashboard).toContain("executeAdminOrderCommand");
-    expect(settings).not.toContain("PaymentFormModal");
-    expect(actionModal).toContain("getAdminTargetSelector");
-    expect(actionModal).toContain("selectorConfig.label");
-    expect(actionModal).toContain("Sin asignar — Administración");
-    expect(dashboard).toContain("fetchAdvancedOrderForProduction");
-    expect(dashboard).toContain('.select("*, order_production_files(*)")');
     expect(hook).toContain('["admin_edited_order", "admin_intervention", "admin_intervention_notice"]');
     expect(alert).not.toContain("Revisar luego");
     expect(app).toContain("<AdminInterventionAlert />");
   });
 
   it("keeps advanced modal forms in a single-column layout", () => {
-    const actionModalCss = readProjectFile("src/components/orders/AdminAdvancedActionModal.css");
-    const productionModalCss = readProjectFile("src/components/orders/ProductionAssignmentModal.css");
-    const paymentModal = readProjectFile("src/components/ui/PaymentFormModal.jsx");
-    const sharedModal = readProjectFile("src/components/orders/CreateOrderModal.jsx");
+    const productionModal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
 
-    expect(actionModalCss).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(actionModalCss).not.toContain("grid-template-columns: 0.7fr 1.3fr");
-    expect(productionModalCss).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(sharedModal).toContain('role="dialog"');
-    expect(paymentModal).toContain("pfm-simple-fields");
+    expect(productionModal).toContain('className="bw-rows"');
   });
 
   it("limits the external-design case and notifies only affected users", () => {
@@ -156,7 +137,6 @@ describe("advanced admin order interventions", () => {
 
   it("keeps admin review values readable instead of leaking UUIDs or enum keys", () => {
     const migration = readPolishMigration();
-    const reviewCard = readProjectFile("src/components/orders/OrderReviewCard.jsx");
 
     expect(migration).toContain("create or replace function public.admin_order_profile_name");
     expect(migration).toContain("create or replace function public.admin_order_edit_value");
@@ -165,8 +145,6 @@ describe("advanced admin order interventions", () => {
     expect(migration).toContain("'Caja: ' || public.admin_order_profile_name(p_order.quote_id)");
     expect(migration).toContain("when 'EXTERNAL_DESING' then 'Diseño externo'");
     expect(migration).not.toContain("p_order.quote_id::text");
-    expect(reviewCard).toContain("UUID_PATTERN");
-    expect(reviewCard).toContain("Responsable asignado");
   });
 
   it("exposes return_to_quote and reassign_production for Production/Termination orders", () => {

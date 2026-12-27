@@ -16,6 +16,8 @@ describe("admin tab route", () => {
   it("actualiza la sección sin eliminar otros parámetros de la URL", () => {
     expect(getAdminTabSearch("?source=notification", "credits")).toBe("?source=notification&tab=credits");
     expect(getAdminTabSearch("?source=notification&tab=users", "overview")).toBe("?source=notification");
+    expect(getAdminTabSearch("?tab=invoices&invoice=f1", "credits")).toBe("?tab=credits");
+    expect(getAdminTabSearch("?invoice=f1", "invoices")).toBe("?invoice=f1&tab=invoices");
     expect(getAdminTabSearch("?source=notification&tab=users", "profile")).toBe("?source=notification");
   });
 });

@@ -23,8 +23,3 @@ export function isTimeoutError(err) {
       : err.message || err.error || err.statusText || "";
   return TIMEOUT_PATTERNS.some((p) => message.includes(p));
 }
-
-export function getFriendlyError(err) {
-  if (isTimeoutError(err)) return FRIENDLY_TIMEOUT_MESSAGE;
-  return null;
-}

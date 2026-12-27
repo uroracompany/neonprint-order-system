@@ -1,0 +1,97 @@
+/* The notifications window (NotificationCenter) with the look of the order board. It only applies inside BoardHeader: the
+   other screens keep the base styles until they use this header. */
+.ob-header .nc-bell-wrap { font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif; }
+.ob-header .nc-panel { width: min(474px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 88px)); border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-xl); color: var(--ob-ink); box-shadow: 0 24px 60px -16px rgb(9 17 39 / 0.45); }
+.ob-header .nc-panel button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.ob-header .nc-panel button:focus-visible { outline: 3px solid var(--ob-focus); outline-offset: 2px; }
+
+.ob-header .nc-panel-head { gap: 12px; padding: 16px 16px 14px 20px; border: 0; }
+.ob-header .nc-panel-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.ob-header .nc-panel-head strong { color: var(--ob-ink); font-size: var(--ob-size-xl); font-weight: 800; letter-spacing: -0.03em; }
+.ob-header .nc-unread-badge { min-height: 24px; margin: 0; padding: 0 10px; border: 0; background: var(--ob-blue-strong); color: var(--ob-blue); font-size: var(--ob-size-2xs); font-weight: 700; white-space: nowrap; }
+.ob-header .nc-unread-badge svg { display: none; }
+.ob-header .nc-link-btn { flex: 0 0 auto; min-height: 38px; padding: 0 14px; border: 1.5px solid var(--ob-blue); border-radius: var(--ob-radius-pill); background: var(--ob-blue-soft); color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 700; }
+.ob-header .nc-link-btn:hover { border-color: var(--ob-blue); background: var(--ob-blue-strong); color: var(--ob-blue); box-shadow: none; }
+
+/* Alerts of this browser */
+.ob-header .nc-push-setting { flex: 0 0 auto; margin: 0 12px 12px; padding: 12px; border: 0; border-radius: var(--ob-radius-lg); background: var(--ob-soft); }
+.ob-header .nc-push-copy { align-items: center; gap: 11px; }
+.ob-header .nc-push-icon { flex-basis: 38px; width: 38px; height: 38px; border-radius: 50%; background: var(--ob-blue-soft); color: var(--ob-blue); }
+.ob-header .nc-push-copy strong { color: var(--ob-ink); font-size: var(--ob-size-xs); }
+.ob-header .nc-push-copy p { margin-top: 1px; color: var(--ob-text-soft); font-size: var(--ob-size-2xs); }
+.ob-header .nc-push-error { color: var(--ob-red-text); font-size: var(--ob-size-2xs); font-weight: 600; }
+.ob-header .nc-push-switch { min-height: 38px; padding: 0 15px; border: 1.5px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); color: var(--ob-ink); font-size: var(--ob-size-xs); }
+.ob-header .nc-push-switch:hover:enabled { background: var(--ob-control-hover); }
+.ob-header .nc-push-switch.is-enabled { border-color: var(--ob-border-strong); background: var(--ob-white); color: var(--ob-ink); }
+
+/* One notification: joined rows with thin lines, as in the table */
+.ob-header .nc-panel-body { min-height: 0; max-height: none; border-top: 1px solid var(--ob-line); overscroll-behavior: contain; }
+.ob-header .nc-action-error { margin: 12px; padding: 10px 13px; border: 1.5px solid var(--ob-red-border); border-radius: var(--ob-radius-sm); background: var(--ob-red-soft); color: var(--ob-red-text); font-size: var(--ob-size-xs); }
+.ob-header .nc-item { gap: 10px; padding: 13px 14px 13px 16px; border-color: var(--ob-line); }
+.ob-header .nc-item:last-child { border-bottom: 0; }
+.ob-header .nc-item:hover { background: var(--ob-soft); }
+.ob-header .nc-item.unread { background: var(--ob-blue-tint); }
+.ob-header .nc-item.unread:hover { background: var(--ob-blue-soft); }
+.ob-header .nc-item-dot { width: 9px; height: 9px; margin-top: 5px; }
+.ob-header .nc-item.unread .nc-item-dot { background: var(--ob-blue); box-shadow: none; }
+.ob-header .nc-item-head { flex-wrap: wrap; gap: 0 8px; margin-bottom: 2px; }
+.ob-header .nc-item-head strong { color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 700; letter-spacing: -0.01em; }
+.ob-header .nc-item.unread .nc-item-head strong { font-weight: 800; }
+.ob-header .nc-item-order { color: var(--ob-blue); font-size: var(--ob-size-xs); letter-spacing: 0; }
+.ob-header .nc-item-msg { color: var(--ob-text); font-size: var(--ob-size-xs); }
+.ob-header .nc-item-time { color: var(--ob-text-soft); font-size: var(--ob-size-2xs); }
+.ob-header .nc-item-open-hint { color: var(--ob-blue); text-decoration: underline; text-underline-offset: 3px; }
+.ob-header .nc-action-btn { --nc-action-bg: var(--ob-white); --nc-action-border: var(--ob-border); --nc-action-color: var(--ob-text); width: 34px; height: 34px; border-width: 1.5px; border-radius: 50%; }
+.ob-header .nc-action-btn:hover { background: var(--ob-hover); border-color: var(--nc-action-color); color: var(--nc-action-color); box-shadow: none; }
+.ob-header .nc-action-btn.mark-read:hover { --ob-hover: var(--ob-green-strong); --nc-action-color: var(--ob-green-text); }
+.ob-header .nc-action-btn.archive:hover { --ob-hover: var(--ob-amber-soft); --nc-action-color: var(--ob-amber-text); }
+.ob-header .nc-action-btn.delete:hover { --ob-hover: var(--ob-red-soft); --nc-action-color: var(--ob-red-text); }
+.ob-header .nc-action-btn svg { width: 15px; height: 15px; }
+
+.ob-header .nc-empty { gap: 10px; padding: 32px 20px 36px; color: var(--ob-text-soft); }
+.ob-header .nc-empty svg { box-sizing: content-box; width: 22px; height: 22px; padding: 15px; border-radius: 50%; background: var(--ob-soft); color: var(--ob-text-soft); opacity: 1; }
+.ob-header .nc-empty p { font-size: var(--ob-size-sm); font-weight: 600; }
+.ob-header .nc-panel-footer { border-color: var(--ob-line); background: var(--ob-white); }
+.ob-header .nc-view-all-btn { min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--ob-radius-pill); }
+
+/* The notice that pops up when something arrives. It hangs from <body>, so it takes this look through toastClassName. */
+.nc-toast-stack.ob-toasts { font-family: "Plus Jakarta Sans Variable", system-ui, sans-serif; }
+/* It leaves room for the short confirmation of the page (BoardToast), which uses the same place */
+@media (min-width: 769px) {
+  .ob-toasts { top: 84px; }
+  body:has(.bt) .ob-toasts { top: 156px; }
+}
+@media (max-width: 768px) {
+  body:has(.bt) .ob-toasts { bottom: 96px; }
+  body:has(.bt--aside) .ob-toasts { bottom: 206px; }
+}
+.ob-toasts .nc-toast { border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-lg); box-shadow: 0 24px 60px -16px rgb(9 17 39 / 0.45); }
+.ob-toasts .nc-toast::before,
+.ob-toasts .nc-toast-track { display: none; }
+.ob-toasts .nc-toast.returned { --nc-accent: var(--ob-red); }
+.ob-toasts .nc-toast-main { align-items: center; gap: 13px; padding: 14px 12px 14px 16px; }
+.ob-toasts .nc-toast-icon { width: 40px; height: 40px; border-radius: 50%; }
+.ob-toasts .nc-toast-title { margin-bottom: 1px; color: var(--ob-ink); font-size: var(--ob-size-sm); font-weight: 800; letter-spacing: -0.01em; }
+.ob-toasts .nc-toast-text { color: var(--ob-text); font-size: var(--ob-size-xs); line-height: 1.4; }
+.ob-toasts .nc-toast-close { align-self: flex-start; width: 34px; height: 34px; border-radius: 50%; background: var(--ob-control); color: var(--ob-ink); }
+.ob-toasts .nc-toast-close:hover { background: var(--ob-control-hover); color: var(--ob-ink); }
+.ob-toasts .nc-toast-close:focus-visible { outline: 3px solid var(--ob-focus); outline-offset: 2px; }
+
+@media (min-width: 769px) {
+  .ob-header .nc-panel { top: calc(100% + 18px); }
+}
+/* Phones: the buttons of each notification go below its text, large enough for a finger */
+@media (max-width: 768px) {
+  .ob-header .nc-panel { width: auto; max-height: calc(100dvh - 88px); }
+  .ob-header .nc-item { flex-wrap: wrap; }
+  .ob-header .nc-item-body { flex-basis: calc(100% - 19px); }
+  .ob-header .nc-item-actions { flex-direction: row; gap: 8px; margin-left: 19px; }
+  .ob-header .nc-action-btn { width: 40px; height: 40px; }
+  .ob-header :is(.nc-link-btn, .nc-push-switch) { min-height: 42px; }
+}
+@media (max-width: 420px) {
+  .ob-header .nc-panel-head { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-header .nc-panel :is(button, .nc-item) { transition: none; }
+}

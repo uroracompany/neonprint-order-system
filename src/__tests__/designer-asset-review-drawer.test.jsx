@@ -47,6 +47,17 @@ describe("Designer asset review drawer", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Cargando vista previa");
   });
 
+  it("stays loaded when the link is reviewed again, as with an image that the browser already had", () => {
+    const secure = { resolvedUrl: "https://cdn.example.test/x.webp", loading: false, error: null, refresh: vi.fn(), openInNewTab: vi.fn() };
+    const spy = vi.spyOn(secureFileUrlHook, "useSecureFileUrl").mockReturnValue(secure);
+    const asset = { url: "r2://order-docs/orders/o1/x.png", name: "x.png", type: "image/png" };
+    const { rerender } = render(<DesignerAssetReviewDrawer asset={asset} centered onClose={() => {}} />);
+    fireEvent.load(screen.getByAltText("Vista previa de x.png"));
+    spy.mockReturnValue({ ...secure, error: undefined });
+    rerender(<DesignerAssetReviewDrawer asset={asset} centered onClose={() => {}} />);
+    expect(screen.getByAltText("Vista previa de x.png")).toHaveClass("is-ready");
+  });
+
   describe("centered voucher with an already-resolved URL", () => {
     const voucher = (extra = {}) => ({
       url: "r2://order-previews/orders/o1/voucher.png", name: "Voucher de la orden", type: "image", variant: "preview",

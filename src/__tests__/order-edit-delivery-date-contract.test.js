@@ -9,7 +9,6 @@ const adminMigration = read("supabase/migrations/20260828123000_secure_admin_ord
 const repairMigration = read("supabase/migrations/20260828131500_fix_order_edit_delivery_date_text.sql");
 const semiAdminRepairMigration = read("supabase/migrations/20260905121410_fix_semi_admin_text_delivery_date.sql");
 const createMigration = read("supabase/migrations/20260828091500_restore_admin_order_capabilities.sql");
-const editModal = read("src/components/orders/EditOrderModal.jsx");
 
 describe("order editing with textual delivery dates", () => {
   it("keeps the administrative edit command text-typed while validating a date value", () => {
@@ -36,19 +35,4 @@ describe("order editing with textual delivery dates", () => {
     expect(semiAdminRepairMigration).not.toContain("::date else delivery_date");
   });
 
-  it("does not render asset upload controls for an administrator outside the permitted stage", () => {
-    expect(editModal).toContain("{salesMinimalEdit ? null : canEditAssets ? (");
-    expect(editModal).toContain("const adminChanges = {");
-    expect(editModal).toContain("if (canEditAssets) {");
-    expect(editModal).toContain('["in_Quote", "cancelled", "in_Delivered"].includes(order?.status)');
-    expect(editModal).toContain("El estado productivo está protegido.");
-    expect(editModal).toContain('role="status"');
-  });
-
-  it("reports an unapplied administrative RPC without falling back to browser DML", () => {
-    expect(editModal).toContain('adminEditError.code === "PGRST202"');
-    expect(editModal).toContain("La configuración segura de edición aún no está aplicada");
-    expect(editModal).toContain("!adminEditResult?.success || !adminEditResult?.order");
-    expect(editModal).not.toContain('.from("order_production_files")');
-  });
 });

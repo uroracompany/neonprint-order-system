@@ -1,0 +1,31 @@
+@import "../tokens.css";
+
+/* The side margin grows with the screen, so that the board stays centred without wasting a large monitor. The top one
+   matches the space between the pieces of the board at each size (OrderBoard.css). The page takes the whole width; a
+   scrollbar takes its place only while there is something below. */
+.ob-page {
+  --ob-page-side: clamp(32px, calc((100vw - 1270px) * 0.15), 325px);
+  --ob-header-side: calc(max(0px, (100% - 3440px) / 2) + var(--ob-page-side));
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden auto;
+  background: var(--ob-page);
+}
+/* Under another page: it keeps its size and its scroll */
+:has(> .ob-page) { position: relative; }
+.ob-page.is-covered { position: absolute; inset: 0; visibility: hidden; }
+.ob-page__main { box-sizing: border-box; flex: 1 0 auto; width: 100%; max-width: 3440px; margin: 0 auto; padding: 34px var(--ob-page-side) 40px; }
+
+@media (max-width: 1462px) and (pointer: fine) {
+  .ob-page__main { padding-top: 28px; }
+}
+@media (max-width: 900px) {
+  .ob-page__main { padding-top: 24px; }
+}
+@media (max-width: 860px) {
+  .ob-page { --ob-page-side: 12px; }
+  .ob-page__main { padding-bottom: 28px; }
+}

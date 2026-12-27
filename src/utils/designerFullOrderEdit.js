@@ -6,14 +6,6 @@ export const DESIGN_ASSET_ROLE = Object.freeze({
   REFERENCE: "reference",
 });
 
-export const buildDesignerGeneralChanges = (form = {}) => ({
-  client_id: form.client_id || null,
-  order_type: form.order_type,
-  description: String(form.description || "").trim(),
-  delivery_date: form.delivery_date || null,
-  order_design_type: form.order_design_type,
-});
-
 export const getActiveDesignerAssetRole = (designType) => (
   designType === "EXTERNAL_DESING"
     ? DESIGN_ASSET_ROLE.CLIENT_SOURCE

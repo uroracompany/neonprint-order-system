@@ -67,7 +67,7 @@ export const isDesignerPreviewableRaster = (fileRecord = {}) => {
     && ["supabase", "r2"].includes(fileRecord.provider)
     && Boolean(fileRecord.bucket)
     && isCanonicalOrderAssetObjectKey({ orderId, objectKey })
-    && ["design", "reference"].includes(fileRecord.category)
+    && ["design", "reference", "preview"].includes(fileRecord.category)
     && RASTER_EXTENSIONS.has(extension)
     && RASTER_CONTENT_TYPES.has(contentType);
 };

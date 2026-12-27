@@ -17,6 +17,8 @@ export function FilterSelect({
   placeholder = "Seleccionar",
   className = "",
   label = "Opciones de filtro",
+  // Shows the label next to the value, for a row of filters without titles.
+  showLabel = false,
   searchable = false,
   searchPlaceholder = "Buscar opciones...",
   emptyText = "No se encontraron opciones.",
@@ -122,11 +124,11 @@ export function FilterSelect({
         aria-expanded={open}
         aria-controls={listboxId}
         aria-haspopup="listbox"
-        aria-label={label}
+        aria-label={showLabel ? `${label} ${selectedLabel}` : label}
         title={selectedLabel}
       >
         {icon && <span className="pp-filter-select-icon">{icon}</span>}
-        <span className="pp-filter-select-label">{selectedLabel}</span>
+        <span className="pp-filter-select-label">{showLabel && <b>{label} </b>}{selectedLabel}</span>
         <Icons.ChevronDown />
       </button>
 

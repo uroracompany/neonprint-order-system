@@ -1,6 +1,6 @@
 import { expireAuthSession, getFreshAccessToken, isInvalidRefreshTokenError } from "./authManager";
 import { isTimeoutError, FRIENDLY_TIMEOUT_MESSAGE } from "./errorUtils";
-import { getApiErrorCode, getApiErrorMessage } from "./authFeedback";
+import { AUTH_NOTICE, getApiErrorCode, getApiErrorMessage, getAuthFeedbackMessage } from "./authFeedback";
 
 const SESSION_FAILURE_CODES = new Set(["SESSION_EXPIRED", "AUTH_REQUIRED"]);
 
@@ -48,6 +48,10 @@ async function postJson(path, payload, accessToken) {
   }
 
   const text = await response.text();
+  // The hosting sometimes checks that a browser is real. It answers with a page of its own, not with the system (ADR 0017).
+  if (response.headers?.get("x-vercel-mitigated") === "challenge") {
+    return { response, result: { code: AUTH_NOTICE.BROWSER_CHECK, error: getAuthFeedbackMessage(AUTH_NOTICE.BROWSER_CHECK) } };
+  }
   let result = {};
   try {
     result = text ? JSON.parse(text) : {};

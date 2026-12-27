@@ -1,31 +1,48 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { registerRealtimeListener } from '../utils/realtimeCoordinator'
 
-const DEFAULT_TABLES = ['orders']
+const FIRST_RETRY_MS = 5_000
+const LAST_RETRY_MS = 60_000
 
-// Compatibility hook for existing modules. The coordinator owns the shared
-// Supabase channels; components only register the resources they depend on.
-export default function useOrdersRealtimeSync({ userId, scope, refreshOrders, tables = DEFAULT_TABLES }) {
+/**
+ * Reads a screen again when an order of this person changes. `refreshOrders({ changes })` and gapMs: as in registerRealtimeListener.
+ * If it answers false, because the server did not, it is asked again, each time later, until it can. scope: the name of the screen,
+ * for the log.
+ */
+export default function useOrdersRealtimeSync({ userId, scope, refreshOrders, gapMs }) {
   const refreshRef = useRef(refreshOrders)
-  const tablesKey = tables.join('|')
-  const realtimeTables = useMemo(() => tablesKey.split('|').filter(Boolean), [tablesKey])
-
   useEffect(() => {
     refreshRef.current = refreshOrders
   }, [refreshOrders])
 
   useEffect(() => {
     if (!userId || !scope) return undefined
-    return registerRealtimeListener({
-      userId,
-      tables: realtimeTables,
-      onChange: async (changeSet) => {
-        try {
-          await refreshRef.current?.(changeSet)
-        } catch (error) {
-          console.warn(`No se pudo reconciliar ${scope} en tiempo real:`, error?.message || error)
-        }
-      },
-    })
-  }, [realtimeTables, scope, userId])
+    let timer = null
+    let closed = false
+    let retryMs = FIRST_RETRY_MS
+    const read = async (change) => {
+      clearTimeout(timer)
+      let wasRead = false
+      try {
+        wasRead = await refreshRef.current?.(change) !== false
+      } catch (error) {
+        console.warn(`No se pudo reconciliar ${scope} en tiempo real:`, error?.message || error)
+      }
+      if (closed) return
+      clearTimeout(timer)
+      if (wasRead) {
+        retryMs = FIRST_RETRY_MS
+        return
+      }
+      // Not every window of the company tries in the same instant.
+      timer = setTimeout(() => void read(change), retryMs * (1 + Math.random() / 2))
+      retryMs = Math.min(retryMs * 2, LAST_RETRY_MS)
+    }
+    const stop = registerRealtimeListener({ userId, gapMs, onChange: read })
+    return () => {
+      closed = true
+      clearTimeout(timer)
+      stop()
+    }
+  }, [gapMs, scope, userId])
 }

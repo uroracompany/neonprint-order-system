@@ -19,24 +19,4 @@ describe("notificaciones administrativas de crédito", () => {
     expect(migration).toContain("dispatch-daily-admin-credit-summary");
   });
 
-  it("abre el crédito desde la campana, sin bandeja ni perfil aparte en Administración", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
-
-    expect(dashboard).not.toContain('id: "notifications"');
-    expect(dashboard).toContain("onOpenCredit={handleOpenCreditNotification}");
-    expect(dashboard).not.toContain('id: "profile"');
-    expect(dashboard).not.toContain("AdminProfileModule");
-  });
-
-  it("suprime la franja superior sólo en los modales de materiales solicitados", () => {
-    const dashboard = readProjectFile("src/pages/dashboard.jsx");
-    const materialModal = readProjectFile("src/components/materials/MaterialFormModal.jsx");
-    const terminationModal = dashboard.slice(dashboard.indexOf("{showTerminationModal && ("), dashboard.indexOf("{activeTab === \"users\""));
-
-    expect(materialModal).toContain("hideStripe");
-    expect(dashboard).toContain("MaterialFormModal");
-    expect(dashboard).toContain("handleSaveMaterial");
-    expect(terminationModal).toContain('className="pa-modal pa-modal--hide-top-accent"');
-    expect(terminationModal).toContain("handleSaveTermination");
-  });
 });

@@ -37,14 +37,11 @@ describe("seguimiento de créditos sin montos", () => {
   });
 
   it("muestra a Caja un resumen dinámico cada treinta días", () => {
-    const quote = readProjectFile("src/pages/page-quote.jsx");
-    const modals = readProjectFile("src/components/ui/CreditReminderModals.jsx");
+    const credits = readProjectFile("src/services/quoteCreditsService.js");
     const sql = migration();
 
-    expect(quote).toContain("CreditPendingAlertModal");
-    expect(quote).toContain("credit_pending_alert_is_due");
-    expect(quote).toContain("acknowledge_credit_pending_alert");
-    expect(modals).toContain("dentro de 30 días");
+    expect(credits).toContain("credit_pending_alert_is_due");
+    expect(credits).toContain("acknowledge_credit_pending_alert");
     expect(sql).toContain("credit_pending_alert_states");
     expect(sql).toContain("interval '30 days'");
   });

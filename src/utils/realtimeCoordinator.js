@@ -1,251 +1,159 @@
 import { supabase } from '../../supabaseClient'
+import { mayBeAnything } from './orderChanges'
 
-const COALESCE_MS = 100
-const DUPLICATE_EVENT_WINDOW_MS = 750
-const FAILURE_STATUSES = new Set(['CHANNEL_ERROR', 'TIMED_OUT'])
+// The database tells each person, in a private channel of theirs, that something changed in an order they work with or in what is
+// only theirs: notifications, assignments, reviews, returns, profile (ADR 0016). A window has one channel, whatever screens it shows.
+
+// One action writes several times: the screens read once, when it is over.
+const SETTLE_MS = 250
+// Not every window of the company asks in the same instant.
+const SPREAD_MS = 500
+// While changes keep coming, a screen reads again no more often than this.
+export const MIN_GAP_MS = 4_000
+// Without a live channel the screens still read this often; with one, when somebody comes back after being away this long.
+export const STALE_MS = 60_000
+// Changing pages does not close the channel.
+const CLOSE_MS = 5_000
+// A page that has just opened reads once more for what changed while it was connecting, but not while the others are opening.
+const CATCH_UP_MS = 15_000
+
+const FAILURE_STATUSES = new Set(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'])
+// "Read everything": a change without an order, or one that may have been missed.
+const EVERYTHING = { id: null, operation: 'RECONCILE' }
+
 const groups = new Map()
-let visibilityListening = false
+let listening = false
 
 const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+const now = () => performance.now()
 
-function ensureVisibilityListener() {
-  if (visibilityListening || typeof document === 'undefined') return
-
-  const reconcileVisibleGroups = () => {
-    if (isHidden()) return
-    groups.forEach(group => scheduleGroupReconcile(group))
-  }
-
-  document.addEventListener('visibilitychange', reconcileVisibleGroups)
-  if (typeof window !== 'undefined') {
-    window.addEventListener('online', reconcileVisibleGroups)
-    window.addEventListener('focus', reconcileVisibleGroups)
-  }
-  visibilityListening = true
-}
-
-function normalizeChange(change) {
-  if (typeof change === 'string') {
-    return { table: change, id: null, operation: 'RECONCILE' }
-  }
-
-  return {
-    table: change?.table,
-    id: change?.id || null,
-    operation: change?.operation || 'UPDATE',
-  }
-}
-
-function getChangeKey(change) {
-  return `${change.table}:${change.id || '*'}:${change.operation}`
-}
-
-function pruneRecentChanges(group, now) {
-  group.recentChanges.forEach((seenAt, key) => {
-    if (now - seenAt > DUPLICATE_EVENT_WINDOW_MS) group.recentChanges.delete(key)
-  })
-}
-
-function scheduleDispatch(group, changes) {
-  const now = Date.now()
-  pruneRecentChanges(group, now)
-
-  changes
-    .map(normalizeChange)
-    .filter(change => Boolean(change.table))
-    .forEach(change => {
-      const key = getChangeKey(change)
-      // Recovery invalidations represent a fresh read from the source of
-      // truth. They can coalesce while queued, but must not be suppressed by
-      // the duplicate window used for Broadcast/Postgres event copies.
-      if (change.operation !== 'RECONCILE') {
-        if (group.recentChanges.has(key)) {
-          // The same key can also be a newer genuine write. Reconcile once
-          // after the duplicate window so the last change is never lost.
-          group.trailingTables.add(change.table)
-          if (group.trailingTimer === null) {
-            group.trailingTimer = window.setTimeout(() => {
-              group.trailingTimer = null
-              const tables = [...group.trailingTables]
-              group.trailingTables.clear()
-              scheduleGroupReconcile(group, tables)
-            }, DUPLICATE_EVENT_WINDOW_MS)
-          }
-          return
-        }
-        group.recentChanges.set(key, now)
-      }
-      group.pendingChanges.set(key, change)
-    })
-
-  if (!group.pendingChanges.size) return
+async function run(listener) {
+  listener.timer = null
   if (isHidden()) return
-  if (group.timer !== null) return
+  const changes = [...listener.pending.values()]
+  listener.pending.clear()
+  listener.busy = true
+  try {
+    await listener.onChange({ changes: mayBeAnything(changes) ? [EVERYTHING] : changes })
+  } finally {
+    listener.busy = false
+    listener.lastReadAt = now()
+    wake(listener)
+  }
+}
 
-  group.timer = window.setTimeout(() => {
-    group.timer = null
-    const changes = [...group.pendingChanges.values()]
-    group.pendingChanges.clear()
-    const changedTables = new Set(changes.map(change => change.table))
-    group.listeners.forEach(listener => {
-      if ([...changedTables].some(table => listener.tables.has(table))) {
-        listener.onChange({
-          tables: changedTables,
-          changes: changes.filter(change => listener.tables.has(change.table)),
-        })
+// Reads soon what is waiting. A hidden page waits until it is seen, and one that is reading, until it finishes.
+function wake(listener) {
+  if (!listener.pending.size || listener.timer !== null || listener.busy || listener.closed || isHidden()) return
+  const soon = SETTLE_MS + Math.random() * SPREAD_MS
+  const rest = listener.lastReadAt + listener.gapMs - now()
+  listener.timer = window.setTimeout(() => void run(listener), Math.max(soon, rest))
+}
+
+function add(listener, change) {
+  listener.pending.set(change.id || '*', change)
+  wake(listener)
+}
+
+const readEverything = (group) => group.listeners.forEach((listener) => add(listener, EVERYTHING))
+const listenersOf = (group, table) => [...group.listeners].filter((listener) => listener.table === table)
+
+function comeBack({ type }) {
+  if (isHidden()) return
+  groups.forEach((group) => group.listeners.forEach((listener) => {
+    if (type === 'online' || now() - listener.lastReadAt > STALE_MS) add(listener, EVERYTHING)
+    else wake(listener)
+  }))
+}
+
+function listenToThePage() {
+  if (listening || typeof document === 'undefined') return
+  document.addEventListener('visibilitychange', comeBack)
+  window.addEventListener('focus', comeBack)
+  window.addEventListener('online', comeBack)
+  listening = true
+}
+
+async function connect(group) {
+  try {
+    await supabase.realtime.setAuth()
+  } catch (error) {
+    console.warn('No se pudo autorizar Realtime:', error?.message || error)
+  }
+  if (groups.get(group.userId) !== group) return
+
+  group.channel = supabase
+    .channel(`orders:user:${group.userId}`, { config: { private: true } })
+    .on('broadcast', { event: 'order_changed' }, (message) => {
+      const { order_id: id, operation = 'UPDATE' } = message?.payload || {}
+      listenersOf(group, 'orders').forEach((listener) => add(listener, id ? { id, operation } : EVERYTHING))
+    })
+    .on('broadcast', { event: 'row_changed' }, (message) => {
+      const { table, operation, row } = message?.payload || {}
+      listenersOf(group, table).forEach((listener) => (listener.onRow && row ? listener.onRow({ operation, row }) : add(listener, EVERYTHING)))
+    })
+    .subscribe((status, error) => {
+      if (groups.get(group.userId) !== group) return
+      if (status === 'SUBSCRIBED') {
+        group.isLive = true
+        window.clearTimeout(group.catchUpTimer)
+        if (group.wasLive) readEverything(group)
+        else group.catchUpTimer = window.setTimeout(() => readEverything(group), CATCH_UP_MS * (1 + Math.random()))
+        group.wasLive = true
+      } else if (FAILURE_STATUSES.has(status)) {
+        group.isLive = false
+        if (status !== 'CLOSED') console.warn(`Realtime en estado ${status}.`, error || '')
       }
     })
-  }, COALESCE_MS)
 }
 
-function scheduleGroupReconcile(group, tables = null) {
-  const tablesToReconcile = tables || [...new Set(
-    [...group.listeners.values()].flatMap(listener => [...listener.tables]),
-  )]
-  if (!tablesToReconcile.length) return
-
-  scheduleDispatch(group, tablesToReconcile.map(table => ({
-    table,
-    id: null,
-    operation: 'RECONCILE',
-  })))
-}
-
-function removeChannels(group) {
-  if (group.broadcastChannel) supabase.removeChannel(group.broadcastChannel)
-  if (group.fallbackChannel) supabase.removeChannel(group.fallbackChannel)
-  group.broadcastChannel = null
-  group.fallbackChannel = null
-}
-
-function rebuildChannels(group) {
-  const tables = [...new Set([...group.listeners.values()].flatMap(listener => [...listener.tables]))].sort()
-  const tablesKey = tables.join('|')
-  if (group.tablesKey === tablesKey && group.broadcastChannel && group.fallbackChannel) return
-
-  removeChannels(group)
-  group.tablesKey = tablesKey
-  if (!tables.length) return
-
-  const generation = ++group.generation
-  const onStatus = (status, error) => {
-    if (generation !== group.generation) return
-    if (status === 'CLOSED') {
-      group.needsReconcile = true
-      return
-    }
-    if (FAILURE_STATUSES.has(status)) {
-      group.needsReconcile = true
-      console.warn(`Realtime en estado ${status}.`, error || '')
-      return
-    }
-    if (status === 'SUBSCRIBED') {
-      const needsInitialReconcile = group.reconciledGeneration !== generation
-      if (needsInitialReconcile || group.needsReconcile) {
-        group.needsReconcile = false
-        group.reconciledGeneration = generation
-        scheduleGroupReconcile(group, tables)
-      }
-    }
-  }
-
-  const connect = async () => {
-    try {
-      await supabase.realtime.setAuth()
-    } catch (error) {
-      console.warn('No se pudo autorizar Realtime:', error?.message || error)
-    }
-    if (generation !== group.generation || !groups.has(group.userId)) return
-
-    group.broadcastChannel = supabase
-      .channel(`orders:user:${group.userId}`, { config: { private: true } })
-      .on('broadcast', { event: 'order_changed' }, (message) => {
-        if (generation !== group.generation) return
-        const payload = message?.payload || message || {}
-        scheduleDispatch(group, [{
-          table: 'orders',
-          id: payload.order_id || null,
-          operation: payload.operation || 'UPDATE',
-        }])
-      })
-      .subscribe(onStatus)
-
-    const fallback = supabase.channel(`realtime:data:${group.userId}:${tables.join('-')}`)
-    tables.forEach(table => {
-      fallback.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
-        if (generation !== group.generation) return
-        const row = payload?.new || payload?.old || {}
-        scheduleDispatch(group, [{
-          table,
-          id: row.id || null,
-          operation: payload?.eventType || 'UPDATE',
-        }])
-      })
-    })
-    group.fallbackChannel = fallback.subscribe(onStatus)
-  }
-
-  void connect()
+function close(group) {
+  window.clearTimeout(group.closeTimer)
+  window.clearTimeout(group.catchUpTimer)
+  window.clearInterval(group.pollTimer)
+  if (groups.get(group.userId) === group) groups.delete(group.userId)
+  if (group.channel) void supabase.removeChannel(group.channel)
 }
 
 function getGroup(userId) {
-  let group = groups.get(userId)
-  if (!group) {
-    group = {
-      userId,
-      listeners: new Map(),
-      pendingChanges: new Map(),
-      recentChanges: new Map(),
-      timer: null,
-      trailingTables: new Set(),
-      trailingTimer: null,
-      broadcastChannel: null,
-      fallbackChannel: null,
-      tablesKey: '',
-      generation: 0,
-      needsReconcile: false,
-      reconciledGeneration: 0,
-    }
-    groups.set(userId, group)
-  }
-  ensureVisibilityListener()
+  const existing = groups.get(userId)
+  if (existing) return existing
+  const group = { userId, listeners: new Set(), channel: null, isLive: false, wasLive: false, closeTimer: null, catchUpTimer: null, pollTimer: null }
+  group.pollTimer = window.setInterval(() => { if (!group.isLive) readEverything(group) }, STALE_MS)
+  groups.set(userId, group)
+  listenToThePage()
+  void connect(group)
   return group
 }
 
-export function registerRealtimeListener({ userId, tables, onChange }) {
-  if (!userId || !tables?.length || typeof onChange !== 'function') return () => undefined
+/**
+ * `onChange({ changes })` is asked to read again what the screen shows: changes is [{ id, operation }], the orders that changed, or
+ * one without an id when anything may have. The screen makes its first reading by itself. gapMs: for what is expensive to read.
+ * table: another one than the orders, of the rows that are only of this person. With onRow({ operation, row }), a change that brings
+ * its row (notifications, profiles) is given as it comes, and onChange is only for what may have been missed.
+ * Answers how to stop listening.
+ */
+export function registerRealtimeListener({ userId, onChange, onRow, table = 'orders', gapMs = MIN_GAP_MS }) {
+  if (!userId || typeof onChange !== 'function') return () => undefined
 
   const group = getGroup(userId)
-  const listenerId = Symbol('realtime-listener')
-  group.listeners.set(listenerId, { tables: new Set(tables), onChange })
-  const previousGeneration = group.generation
-  rebuildChannels(group)
-  if (group.generation === previousGeneration && group.reconciledGeneration === group.generation) {
-    scheduleGroupReconcile(group, tables)
-  }
+  window.clearTimeout(group.closeTimer)
+  const listener = { onChange, onRow, table, gapMs, pending: new Map(), timer: null, busy: false, closed: false, lastReadAt: now() }
+  group.listeners.add(listener)
 
   return () => {
-    const currentGroup = groups.get(userId)
-    if (!currentGroup) return
-    currentGroup.listeners.delete(listenerId)
-    if (!currentGroup.listeners.size) {
-      if (currentGroup.timer !== null) window.clearTimeout(currentGroup.timer)
-      if (currentGroup.trailingTimer !== null) window.clearTimeout(currentGroup.trailingTimer)
-      currentGroup.generation += 1
-      removeChannels(currentGroup)
-      groups.delete(userId)
-      return
-    }
-    rebuildChannels(currentGroup)
+    listener.closed = true
+    window.clearTimeout(listener.timer)
+    group.listeners.delete(listener)
+    window.clearTimeout(group.closeTimer)
+    if (!group.listeners.size) group.closeTimer = window.setTimeout(() => close(group), CLOSE_MS)
   }
 }
 
 export function __resetRealtimeCoordinatorForTests() {
-  groups.forEach(group => {
-    if (group.timer !== null) window.clearTimeout(group.timer)
-    if (group.trailingTimer !== null) window.clearTimeout(group.trailingTimer)
-    group.generation += 1
-    removeChannels(group)
+  groups.forEach((group) => {
+    group.listeners.forEach((listener) => window.clearTimeout(listener.timer))
+    close(group)
   })
   groups.clear()
 }

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUSINESS_TIME_ZONE } from "../utils/businessTimeZone";
 import { ORDER_DEADLINE_TIME_ZONE } from "../utils/orderDeadline";
-import { MATERIAL_TIMEZONE } from "../utils/kpiHelpers";
 
 const migration = readFileSync("supabase/migrations/20261216150000_business_timezone_santo_domingo.sql", "utf8");
 
@@ -10,16 +9,6 @@ describe("business time zone: Dominican Republic", () => {
   it("uses one business zone in the browser and server helpers", () => {
     expect(BUSINESS_TIME_ZONE).toBe("America/Santo_Domingo");
     expect(ORDER_DEADLINE_TIME_ZONE).toBe(BUSINESS_TIME_ZONE);
-    expect(MATERIAL_TIMEZONE).toBe(BUSINESS_TIME_ZONE);
-    for (const file of [
-      "src/utils/orderDeadline.js",
-      "src/utils/deliveryDate.js",
-      "src/utils/kpiHelpers.js",
-      "server/admin-list-orders-handler.js",
-      "server/seller-order-actions-handler.js",
-    ]) {
-      expect(readFileSync(file, "utf8")).not.toContain("America/Asuncion");
-    }
   });
 
   it("recreates exactly the seven SQL functions with only the zone literal replaced", () => {

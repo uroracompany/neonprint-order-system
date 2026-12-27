@@ -85,9 +85,9 @@ describe("ProductionProfileModule", () => {
     expect(screen.getByText("33.3%")).toBeInTheDocument();
 
     const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
-    expect(headings.indexOf("Clientes con mas ordenes")).toBeLessThan(headings.indexOf("Materiales mas trabajados"));
-    expect(headings.indexOf("Materiales mas trabajados")).toBeLessThan(headings.indexOf("Estado de archivos"));
-    expect(headings.filter((heading) => heading === "Estado de produccion")).toHaveLength(1);
+    expect(headings.indexOf("Clientes con más órdenes")).toBeLessThan(headings.indexOf("Materiales más trabajados"));
+    expect(headings.indexOf("Materiales más trabajados")).toBeLessThan(headings.indexOf("Estado de archivos"));
+    expect(headings.filter((heading) => heading === "Estado de Producción")).toHaveLength(1);
   });
 
   it("muestra el estado vacio cuando no hay archivos", async () => {

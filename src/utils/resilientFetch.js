@@ -5,6 +5,8 @@
 // - A Data API request rejected because the access token expired (e.g. the tablet slept past the
 //   token lifetime) refreshes the session once and retries; if the session cannot be refreshed the
 //   user is signed out with the "Tu sesión expiró" notice instead of seeing "JWT expired".
+// - A new session is counted from the moment it arrives, for as long as the server says it lasts. With the date of the
+//   server, a computer whose clock is ahead takes every session for expired and asks for another without end.
 
 export const NETWORK_UNAVAILABLE_CODE = "NETWORK_UNAVAILABLE";
 export const NETWORK_UNAVAILABLE_MESSAGE =
@@ -14,6 +16,7 @@ export const SESSION_EXPIRED_MESSAGE = "Tu sesión expiró. Inicia sesión nueva
 
 const DATA_API_PATH = "/rest/v1/";
 const STORAGE_API_PATH = "/storage/v1/";
+const AUTH_TOKEN_PATH = "/auth/v1/token";
 const EXPIRED_JWT_CODES = new Set(["PGRST301", "PGRST303"]);
 
 // --- Connection status (read by ConnectionStatusBanner through useSyncExternalStore) ---
@@ -84,6 +87,15 @@ const readBearerToken = (headers) => {
   }
 };
 
+// Without `expires_at`, Supabase works it out from `expires_in` and the clock it will compare it with.
+const dateSessionHere = async (response) => {
+  if (!response.ok) return response;
+  const session = await response.clone().json().catch(() => null);
+  if (!session?.expires_at || !session.expires_in) return response;
+  const { expires_at: _serverDate, ...rest } = session;
+  return new Response(JSON.stringify(rest), { status: response.status, statusText: response.statusText, headers: response.headers });
+};
+
 /**
  * @param {object} options
  * @param {typeof fetch} options.baseFetch underlying fetch
@@ -106,6 +118,7 @@ export function createResilientFetch({ baseFetch, refreshAccessToken, onSessionE
 
   return async (input, init = {}) => {
     const url = getRequestUrl(input);
+    if (url.includes(AUTH_TOKEN_PATH)) return dateSessionHere(await baseFetch(input, init));
     const isDataApi = url.includes(DATA_API_PATH);
     if (!isDataApi && !url.includes(STORAGE_API_PATH)) return baseFetch(input, init);
 

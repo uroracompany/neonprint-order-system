@@ -4,7 +4,6 @@ import process from 'node:process'
 import { describe, expect, it } from 'vitest'
 
 const readProjectFile = path => readFileSync(resolve(process.cwd(), path), 'utf8')
-const handler = readProjectFile('server/kpi-data-handler.js')
 
 describe('serie mensual de Clientes KPI', () => {
   it('agrega la actividad por mes, conserva meses sin órdenes y limita la consulta a tres meses', () => {
@@ -17,13 +16,4 @@ describe('serie mensual de Clientes KPI', () => {
     expect(migration).toContain("GREATEST(1, LEAST(COALESCE(p_months, 3), 3))")
   })
 
-  it('la ficha del cliente pide solo las columnas que usa', () => {
-    const workspaceOrderFields = handler.match(/const CLIENT_WORKSPACE_ORDER_FIELDS = '([^']*)'/)
-
-    expect(handler).toContain("const CLIENT_WORKSPACE_ORDER_FIELDS = '")
-    expect(handler).toContain("order_design_type, created_at, delivery_date, status_changed_at'")
-    expect(workspaceOrderFields).not.toBeNull()
-    expect(workspaceOrderFields[1]).not.toContain('completed_at')
-    expect(handler).toContain(".select(CLIENT_WORKSPACE_ORDER_FIELDS).range(0, 4999)")
-  })
 })

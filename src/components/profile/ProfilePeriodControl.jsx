@@ -3,10 +3,10 @@ import "./ProfilePeriodControl.css";
 
 const PERIOD_OPTIONS = [
   { value: "all", label: "Todo el historial" },
-  { value: "7d", label: "Ultimos 7 dias" },
-  { value: "30d", label: "Ultimos 30 dias" },
+  { value: "7d", label: "Últimos 7 días" },
+  { value: "30d", label: "Últimos 30 días" },
   { value: "month", label: "Mes actual" },
-  { value: "year", label: "Ano actual" },
+  { value: "year", label: "Año actual" },
 ];
 
 export default function ProfilePeriodControl({ value, onChange }) {

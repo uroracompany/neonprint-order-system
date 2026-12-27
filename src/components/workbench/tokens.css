@@ -1,0 +1,87 @@
+/* The one place for the colours, letter sizes and corners of the order boards, their windows and their notices. Every
+   section uses these; a new screen picks from here instead of writing its own (docs/architecture.md). */
+:root {
+  /* Text */
+  --ob-ink: #14161f;
+  --ob-text: #474e60;
+  --ob-text-soft: #565c6e;
+  --ob-text-off: #6b7487;
+  /* Surfaces, buttons and lines */
+  --ob-page: #eef0f6;
+  --ob-white: #fff;
+  --ob-soft: #f4f6fb;
+  --ob-control: #f1f2f7;
+  --ob-control-hover: #e4e7f0;
+  --ob-off: #e6eaf1;
+  --ob-line: #e6e9f1;
+  --ob-border: #d5dae6;
+  --ob-border-strong: #c3cadb;
+  /* Main action, and what goes on the dark header */
+  --ob-navy: #091127;
+  --ob-navy-hover: #22305a;
+  --ob-on-navy: #c6cee2;
+  --ob-on-navy-button: #1e2847;
+  --ob-on-navy-hover: #2c3860;
+  --ob-on-navy-border: #5a688f;
+  /* Links, what is chosen and the focus ring */
+  --ob-blue: #1d4ed8;
+  --ob-blue-hover: #1a43bd;
+  --ob-blue-light: #2a5ce6;
+  --ob-blue-tint: #edf3ff;
+  --ob-blue-soft: #e8effe;
+  --ob-blue-strong: #d5e1fd;
+  --ob-focus: #84b9f3;
+  /* Goes well, needs care, is wrong */
+  --ob-green: #1e9a4b;
+  --ob-green-text: #0b5e22;
+  --ob-green-soft: #e7f7ec;
+  --ob-green-strong: #d3f0dc;
+  --ob-amber: #f5a50b;
+  --ob-amber-text: #8a5000;
+  --ob-amber-ink: #4a3500;
+  --ob-amber-soft: #fff2d1;
+  --ob-amber-strong: #ffe9bc;
+  --ob-red: #c42b2b;
+  --ob-red-text: #97182a;
+  --ob-red-border: #f0a0a8;
+  --ob-red-soft: #fde3e5;
+  --ob-red-tint: #fff4f5;
+
+  /* Letter sizes. A field has 16px on phones so that iOS does not zoom */
+  --ob-size-2xs: 12px;
+  --ob-size-xs: 13px;
+  --ob-size-sm: 14px;
+  --ob-size-md: 15px;
+  --ob-size-lg: 16px;
+  --ob-size-xl: 18px;
+  --ob-size-2xl: 20px;
+  --ob-size-3xl: 22px;
+  --ob-size-4xl: 24px;
+  --ob-size-5xl: 28px;
+
+  /* Corners: notices and options, fields, rows and lists, cards, windows, and buttons */
+  --ob-radius-sm: 12px;
+  --ob-radius-md: 16px;
+  --ob-radius-lg: 20px;
+  --ob-radius-xl: 26px;
+  --ob-radius-2xl: 30px;
+  --ob-radius-pill: 999px;
+}
+
+/* One colour per stage */
+.ob-root [data-stage="sales"] { --ob-stage: #ffc917; }
+.ob-root [data-stage="design"] { --ob-stage: #7c5cf0; }
+.ob-root [data-stage="quote"] { --ob-stage: #257de0; }
+.ob-root [data-stage="production"] { --ob-stage: #ff8a3d; }
+.ob-root [data-stage="delivery"] { --ob-stage: #22a652; }
+.ob-root [data-stage="cancelled"] { --ob-stage: #b9c2d6; }
+
+/* The same colours as a soft notice: background, text and border */
+.ob-root [data-tone="sales"] { --ob-tone-bg: #fff3cc; --ob-tone-text: #664500; --ob-tone-border: #f0c84a; }
+.ob-root [data-tone="design"] { --ob-tone-bg: #eee9fd; --ob-tone-text: #4a30b8; --ob-tone-border: #bfaef6; }
+.ob-root [data-tone="quote"] { --ob-tone-bg: #e1edfc; --ob-tone-text: #134e98; --ob-tone-border: #9cc4f2; }
+.ob-root [data-tone="production"] { --ob-tone-bg: #ffebdd; --ob-tone-text: #8a390b; --ob-tone-border: #ffb889; }
+.ob-root [data-tone="delivery"] { --ob-tone-bg: #ddf5e4; --ob-tone-text: #0b5e22; --ob-tone-border: #93d6a8; }
+.ob-root [data-tone="cancelled"] { --ob-tone-bg: #eceef3; --ob-tone-text: #4a4f5e; --ob-tone-border: #c6cbd8; }
+.ob-root [data-tone="returned"] { --ob-tone-bg: #fde3e5; --ob-tone-text: #97182a; --ob-tone-border: #f0a0a8; }
+.ob-root [data-tone="info"] { --ob-tone-bg: #d5e1fd; --ob-tone-text: #1d4ed8; --ob-tone-border: #8fb1f5; }

@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-const production = readFileSync("src/pages/page-production.jsx", "utf8");
 const migration = readFileSync("supabase/migrations/20261216190000_foreign_key_lookup_indexes.sql", "utf8");
 
-describe("Day 5 usability and database contracts", () => {
-  it("lists Production work still in the shop before completed and delivered orders (F1-17)", () => {
-    expect(production).toMatch(/if \(isOrderStatus\(order\.status, ORDER_STATUS\.IN_DELIVERED\)\) return 2;/);
-    expect(production).toMatch(/if \(isOrderStatus\(order\.status, ORDER_STATUS\.IN_COMPLETED\)\) return 1;/);
-    expect(production).toContain(".sort((a, b) => getProductionQueueRank(a) - getProductionQueueRank(b));");
-  });
-
+describe("Day 5 database contracts", () => {
   it("indexes the foreign keys read on hot paths, without touching data or policies", () => {
     for (const [table, column] of [
       ["public.push_subscriptions", "user_id"],

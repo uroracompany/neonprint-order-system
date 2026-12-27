@@ -15,9 +15,6 @@ describe("global payment lifecycle contract", () => {
     expect(strictPaymentMigration).toContain("nullif(btrim(coalesce(p_invoice_number, '')), '') is not null");
     expect(strictPaymentMigration).toContain("public.quote_has_uploaded_payment_receipt");
     expect(strictPaymentMigration).toContain("código de facturación y adjuntar un comprobante de imagen verificado");
-    const paymentModal = projectFile("src/components/ui/PaymentFormModal.jsx");
-    expect(paymentModal).not.toContain("allowReceiptNumber");
-    expect(paymentModal).not.toContain("receiptNumber");
   });
 
   it("blocks pending payment from Production and partial payment from Delivery", () => {

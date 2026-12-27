@@ -10,15 +10,11 @@ const TOKEN_REFRESH_BUFFER_MS = 60_000;
 const TOKEN_REFRESH_RETRY_MS = 15_000;
 const TOKEN_REFRESH_BACKOFF_MAX_MS = 120_000;
 const TOKEN_REFRESH_RETRY_JITTER_MAX_MS = 10_000;
-const USER_CACHE_TTL_MS = 30_000;
 
 let sessionPromise = null;
 let refreshPromise = null;
-let userPromise = null;
 let sessionEndPromise = null;
 let cachedSession = null;
-let cachedUser = null;
-let lastUserCheckedAt = 0;
 let pendingAuthNotice = null;
 let refreshFailureCount = 0;
 let refreshBlockedUntil = 0;
@@ -101,14 +97,10 @@ const notifyInvalidation = (notice) => {
 
 export function setCachedAuthSession(session) {
   cachedSession = session || null;
-  cachedUser = session?.user || null;
-  if (!session) lastUserCheckedAt = 0;
 }
 
 export function clearCachedAuthSession() {
   cachedSession = null;
-  cachedUser = null;
-  lastUserCheckedAt = 0;
 }
 
 export function markAuthNotice(code) {
@@ -223,26 +215,6 @@ export async function getFreshAccessToken({ forceRefresh = false, rejectedAccess
   return session.access_token;
 }
 
-export async function getVerifiedUser({ force = false } = {}) {
-  const now = Date.now();
-  if (!force && cachedUser && now - lastUserCheckedAt < USER_CACHE_TTL_MS) return cachedUser;
-  if (!force && userPromise) return userPromise;
-
-  const request = supabase.auth.getUser()
-    .then(({ data, error }) => {
-      if (error) throw error;
-      cachedUser = data?.user || null;
-      lastUserCheckedAt = Date.now();
-      return cachedUser;
-    })
-    .finally(() => {
-      if (userPromise === request) userPromise = null;
-    });
-
-  if (!force) userPromise = request;
-  return request;
-}
-
 async function endAuthSession({ scope = "global", notice = null, suppressRemoteError = false } = {}) {
   if (notice) markAuthNotice(notice);
   if (sessionEndPromise) return sessionEndPromise;
@@ -283,16 +255,9 @@ export function subscribeToAuthInvalidation(listener) {
   return () => invalidationListeners.delete(listener);
 }
 
-// Compatibility no-op for any legacy caller. Supabase's browser SDK now owns
-// foreground visibility handling and scheduled refresh.
-export function startAuthSessionMonitor() {
-  return () => undefined;
-}
-
 export function __resetAuthManagerForTests() {
   sessionPromise = null;
   refreshPromise = null;
-  userPromise = null;
   pendingAuthNotice = null;
   sessionEndPromise = null;
   refreshFailureCount = 0;

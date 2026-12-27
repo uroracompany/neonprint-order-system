@@ -13,7 +13,17 @@ export const normalizeClientPhone = (value) => {
   return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
 };
 
+// What to look for in the phones. Nothing if it is a name that has a number: "Farmacia 7" is not every phone with a 7.
+const getPhoneSearch = (query) => (/\p{L}/u.test(String(query || "")) ? "" : normalizeClientPhone(query));
+
+// What is typed and saved, as it was written.
 export const formatPhone = (value) => String(value || "").trim();
+
+// What is shown: 809-555-0112. Numbers of other countries stay as they were written.
+export const formatPhoneForDisplay = (value) => {
+  const digits = normalizeClientPhone(value);
+  return digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : formatPhone(value);
+};
 
 export const formatClientPhoneForStorage = (value) => {
   return formatPhone(value);
@@ -49,12 +59,14 @@ export const validateClientPayload = (payload) => {
 
   if (!phone) {
     errors.phone = "Escribe el número de teléfono del cliente.";
+  } else if (/\p{L}/u.test(phone.replace(/ext\.?/i, ""))) {
+    errors.phone = "El teléfono lleva solo números.";
   } else if (phoneDigits.length < 3) {
-    errors.phone = "El telefono debe tener al menos 3 digitos.";
+    errors.phone = "El teléfono debe tener al menos 3 dígitos.";
   }
 
   if (email && !CLIENT_EMAIL_PATTERN.test(email)) {
-    errors.email = "Escribe un correo valido.";
+    errors.email = "Escribe un correo válido.";
   }
 
   return errors;
@@ -68,15 +80,9 @@ export const validateClientForm = (form, options) => {
   };
 };
 
-export const getClientDisplayName = (client) => {
-  if (!client) return "Cliente sin nombre";
-  const phone = String(client.phone || "").trim();
-  return phone ? `${client.name} - ${phone}` : client.name;
-};
-
 export const clientMatchesQuery = (client, query) => {
   const normalizedQuery = normalizeClientText(query);
-  const phoneQuery = normalizeClientPhone(query);
+  const phoneQuery = getPhoneSearch(query);
   if (!normalizedQuery && !phoneQuery) return true;
 
   return (
@@ -131,7 +137,7 @@ const sanitizeSearchTerm = (value) =>
 
 export const searchClients = async (supabase, query = "", limit = 20) => {
   const textTerm = sanitizeSearchTerm(query);
-  const phoneTerm = normalizeClientPhone(query);
+  const phoneTerm = getPhoneSearch(query);
 
   const runQuery = async (includePhoneDigits = false) => {
     let request = supabase

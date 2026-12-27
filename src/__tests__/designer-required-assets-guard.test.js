@@ -10,7 +10,6 @@ const designerSendMigration = readFileSync(
   resolve("supabase/migrations/20261207112943_designer_file_specs_from_voucher.sql"),
   "utf8",
 );
-const designerPage = readFileSync(resolve("src/pages/page-designer.jsx"), "utf8");
 const migrationsDir = resolve("supabase/migrations");
 const migrations = readdirSync(migrationsDir).filter((name) => name.endsWith(".sql")).sort();
 const latestFunction = (functionName) => {
@@ -61,17 +60,6 @@ describe("designer required assets guard", () => {
   it("uses the PostgreSQL capture-group replacement for legacy Supabase URLs", () => {
     expect(migration).toContain(String.raw`'\1'`);
     expect(migration).not.toContain(String.raw`'\\1'`);
-  });
-
-  it("requires a persisted Voucher and a production file with an assigned area before Caja", () => {
-    expect(designerPage).not.toContain("window.confirm(");
-    expect(designerPage).toContain("const hasConfiguredDesignerFile = (order) => {");
-    expect(designerPage).toContain("productionFile.production_area_code");
-    expect(designerPage).toContain("const hasRequiredCashierAssets = (order) => Boolean(getPreviewImage(order)) && hasConfiguredDesignerFile(order);");
-    expect(designerPage).toContain("const canSendToQuotation = canEditDesignerAssets && hasPersistedPreview && hasOrderDescription && hasConfiguredFile && !hasChanges;");
-    expect(designerPage).toContain("Guarda el Voucher antes de enviar a Caja.");
-    expect(designerPage).toContain("Configura el nombre de referencia, área y responsable de todos los archivos antes de enviar a Caja.");
-    expect(designerPage).toContain("disabled={!canSendToQuotation || quotationSending}");
   });
 
   it("allows omitted file metadata while preserving assigned Designer, area, lock and version guards", () => {

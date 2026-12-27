@@ -1,48 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
 import { listProfileContacts } from "../services/profilesService";
-
-const reviewRealtimeGroups = new Map();
-let reviewChannelSequence = 0;
-
-const subscribeToOrderEventReviewChanges = (userId, onChange) => {
-  let group = reviewRealtimeGroups.get(userId);
-
-  if (!group) {
-    const listeners = new Set();
-    const channel = supabase
-      .channel(`order-event-reviews-${userId}-${++reviewChannelSequence}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "order_event_reviews",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => {
-          listeners.forEach((listener) => listener());
-        }
-      )
-      .subscribe();
-
-    group = { channel, listeners };
-    reviewRealtimeGroups.set(userId, group);
-  }
-
-  group.listeners.add(onChange);
-
-  return () => {
-    const currentGroup = reviewRealtimeGroups.get(userId);
-    if (!currentGroup) return;
-
-    currentGroup.listeners.delete(onChange);
-    if (currentGroup.listeners.size > 0) return;
-
-    reviewRealtimeGroups.delete(userId);
-    void supabase.removeChannel(currentGroup.channel);
-  };
-};
+import useOwnRowsRealtime from "./useOwnRowsRealtime";
 
 export const groupOrderEventReviews = (reviews = [], actorNames = {}) => {
   const grouped = {};
@@ -52,13 +11,13 @@ export const groupOrderEventReviews = (reviews = [], actorNames = {}) => {
     const actorId = review.metadata?.actor_id || null;
     const enrichedReview = {
       ...review,
-      actor_name: actorNames[actorId] || "Administrador",
+      actor_name: actorNames[actorId] || "Administración",
     };
 
     if (!grouped[review.order_id]) {
       grouped[review.order_id] = {
         order_id: review.order_id,
-        label: review.label || "Editada por Admin",
+        label: review.label || "Cambió Administración",
         count: 0,
         reviews: [],
       };
@@ -120,7 +79,7 @@ export default function useOrderEventReviews(userId) {
       if (refreshVersion !== refreshVersionRef.current) return;
 
       setActorNames((profiles || []).reduce((acc, profile) => {
-        acc[profile.id] = profile.name || profile.email || "Administrador";
+        acc[profile.id] = profile.name || profile.email || "Administración";
         return acc;
       }, {}));
     } else {
@@ -143,11 +102,7 @@ export default function useOrderEventReviews(userId) {
     };
   }, [refresh, userId]);
 
-  useEffect(() => {
-    if (!userId) return undefined;
-
-    return subscribeToOrderEventReviewChanges(userId, refresh);
-  }, [refresh, userId]);
+  useOwnRowsRealtime({ userId, table: "order_event_reviews", refresh });
 
   const acknowledgeOrder = useCallback(async (orderId) => {
     if (!orderId || acknowledgingOrderId) return false;

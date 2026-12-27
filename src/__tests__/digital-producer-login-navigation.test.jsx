@@ -101,14 +101,21 @@ describe("digital producer login navigation", () => {
     await user.type(screen.getByLabelText("Contraseña"), "valid-password");
     await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
 
-    await waitFor(() => expect(screen.getByText("Production ready")).toBeInTheDocument());
+    // The notice takes the place of the form until the work area opens.
+    expect(await screen.findByText(/acceso concedido/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /acceder al sistema/i })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByText("Production ready")).toBeInTheDocument(), { timeout: 3000 });
     expect(screen.queryByText(/acceso concedido/i)).not.toBeInTheDocument();
   });
 
-  it("replaces the redirect message when the provider profile validation fails", async () => {
+  it.each([
+    ["gets in when the provider profile validation fails once", 1],
+    ["replaces the redirect message when it keeps failing", 3],
+  ])("%s", async (_, failures) => {
     const profileResponses = [
       () => Promise.resolve({ data: profile, error: null }),
-      () => Promise.reject(new Error("profile unavailable")),
+      ...Array.from({ length: failures }, () => () => Promise.reject(new Error("profile unavailable"))),
     ];
     fromMock.mockImplementation(() => ({
       select: vi.fn(() => ({
@@ -125,8 +132,12 @@ describe("digital producer login navigation", () => {
     await user.type(screen.getByLabelText("Contraseña"), "valid-password");
     await user.click(screen.getByRole("button", { name: /acceder al sistema/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/no pudimos validar tu perfil/i);
+    if (failures === 1) {
+      expect(await screen.findByText("Production ready", {}, { timeout: 4_000 })).toBeInTheDocument();
+      return;
+    }
+    expect(await screen.findByRole("alert", {}, { timeout: 5_000 })).toHaveTextContent(/no pudimos validar tu perfil/i);
     expect(screen.queryByText(/acceso concedido/i)).not.toBeInTheDocument();
     expect(authManagerMock.signOutAuth).toHaveBeenCalledWith({ scope: "local", suppressRemoteError: true });
-  });
+  }, 10_000);
 });

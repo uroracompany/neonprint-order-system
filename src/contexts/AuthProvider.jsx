@@ -15,6 +15,8 @@ import {
 import { AUTH_NOTICE, getLoginErrorCode } from "../utils/authFeedback";
 import { getAuthProfile } from "../utils/authProfile";
 import { getAuthMfaState } from "../utils/authMfa";
+import useOwnRowsRealtime from "../hooks/useOwnRowsRealtime";
+import { keepServerTime } from "../services/serverTimeService";
 
 export function AuthProvider({ children }) {
   const activeRef = useRef(true);
@@ -168,7 +170,12 @@ export function AuthProvider({ children }) {
     let nextProfile = profileRef.current;
     try {
       if (shouldLoadProfile) {
-        nextProfile = await loadProfile(nextUser.id, isCurrent);
+        nextProfile = await loadProfile(nextUser.id, isCurrent).catch((error) => {
+          // Someone who is already working goes on with the profile that was checked before: the database decides what they may do.
+          if (!isSameUser || !profileRef.current) throw error;
+          console.warn("No se pudo volver a comprobar el perfil:", error.message || error);
+          return profileRef.current;
+        });
       }
       if (!isCurrent()) return;
 
@@ -205,7 +212,7 @@ export function AuthProvider({ children }) {
       return nextSession;
     } catch (error) {
       const errorCode = getLoginErrorCode(error);
-      if ([AUTH_NOTICE.RATE_LIMITED, AUTH_NOTICE.NETWORK, AUTH_NOTICE.TIMEOUT].includes(errorCode)) {
+      if ([AUTH_NOTICE.RATE_LIMITED, AUTH_NOTICE.NETWORK, AUTH_NOTICE.TIMEOUT, AUTH_NOTICE.PROFILE_UNAVAILABLE].includes(errorCode)) {
         setAuthError({ code: errorCode, cause: error });
       } else {
         if (isInvalidRefreshTokenError(error)) await expireAuthSession();
@@ -216,6 +223,11 @@ export function AuthProvider({ children }) {
       if (activeRef.current) setBackgroundRefreshing(false);
     }
   }, [applySession, clearAuthState]);
+
+  // The session is good and only the profile is missing: it is read again without asking for another session.
+  const retryProfile = useCallback(async () => {
+    await applySession(session, "PROFILE_RETRY").catch(() => undefined);
+  }, [applySession, session]);
 
   const signOut = useCallback(async () => {
     await signOutAuth();
@@ -246,7 +258,8 @@ export function AuthProvider({ children }) {
       } catch (error) {
         if (authEventSequenceRef.current !== authEventSequenceAtStart) {
           await authEventProcessingRef.current;
-        } else if (providerLifecycleRef.current === lifecycle) {
+        } else if (providerLifecycleRef.current === lifecycle && getLoginErrorCode(error) !== AUTH_NOTICE.PROFILE_UNAVAILABLE) {
+          // Without a profile yet, the person stays: the page waits and tries again (ProtectedRoute).
           clearAuthState({ notice: getLoginErrorCode(error), error });
         }
       } finally {
@@ -307,24 +320,20 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener("neonprint:mfa-verified", handleMfaVerified);
   }, [loadMfaLevel, profile?.role, session, user?.id]);
 
-  useEffect(() => {
-    if (!user?.id) return undefined;
+  // What Administración changes in this profile (the role, whether it works here) is seen at once.
+  const userId = user?.id;
+  useOwnRowsRealtime({
+    userId,
+    table: "profiles",
+    refresh: async () => {
+      const { data } = await getAuthProfile(userId);
+      if (data && userIdRef.current === userId) updateProfile(data);
+    },
+    onRow: ({ row }) => updateProfile(row),
+  });
 
-    const profileChannel = supabase
-      .channel(`auth-profile-${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${user.id}` },
-        (payload) => {
-          if (payload.new) updateProfile(payload.new);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(profileChannel);
-    };
-  }, [updateProfile, user?.id]);
+  // Before the pages open, so that they already know what day it is in the shop.
+  useEffect(() => (user?.id ? keepServerTime() : undefined), [user?.id]);
 
   const value = useMemo(() => ({
     session,
@@ -340,8 +349,9 @@ export function AuthProvider({ children }) {
     mfaLevel,
     hasVerifiedMfaFactor,
     refresh,
+    retryProfile,
     signOut,
-  }), [authError, authNotice, backgroundRefreshing, hasVerifiedMfaFactor, initialLoading, mfaLevel, profile, refresh, session, signOut, user]);
+  }), [authError, authNotice, backgroundRefreshing, hasVerifiedMfaFactor, initialLoading, mfaLevel, profile, refresh, retryProfile, session, signOut, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

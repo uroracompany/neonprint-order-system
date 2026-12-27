@@ -1,11 +1,7 @@
 import { handleAdminListUsers } from "../server/admin-list-users-handler.js";
-import { handleAdminListOrders } from "../server/admin-list-orders-handler.js";
 import { handleAdminCreateUser } from "../server/admin-create-user-handler.js";
 import { handleAdminUpdateUser } from "../server/admin-update-user-handler.js";
 import { handleAdminSetUserStatus } from "../server/admin-set-user-status-handler.js";
-import { handleAdminEmployeeDetail } from "../server/admin-employee-detail-handler.js";
-import { handleAdminEmployeeTeamPerformance } from "../server/admin-employee-team-performance-handler.js";
-import { handleAdminHomeSummary } from "../server/admin-home-summary-handler.js";
 import { handleAdminOperationsSummary } from "../server/admin-operations-handler.js";
 import {
   handleAdminRetireClient,
@@ -18,13 +14,9 @@ import { rateLimit } from "../server/rateLimit.js";
 
 const ACTIONS = {
   "list-users": handleAdminListUsers,
-  "list-orders": handleAdminListOrders,
   "create-user": handleAdminCreateUser,
   "update-user": handleAdminUpdateUser,
   "set-user-status": handleAdminSetUserStatus,
-  "employee-detail": handleAdminEmployeeDetail,
-  "employee-team-performance": handleAdminEmployeeTeamPerformance,
-  "home-summary": handleAdminHomeSummary,
   "operations-summary": handleAdminOperationsSummary,
   "retirement-preflight": handleAdminUserRetirementPreflight,
   "retire-user": handleAdminRetireUser,

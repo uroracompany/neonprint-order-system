@@ -9,8 +9,6 @@ const metadataMigration = latestMetadataMigrationName
   ? read(`supabase/migrations/${latestMetadataMigrationName}`)
   : "";
 const migration = read("supabase/migrations/20260905171422_fix_semi_admin_caja_assets.sql");
-const workbench = read("src/pages/pages-seller.jsx");
-const panel = read("src/components/orders/SemiAdminOperationalPanel.jsx");
 
 describe("Semi-Admin Caja and asset authority contract", () => {
   it("deduplicates repeated production-file URLs during external creation", () => {
@@ -46,26 +44,5 @@ describe("Semi-Admin Caja and asset authority contract", () => {
     expect(assignment).toContain("from public.order_production_files file");
     expect(assignment).toContain("No se puede reasignar Diseño mientras la orden tenga archivos u Orden de Trabajo");
     expect(assignment).toContain("for update");
-  });
-
-  it("routes Semi-Admin modal selections through the audited commands", () => {
-    expect(workbench).toContain("<SemiAdminOperationalPanel");
-    expect(workbench).toContain("onAction={handleSemiAdminPanelAction}");
-    // Stage responsibility from the panel goes through the takeover-reason check (owner decision D5).
-    expect(workbench).toContain('action === "stage_responsibility"\n      ? requestSemiAdminStageResponsibility(selectedOrder, payload.stage, payload.assignee_id)\n      : handleSemiAdminOperation(action, payload)');
-    expect(workbench).toContain("onOpenQuoteAssignment={() => setSemiAdminQuoteAssignment(selectedOrder)}");
-    expect(workbench).toContain("onOpenDesignReassignment={() => setSemiAdminDesignReassignment(selectedOrder)}");
-    expect(workbench).toContain("onOpenQuoteResponsibilityReassignment={() => setSemiAdminQuoteResponsibilityReassignment(selectedOrder)}");
-    expect(panel).toContain('hasAction("send_design_to_quote") && canContinueToQuote');
-    expect(panel).toContain('hasAction("stage_responsibility")');
-    expect(workbench).toContain('handleSemiAdminOperation("send_design_to_quote", { quote_id: quoteId }, semiAdminQuoteAssignment)');
-    expect(workbench).toContain('requestSemiAdminStageResponsibility(semiAdminDesignReassignment, "design", designerId)');
-    expect(workbench).toContain('requestSemiAdminStageResponsibility(semiAdminQuoteResponsibilityReassignment, "quote", quoteId)');
-    expect(workbench).toContain("onConfirm={handleConfirmSemiAdminQuoteAssignment}");
-    expect(workbench).toContain("onConfirm={handleConfirmSemiAdminDesignReassignment}");
-    expect(workbench).toContain("onConfirm={handleConfirmSemiAdminQuoteResponsibilityReassignment}");
-    expect(workbench).toContain('defaultUserId={semiAdminDesignReassignment?.designer_id || ""}');
-    expect(workbench).toContain('defaultUserId={semiAdminQuoteResponsibilityReassignment?.quote_id || ""}');
-    expect(workbench).toContain('title="Enviar a Caja"');
   });
 });

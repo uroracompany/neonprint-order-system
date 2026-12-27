@@ -1,6 +1,9 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
+import { AuthContext } from "../contexts/authStateContext";
+import { mayBeAnything } from "../utils/orderChanges";
 import { toUserMessage } from "../utils/userFacingError";
+import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 
 export function useOrderParticipation(orderId) {
   const [timeline, setTimeline] = useState([]);
@@ -8,7 +11,6 @@ export function useOrderParticipation(orderId) {
   const [error, setError] = useState(null);
   const [loadedOrderId, setLoadedOrderId] = useState(null);
   const requestIdRef = useRef(0);
-  const realtimeRefreshTimeoutRef = useRef(null);
 
   const fetchTimeline = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -43,66 +45,18 @@ export function useOrderParticipation(orderId) {
     }
   }, [orderId]);
 
-  const scheduleRealtimeRefresh = useCallback(() => {
-    if (realtimeRefreshTimeoutRef.current !== null) {
-      clearTimeout(realtimeRefreshTimeoutRef.current);
-    }
-    realtimeRefreshTimeoutRef.current = setTimeout(() => {
-      realtimeRefreshTimeoutRef.current = null;
-      void fetchTimeline();
-    }, 100);
-  }, [fetchTimeline]);
-
   useEffect(() => {
     fetchTimeline();
   }, [fetchTimeline]);
 
-  // Subscribe to realtime changes on order_events for this order
-  useEffect(() => {
-    if (!orderId) return;
-
-    const channel = supabase
-      .channel(`participation-${orderId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "order_events",
-          filter: `order_id=eq.${orderId}`,
-        },
-        scheduleRealtimeRefresh
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "order_production_files",
-          filter: `order_id=eq.${orderId}`,
-        },
-        scheduleRealtimeRefresh
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "order_production_assignments",
-          filter: `order_id=eq.${orderId}`,
-        },
-        scheduleRealtimeRefresh
-      )
-      .subscribe();
-
-    return () => {
-      if (realtimeRefreshTimeoutRef.current !== null) {
-        clearTimeout(realtimeRefreshTimeoutRef.current);
-        realtimeRefreshTimeoutRef.current = null;
-      }
-      supabase.removeChannel(channel);
-    };
-  }, [orderId, scheduleRealtimeRefresh]);
+  useOrdersRealtimeSync({
+    userId: useContext(AuthContext)?.user?.id,
+    scope: "order-history",
+    refreshOrders: ({ changes }) => {
+      if (mayBeAnything(changes) || changes.some(({ id }) => id === orderId)) return fetchTimeline();
+      return undefined;
+    },
+  });
 
   const orderChanged = Boolean(orderId && loadedOrderId !== orderId);
   return {

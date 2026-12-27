@@ -36,6 +36,16 @@
   border-color: #dde3ef;
   box-shadow: none;
 }
+.nc-bell-icon { display: grid; place-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .nc-bell-icon.is-ringing { transform-origin: 50% 10%; animation: nc-ring 0.9s ease-out; }
+}
+@keyframes nc-ring {
+  20% { transform: rotate(16deg); }
+  40% { transform: rotate(-13deg); }
+  60% { transform: rotate(8deg); }
+  80% { transform: rotate(-4deg); }
+}
 .nc-bell-count {
   position: absolute; top: -5px; right: -5px;
   min-width: 20px; height: 20px; padding: 0 6px;
@@ -291,6 +301,7 @@
   display: flex; align-items: center; gap: 8px;
   font-size: 10px; color: #8899b5;
 }
+.nc-item-moment::first-letter { text-transform: uppercase; }
 /* F5-02: a notification about an order opens it. */
 .nc-item-open {
   display: block;
@@ -396,14 +407,13 @@
   animation: nc-slide-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   --nc-accent: #8b5cf6;
 }
-.nc-toast.new       { --nc-accent: #8b5cf6; }
+/* What is new is always green (owner decision, 2026-12-26) */
+.nc-toast:is(.new, .assigned, .production-assignment) { --nc-accent: #1e9a4b; }
 .nc-toast.cancelled { --nc-accent: #ef4444; }
 .nc-toast.returned  { --nc-accent: #f59e0b; }
 .nc-toast.completed { --nc-accent: #22c55e; }
 .nc-toast.payment   { --nc-accent: #16a34a; }
-.nc-toast.production-assignment { --nc-accent: #ea580c; }
 .nc-toast.updated   { --nc-accent: #0ea5e9; }
-.nc-toast.assigned  { --nc-accent: #8b5cf6; }
 .nc-toast.archived  { --nc-accent: #64748b; }
 .nc-toast.info      { --nc-accent: #0ea5e9; }
 .nc-toast.system    { --nc-accent: #64748b; }

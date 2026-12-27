@@ -29,7 +29,7 @@ describe("validateEmployeeForm", () => {
       confirmPassword: "abcdefghijkl",
     }, "create")).toMatchObject({
       isValid: false,
-      passwordError: "La contrasena debe tener mas de 12 caracteres.",
+      passwordError: "La contraseña debe tener más de 12 caracteres.",
     });
   });
 
@@ -38,7 +38,7 @@ describe("validateEmployeeForm", () => {
       ...validCreateForm,
       password: "abcdefghijkl",
       confirmPassword: "abcdefghijkl",
-    }, "create")).toBe("La contrasena debe tener mas de 12 caracteres.");
+    }, "create")).toBe("La contraseña debe tener más de 12 caracteres.");
 
     expect(getEmployeeFormValidationMessage({
       ...validCreateForm,

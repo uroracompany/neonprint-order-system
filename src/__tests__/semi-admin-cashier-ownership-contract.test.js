@@ -4,10 +4,6 @@ import { describe, expect, it } from "vitest";
 const read = (path) => readFileSync(path, "utf8");
 const migration = read("supabase/migrations/20260928125133_semi_admin_payment_exclusive_and_operational_routing.sql");
 const handler = read("server/seller-order-actions-handler.js");
-const adminDashboard = read("src/pages/dashboard.jsx");
-const adminActions = read("src/components/orders/AdminOrderActions.jsx");
-const semiAdminPanel = read("src/components/orders/SemiAdminOperationalPanel.jsx");
-const sellerPage = read("src/pages/pages-seller.jsx");
 
 describe("Caja-only payment ownership and Semi-Admin production routing", () => {
   it("gates payment and credit RPCs by active assigned Caja with row lock and concurrency", () => {
@@ -38,11 +34,6 @@ describe("Caja-only payment ownership and Semi-Admin production routing", () => 
   });
 
   it("removes Admin and Semi-Admin payment affordances and rejects the old handler command", () => {
-    expect(adminDashboard).not.toContain("<PaymentFormModal");
-    expect(adminDashboard).not.toContain('supabase.rpc("settle_credit_orders"');
-    expect(adminActions).not.toContain('label: "Pago"');
-    expect(semiAdminPanel).not.toContain('hasAction("register_payment")');
-    expect(sellerPage).not.toContain("onOpenPayment={() => setSemiAdminPaymentOrder(selectedOrder)}");
     expect(handler).toContain("CASHIER_PAYMENT_OWNERSHIP_REQUIRED");
   });
 
@@ -51,8 +42,6 @@ describe("Caja-only payment ownership and Semi-Admin production routing", () => 
     expect(migration).toContain("o.order_design_type = 'INTERNAL_DESING' and o.designer_id = p_actor_id");
     expect(migration).toContain("o.order_design_type = 'EXTERNAL_DESING'");
     expect(migration).toContain("v_order.production_authorized_at is not null and v_order.production_authorized_by is not null");
-    expect(sellerPage).toContain('renderSemiAdminRowActions(o, "card")');
-    expect(sellerPage).toContain("onOpenProductionAssignment={handleOpenSemiAdminProductionAssignment}");
     expect(handler).toContain('"designer_id"');
     expect(handler).toContain('"is_archived_admin"');
   });

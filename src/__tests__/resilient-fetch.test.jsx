@@ -158,7 +158,7 @@ describe("ConnectionStatusBanner", () => {
 
     onLine.mockReturnValue(false);
     act(() => { window.dispatchEvent(new Event("offline")); });
-    expect(screen.getByRole("status")).toHaveTextContent("Sin conexión con el servidor.");
+    expect(screen.getByRole("status")).toHaveTextContent("Sin conexión");
 
     onLine.mockReturnValue(true);
     act(() => { window.dispatchEvent(new Event("online")); });

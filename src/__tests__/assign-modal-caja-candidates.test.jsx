@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignModal } from "../components/ui/AssignModal";
 
@@ -40,8 +40,8 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
       />,
     );
 
-    expect(await screen.findByRole("option", { name: "Caja Uno" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Asignarme a mí/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Caja Uno" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Yo/ })).not.toBeInTheDocument();
     expect(from).toHaveBeenCalledTimes(1);
     expect(query.filters).toContainEqual(["eq", "role", "quote"]);
     expect(query.filters).toContainEqual(["or", "employment_status.eq.true,employment_status.is.null"]);
@@ -55,13 +55,14 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
     const semiAdminQuery = makeProfilesQuery([
       { id: "semi-1", name: "Semi", role: "semi_admin" },
     ]);
+    const onConfirm = vi.fn();
     from.mockReturnValueOnce(query).mockReturnValueOnce(semiAdminQuery);
 
     render(
       <AssignModal
         open
         onClose={vi.fn()}
-        onConfirm={vi.fn()}
+        onConfirm={onConfirm}
         order={{ id: "order-1", client_name: "Cliente" }}
         loading={false}
         role="quote"
@@ -71,9 +72,13 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
       />,
     );
 
-    expect(await screen.findByRole("option", { name: "Caja Uno" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Yo (Semi-Administrador)" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Asignarme a mí como responsable de Caja" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Caja Uno" })).toBeInTheDocument();
+    // Oneself comes first and is chosen like anyone else.
+    const people = within(screen.getByRole("group", { name: "¿Quién la va a cobrar?" })).getAllByRole("button");
+    expect(people[0]).toHaveTextContent("YoMe quedo con ella");
+    fireEvent.click(people[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Enviar a Caja" }));
+    expect(onConfirm).toHaveBeenCalledWith("semi-1");
     expect(from).toHaveBeenCalledTimes(2);
     expect(query.filters).toContainEqual(["eq", "role", "quote"]);
     expect(semiAdminQuery.filters).toContainEqual(["eq", "role", "semi_admin"]);
@@ -99,11 +104,11 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
       />,
     );
 
-    const select = await screen.findByRole("combobox", { name: "Responsable de caja" });
     // The legacy Semi-Admin is never selected; the only active cashier is preselected instead.
-    await waitFor(() => expect(select).toHaveValue("cashier-1"));
-    expect(select).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeEnabled();
+    const cashier = await screen.findByRole("button", { name: "Caja Uno" });
+    expect(cashier).toHaveAttribute("aria-pressed", "true");
+    expect(cashier).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Enviar a Caja" })).toBeEnabled();
   });
 
   it("preselects the only active person of the role (F1-08)", async () => {
@@ -116,9 +121,8 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
         loading={false} role="delivery" filterActive />,
     );
 
-    const select = await screen.findByRole("combobox", { name: "Responsable de entrega" });
-    await waitFor(() => expect(select).toHaveValue("delivery-1"));
-    expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Entrega Uno" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Enviar a Entrega" })).toBeEnabled();
   });
 
   it("asks to choose when there is more than one person", async () => {
@@ -132,8 +136,8 @@ describe("AssignModal candidates for Semi-Admin Caja assignment", () => {
         loading={false} role="quote" filterActive />,
     );
 
-    expect(await screen.findByRole("option", { name: "Caja Dos" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Responsable de caja" })).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Asignar Orden" })).toBeDisabled();
+    const people = [await screen.findByRole("button", { name: "Caja Dos" }), screen.getByRole("button", { name: "Caja Uno" })];
+    people.forEach((person) => expect(person).toHaveAttribute("aria-pressed", "false"));
+    expect(screen.getByRole("button", { name: "Enviar a Caja" })).toBeDisabled();
   });
 });

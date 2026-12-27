@@ -1,0 +1,43 @@
+/* Window of the order boards (BoardWindow.jsx). It sits under the older windows, which use 1000 and up; `bw--top` goes over
+   their side panels and under the messages (1200). */
+.bw { position: fixed; inset: 0; z-index: 900; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: auto; --bw-edge: 28px; padding: var(--bw-edge) 20px; background: rgb(9 17 39 / 0.52); }
+/* Over the detail of Caja (1200), under the file viewer (1300). */
+.bw--top { z-index: 1250; }
+.bw-window { position: relative; width: 100%; max-width: 468px; border-radius: var(--ob-radius-2xl); background: var(--ob-white); box-shadow: 0 40px 90px -30px rgb(9 17 39 / 0.6); outline: none; animation: bw-rise 0.18s ease-out; transition: max-width 0.2s ease; }
+.bw--wide .bw-window { max-width: 880px; }
+.bw-window[data-stage]::before { content: ""; position: absolute; top: -11px; left: 50%; width: 84px; height: 22px; margin-left: -42px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
+@keyframes bw-rise { from { opacity: 0; transform: translateY(10px); } }
+.bw-head { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 10px; padding: 26px 20px 0 28px; }
+.bw-head__copy { flex: 1; min-width: 0; }
+.bw-head h2 { font-size: var(--ob-size-4xl); font-weight: 800; line-height: 1.15; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.bw-head p { color: var(--ob-text-soft); font-size: var(--ob-size-sm); }
+.bw-head .ob-urgent { margin-left: 6px; }
+.ob-root .bw-close { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ob-control); }
+.ob-root .bw-close:hover:enabled { background: var(--ob-control-hover); }
+.bw-body { display: flex; flex-direction: column; gap: 22px; padding: 22px 28px 4px; }
+.bw-body:last-child { padding-bottom: 28px; }
+/* In a window taller than the screen the buttons stay in sight, at its very edge, while the rest scrolls */
+.bw-foot { position: sticky; z-index: 2; bottom: calc(-1 * var(--bw-edge)); padding: 22px 28px 28px; border-radius: 0 0 var(--ob-radius-2xl) var(--ob-radius-2xl); background: var(--ob-white); }
+
+/* Laptops and other low screens: the same window, more compact */
+@media (min-width: 641px) and (max-height: 700px) {
+  .bw { --bw-edge: 20px; }
+  .bw-head { padding: 20px 18px 0 24px; }
+  .bw-head h2 { font-size: var(--ob-size-3xl); }
+  .ob-root .bw-close { flex-basis: 38px; width: 38px; height: 38px; }
+  .bw-body { gap: 16px; padding: 16px 24px 2px; }
+  .bw-body:last-child { padding-bottom: 22px; }
+  .bw-foot { padding: 18px 24px 22px; }
+}
+
+@media (max-width: 640px) {
+  .bw { --bw-edge: 0px; place-items: end stretch; padding: 34px 0 0; }
+  .bw-window { max-width: none; border-radius: var(--ob-radius-2xl) var(--ob-radius-2xl) 0 0; }
+  .bw-head { padding: 24px 16px 0 20px; }
+  .bw-body { padding: 20px 20px 4px; }
+  .bw-body:last-child { padding-bottom: 24px; }
+  .bw-foot { padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw-window { animation: none; transition: none; }
+}

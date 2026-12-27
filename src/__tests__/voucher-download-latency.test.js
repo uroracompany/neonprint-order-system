@@ -35,12 +35,14 @@ const makeQuery = (result, log, table) => {
     eq: vi.fn(() => query),
     is: vi.fn(() => query),
     limit: vi.fn(() => query),
+    in: vi.fn(() => query),
     single: vi.fn(async () => { log.push(`${table}:read`); return result; }),
     then: (resolve, reject) => { log.push(`${table}:read`); return Promise.resolve(result).then(resolve, reject); },
   };
   return query;
 };
 
+const sign = vi.fn(async () => ({ data: { signedUrl: "https://signed.example/voucher.png" }, error: null }));
 const makeClient = ({ getUser, log }) => ({
   auth: { getUser },
   from: vi.fn((table) => {
@@ -51,7 +53,7 @@ const makeClient = ({ getUser, log }) => ({
   }),
   storage: {
     from: vi.fn(() => ({
-      createSignedUrl: vi.fn(async () => ({ data: { signedUrl: "https://signed.example/voucher.png" }, error: null })),
+      createSignedUrl: sign,
     })),
   },
 });
@@ -91,6 +93,21 @@ describe("voucher link resolution latency (F1-05)", () => {
     const response = await handleResolveOrderAssetDownload({ assetRef: `supabase://order-docs/${fileRecord.object_key}` }, env(tokenFor(quoteId)));
     expect(response.status).toBe(401);
     expect(JSON.stringify(response.body ?? response)).not.toContain("signed.example");
+  });
+
+  it("downloads with the name that was asked for, and always with the type of the stored file", async () => {
+    createClient.mockReturnValue(makeClient({ getUser: async () => ({ data: { user: { id: quoteId } }, error: null }), log: [] }));
+    const nameOf = async (payload) => {
+      await handleResolveOrderAssetDownload({ assetRef: `supabase://order-docs/${fileRecord.object_key}`, ...payload }, env(tokenFor(quoteId)));
+      return sign.mock.lastCall[2].download;
+    };
+    const extension = fileRecord.original_filename.match(/\.\w+$/)[0];
+    expect(await nameOf({ download: true, downloadName: "106B1F9B Colmado - Banner.exe" })).toBe(`106B1F9B Colmado - Banner.exe${extension}`);
+    expect(await nameOf({ download: true, downloadName: `../a:b${extension}` })).toBe(`.. a b${extension}`);
+    expect(await nameOf({ download: true, downloadName: `47055AD2 Peluquería Doña Iris & Ñico #2 100% - Baño${extension}` }))
+      .toBe(`47055AD2 Peluqueria Dona Iris y Nico 2 100 - Bano${extension}`);
+    expect(await nameOf({ download: true })).toBe(fileRecord.original_filename);
+    expect(await nameOf({ downloadName: "Banner" })).toBe(false);
   });
 
   it("does not trust the token's claimed subject: a different verified user gets their own profile", async () => {

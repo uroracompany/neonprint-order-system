@@ -3,8 +3,10 @@ import {
   NO_CLIENT_FILTER_VALUE,
   buildClientPayload,
   clientMatchesQuery,
+  filterClientsByQuery,
   formatClientPhoneForStorage,
   getSelectedClientOrderFields,
+  formatPhoneForDisplay,
   normalizeClientPhone,
   orderMatchesClientFilter,
   validateClientForm,
@@ -27,6 +29,12 @@ describe("client utilities", () => {
 
   it("busca clientes por teléfono usando solo dígitos", () => {
     expect(clientMatchesQuery(client, "5551234")).toBe(true);
+  });
+
+  it("un número dentro del nombre no busca en los teléfonos", () => {
+    const farmacia = { id: "client-2", name: "Farmacia 4", phone: "829-000-0000" };
+    expect(filterClientsByQuery([client, farmacia], "Farmacia 4", 1)).toEqual([farmacia]);
+    expect(filterClientsByQuery([client, farmacia], "809 555")).toEqual([client]);
   });
 
   it("filtra órdenes por cliente registrado", () => {
@@ -85,9 +93,15 @@ describe("client utilities", () => {
 
     expect(errors).toEqual({
       name: "El nombre debe tener al menos 2 caracteres.",
-      phone: "El telefono debe tener al menos 3 digitos.",
-      email: "Escribe un correo valido.",
+      phone: "El teléfono debe tener al menos 3 dígitos.",
+      email: "Escribe un correo válido.",
     });
+  });
+
+  it("no acepta letras en el teléfono, salvo una extensión", () => {
+    const errorOf = (phone) => validateClientForm({ name: "Cliente", phone }).errors.phone;
+    expect(errorOf("abc/809")).toBe("El teléfono lleva solo números.");
+    expect(errorOf("(809) 555-0142 ext. 5")).toBeUndefined();
   });
 
   it("incluye created_by solo cuando el flujo lo solicita", () => {
@@ -98,5 +112,18 @@ describe("client utilities", () => {
       created_by: "user-1",
       phone: "+52 55 1234 5678",
     });
+  });
+});
+
+describe("phones as they are shown", () => {
+  it.each([
+    ["8095550112", "809-555-0112"],
+    ["(829) 555 0170", "829-555-0170"],
+    ["+1 849 555 0144", "849-555-0144"],
+    ["+34 612 345 678", "+34 612 345 678"],
+    [" 555-0112 ", "555-0112"],
+    [null, ""],
+  ])("shows %s as %s", (written, shown) => {
+    expect(formatPhoneForDisplay(written)).toBe(shown);
   });
 });

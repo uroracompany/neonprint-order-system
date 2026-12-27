@@ -28,6 +28,19 @@ const makeQuery = (result) => {
   return query;
 };
 
+// Like Supabase Storage: only what exists can be signed.
+const makeStorage = (stored = []) => {
+  const paths = [...stored];
+  return {
+    paths,
+    list: vi.fn().mockResolvedValue({ data: [], error: null }),
+    upload: vi.fn(async (path) => { paths.push(path); return { error: null }; }),
+    createSignedUrl: vi.fn(async (path) => (paths.includes(path)
+      ? { data: { signedUrl: `https://supabase.example/${path}` }, error: null }
+      : { data: null, error: { message: "Object not found" } })),
+  };
+};
+
 const makeFileRecord = (provider) => ({
   id: "33333333-3333-4333-8333-333333333333",
   order_id: orderId,
@@ -83,18 +96,7 @@ describe("authenticated Designer preview resolution", () => {
         background: "#0f766e",
       },
     }).png().toBuffer();
-    const storedPaths = [];
-    const storage = {
-      list: vi.fn().mockResolvedValue({ data: [], error: null }),
-      upload: vi.fn(async (path) => {
-        storedPaths.push(path);
-        return { error: null };
-      }),
-      createSignedUrl: vi.fn(async (path) => ({
-        data: { signedUrl: `https://supabase.example/${path}` },
-        error: null,
-      })),
-    };
+    const storage = makeStorage([fileRecord.object_key]);
     const supabaseAdmin = {
       from: vi.fn((table) => makeQuery({
         data: table === "orders"
@@ -134,7 +136,7 @@ describe("authenticated Designer preview resolution", () => {
       });
       expect(result.status).toBe(200);
       expect(result.body.url).toContain(previewPath);
-      expect(storedPaths).toEqual(provider === "supabase" ? [previewPath] : []);
+      expect(storage.paths).toEqual([fileRecord.object_key, ...(provider === "supabase" ? [previewPath] : [])]);
       if (provider === "supabase") {
         expect(storage.upload).toHaveBeenCalledWith(previewPath, expect.anything(), expect.objectContaining({
           contentType: "image/webp",
@@ -147,6 +149,27 @@ describe("authenticated Designer preview resolution", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it("signs the light Voucher that is already stored in one trip, without looking for it or creating it again", async () => {
+    const fileRecord = { ...makeFileRecord("supabase"), bucket: "order-previews", category: "preview", object_key: `orders/${orderId}/preview/voucher.png` };
+    const previewPath = getDesignerPreviewObjectPath({ orderId, provider: "supabase", bucket: fileRecord.bucket, objectKey: fileRecord.object_key });
+    const storage = makeStorage([fileRecord.object_key, previewPath]);
+    configureAuthenticatedClient({
+      from: vi.fn((table) => makeQuery({
+        data: { orders: makeOrder(), profiles: { id: designerId, role: "designer", employment_status: true } }[table] || [fileRecord],
+        error: null,
+      })),
+      storage: { from: vi.fn(() => storage) },
+    });
+
+    const result = await handleResolveOrderAssetDownload({ assetId: fileRecord.id, variant: "preview" }, makeAuthEnv());
+
+    expect(result.status).toBe(200);
+    expect(result.body.url).toBe(`https://supabase.example/${previewPath}`);
+    expect(storage.createSignedUrl).toHaveBeenCalledOnce();
+    expect(storage.list).not.toHaveBeenCalled();
+    expect(storage.upload).not.toHaveBeenCalled();
   });
 
   it.each(["supabase", "r2"])("rejects traversal preview keys before %s storage access", async (provider) => {

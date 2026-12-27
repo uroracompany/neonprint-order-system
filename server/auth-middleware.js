@@ -8,6 +8,20 @@ function getBearerToken(token = "") {
   return String(token).replace(/^Bearer\s+/i, "").trim();
 }
 
+// The token's claimed subject, read without verification. It is only used to start the profile read early; the
+// profile is used only after auth.getUser() has verified the token and returned that same user id.
+export const readUnverifiedTokenSubject = (accessToken) => {
+  try {
+    const payload = accessToken.split(".")[1];
+    if (!payload) return null;
+    const json = Buffer.from(payload.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+    const sub = JSON.parse(json)?.sub;
+    return typeof sub === "string" && sub ? sub : null;
+  } catch {
+    return null;
+  }
+};
+
 function debugAuth(message, details = {}, env = process.env) {
   if (env.ADMIN_AUTH_DEBUG !== "1") return;
   const safeDetails = Object.fromEntries(
@@ -115,7 +129,17 @@ export async function requireAuthenticated(authHeader = "", env = process.env, o
     return { authorized: false, status: 500, code: "INTERNAL", error: "Error al conectar con Supabase. Verifica la configuracion." };
   }
 
-  const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(accessToken);
+  const readProfile = (userId) => supabaseAdmin
+    .from("profiles")
+    .select("id,name,email,role,employment_status,deleted_at,created_at")
+    .eq("id", userId)
+    .single();
+  // The profile read starts together with the token check instead of after it: every call saves a trip to the database.
+  const claimedUserId = readUnverifiedTokenSubject(accessToken);
+  const [{ data: authData, error: authError }, claimedProfile] = await Promise.all([
+    supabaseAdmin.auth.getUser(accessToken),
+    claimedUserId ? readProfile(claimedUserId) : null,
+  ]);
   const user = authData?.user;
 
   if (authError && isAuthConnectivityError(authError)) {
@@ -133,11 +157,9 @@ export async function requireAuthenticated(authHeader = "", env = process.env, o
     return { authorized: false, status: 401, code: "SESSION_EXPIRED", error: "Tu sesion expiro o no es valida. Inicia sesion nuevamente." };
   }
 
-  const { data: profile, error: profileError } = await supabaseAdmin
-    .from("profiles")
-    .select("id,name,email,role,employment_status,deleted_at,created_at")
-    .eq("id", user.id)
-    .single();
+  const { data: profile, error: profileError } = claimedUserId === user.id
+    ? claimedProfile
+    : await readProfile(user.id);
 
   if (profileError || !profile) {
     debugAuth("profile-not-found", { userId: user.id, profileError: profileError?.message }, env);
