@@ -20,7 +20,6 @@
 .pw-pick[data-picked] .pw-pick__check { border-color: var(--ob-blue); background: var(--ob-blue); color: var(--ob-white); }
 .pw-pick .pw-art { width: 64px; height: 64px; }
 .pw-pick__copy { min-width: 0; }
-.pw-pick .pw-card__name { -webkit-line-clamp: 1; }
 .pw-pick .pw-tags { justify-content: flex-end; max-width: 300px; }
 /* What is over the button lets the touch through, but the menu */
 .pw-pick > :is(i, span, div:not(.ob-more)) { position: relative; pointer-events: none; }

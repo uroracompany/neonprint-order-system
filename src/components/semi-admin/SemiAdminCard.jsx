@@ -1,6 +1,7 @@
 // One order of everybody: where it is, who has it and the one button it needs. `view`: presentSemiAdminOrder, or presentAdminOrder,
 // that also says what is missing to collect.
 import { PrimaryAction } from "../workbench/orderboard/OrderActions";
+import OrderMarks from "../workbench/orderboard/OrderMarks";
 import { DeliveryDate, PaymentPill, StageBar } from "../workbench/orderboard/OrderStatusParts";
 import HolderAvatar from "./HolderAvatar";
 import "../workbench/orderboard/OrderBoard.css";
@@ -14,7 +15,7 @@ export default function SemiAdminCard({ view, myName, badge = null, busy = false
         <span className="ob-card__meta">
           <span className="ob-sr-only">Ver</span>{" "}
           <span className="ob-code">Orden {view.code}</span>
-          {view.urgent && <span className="ob-urgent">911</span>}
+          <OrderMarks view={view} />
           {badge}
         </span>
         <span className="ob-card__client">{view.client}</span>

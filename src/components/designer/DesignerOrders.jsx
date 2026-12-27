@@ -18,7 +18,6 @@ import { getOrderStage, getReturnedFiles } from "../../utils/orderStage";
 import { getPageWindow } from "../../utils/pageWindow";
 import { prefetchSecureImage } from "../../hooks/useSecureFileUrl";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
-import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import OrderReviewBadge from "../orders/OrderReviewBadge";
 import ReturnedFileMark from "../orders/ReturnedFileMark";
@@ -168,7 +167,6 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
             {reviews[order.id]
               ? <OrderReviewBadge />
               : edited[order.id] && <OrderReviewBadge label="Editada" />}
-            {order.express && <>{" "}<ExpressTag /></>}
           </>
         )}
         pagination={{ page: shown.page, totalPages: shown.totalPages, total: matching.length, from: offset + 1, to: offset + views.length, onPageChange: setPage }}

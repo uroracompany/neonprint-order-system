@@ -15,5 +15,5 @@
   .ob-root .ht__change .bw-segments { flex: 1 0 auto; }
   .ob-root .ht__change .bw-segments button { min-height: 44px; }
 }
-.ht-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px 14px; padding-top: 6px; }
+.ht-files { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px 14px; padding: 4px 0 0 4px; }
 .ht-files .pw-card { border: 1.5px solid var(--ob-line); }

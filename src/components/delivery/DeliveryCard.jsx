@@ -6,6 +6,7 @@ import WorkArt from "../production/WorkArt";
 import { WorkTag } from "../production/WorkTags";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import { PrimaryAction } from "../workbench/orderboard/OrderActions";
+import OrderMarks from "../workbench/orderboard/OrderMarks";
 import { PaymentPill } from "../workbench/orderboard/OrderStatusParts";
 import "../workbench/orderboard/OrderBoard.css";
 import "../production/WorkCard.css";
@@ -39,19 +40,19 @@ export default function DeliveryCard({ view, thumbnails, badge = null, busy = fa
   const notify = view.quick.find((action) => action.key === "notify");
   const isHanded = step === OTHER;
   return (
-    <article className={`ob-card pw-card dl-card${isHanded ? " is-handed" : ""}`} data-stage={view.stage} data-item-id={view.id}>
-      <div className="pw-card__top">
+    <article className={`ob-card dl-card${isHanded ? " is-handed" : ""}`} data-stage={view.stage} data-item-id={view.id}>
+      <div className="dl-card__top">
         <span className="pw-art">
           {files.length > 0 && <WorkArt file={files[0].file} thumbnails={thumbnails} />}
           {isHanded && <i><BoardIcon name="check" size={34} strokeWidth={3} /></i>}
           {!isHanded && files.length > 1 && <b aria-hidden="true">{files.length}</b>}
         </span>
-        <div className="pw-card__copy">
+        <div className="dl-card__copy">
           <button type="button" className="ob-card__open" onClick={() => onAction({ key: "view" }, order)}>
             <span className="ob-card__meta">
               <span className="ob-sr-only">Ver</span>{" "}
               <span className="ob-code">{view.code}</span>
-              {view.urgent && step === READY && <span className="ob-urgent">911</span>}
+              {step === READY && <OrderMarks view={view} />}
               {badge}
             </span>
             <span className="pw-card__name" title={view.client}>{view.client}</span>
@@ -65,7 +66,7 @@ export default function DeliveryCard({ view, thumbnails, badge = null, busy = fa
           <span>{[startSentence(handover.moment), handover.receiver && `La recibió: ${handover.receiver}`].filter(Boolean).join(" · ")}</span>
         </div>
       ) : <DeliveryTags view={view} />}
-      <div className="pw-card__buttons">
+      <div className="dl-card__buttons">
         {notify && <a className="ob-quick__button ob-quick__button--whatsapp" href={notify.href} target="_blank" rel="noopener noreferrer" aria-label={`${notify.description}, orden ${view.code}`}><BoardIcon name="whatsapp" />{notify.label}</a>}
         <PrimaryAction action={view.primary} order={order} onAction={onAction} busy={busy} />
       </div>

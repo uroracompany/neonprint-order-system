@@ -1,22 +1,35 @@
-/* One file of Producción (WorkCard.jsx), its picture and its labels, on the card of the order board */
-.ob-card.pw-card { gap: 12px; padding: 20px 16px 16px; }
-.pw-card__top { display: flex; gap: 13px; min-width: 0; }
+/* One file of Producción (WorkCard.jsx) on the card of the order board, small so that many fit in a small screen. Its clip goes at
+   the left, as in the rows of the table. Its picture and its labels are also used by Entrega and by the list to share. */
+.ob-card.pw-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 7px 10px; align-items: center; padding: 9px 9px 9px 13px; border-radius: var(--ob-radius-lg); box-shadow: 0 8px 18px -14px rgb(9 17 39 / 0.4); }
+.ob-card.pw-card:hover { transform: none; box-shadow: 0 12px 24px -14px rgb(9 17 39 / 0.5); }
+.ob-card.pw-card::before { top: 50%; left: -4px; width: 9px; height: 34px; margin: -17px 0 0; }
+.pw-card .ob-card__open::after { border-radius: var(--ob-radius-lg); }
+.pw-card .pw-art { align-self: start; width: 48px; height: 48px; border-radius: var(--ob-radius-sm); }
+.pw-card[data-stopped] .pw-art { opacity: 0.6; }
+.pw-card .ob-card__meta { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.pw-card .ob-card__meta > :is(.ob-urgent, .ex-tag, .ob-code) { flex: none; margin-left: 0; }
+.pw-card .pw-card__client { min-width: 0; margin: 0; font-size: inherit; }
+.pw-card .pw-card__name { display: block; margin-top: 3px; font-size: var(--ob-size-md); text-overflow: ellipsis; white-space: nowrap; }
+.pw-card .ob-more { align-self: start; margin: -4px -4px 0 -10px; }
+.pw-card__foot { display: flex; grid-column: 1 / -1; align-items: center; gap: 8px; }
+.pw-card__foot .pw-tags { flex: 1; gap: 5px; min-width: 0; }
+.pw-card__foot .pw-tag { min-height: 24px; padding: 1px 8px; font-size: var(--ob-size-2xs); white-space: nowrap; }
+.pw-card__day { display: inline-block; }
+.pw-card__day::first-letter { text-transform: uppercase; }
+.pw-card__buttons { position: relative; z-index: 1; display: flex; flex: none; gap: 6px; }
+.ob-root .pw-card__buttons .ob-primary { min-height: 34px; padding: 0 14px; font-size: var(--ob-size-xs); }
+.ob-root .pw-card__buttons .ob-quick__button { flex: none; width: 34px; min-height: 34px; padding: 0; }
+.pw-card__alert { grid-column: 1 / -1; overflow: hidden; padding: 5px 10px; border-radius: 10px; background: var(--ob-red-soft); color: var(--ob-red-text); font-size: var(--ob-size-2xs); font-weight: 700; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.pw-card__alert[data-kind="answer"] { background: var(--ob-green-soft); color: var(--ob-green-text); }
+.pw-card__alert[data-kind="stop"] { background: var(--ob-amber-soft); color: var(--ob-amber-text); }
+.pw-card__own { display: grid; grid-column: 1 / -1; gap: 10px; }
+
+.pw-card__name { display: -webkit-box; overflow: hidden; margin-top: 1px; -webkit-box-orient: vertical; -webkit-line-clamp: 1; font-size: var(--ob-size-lg); font-weight: 800; line-height: 1.25; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.pw-card__client { display: block; overflow: hidden; margin-top: 2px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .pw-art { position: relative; flex: 0 0 84px; box-sizing: border-box; height: 84px; overflow: hidden; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); background: var(--ob-white); }
 .pw-art .designer-file-thumbnail { position: absolute; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; background: var(--ob-control); }
 .pw-art .designer-file-thumbnail img { position: absolute; inset: 0; }
 .pw-art .designer-file-type { color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 800; letter-spacing: 0; }
-.pw-card__copy { flex: 1; min-width: 0; }
-.ob-root .pw-card .ob-card__open { width: 100%; }
-.pw-card__name { display: -webkit-box; overflow: hidden; margin-top: 1px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--ob-size-lg); font-weight: 800; line-height: 1.25; letter-spacing: -0.025em; overflow-wrap: anywhere; }
-.pw-card__client { display: block; overflow: hidden; margin-top: 2px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.pw-card__buttons { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: auto; }
-.ob-root .pw-card .ob-primary { flex: 1; width: auto; }
-.pw-card .ob-quick__button { flex: 0 0 auto; }
-.pw-card__note { margin: 0; padding: 9px 12px; border-radius: var(--ob-radius-md); background: var(--ob-green-soft); color: var(--ob-green-text); font-size: var(--ob-size-sm); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.pw-card__note[data-kind="problem"] { background: var(--ob-red-soft); color: var(--ob-red-text); }
-.ob-root .pw-card__wrong { position: relative; z-index: 1; align-self: center; margin-bottom: -6px; font-size: var(--ob-size-xs); }
-.pw-card > .op-button { position: relative; z-index: 1; margin-top: auto; }
-
 .pw-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pw-tag { display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; max-width: 100%; min-height: 26px; padding: 2px 10px; border: 1px solid var(--ob-border-strong); border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; line-height: 1.3; }
 .pw-tag svg { flex: none; }
@@ -24,13 +37,26 @@
 .pw-tag[data-kind="late"] { border-color: var(--ob-red-border); background: var(--ob-red-soft); color: var(--ob-red-text); }
 .pw-tag[data-kind="today"] { border-color: var(--ob-amber); background: var(--ob-amber-soft); color: var(--ob-amber-text); }
 
+/* In a wide lane of the board (WorkBoard.css) everything goes in one line */
+@container lane (min-width: 662px) {
+  .ob-card.pw-card { grid-template-columns: 48px minmax(0, 1fr) auto auto; }
+  .pw-card .ob-more { grid-row: 1; grid-column: 4; align-self: center; margin: 0 -4px 0 -8px; }
+  .pw-card__foot { grid-row: 1; grid-column: 3; }
+  .pw-card__alert { grid-column: 2 / -1; }
+}
+@container lane (max-width: 322px) {
+  .pw-card .ob-card__meta { gap: 5px; }
+  .pw-card .ex-tag { padding: 2px 7px; }
+  .pw-card__foot .pw-tag { padding: 1px 6px; }
+  .pw-card :is(.ex-tag, .pw-tag) svg { display: none; }
+}
+@media (pointer: coarse) {
+  .ob-root .pw-card__buttons .ob-primary { min-height: 44px; }
+  .ob-root .pw-card__buttons .ob-quick__button { width: 44px; min-height: 44px; }
+}
+
 /* It comes from the step before */
 @media (prefers-reduced-motion: no-preference) {
   .pw-card.is-moved { animation: pw-move 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
   @keyframes pw-move { from { opacity: 0; transform: translateX(-70px) rotate(-1.5deg); } }
-}
-@media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
-  .ob-card.pw-card { gap: 10px; padding: 18px 14px 14px; }
-  .pw-art { flex-basis: 76px; height: 76px; }
-  .ob-root .pw-card :is(.ob-primary, .ob-quick__button) { min-height: 40px; }
 }

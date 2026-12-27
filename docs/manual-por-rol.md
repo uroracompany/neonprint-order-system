@@ -167,11 +167,13 @@ En **Créditos** ves las facturas que cada cliente debe. Cuando pague, pulsa **V
 
 ### Trabajar una orden
 
-1. Abre la orden desde la campana ("Nueva orden de producción") o desde la lista. Arriba de la lista están las órdenes con trabajo pendiente; las completadas y entregadas van al final.
-2. Lee la descripción del trabajo. El voucher está debajo.
-3. Pulsa **Ver mis archivos**. Solo puedes descargar y mover los archivos de tu área.
-4. Cuando lo imprimas, pulsa **Marcar en terminación**.
-5. Cuando esté terminado, pulsa **Marcar completado**.
+Cada carta es un archivo. Arriba van los **911**, luego los **Express**, porque su cliente está esperando, y luego lo que se entrega primero.
+
+1. En **Por hacer**, descarga el archivo con la flecha y pulsa **Empezar**.
+2. Cuando salga de la máquina, pulsa **A terminación**.
+3. Cuando esté terminado, pulsa **Listo**.
+
+Pulsa la carta para ver todo lo demás: la imagen grande, la descripción, el voucher, los materiales y los otros archivos de la orden.
 
 ### Repartir el trabajo (quien lidera Ploteo)
 
@@ -184,9 +186,17 @@ Si te equivocas, pulsa **Deshacer**, o **Cambiar** junto al archivo mientras esp
 
 Si eres quien completa el último archivo pendiente, aparece **una sola ventana**: "Completar orden y enviar a Entrega". Elige la persona de Entrega (si hay una sola, ya viene elegida) y pulsa **Completar y enviar a Entrega**. Si cierras la ventana, no se guarda nada.
 
+### Si hay que parar un trabajo
+
+1. En los tres puntos de la carta, o dentro del archivo, pulsa **Parar**.
+2. Elige el motivo (máquina dañada, falta material, se fue la luz, espera respuesta del cliente) o escríbelo.
+3. Si se dañó la máquina, elige **Todo lo de** esa máquina y se paran juntos.
+
+El trabajo se queda en su paso, en amarillo y con su motivo. Ventas recibe un aviso. Cuando se pueda, pulsa **Seguir**; si había otros parados por lo mismo, te ofrece seguirlos también. Si quien lidera lo manda a otra impresora, deja de estar parado.
+
 ### Si el archivo tiene un problema
 
-1. En la tarjeta del archivo, o dentro de él, pulsa **El archivo está mal**.
+1. En los tres puntos de la carta, o dentro del archivo, pulsa **El archivo está mal**.
 2. Elige qué pasa o escríbelo. Si ayuda, agrega una foto o un archivo: también puedes pegar una captura con Ctrl + V.
 3. Pulsa **Enviar a Diseño**. A quien la diseñó le sale una barra roja y le suena una campana hasta que lo corrija o responda.
 

@@ -2,6 +2,7 @@
 // optional label beside the order number.
 import { useState } from "react";
 import { OrderMenu, PrimaryAction, QuickActions } from "./OrderActions";
+import OrderMarks from "./OrderMarks";
 import { DeliveryDate, OrderNotice, PaymentPill, StageBar } from "./OrderStatusParts";
 import "./OrderBoard.css";
 
@@ -15,7 +16,7 @@ export default function OrderCard({ view, onAction, badge = null, busy = false }
           <span className="ob-card__meta">
             <span className="ob-sr-only">Ver</span>{" "}
             <span className="ob-code">Orden {code}</span> · {view.createdLabel}
-            {view.urgent && <span className="ob-urgent">911</span>}
+            <OrderMarks view={view} />
             {badge}
           </span>
           <span className="ob-card__client">{view.client}</span>

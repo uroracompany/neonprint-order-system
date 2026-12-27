@@ -8,6 +8,7 @@
 .pw-printers .is-on .pw-printers__icon { background: var(--ob-blue); color: var(--ob-white); }
 .pw-printers b { display: block; font-size: var(--ob-size-md); font-weight: 800; }
 .pw-printers p { overflow: hidden; color: var(--ob-text); font-size: var(--ob-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.pw-printers p.is-stopped { color: var(--ob-amber-text); font-weight: 700; }
 .pw-printers small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 700; text-align: right; }
 .pw-printers em { margin-left: 8px; color: var(--ob-blue); font-style: normal; font-weight: 700; }
 .pw-printers__ask { margin: 2px 0 6px; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; }

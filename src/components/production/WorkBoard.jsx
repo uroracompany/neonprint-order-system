@@ -3,7 +3,7 @@
 // - work: utils/productionWork.js, only what the filter lets through. movedId: the file that has just changed of step.
 // - saving, downloading: Sets of the files that wait (useFileSteps).
 import { useState } from "react";
-import { LANES, STEP, getDoneWork, matchesWork } from "../../utils/productionWork";
+import { LANES, STEP, countStopped, getDoneWork, matchesWork } from "../../utils/productionWork";
 import EmptyArt from "../workbench/EmptyArt";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import BoardMessage from "../workbench/orderboard/BoardMessage";
@@ -12,6 +12,7 @@ import OrderFileCard from "../workbench/orderpage/OrderFileCard";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
 import WorkArt from "./WorkArt";
 import WorkCard from "./WorkCard";
+import { WorkTag } from "./WorkTags";
 import "./WorkBoard.css";
 
 export function WorkEmpty({ icon, title, hint }) {
@@ -53,7 +54,7 @@ function DoneList({ items, title, thumbnails, saving, onAction }) {
 }
 
 const Skeleton = () => (
-  <div className="ob-card ob-card--skeleton pw-card" aria-hidden="true">{[0, 1, 2, 3].map((line) => <span key={line} className="ob-skeleton" />)}</div>
+  <div className="ob-card ob-card--skeleton pw-card" aria-hidden="true">{[0, 1, 2].map((line) => <span key={line} className="ob-skeleton" />)}</div>
 );
 
 export default function WorkBoard({ work, filter = null, showPrinter = false, thumbnails, movedId, saving, downloading, loading = false, error = null, onRetry, onAction }) {
@@ -64,7 +65,10 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
 
   const found = work.filter((item) => matchesWork(item, search));
   const done = getDoneWork(found, search);
-  const lanes = LANES.map((step) => ({ ...step, items: found.filter((item) => item.step === step.key) }));
+  const lanes = LANES.map((step) => {
+    const items = found.filter((item) => item.step === step.key);
+    return { ...step, items, stopped: items.filter((item) => item.stop).length };
+  });
   const isEmpty = lanes.every((step) => !step.items.length);
   const isSearch = Boolean(search.trim());
 
@@ -89,7 +93,8 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
             <section key={step.key} className={`pw-lane${lane === step.key ? " is-shown" : ""}`} aria-label={step.label}>
               <header className="pw-lane__head">
                 <i aria-hidden="true">{index + 1}</i>
-                <div><h2>{step.label}</h2><p>{step.hint}</p></div>
+                <h2>{step.label}</h2>
+                {step.stopped > 0 && <WorkTag tone="today">{countStopped(step.stopped)}</WorkTag>}
                 <strong>{loading ? "" : step.items.length}</strong>
               </header>
               {loading && <div className="pw-list"><Skeleton /></div>}
