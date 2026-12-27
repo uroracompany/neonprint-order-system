@@ -55,7 +55,8 @@ begin
   insert into public.order_production_assignments(order_id, production_area_code, assigned_to) values (o, 'dtf', dtf);
   set local session_replication_role = replica;
   update public.orders set status = 'in_Production', client_name = 'Cliente de prueba' where id = o;
-  update public.order_production_files set print_type = 'textil' where order_id = o;
+  -- They were made in this order, so that they are always named in it.
+  update public.order_production_files set print_type = 'textil', created_at = created_at + case id when cup then interval '1 second' when hat then interval '2 seconds' else interval '0' end where order_id = o;
   set local session_replication_role = origin;
 
   perform pg_temp.be(stranger);

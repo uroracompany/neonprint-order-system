@@ -23,7 +23,7 @@
 .an-health em.is-good { background: var(--ob-green-strong); box-shadow: none; color: var(--ob-green-text); }
 .an-health em.is-care { background: var(--ob-amber-strong); box-shadow: none; color: var(--ob-amber-ink); }
 .an-health em.is-bad { background: var(--ob-red-soft); box-shadow: none; color: var(--ob-red-text); }
-.an-figures .ah-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.an-figures .ah-figures { grid-template-columns: repeat(auto-fit, minmax(max(150px, 22%), 1fr)); }
 
 /* Tables */
 .an-table { width: 100%; border-collapse: collapse; font-size: var(--ob-size-sm); }
@@ -36,9 +36,6 @@
 .an-table td { font-variant-numeric: tabular-nums; }
 .an-growth td b { font-size: var(--ob-size-lg); font-weight: 800; letter-spacing: -0.02em; }
 .an-growth td .ah-change { display: flex; justify-content: flex-end; margin-top: 1px; }
-.an-people tbody th > div { display: flex; align-items: center; gap: 11px; }
-.an-people .po-avatar { flex: 0 0 34px; width: 34px; height: 34px; font-size: var(--ob-size-2xs); }
-.an-people td b { font-size: var(--ob-size-lg); font-weight: 800; }
 .an-cohorts :is(th, td):nth-child(n + 3) { width: 21%; text-align: center; }
 .an-cell { display: grid; place-items: center; height: 36px; border-radius: 9px; background: color-mix(in srgb, #257de0 calc(var(--cg-heat) * 0.62), #fff); color: var(--ob-ink); font-weight: 800; }
 .an-cell.is-empty { background: none; box-shadow: 0 0 0 1.5px var(--ob-line) inset; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
@@ -100,6 +97,7 @@
   .an-health ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .an-half { grid-template-columns: minmax(0, 1fr); }
   .an-groups, .an-figures .ah-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-figures .ah-figures li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (min-width: 861px) and (max-width: 1462px) and (pointer: fine) {
   .an-half { gap: 14px; }
@@ -118,7 +116,6 @@
   .an-health ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-table { font-size: var(--ob-size-xs); }
   .an-growth td b { font-size: var(--ob-size-md); white-space: nowrap; }
-  .an-people :is(th, td):nth-child(4) { display: none; }
   .an-stages li { grid-template-columns: minmax(0, 1fr) auto; }
   .an-stages li > span { grid-row: 2; grid-column: 1; }
   .an-stages small { grid-row: 2; grid-column: 2; }

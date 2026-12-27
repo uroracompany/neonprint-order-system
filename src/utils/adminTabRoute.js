@@ -7,7 +7,7 @@ export const ADMIN_PARTS = [
   { id: "orders", label: "Órdenes", icon: "orders", tabs: ["orders"] },
   { id: "clients", label: "Clientes", icon: "people", tabs: ["clients"] },
   { id: "money", label: "Cobros", icon: "cash", tabs: ["credits", "invoices"] },
-  { id: "team", label: "Equipo", icon: "team", tabs: ["users"] },
+  { id: "team", label: "Equipo", icon: "team", tabs: ["users", "productivity"] },
   { id: "shop", label: "Taller", icon: "print", tabs: ["production", "materials", "terminations"] },
   { id: "analytics", label: "Analítica", icon: "chart", tabs: ["analytics"] },
 ];

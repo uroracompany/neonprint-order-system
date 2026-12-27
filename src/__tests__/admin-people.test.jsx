@@ -20,6 +20,7 @@ import { getNow } from "../utils/serverTime";
 const answer = (data) => ({ data, error: null });
 const daysAgo = (days) => new Date(getNow().getTime() - days * 86_400_000).toISOString();
 const onMessage = vi.fn();
+const onTab = vi.fn();
 const button = (name, where = screen) => where.getByRole("button", { name });
 const press = (name, where) => act(async () => { fireEvent.click(button(name, where)); });
 const write = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -88,10 +89,9 @@ describe("Quién debe", () => {
 
 describe("Equipo", () => {
   const person = (extra) => ({ id: "carla", name: "Carla Ruiz", email: "carla@food.test", role: "seller", employment_status: true, deleted_at: null, ...extra });
-  const openTeam = () => open(<AdminTeam userId="yo" onMessage={onMessage} />);
-  const card = (name) => within(screen.getByText(name).closest("article"));
+  const openTeam = () => open(<AdminTeam userId="yo" tab="users" onTab={onTab} onMessage={onMessage} />);
   beforeEach(() => {
-    people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
+    people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", email: "rosa@food.test", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
     business.listTeamWork.mockResolvedValue(answer([]));
   });
 
@@ -115,7 +115,7 @@ describe("Equipo", () => {
   it("does not let who has work leave, and says why", async () => {
     people.retireEmployee.mockResolvedValue({ data: null, error: new Error("Todavía tiene 2 trabajos a su nombre. Pásaselos a otra persona primero.") });
     await openTeam();
-    await press("Administrar", card("Carla Ruiz"));
+    await press("Editar a Carla Ruiz");
     await press("Dar de baja", dialog());
     await press("Dar de baja", dialog("¿Dar de baja a Carla Ruiz?"));
     expect(screen.getByText(/Todavía tiene 2 trabajos/)).toBeInTheDocument();
@@ -124,11 +124,53 @@ describe("Equipo", () => {
 
   it("does not let the person who looks leave themselves out", async () => {
     await openTeam();
-    await press("Administrar", card("Rosa Gil"));
+    await press("Editar a Rosa Gil");
     expect(screen.queryByRole("button", { name: "Desactivar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Dar de baja" })).not.toBeInTheDocument();
-    await press("Editar datos");
     expect(screen.queryByText("¿Dónde trabaja?")).not.toBeInTheDocument();
+  });
+
+  it("finds somebody and changes their data at once", async () => {
+    people.saveEmployee.mockResolvedValue(answer({}));
+    await openTeam();
+    await act(async () => write("Buscar a un empleado", "carla@"));
+    expect(screen.queryByText("Rosa Gil")).not.toBeInTheDocument();
+    await press("Editar a Carla Ruiz");
+    expect(button("Guardar cambios")).toBeDisabled();
+    write("Nombre", "Carla Ruiz Mota");
+    await press("Guardar cambios");
+    expect(people.saveEmployee).toHaveBeenCalledWith("carla", { name: "Carla Ruiz Mota", email: "carla@food.test", role: "seller", password: "" });
+    expect(onMessage).toHaveBeenCalledWith("Cambios guardados");
+  });
+
+  it("stops somebody after asking, and lets them enter again without it", async () => {
+    people.setEmployeeActive.mockResolvedValue(answer({}));
+    people.listEmployees.mockResolvedValue(answer([person(), person({ id: "beto", name: "Beto", employment_status: false })]));
+    await openTeam();
+    await press("Editar a Carla Ruiz");
+    await press("Desactivar");
+    expect(people.setEmployeeActive).not.toHaveBeenCalled();
+    await press("Desactivar", dialog("¿Desactivar a Carla Ruiz?"));
+    expect(people.setEmployeeActive).toHaveBeenCalledWith("carla", false);
+    await press("Editar a Beto");
+    await press("Activar");
+    expect(people.setEmployeeActive).toHaveBeenLastCalledWith("beto", true);
+  });
+
+  it("brings back somebody who left, whose data is not a form", async () => {
+    people.restoreEmployee.mockResolvedValue(answer({}));
+    await openTeam();
+    await press("Ver las de baja (1)");
+    await press("Editar a Ana Paz");
+    expect(screen.queryByLabelText("Nombre")).not.toBeInTheDocument();
+    await press("Volver al equipo");
+    expect(people.restoreEmployee).toHaveBeenCalledWith("ana");
+  });
+
+  it("leads from a department to its productivity", async () => {
+    await openTeam();
+    await press("Ver productividad");
+    expect(onTab).toHaveBeenCalledWith("productivity");
   });
 
   it("shows who left only when asked", async () => {

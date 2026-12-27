@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../supabaseClient", () => ({ supabase: {} }));
 
 import { countClients, filterClients, getDebtors, getPurchases, getRemindUrl, presentClient, presentDebtor } from "../utils/adminClientView";
-import { getRoleOptions, presentPerson, sortTeam } from "../utils/adminTeamView";
+import { getRoleOptions, groupTeam, presentPerson } from "../utils/adminTeamView";
 
 // 11 pm of the 26 in Santo Domingo; already the 27 in UTC.
 const NOW = new Date("2026-12-27T03:00:00Z");
@@ -71,15 +71,23 @@ describe("the team", () => {
   const person = (extra) => ({ id: "carla", name: "Carla Ruiz", role: "seller", employment_status: true, deleted_at: null, ...extra });
   const work = [{ person_id: "carla", kind: "sold", month: "2026-12-01", value: 90000 }, { person_id: "carla", kind: "sold", month: "2026-11-01", value: 70000 }];
 
-  it("says what each one did in their own work", () => {
-    expect(presentPerson(person(), work, NOW).fact).toEqual({ label: "Vendió en diciembre", value: "RD$ 90,000", note: "En noviembre: RD$ 70,000" });
-    expect(presentPerson(person({ role: "designer" }), work, NOW).fact).toMatchObject({ value: "0 órdenes", note: "Nada en noviembre" });
-    expect(presentPerson(person({ role: "admin" }), work, NOW)).toMatchObject({ fact: { value: "Acceso completo" }, months: null });
+  it("says in one line what each one did in their own work", () => {
+    const detailOf = (extra, done = work) => presentPerson(person(extra), done, NOW).detail;
+    expect(detailOf()).toBe("RD$ 90,000 este mes");
+    expect(detailOf({ role: "designer" })).toBe("Nada este mes");
+    expect(detailOf({ role: "dtf_producer" }, [{ person_id: "carla", kind: "printed", month: "2026-12-01", value: 1 }])).toBe("DTF · 1 archivo este mes");
+    expect(detailOf({ role: "admin" })).toBe("Ve y cambia todo");
+    expect(detailOf({ employment_status: false })).toBe("No puede entrar");
+    expect(detailOf({}, null)).toBe("");
   });
 
-  it("puts who works first, then who cannot enter and then who left", () => {
-    const views = [person({ id: "ana", name: "Ana", deleted_at: "2026-12-01" }), person({ id: "beto", name: "Beto", employment_status: false }), person({ id: "diego", name: "Diego", role: "designer" }), person()].map((item) => presentPerson(item, work, NOW));
-    expect(sortTeam(views).map((view) => [view.name, view.state])).toEqual([["Carla Ruiz", "Activo"], ["Diego", "Activo"], ["Beto", "Desactivado"], ["Ana", "De baja"]]);
+  it("divides the team by department, with who cannot enter at the end", () => {
+    const views = [person({ id: "ana", name: "Ana", deleted_at: "2026-12-01" }), person({ id: "beto", name: "Beto", employment_status: false }), person({ id: "diego", name: "Diego", role: "ploteo_producer" }), person(), person({ id: "x", name: "Xiomara", role: "algo" })].map((item) => presentPerson(item, work, NOW));
+    const namesOf = (search) => groupTeam(views, search).map(({ name, people }) => [name, people.map((view) => view.name)]);
+    expect(namesOf()).toEqual([["Ventas", ["Carla Ruiz", "Beto", "Ana"]], ["Producción", ["Diego"]], ["Administración", ["Xiomara"]]]);
+    expect(namesOf("ruíz car")).toEqual([["Ventas", ["Carla Ruiz"]]]);
+    expect(namesOf("ploteo")).toEqual([["Producción", ["Diego"]]]);
+    expect(namesOf("nadie")).toEqual([]);
   });
 
   it("offers the area of before only to who still has it", () => {

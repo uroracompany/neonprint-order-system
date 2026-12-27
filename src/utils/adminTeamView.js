@@ -1,79 +1,70 @@
-// The people who work in the shop, in words, for Equipo of Administración.
-import { addMonths, countOf, formatThousands, getMonthLabel, getMonthName } from "./businessSummaryView";
+// The people who work in the shop, by department, for Equipo of Administración.
+import { countOf } from "./businessSummaryView";
 import { getMinimumDeliveryDate as getDayKey } from "./deliveryDate";
 import { formatMoney } from "./money";
+import { plainText } from "./orderListFilters";
 import { getNow } from "./serverTime";
 
-const SHOWN_MONTHS = 3;
-// kind: what admin_list_team_work counts for them. An administrator does not have a stage of the work.
+const ORDERS = ["orden", "órdenes"];
+/** The departments, in the order of the work. unit: what they finish. kind: what admin_list_team_work counts of each person. */
+export const DEPARTMENTS = [
+  { key: "sales", name: "Ventas", stage: "sales", unit: ORDERS, kind: "sold" },
+  { key: "design", name: "Diseño", stage: "design", unit: ORDERS, kind: "designed" },
+  { key: "quote", name: "Caja", stage: "quote", unit: ORDERS, kind: "charged" },
+  { key: "production", name: "Producción", stage: "production", unit: ["archivo", "archivos"], kind: "printed" },
+  { key: "delivery", name: "Entrega", stage: "delivery", unit: ORDERS, kind: "delivered" },
+  { key: "admin", name: "Administración", stage: "cancelled" },
+];
 const ROLES = {
-  seller: { label: "Ventas", stage: "sales", kind: "sold" },
-  designer: { label: "Diseño", stage: "design", kind: "designed" },
-  quote: { label: "Caja", stage: "quote", kind: "charged" },
-  digital_producer: { label: "Producción Digital", stage: "production", kind: "printed" },
-  dtf_producer: { label: "Producción DTF", stage: "production", kind: "printed" },
-  ploteo_producer: { label: "Producción Ploteo", stage: "production", kind: "printed" },
-  delivery: { label: "Entrega", stage: "delivery", kind: "delivered" },
-  semi_admin: { label: "Semi-Administrador", stage: "sales", kind: "sold" },
-  admin: { label: "Administración", stage: "cancelled" },
+  seller: { label: "Ventas", department: "sales" },
+  designer: { label: "Diseño", department: "design" },
+  quote: { label: "Caja", department: "quote" },
+  digital_producer: { label: "Producción Digital", department: "production", area: "Digital" },
+  dtf_producer: { label: "Producción DTF", department: "production", area: "DTF" },
+  ploteo_producer: { label: "Producción Ploteo", department: "production", area: "Ploteo" },
+  delivery: { label: "Entrega", department: "delivery" },
+  semi_admin: { label: "Semi-Administrador", department: "admin", access: "Semi-Administrador" },
+  admin: { label: "Administración", department: "admin", access: "Ve y cambia todo" },
 };
 // The area of before the three of now: nobody new is given it.
-const OLD_ROLES = { printer: { label: "Producción", stage: "production", kind: "printed" } };
-const countOrders = (value) => countOf(value, "orden", "órdenes");
-const KINDS = {
-  sold: { verb: "Vendió", unit: "pesos", read: formatMoney, short: formatThousands },
-  designed: { verb: "Diseñó", unit: "órdenes", read: countOrders },
-  charged: { verb: "Cobró", unit: "órdenes", read: countOrders },
-  printed: { verb: "Imprimió", unit: "archivos", read: (value) => countOf(value, "archivo") },
-  delivered: { verb: "Entregó", unit: "órdenes", read: countOrders },
-};
+const OLD_ROLES = { printer: { label: "Producción", department: "production" } };
 
+export const getRole = (role) => ROLES[role] || OLD_ROLES[role] || { label: "Sin área", department: "admin", access: "Sin área" };
 /** Where somebody can work, to choose it: [{ value, label }]. `current`: the role that a person already has. */
 export const getRoleOptions = (current) => Object.entries({ ...ROLES, ...(OLD_ROLES[current] && { [current]: OLD_ROLES[current] }) }).map(([value, { label }]) => ({ value, label }));
 
-/** `person`: a row of listEmployees. `work`: the rows of listTeamWork. */
+/** `person`: a row of listEmployees. `work`: the rows of listTeamWork, or null when they could not be read. */
 export function presentPerson(person, work, now = getNow()) {
-  const role = ROLES[person.role] || OLD_ROLES[person.role] || { label: "Sin área", stage: "cancelled" };
-  const kind = KINDS[role.kind];
+  const role = getRole(person.role);
+  const department = DEPARTMENTS.find(({ key }) => key === role.department);
   const isRetired = Boolean(person.deleted_at);
   const isActive = !isRetired && person.employment_status !== false;
-  const current = `${getDayKey(now).slice(0, 7)}-01`;
-  const done = kind ? work.filter((row) => row.person_id === person.id && row.kind === role.kind) : [];
-  const months = Array.from({ length: SHOWN_MONTHS }, (_, index) => {
-    const month = addMonths(current, index + 1 - SHOWN_MONTHS);
-    const value = Number(done.find((row) => row.month === month)?.value || 0);
-    return { key: month, label: getMonthLabel(month), value, text: (kind?.short || String)(value), isNow: month === current };
-  });
-  const [before, thisMonth] = months.slice(-2);
-
-  let fact = { label: "Ve y cambia todo", value: "Acceso completo", note: "" };
-  if (isRetired) fact = { label: "Ya no trabaja aquí", value: "De baja", note: "" };
-  else if (!isActive) fact = { label: "Desactivado", value: "No puede entrar", note: "" };
-  else if (kind) {
-    fact = {
-      label: `${kind.verb} en ${getMonthName(current)}`,
-      value: kind.read(thisMonth.value),
-      note: before.value ? `En ${getMonthName(before.key)}: ${kind.read(before.value)}` : `Nada en ${getMonthName(before.key)}`,
-    };
+  const name = person.name || person.email || "Sin nombre";
+  const month = `${getDayKey(now).slice(0, 7)}-01`;
+  let did = role.access || "";
+  if (isRetired) did = "De baja";
+  else if (!isActive) did = "No puede entrar";
+  else if (department.kind && work) {
+    const done = Number(work.find((row) => row.person_id === person.id && row.kind === department.kind && row.month === month)?.value || 0);
+    did = done ? `${department.kind === "sold" ? formatMoney(done) : countOf(done, ...department.unit)} este mes` : "Nada este mes";
   }
   return {
     id: person.id,
     person,
-    name: person.name || person.email || "Sin nombre",
-    role: role.label,
-    stage: isActive ? role.stage : "cancelled",
-    state: isRetired ? "De baja" : isActive ? "Activo" : "Desactivado",
+    name,
+    department: department.key,
+    detail: [role.area, did].filter(Boolean).join(" · "),
     isActive,
     isRetired,
-    fact,
-    months: kind && months.some((month) => month.value) ? months : null,
-    chart: kind ? `${kind.verb} por mes, en ${kind.unit}` : "",
+    searched: plainText([name, person.email, department.name, role.label].join(" ")),
   };
 }
 
-/** Who works now first, by area; then who cannot enter and who left. */
-export function sortTeam(views) {
-  const places = Object.keys({ ...ROLES, ...OLD_ROLES });
-  const rank = (view) => (view.isRetired ? 2 : view.isActive ? 0 : 1);
-  return [...views].sort((a, b) => rank(a) - rank(b) || places.indexOf(a.person.role) - places.indexOf(b.person.role) || a.name.localeCompare(b.name, "es"));
+/** Each department with its people, first the ones who can enter. `search`: any words of their name, email, department or area. */
+export function groupTeam(views, search = "") {
+  const words = plainText(search).split(/\s+/).filter(Boolean);
+  const found = views
+    .filter(({ searched }) => words.every((word) => searched.includes(word)))
+    .sort((one, other) => other.isActive - one.isActive || one.isRetired - other.isRetired || one.name.localeCompare(other.name, "es"));
+  return DEPARTMENTS.map((department) => ({ ...department, people: found.filter((view) => view.department === department.key) })).filter(({ people }) => people.length > 0);
 }
