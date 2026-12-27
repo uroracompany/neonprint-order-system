@@ -12,6 +12,7 @@ import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
+import ReturnedFilesBar from "../components/orders/ReturnedFilesBar";
 import CollectOrderInvoice from "../components/semi-admin/CollectOrderInvoice";
 import HoldersCard from "../components/semi-admin/HoldersCard";
 import SemiAdminOrderPage from "../components/semi-admin/SemiAdminOrderPage";
@@ -311,9 +312,14 @@ export default function PageSemiAdmin() {
     />
   );
 
+  // Of the orders that they design.
+  const designed = orders.filter((order) => order.designer_id === userId);
+  const getNotice = (orderId) => <ReturnedFilesBar orders={designed} openId={orderId} onOpen={(order) => viewOrder(order, "files")} />;
+
   return (
     <div className="pd-root">
       <BoardPage
+        notice={getNotice()}
         covered={isOverList}
         header={{
           ...header,
@@ -345,7 +351,7 @@ export default function PageSemiAdmin() {
         />
       </BoardPage>
       {(openOrder || isOrderOpening) && (
-        <BoardPage key={openId} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
+        <BoardPage key={openId} notice={getNotice(openId)} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
           {!openOrder && <OrderPageLoading />}
           {openOrder && isDesignedBy(openOrder, context) && (
             <DesignerOrderPage
@@ -383,7 +389,7 @@ export default function PageSemiAdmin() {
         />
       )}
       {isInvoiceOpen && !isCollecting && (
-        <BoardPage key={`invoice-${invoicePage.order?.id}`} header={{ ...header, notifications: bell }}>
+        <BoardPage key={`invoice-${invoicePage.order?.id}`} notice={getNotice()} header={{ ...header, notifications: bell }}>
           {invoicePage.order ? (
             <OrderInvoice
               order={invoicePage.order}

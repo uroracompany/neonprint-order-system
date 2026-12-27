@@ -34,8 +34,9 @@ const KINDS = {
     touchTitle: "Agrega la foto del comprobante",
     touchHint: "Toca para elegirla",
   },
-  // Drawn by its `chosen`: a button beside the photos there are.
+  // These two are drawn by their `chosen`: a button beside what there is.
   photos: { mode: "image", icon: "image", label: "Agregar fotos", drop: "Suelta para agregar la foto" },
+  evidence: { mode: "attachment", icon: "image", label: "Agregar foto o archivo", drop: "Suelta para agregarlo" },
   file: {
     mode: "attachment",
     icon: "upload",

@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  service: Object.fromEntries(["startFile", "setFileStatus", "isLastFile", "setFileType", "assignPrinter", "listTeammates", "transferFile", "listOrderFilesOverview", "reportFileProblem"].map((name) => [name, vi.fn()])),
+  service: Object.fromEntries(["startFile", "setFileStatus", "isLastFile", "setFileType", "assignPrinter", "listTeammates", "transferFile", "listOrderFilesOverview", "reportFileProblem", "uploadProblemFile"].map((name) => [name, vi.fn()])),
   role: "dtf_producer",
   list: {},
   news: new Map(),
@@ -136,12 +136,29 @@ describe("a file with a problem", () => {
   it("goes back to Diseño with its reason, from its page", async () => {
     show(DTF, makeWorkOrder({}, [makeWorkFile("Logo", STARTED)]));
     await open(`/production?order=${ORDER_ID}`);
-    await press("Tengo un problema");
+    await press("El archivo está mal");
     const inWindow = within(screen.getByRole("dialog"));
-    expect(inWindow.getByRole("button", { name: "Devolver a Diseño" })).toBeDisabled();
+    expect(inWindow.getByRole("button", { name: "Enviar a Diseño" })).toBeDisabled();
     fireEvent.click(inWindow.getByRole("button", { name: "La medida está mal" }));
-    await act(async () => { fireEvent.click(inWindow.getByRole("button", { name: "Devolver a Diseño" })); });
-    expect(mocks.service.reportFileProblem).toHaveBeenCalledWith("Logo", "La medida está mal");
+    await act(async () => { fireEvent.click(inWindow.getByRole("button", { name: "Enviar a Diseño" })); });
+    expect(mocks.service.reportFileProblem).toHaveBeenCalledWith("Logo", "La medida está mal", []);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("goes from its card with a photo, and nothing is sent until the photo is up", async () => {
+    await open();
+    await press("Logo está mal: avisar a Diseño");
+    const inWindow = within(screen.getByRole("dialog"));
+    const words = inWindow.getByRole("textbox");
+    fireEvent.change(words, { target: { value: "Sale pixelado" } });
+    await act(async () => { fireEvent.paste(words, { clipboardData: { files: [new File(["x"], "foto.png", { type: "image/png" })] } }); });
+    mocks.service.uploadProblemFile.mockResolvedValueOnce({ problem: "Sin conexión." }).mockResolvedValueOnce({ fileId: "foto-1" });
+    const send = () => act(async () => { fireEvent.click(inWindow.getByRole("button", { name: "Enviar a Diseño" })); });
+    await send();
+    expect(inWindow.getByText("Sin conexión.")).toBeInTheDocument();
+    expect(mocks.service.reportFileProblem).not.toHaveBeenCalled();
+    await send();
+    expect(mocks.service.reportFileProblem).toHaveBeenCalledWith("Logo", "Sale pixelado", ["foto-1"]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -209,23 +226,35 @@ describe("last file of an order", () => {
 describe("room with a leader", () => {
   beforeEach(() => { mocks.role = "ploteo_producer"; });
 
-  it("opens the leader on what has to be shared, and sends it with one touch", async () => {
+  it("opens the leader on what has to be shared: one file alone only needs its printer", async () => {
     show(ROOM, makeWorkOrder({}, [plot("Banner"), plot("Vinil", { printer_id: "e1" })]));
     await open();
-    const choices = within(screen.getByRole("group", { name: "Enviar Banner a" }));
-    expect(choices.getAllByRole("button").map((option) => option.textContent)).toEqual(["Impresora 11 en espera", "Impresora 2Libre"]);
-    expect(choices.getByText("Sugerida: Impresora 2")).toBeInTheDocument();
-    await act(async () => { fireEvent.click(choices.getByRole("button", { name: /Impresora 2/ })); });
+    const printers = within(screen.getByRole("complementary", { name: "Impresoras" }));
+    expect(printers.getByRole("status")).toHaveTextContent("¿A cuál va Banner?");
+    expect(printers.getByText("Sugerida").closest("li")).toHaveTextContent("Impresora 2");
+    await press("Enviar a Impresora 2");
     expect(mocks.service.assignPrinter).toHaveBeenCalledWith("Banner", "e2");
     await press("Cambiar de impresora: Vinil");
     expect(mocks.service.assignPrinter).toHaveBeenLastCalledWith("Vinil", null);
   });
 
-  it("lets the leader correct the type", async () => {
-    show(ROOM, makeWorkOrder({}, [plot("Banner", { print_type: null })]));
+  it("sends together the files that were picked, with one confirmation that takes them all back", async () => {
+    show(ROOM, makeWorkOrder({}, [plot("Banner"), plot("Afiche", { print_type: "roland" }), plot("Rótulo")]));
     await open();
-    await act(async () => { fireEvent.click(within(screen.getByRole("group", { name: "Tipo de Banner" })).getByRole("button", { name: "Roland" })); });
-    expect(mocks.service.setFileType).toHaveBeenCalledWith("Banner", "roland");
+    // Nothing is picked by itself, so no printer asks for anything yet.
+    expect(screen.queryByRole("button", { name: /^Enviar a/ })).not.toBeInTheDocument();
+    await press("Elegir Banner");
+    await press("Elegir Afiche");
+    expect(button("Elegir Banner")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Elegir Rótulo")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("¿A cuál van estos 2 archivos?")).toBeInTheDocument();
+    await press("Enviar a Impresora 1");
+    expect(mocks.service.assignPrinter.mock.calls).toEqual([["Afiche", "e1"], ["Banner", "e1"]]);
+    expect(screen.getByText("2 archivos van para Impresora 1")).toBeInTheDocument();
+    await press("Deshacer");
+    expect(mocks.service.assignPrinter.mock.calls.slice(2)).toEqual([["Afiche", null], ["Banner", null]]);
+    // The printer had changed its type.
+    expect(mocks.service.setFileType.mock.calls).toEqual([["Afiche", "roland"]]);
   });
 
   it("gives the rest of the room the queue of the printer of their computer", async () => {

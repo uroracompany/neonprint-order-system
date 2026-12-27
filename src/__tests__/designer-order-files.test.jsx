@@ -275,6 +275,17 @@ describe("changing files", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("shows what Producción uploaded to explain it, and not as one more file of the order", async () => {
+    const photo = { id: "foto-1", provider: "r2", bucket: "order-docs", object_key: `orders/${ORDER_ID}/ref-images/foto.png`, original_filename: "foto.png", category: "reference", status: "uploaded", deleted_at: null };
+    const order = makeDesignerOrder({}, [makeFile("banner.png", { problem: "Sale pixelado", problem_file_ids: ["foto-1"] })]);
+    render(<Files order={{ ...order, order_files: [...order.order_files, { ...photo, order_id: ORDER_ID }] }} editable />);
+    await ready(() => screen.getByRole("button", { name: "Ver foto.png" }));
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Ver foto.png" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".op-file")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Ver foto.png" }));
+    expect(screen.getByText("Viendo foto.png en el centro")).toBeInTheDocument();
+  });
+
   it("replaces a file with its same name, area and person", async () => {
     const view = await setup();
     await ready(() => field("Nombre", "banner.png"));

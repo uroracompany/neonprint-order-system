@@ -44,7 +44,7 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
   const [delivering, setDelivering] = useState(null);
   const [reporting, setReporting] = useState(null);
 
-  // Runs one step of a file. `undo`: how to go back, offered beside the confirmation.
+  // Runs one step of a file. `done`: what is said when it goes well, if anything; `undo`: how to go back, offered beside it.
   const run = async (item, request, { done, failure, undo = null }) => {
     if (!saving.start(item.id)) return false;
     const { data, error } = await request();
@@ -60,7 +60,7 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
     }
     if (data?.id === item.id) patchFile?.(data);
     setMovedId(item.id);
-    onMessage(done, "success", undo && { label: "Deshacer", onClick: undo });
+    if (done) onMessage(done, "success", undo && { label: "Deshacer", onClick: undo });
     return true;
   };
 
@@ -110,8 +110,8 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
     ? run(item, () => startFile(item.id, false), { done: `${item.name}: por hacer`, failure: "No se pudo devolver a Por hacer." })
     : run(item, () => setFileStatus(item.id, IN_PRODUCTION), { done: `${item.name}: en máquina`, failure: "No se pudo devolver a En máquina." }));
 
-  const report = async (problem) => {
-    const saved = await run(reporting, () => reportFileProblem(reporting.id, problem), { done: `${reporting.name}: espera a Diseño`, failure: "No se pudo avisar el problema." });
+  const report = async (problem, fileIds) => {
+    const saved = await run(reporting, () => reportFileProblem(reporting.id, problem, fileIds), { done: `${reporting.name}: espera a Diseño`, failure: "No se pudo avisar el problema." });
     if (!saved) return;
     onForward?.(reporting);
     setReporting(null);
@@ -119,13 +119,19 @@ export function useFileSteps({ returns, refresh, patchFile, onMessage, onForward
   const withdraw = (item) => run(item, () => reportFileProblem(item.id, null), { done: `${item.name}: ya se puede hacer`, failure: "No se pudo retirar el aviso." });
 
   const unassign = (item) => run(item, () => assignPrinter(item.id, null), { done: `${item.name}: por repartir`, failure: "No se pudo cambiar la impresora." });
-  const assign = async (item, printer) => {
-    const saved = await run(item, () => assignPrinter(item.id, printer.id), {
-      done: `${item.name} va para ${printer.name}`,
-      failure: "No se pudo enviar a la impresora.",
-      undo: () => unassign(item),
-    });
-    if (saved) onForward?.(item);
+  // One file or several, to the same printer, which also decides their type.
+  const assign = async (items, printer) => {
+    const sent = [];
+    await Promise.all([items].flat().map(async (item) => {
+      if (await run(item, () => assignPrinter(item.id, printer.id), { failure: "No se pudo enviar a la impresora." })) sent.push(item);
+    }));
+    if (!sent.length) return;
+    sent.forEach((item) => onForward?.(item));
+    const takeBack = async (item) => {
+      const saved = await unassign(item);
+      if (saved && item.type && item.type.code !== printer.print_type) await setFileType(item.id, item.type.code).then(refresh);
+    };
+    onMessage(`${sent.length === 1 ? `${sent[0].name} va` : `${sent.length} archivos van`} para ${printer.name}`, "success", { label: "Deshacer", onClick: () => sent.forEach((item) => void takeBack(item)) });
   };
   const type = async (item, code) => {
     if (item.type?.code === code || !saving.start(item.id)) return;

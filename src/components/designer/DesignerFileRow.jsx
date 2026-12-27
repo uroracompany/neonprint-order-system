@@ -13,6 +13,8 @@ import BoardNote from "../workbench/BoardNote";
 import { PersonLabel } from "../workbench/PersonOption";
 import Segments from "../workbench/Segments";
 import OrderFileCard from "../workbench/orderpage/OrderFileCard";
+import OrderFileThumbnail from "../orders/OrderFileThumbnail";
+import "../requests/requests.css";
 import DesignerFileThumb from "./DesignerFileThumb";
 
 // Who receives it: a name when there is nothing to choose, or the people of the area.
@@ -44,7 +46,7 @@ function getStatus({ file, error, isSaving, isDirty, missing, canEdit }, team, e
   return isDirty ? { text: "Sin guardar" } : { text: "Guardado", tone: "done" };
 }
 
-export default function DesignerFileRow({ item, team, assignments, editable, thumbnail, onThumbnail, onView, onChange, onCommit, onDiscard, onReplace, onRemove, onAnswer }) {
+export default function DesignerFileRow({ item, team, assignments, editable, thumbnail, onThumbnail, onView, onChange, onCommit, onDiscard, onReplace, onRemove, onAnswer, onViewProblem }) {
   const inputRef = useRef(null);
   const { file, settings, missing, canEdit, canChange, isDirty, isSaving } = item;
   const area = team.areas.find((option) => option.code === settings.area);
@@ -80,6 +82,13 @@ export default function DesignerFileRow({ item, team, assignments, editable, thu
   const problem = item.problem && (
     <BoardNote action={editable ? { label: "Responder", onClick: onAnswer, disabled: isSaving } : null}>
       <b>Producción lo devolvió: {item.problem}</b>{editable && canChange && <><br />Reemplázalo, cambia su área o responde.</>}
+      {item.problemFiles.length > 0 && (
+        <span className="rq-photos">
+          {item.problemFiles.map((shown) => (
+            <button key={shown.id} type="button" className="rq-shown" aria-label={`Ver ${shown.name}`} onClick={() => onViewProblem(shown)}><OrderFileThumbnail className="rq-photo" url={shown.url} name={shown.name} /></button>
+          ))}
+        </span>
+      )}
     </BoardNote>
   );
 

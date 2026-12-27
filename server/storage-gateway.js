@@ -806,7 +806,7 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
 };
 
 // The photos of what the client sent, which can be a receipt: whoever attends the client brings them until the order is delivered
-// (ADR 0018). And what an order with an invoice adds: its designer brings the photo of the payment, Caja the one of the next
+// (ADR 0018); Producción, the ones of a file with a problem. And what an order with an invoice adds: its designer brings the photo of the payment, Caja the one of the next
 // payments, and its designer the voucher while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that
 // one said no.
 const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, category }) => {
@@ -815,6 +815,8 @@ const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, 
   if (role === "quote") return category === "payment" && order.status !== "cancelled" && hasInvoiceInCaja(supabaseAdmin, order.id);
   if (role === "admin") return category === "payment" && order.status !== "cancelled";
   if (order.is_archived || order.is_archived_admin) return false;
+  // What shows Diseño what is wrong with a file. That this person works in its area was already checked.
+  if (PRODUCER_AREA_BY_ROLE[role]) return category === "reference" && ["in_Production", "in_Termination"].includes(order.status);
   const isItsDesigner = ["designer", "semi_admin"].includes(role) && order.designer_id === userId && !order.is_archived_designer;
   if (category === "payment") {
     const isAttended = role === "semi_admin" || (role === "seller" && [order.seller_id, order.created_by].includes(userId));

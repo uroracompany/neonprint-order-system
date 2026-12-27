@@ -122,6 +122,21 @@ describe("page of Diseño", () => {
     expect(screen.getByRole("region", { name: "detalle" })).toBeInTheDocument();
   });
 
+  it("keeps what Producción sent back on screen until it is solved", async () => {
+    const returned = makeDesignerOrder({ status: "in_Production" });
+    returned.order_production_files[0].problem = "La medida está mal";
+    mocks.list.orders = [returned];
+    await open();
+    const bar = within(screen.getByRole("alert"));
+    expect(bar.getByText("Producción te devolvió un archivo")).toBeInTheDocument();
+    expect(bar.getByText(/La medida está mal/)).toBeInTheDocument();
+    expect(bar.getAllByRole("button")).toHaveLength(1);
+    await press("Ver y corregir");
+    expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("files");
+    // The open order says it by itself.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it.each([
     [{ id: ME, user_metadata: { display_name: "Sofía Lara" } }, "Sofía Lara"],
     [{ id: ME, email: "sofia@example.com" }, "sofia"],

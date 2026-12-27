@@ -157,8 +157,9 @@ export const getUploadPolicyForBucket = ({ bucket, category }) => {
   const normalizedCategory = String(category || "").trim().toLowerCase();
 
   if (normalizedBucket === "order-previews" || normalizedBucket === "payment-invoice") return "image";
-  if (["preview", "reference", "payment"].includes(normalizedCategory)) return "image";
+  if (["preview", "payment"].includes(normalizedCategory)) return "image";
   if (normalizedBucket === "order-docs") return "attachment";
+  if (normalizedCategory === "reference") return "image";
   if (normalizedCategory === "design") return "attachment";
   return null;
 };

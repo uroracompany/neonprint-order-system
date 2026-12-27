@@ -46,7 +46,7 @@ do $$
 declare
   seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer'); other uuid := pg_temp.person('designer');
   dtf uuid := pg_temp.person('dtf_producer'); digital uuid := pg_temp.person('digital_producer'); stranger uuid := pg_temp.person('dtf_producer');
-  o uuid; shirt uuid; card uuid; n bigint; f public.order_production_files; v_url text;
+  o uuid; shirt uuid; card uuid; n bigint; photo uuid; foreign_photo uuid; f public.order_production_files; v_url text;
 begin
   insert into public.orders(client_id, client_name, material, status, payment_status, order_type, order_design_type, invoice_assignment_mode,
     created_by, seller_id, designer_id, description, preview_image, invoice_number)
@@ -71,6 +71,17 @@ begin
   perform public.report_production_file_problem(shirt, null);
   perform pg_temp.ok('whoever said it takes it back', (select problem is null and problem_answer is null from public.order_production_files where id = shirt)
     and pg_temp.heard(designer, o, 'Producción retiró su aviso |%'));
+
+  -- With photos: only the ones this person uploaded to this order
+  insert into public.order_files(order_id, provider, bucket, object_key, original_filename, category, status, uploaded_by) values
+    (o, 'supabase', 'order-docs', 'orders/' || o || '/ref-images/a.png', 'a.png', 'reference', 'uploaded', dtf) returning id into photo;
+  insert into public.order_files(order_id, provider, bucket, object_key, original_filename, category, status, uploaded_by) values
+    (o, 'supabase', 'order-docs', 'orders/' || o || '/ref-images/b.png', 'b.png', 'reference', 'uploaded', other) returning id into foreign_photo;
+  perform pg_temp.refuses('not of another person', format('select public.report_production_file_problem(%L, %L, array[%L]::uuid[])', shirt, 'x', foreign_photo), 'no terminó de subir');
+  f := public.report_production_file_problem(shirt, 'Mira la foto', array[photo]);
+  perform pg_temp.ok('with its photo', f.problem = 'Mira la foto' and f.problem_file_ids = array[photo]);
+  f := public.report_production_file_problem(shirt, null, null);
+  perform pg_temp.ok('taken back with its photo', f.problem is null and f.problem_file_ids = '{}');
 
   -- An answer without changing anything
   perform public.report_production_file_problem(shirt, 'No sé si lleva blanco');
@@ -100,8 +111,8 @@ begin
   update public.order_production_files set production_area_code = 'dtf', assigned_to = dtf where id = card;
   perform pg_temp.ok('moved', (select problem is null and problem_answer = 'Cambió el departamento' from public.order_production_files where id = card)
     and pg_temp.heard(digital, o, 'Diseño respondió |%') and pg_temp.heard(dtf, o, '%tarjeta.png: Cambió el departamento.'));
-  perform pg_temp.ok('the history says it', (select count(*) = 4 from public.order_events where order_id = o and event_type = 'production_file_problem')
-    and (select count(*) = 4 from public.order_events where order_id = o and event_type = 'production_file_problem_solved')
+  perform pg_temp.ok('the history says it', (select count(*) = 5 from public.order_events where order_id = o and event_type = 'production_file_problem')
+    and (select count(*) = 5 from public.order_events where order_id = o and event_type = 'production_file_problem_solved')
     and public.get_order_participation_timeline(o)::text like '%El arte está dañado%');
 end $$;
 

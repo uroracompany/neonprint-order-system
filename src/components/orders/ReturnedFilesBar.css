@@ -1,0 +1,16 @@
+@import "../workbench/tokens.css";
+
+/* What Producción sent back, always on screen (ReturnedFilesBar.jsx) */
+.rf-bar { position: sticky; z-index: 10; top: 0; display: flex; flex: none; align-items: center; gap: 14px; padding: 10px var(--ob-header-side); background: var(--ob-red); color: var(--ob-white); }
+.rf-bar > svg { flex: none; }
+.rf-bar > div { flex: 1; min-width: 0; }
+.rf-bar b { display: block; font-size: var(--ob-size-md); font-weight: 800; }
+.rf-bar p { overflow: hidden; font-size: var(--ob-size-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.rf-bar p span { font-weight: 700; }
+.ob-root.rf-bar button { flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: var(--ob-radius-pill); background: var(--ob-white); color: var(--ob-red); font-size: var(--ob-size-sm); font-weight: 800; }
+.ob-root.rf-bar button:hover { background: var(--ob-red-tint); }
+@media (max-width: 860px) {
+  .rf-bar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; }
+  .rf-bar p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .ob-root.rf-bar button { width: 100%; min-height: 44px; }
+}

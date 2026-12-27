@@ -10,6 +10,7 @@ import OrderInvoice from "../components/invoices/OrderInvoice";
 import MaterialWindow from "../components/materials/MaterialWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
+import ReturnedFilesBar from "../components/orders/ReturnedFilesBar";
 import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
 import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import { AssignModal } from "../components/ui/AssignModal";
@@ -226,9 +227,12 @@ export default function PageDesigner() {
     />
   );
 
+  const getNotice = (orderId) => <ReturnedFilesBar orders={orders} openId={orderId} onOpen={(order) => viewOrder(order, "files")} />;
+
   return (
     <div className="pd-root">
       <BoardPage
+        notice={getNotice()}
         covered={isOverList}
         header={{
           ...header,
@@ -262,7 +266,7 @@ export default function PageDesigner() {
         />
       </BoardPage>
       {isInvoiceOpen && (
-        <BoardPage key={`invoice-${invoicePage.order?.id}`} header={{ ...header, notifications: bell }}>
+        <BoardPage key={`invoice-${invoicePage.order?.id}`} notice={getNotice()} header={{ ...header, notifications: bell }}>
           {invoicePage.order ? (
             <OrderInvoice
               order={invoicePage.order}
@@ -277,7 +281,7 @@ export default function PageDesigner() {
         </BoardPage>
       )}
       {(openOrder || (openId && loading)) && (
-        <BoardPage key={openId} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
+        <BoardPage key={openId} notice={getNotice(openId)} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
           {openOrder ? (
             <DesignerOrderPage
               order={openOrder}

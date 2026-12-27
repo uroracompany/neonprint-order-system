@@ -98,7 +98,7 @@ export default function ProductionOrderPage({
     ...(previous && !item.isBlocked ? [{ key: "stepBack", label: previous, icon: "back", plain: true, disabled: busy }] : []),
     ...(item.step === STEP.DONE && item.isOpen ? [{ key: "reopen", label: "Volver a terminación", icon: "back", plain: true, disabled: busy }] : []),
     ...(isLeader && area.isRoom && item.step === STEP.TODO && item.printer ? [{ key: "unassign", label: "Cambiar impresora", icon: "print", plain: true, disabled: busy }] : []),
-    ...(item.isOpen && !item.isBlocked && !item.problem && item.step !== STEP.DONE ? [{ key: "problem", label: "Tengo un problema", icon: "alert", plain: true, disabled: busy }] : []),
+    ...(item.isOpen && !item.isBlocked && !item.problem && item.step !== STEP.DONE ? [{ key: "problem", label: "El archivo está mal", icon: "alert", plain: true, disabled: busy }] : []),
     ...(canTransfer ? [{ key: "transfer", label: "Transferir", icon: "user", plain: true, disabled: busy }] : []),
     { key: "download", label: downloading ? "Preparando…" : "Descargar archivo", icon: "download", description: `Descargar ${item.name}`, disabled: downloading },
   ];

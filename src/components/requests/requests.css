@@ -1,4 +1,4 @@
-/* What the client asked for: its fields (RequestFields.jsx) and its card in the page of the order (OrderRequestsCard.jsx). */
+/* What the client asked for: its fields (RequestFields.jsx, DraftFiles.jsx) and its card in the page of the order (OrderRequestsCard.jsx). */
 .rq-photos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rq-photo { position: relative; flex: none; width: 64px; height: 64px; }
 .rq-photo > .of-picture { box-sizing: border-box; width: 100%; height: 100%; border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-md); }
@@ -7,6 +7,11 @@
 .rq-photo[data-status="failed"] > small { background: var(--ob-red); }
 .ob-root .rq-photo > button { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 24px; min-height: 24px; padding: 0; border: 2px solid var(--ob-white); border-radius: 50%; background: var(--ob-navy); color: var(--ob-white); }
 .ob-root .rq-add { display: inline-flex; align-items: center; gap: 8px; }
+
+/* What Producción uploaded to show a problem (DesignerFileRow.jsx) */
+.bw-note .rq-photos { margin-top: 8px; }
+.ob-root .bw-note .rq-shown { min-height: 0; padding: 0; border-radius: var(--ob-radius-md); background: none; cursor: zoom-in; }
+.rq-shown .designer-file-thumbnail.rq-photo { overflow: hidden; border: 1.5px solid var(--ob-red-border); border-radius: var(--ob-radius-md); background: var(--ob-white); }
 
 .op-work > .rq-card { gap: 10px; }
 .rq-card > header .op-button { min-height: 38px; }

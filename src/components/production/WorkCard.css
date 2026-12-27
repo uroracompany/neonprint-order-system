@@ -14,6 +14,7 @@
 .pw-card .ob-quick__button { flex: 0 0 auto; }
 .pw-card__note { margin: 0; padding: 9px 12px; border-radius: var(--ob-radius-md); background: var(--ob-green-soft); color: var(--ob-green-text); font-size: var(--ob-size-sm); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .pw-card__note[data-kind="problem"] { background: var(--ob-red-soft); color: var(--ob-red-text); }
+.ob-root .pw-card__wrong { position: relative; z-index: 1; align-self: center; margin-bottom: -6px; font-size: var(--ob-size-xs); }
 .pw-card > .op-button { position: relative; z-index: 1; margin-top: auto; }
 
 .pw-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
