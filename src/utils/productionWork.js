@@ -3,19 +3,20 @@
 import { PRODUCTION_FILE_STATUS, ORDER_STATUS, getPrintType, getPrintTypes, getProductionAreaLabel, normalizeOrderStatus } from "./constants";
 import { getDeliveryDateKey, getMinimumDeliveryDate, getStartOfToday } from "./deliveryDate";
 import { getFirstName, presentOrder } from "./orderPresentation";
+import { formatMoment } from "./orderStage";
 import { getNow } from "./serverTime";
 
 export const STEP = { SHARE: "share", TODO: "todo", MACHINE: "machine", FINISH: "finish", DONE: "done" };
 
-// The three lanes of the board. `action`: the one button of the card, that takes the file to the next one.
+// The three lanes of the board. `action`: the one button of the file, that takes it to the next one; `short`: the same on its card.
 export const LANES = [
-  { key: STEP.TODO, label: "Por hacer", hint: "Descarga el archivo y empieza", action: "Empezar", empty: { icon: "box", title: "Nada por hacer", hint: "Lo nuevo entra aquí en verde" } },
-  { key: STEP.MACHINE, label: "En máquina", hint: "Se está haciendo ahora", action: "Pasar a terminación", empty: { icon: "print", title: "Ninguna máquina ocupada", hint: "Pulsa Empezar en un trabajo" } },
-  { key: STEP.FINISH, label: "Terminación", hint: "Cortar, pegar, revisar", action: "Marcar listo", empty: { icon: "check", title: "Nada en terminación", hint: "Llega al salir de la máquina" } },
+  { key: STEP.TODO, label: "Por hacer", action: "Empezar", short: "Empezar", empty: { icon: "box", title: "Nada por hacer", hint: "Lo nuevo entra aquí en verde" } },
+  { key: STEP.MACHINE, label: "En máquina", action: "Pasar a terminación", short: "A terminación", empty: { icon: "print", title: "Ninguna máquina ocupada", hint: "Pulsa Empezar en un trabajo" } },
+  { key: STEP.FINISH, label: "Terminación", action: "Marcar listo", short: "Listo", empty: { icon: "check", title: "Nada en terminación", hint: "Llega al salir de la máquina" } },
 ];
 const LABELS = { [STEP.SHARE]: "Por repartir", [STEP.DONE]: "Listo", ...Object.fromEntries(LANES.map((lane) => [lane.key, lane.label])) };
 export const getStepLabel = (step) => LABELS[step];
-export const getStepAction = (step) => LANES.find((lane) => lane.key === step)?.action || "";
+export const getStepAction = (step, { short = false } = {}) => LANES.find((lane) => lane.key === step)?.[short ? "short" : "action"] || "";
 
 const { IN_TERMINATION, COMPLETED } = PRODUCTION_FILE_STATUS;
 
@@ -37,9 +38,12 @@ const isOrderInWork = (order) => OPEN.includes(normalizeOrderStatus(order.status
 
 const compareText = (a, b) => (a < b ? -1 : Number(a > b));
 const NO_DATE = "9999";
-// 911 first, then what is delivered first, then what arrived first. What waits for Diseño goes last.
-const compareWork = (a, b) => Number(Boolean(a.problem)) - Number(Boolean(b.problem))
+const getHold = (item) => (item.problem ? 2 : Number(Boolean(item.stop)));
+// 911 first, then express, whose client is waiting, then what is delivered first and what arrived first. What is stopped goes after
+// what can be done, and what waits for Diseño goes last.
+const compareWork = (a, b) => getHold(a) - getHold(b)
   || Number(b.order.urgent) - Number(a.order.urgent)
+  || Number(b.isExpress) - Number(a.isExpress)
   || compareText(a.due, b.due)
   || compareText(a.file.created_at || "", b.file.created_at || "")
   || compareText(a.id, b.id);
@@ -65,6 +69,7 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
       const step = getFileStep(file, { leaderId: area.leaderId, hasPrinter: Boolean(printer) });
       const isWaiting = step === STEP.TODO || step === STEP.SHARE;
       const reason = step === STEP.DONE ? "" : returned.find((item) => item.production_file_id === file.id)?.reason || "";
+      const type = getPrintType(file.print_type);
       work.push({
         id: file.id,
         file,
@@ -74,8 +79,11 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
         place: files.length > 1 ? `${index + 1} de ${files.length}` : "",
         due: getDeliveryDateKey(order.delivery_date) || NO_DATE,
         isToday: getDeliveryDateKey(order.delivery_date) === today,
-        type: getPrintType(file.print_type),
+        isExpress: Boolean(order.express),
+        type,
         printer,
+        // Outside a room each type has its own.
+        machine: printer || (!area.isRoom && type ? { id: type.code, name: type.label } : null),
         // Outside a room everything on the board is of who is looking.
         by: area.isRoom && (!isWaiting || isGiven(file, area.leaderId)) ? getFirstName(people[file.assigned_to]) : "",
         materials: (file.material_names || []).join(", "),
@@ -83,6 +91,8 @@ export function getProductionWork(orders, { area, people = {}, returns = {}, new
         // What somebody said that is wrong, while Diseño does not answer; then, what Diseño did about it.
         problem: file.problem || "",
         answer: file.problem_answer || "",
+        // Why it waits where it is, and since when (ADR 0019).
+        stop: file.stop_reason ? { reason: file.stop_reason, since: formatMoment(file.stopped_at, now) } : null,
         isNew: isWaiting && !reason && Boolean(newOrders?.has(order.id)),
         arrivedAt: newOrders?.get(order.id) || null,
         isChanged: step !== STEP.DONE && Boolean(changed?.has(order.id)),
@@ -100,6 +110,13 @@ export function getDownloadName({ order, name, file }) {
   const work = extension && name.toLowerCase().endsWith(extension.toLowerCase()) ? name.slice(0, -extension.length) : name;
   return `${order.code.replace("#", "")} ${order.client} - ${work}`.replace(/[\\/:*?"<>|\s]+/g, " ").trim() + extension;
 }
+
+export const canStopWork = (item) => item.isOpen && !item.isBlocked && !item.problem && !item.stop && LANES.some((lane) => lane.key === item.step);
+
+/** The other files of its machine that wait or are being made. */
+export const getMachineWork = (work, { id, machine }) => (
+  machine ? work.filter((item) => item.id !== id && item.machine?.id === machine.id && [STEP.TODO, STEP.MACHINE].includes(item.step)) : []
+);
 
 export const isTypeMissing = (item) => !item.type && getPrintTypes(item.file.production_area_code).length > 0;
 
@@ -137,23 +154,28 @@ export function countPrinterWork(files, printers) {
   return Object.fromEntries(printers.map(({ id }) => [id, ids.filter((other) => other === id).length]));
 }
 
-// What each printer is doing and what waits for it.
+export const countStopped = (count) => `${count} ${count === 1 ? "parado" : "parados"}`;
+
+// What each printer is doing, what waits for it and which of them are stopped.
 export const getPrinterQueues = (work, printers) => printers.map((printer) => {
   const own = work.filter((item) => item.file.printer_id === printer.id);
-  return { printer, machine: own.filter((item) => item.step === STEP.MACHINE), waiting: own.filter((item) => item.step === STEP.TODO) };
+  return { printer, machine: own.filter((item) => item.step === STEP.MACHINE), waiting: own.filter((item) => item.step === STEP.TODO), stopped: own.filter((item) => item.file.stop_reason) };
 });
 
-export function describeQueue({ machine, waiting }) {
+export function describeQueue({ machine, waiting, stopped = [] }) {
+  if (stopped.length) return countStopped(stopped.length);
   if (waiting.length) return `${waiting.length} en espera`;
   return machine.length ? "Sin espera" : "Libre";
 }
 
-// The printers that can make this file, with the one that has less to do marked, if there is only one. Without a type all of them can.
+// The printers that can make this file, with the one that has less to do marked, if there is only one and nothing of it is stopped.
+// Without a type all of them can.
 export function getPrinterOptions(queues, typeCode) {
   const able = typeCode ? queues.filter(({ printer }) => printer.print_type === typeCode) : queues;
   const load = ({ machine, waiting }) => machine.length + waiting.length;
-  const least = Math.min(...able.map(load));
-  const free = able.filter((queue) => load(queue) === least);
+  const running = able.filter((queue) => !queue.stopped.length);
+  const least = Math.min(...running.map(load));
+  const free = running.filter((queue) => load(queue) === least);
   return able.map((queue) => ({ ...queue, isBest: Boolean(typeCode) && able.length > 1 && free.length === 1 && queue === free[0] }));
 }
 

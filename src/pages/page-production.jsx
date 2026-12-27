@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import LastFileWindow from "../components/production/LastFileWindow";
 import ProblemWindow from "../components/production/ProblemWindow";
 import ProductionOrderPage from "../components/production/ProductionOrderPage";
+import StopWindow from "../components/production/StopWindow";
 import ShareBoard from "../components/production/ShareBoard";
 import TransferWindow from "../components/production/TransferWindow";
 import WorkBoard from "../components/production/WorkBoard";
@@ -26,7 +27,7 @@ import { transferFile } from "../services/productionService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { getPrintTypes, getProductionAreaForRole, getProductionAreaLabel } from "../utils/constants";
 import { getProductionUserDisplayName } from "../utils/productionUserName";
-import { STEP, countOpenWork, getProductionWork } from "../utils/productionWork";
+import { STEP, canStopWork, countOpenWork, getMachineWork, getProductionWork } from "../utils/productionWork";
 import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
@@ -86,7 +87,7 @@ export default function ProductionPage() {
     const orderId = item.file.order_id;
     if (news.has(orderId) && !work.some((other) => other.file.order_id === orderId && other.id !== item.id && other.step === item.step)) markSeen(orderId);
   };
-  const steps = useFileSteps({ returns, refresh, patchFile, onMessage: showToast, onForward: seeOrderAfter });
+  const steps = useFileSteps({ work, returns, refresh, patchFile, onMessage: showToast, onForward: seeOrderAfter });
   const transfer = async (teammateId) => {
     const saved = await steps.run(transferring, () => transferFile(transferring.file, teammateId), { done: "Archivo pasado", failure: "No se pudo pasar el archivo." });
     if (!saved) return;
@@ -176,9 +177,10 @@ export default function ProductionPage() {
       )}
       {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
       {steps.reporting && <ProblemWindow item={steps.reporting} designer={names[steps.reporting.order.order.designer_id]} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
+      {steps.stopping && <StopWindow item={steps.stopping} others={getMachineWork(work, steps.stopping).filter(canStopWork)} busy={steps.saving.has(steps.stopping.id)} onConfirm={steps.stop} onClose={steps.cancelStop} />}
       {transferring && <TransferWindow item={transferring} busy={steps.saving.has(transferring.id)} onConfirm={transfer} onClose={() => setTransferring(null)} />}
       {/* A window hides the confirmation of the step before, not what went wrong in it. */}
-      <BoardToast toast={(transferring || steps.delivering || steps.reporting) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
+      <BoardToast toast={(transferring || steps.delivering || steps.reporting || steps.stopping) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />
     </div>
   );
 }

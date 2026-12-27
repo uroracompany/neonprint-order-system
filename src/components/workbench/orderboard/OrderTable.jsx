@@ -3,6 +3,7 @@
 // orders brings its own columns, as in COLUMNS.
 import { getAvatarInitials } from "../../../utils/avatar-initials";
 import { OrderMenu, PrimaryAction, QuickActions } from "./OrderActions";
+import OrderMarks from "./OrderMarks";
 import { DeliveryDate, OrderNotice, PaymentPill, StageBar, StatusPill } from "./OrderStatusParts";
 import "./OrderBoard.css";
 
@@ -18,7 +19,7 @@ const COLUMNS = {
           <strong>{view.client}</strong>
           <span className="ob-row__meta">
             <span><span className="ob-code">{view.code}</span> · {view.createdLabel}</span>
-            {view.urgent && <span className="ob-urgent">911</span>}
+            <OrderMarks view={view} />
             {badge}
           </span>
         </span>

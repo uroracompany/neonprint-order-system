@@ -2,6 +2,7 @@
 import NewOrderBadge from "../orders/NewOrderBadge";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import { OrderMenu } from "../workbench/orderboard/OrderActions";
+import OrderMarks from "../workbench/orderboard/OrderMarks";
 import WorkArt from "./WorkArt";
 import WorkTags from "./WorkTags";
 import "./ShareBoard.css";
@@ -22,7 +23,7 @@ export default function PickRow({ item, thumbnails, isPicked, busy, onPick, onAc
       <div className="pw-pick__copy">
         <span className="ob-card__meta">
           <span className="ob-code">{order.code}</span>{item.place && ` · ${item.place}`}
-          {order.urgent && <span className="ob-urgent">911</span>}
+          <OrderMarks view={order} />
           {item.isNew && <NewOrderBadge at={item.arrivedAt} />}
         </span>
         <b className="pw-card__name" title={item.name}>{item.name}</b>

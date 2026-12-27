@@ -93,9 +93,10 @@ const SELLER_LIST_COLUMNS = [
   "material",
   "termination_type",
   "preview_image",
+  "express",
 ].join(",");
-// The list also says who is designing each order.
-const SELLER_LIST_SELECT = `${SELLER_LIST_COLUMNS},designer_profile:profiles!orders_designer_id_fkey(name)`;
+// The list also says who is designing each order and what Producción stopped of it (getStoppedWork).
+const SELLER_LIST_SELECT = `${SELLER_LIST_COLUMNS},designer_profile:profiles!orders_designer_id_fkey(name),stopped_files:order_production_files(id,stop_reason)`;
 const SELLER_SUMMARY_COLUMNS = "id,status,created_at,is_archived,return_reason,order_design_type,delivery_date";
 
 const isPaymentPartial = (value) => ["parcial", "partial"].includes(normalizeKey(value));
@@ -705,7 +706,7 @@ async function handleDetail(payload, auth, env) {
     loadOwnedOrder(auth.supabaseAdmin, orderId, auth.profile, env),
     auth.supabaseAdmin
       .from("order_production_files")
-      .select("id,order_id,url,filename,public_label,design_asset_role,production_area_code,material_names,termination_name,status,assigned_to,updated_at")
+      .select("id,order_id,url,filename,public_label,design_asset_role,production_area_code,material_names,termination_name,status,stop_reason,assigned_to,updated_at")
       .eq("order_id", orderId)
       .order("created_at", { ascending: true }),
     ...(isSemiAdmin ? [
@@ -1397,7 +1398,8 @@ async function handleList(payload, auth, env) {
   const fetchPage = ({ offset, limit }) => {
     let query = auth.supabaseAdmin
       .from("orders")
-      .select(SELLER_LIST_SELECT, { count: "exact" });
+      .select(SELLER_LIST_SELECT, { count: "exact" })
+      .not("stopped_files.stop_reason", "is", null);
     query = applySellerListFilters(query, { ...payload, now: env.now }, sellerId, { global: globalOrderView });
     return query.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   };

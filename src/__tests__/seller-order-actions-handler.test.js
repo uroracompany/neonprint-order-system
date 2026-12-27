@@ -82,7 +82,8 @@ function makeSelectBuilder(rows, onPage) {
       return builder;
     },
     not(field, operator, value) {
-      state.filters.push({ type: "not", field, operator, value });
+      // A filter of what an order brings with it ("stopped_files.stop_reason") does not leave orders out.
+      if (!field.includes(".")) state.filters.push({ type: "not", field, operator, value });
       return builder;
     },
     neq(field, value) {

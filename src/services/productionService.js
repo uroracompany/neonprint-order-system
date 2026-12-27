@@ -31,7 +31,7 @@ export const listProductionAreas = () => supabase.from("production_areas").selec
 /** What the shop still has to make, one row for each file. */
 export const listOpenWork = () => supabase
   .from("order_production_files")
-  .select("id,status,production_area_code,print_type,printer_id,machine_started_at,assigned_to,order:orders!inner(status)")
+  .select("id,status,production_area_code,print_type,printer_id,machine_started_at,stop_reason,assigned_to,order:orders!inner(status)")
   .eq("order.status", "in_Production")
   .in("status", ["pending", "in_production"]);
 
@@ -56,6 +56,9 @@ export const isLastFile = (fileId) => supabase.rpc("will_complete_production_ord
 
 // What is wrong with a file, for Diseño, with what was uploaded to show it; without words, it is taken back.
 export const reportFileProblem = (fileId, problem, fileIds = []) => supabase.rpc("report_production_file_problem", { p_file_id: fileId, p_problem: problem, p_file_ids: fileIds });
+
+// Stops these files where they are, with why; without words, they go on (ADR 0019). Answers the ones that changed.
+export const stopFiles = (fileIds, reason) => supabase.rpc("stop_production_files", { p_file_ids: fileIds, p_reason: reason });
 
 /** Uploads what shows a problem. Answers { fileId } or { problem }. */
 export async function uploadProblemFile(orderId, file, onProgress) {

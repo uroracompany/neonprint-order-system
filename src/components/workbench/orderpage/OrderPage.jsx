@@ -12,6 +12,7 @@ export default function OrderPage({ view, returned = view.returned, layout, acti
   const tags = [
     { label: `Orden ${code}` },
     view.urgent && { label: "911 · Urgente", alert: true },
+    order.express && { label: "Express", tone: "express" },
     returned && { label: "Devuelta", alert: true },
   ].filter(Boolean);
 
