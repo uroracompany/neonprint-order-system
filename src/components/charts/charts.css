@@ -55,7 +55,6 @@ button:is(:hover, :focus-visible) .cg-tip { opacity: 1; transform: translate(-50
 
 /* One column for each day, week or month. The bars share a row and the names another, so that all the bars stand on the same line. */
 .cg-small { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0 clamp(4px, 0.7vw, 10px); min-height: 170px; }
-.cg-small:has(> :nth-child(7)) { column-gap: 4px; }
 .cg-small > span { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
 .cg-small__space { display: flex; align-items: flex-end; justify-content: center; padding-top: 22px; border-bottom: 1.5px solid var(--ob-line); }
 .cg-small i { position: relative; display: block; width: 100%; max-width: 72px; border-radius: 9px 9px 0 0; background: var(--cg-blue); }
