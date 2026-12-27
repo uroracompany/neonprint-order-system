@@ -63,8 +63,6 @@ create trigger trg_broadcast_order_file_realtime_change after insert or delete o
   on public.order_files for each row execute function public.broadcast_production_file_realtime_change();
 
 -- 3. The orders that somebody of Producción can see, found once for each reading and not once for each order ------------------
-create index idx_order_production_files_assigned_to on public.order_production_files(assigned_to) where assigned_to is not null;
-
 create function public.my_production_orders() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   with me as (
