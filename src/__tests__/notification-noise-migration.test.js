@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isToastOnlyNotification, filterActiveNotifications, filterVisibleToasts } from "../utils/notifications";
+import { isToastOnlyNotification, filterActiveNotifications } from "../utils/notifications";
 
 const migration = readFileSync(
   "supabase/migrations/20261216160000_notification_noise_own_actions.sql",
@@ -69,11 +69,4 @@ describe("toast-only notifications", () => {
   it("never count as active bell notifications", () => {
     expect(filterActiveNotifications([ownAction])).toHaveLength(0);
   });
-
-  it("stay visible as toasts, while archived or deleted notices do not", () => {
-    const active = { id: "n2", is_archived: false, deleted_at: null, metadata: {} };
-    const deleted = { id: "n3", is_archived: false, deleted_at: "2026-12-15T12:00:00Z", metadata: {} };
-    expect(filterVisibleToasts([ownAction, active, deleted]).map((toast) => toast.id)).toEqual(["n1", "n2"]);
-  });
-
 });

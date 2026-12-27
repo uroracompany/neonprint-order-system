@@ -1,4 +1,4 @@
-import { isAllowedImageFile, shortenFileName } from "./fileValidation";
+import { isAllowedImageFile } from "./fileValidation";
 
 /**
  * ============= VALIDACIÓN DE IMÁGENES PARA COMPROBANTES DE PAGO =============
@@ -134,55 +134,3 @@ export const validateImage = (file) => {
     reader.readAsDataURL(file);
   });
 };
-
-// ─── REFERENCE IMAGES VALIDATION ────────────────────────────────────────────────
-
-export const REF_IMAGE_CONFIG = {
-  MAX_COUNT: 3,
-  MAX_SIZE_PER_IMAGE: 20 * 1024 * 1024,
-  MAX_TOTAL_SIZE: 60 * 1024 * 1024,
-  PREVIEW_ALLOWED_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"],
-  PREVIEW_MAX_SIZE: 10 * 1024 * 1024,
-};
-
-export function validateReferenceImages(files) {
-  const errors = [];
-
-  if (!files || files.length === 0) return { valid: true, errors: [] };
-
-  if (files.length > REF_IMAGE_CONFIG.MAX_COUNT) {
-    errors.push(
-      `Solo se permiten hasta ${REF_IMAGE_CONFIG.MAX_COUNT} imágenes por orden.`
-    );
-    return { valid: false, errors };
-  }
-
-  let totalSize = 0;
-  for (const file of files) {
-    if (!isAllowedImageFile(file)) {
-      errors.push(
-        `"${shortenFileName(file.name)}" no es una imagen permitida. Usa PNG, JPG, JPEG, WebP, GIF, HEIC o HEIF.`
-      );
-    }
-
-    if (file.size > REF_IMAGE_CONFIG.MAX_SIZE_PER_IMAGE) {
-      const mb = (file.size / 1024 / 1024).toFixed(1);
-      errors.push(
-        `"${shortenFileName(file.name)}" pesa ${mb}MB. Máximo ${
-          REF_IMAGE_CONFIG.MAX_SIZE_PER_IMAGE / 1024 / 1024
-        }MB por imagen.`
-      );
-    }
-    totalSize += file.size;
-  }
-
-  if (totalSize > REF_IMAGE_CONFIG.MAX_TOTAL_SIZE) {
-    const totalMB = (totalSize / 1024 / 1024).toFixed(1);
-    const maxMB = REF_IMAGE_CONFIG.MAX_TOTAL_SIZE / 1024 / 1024;
-    errors.push(
-      `El total de imágenes (${totalMB}MB) excede el límite de ${maxMB}MB.`
-    );
-  }
-
-  return { valid: errors.length === 0, errors };
-}

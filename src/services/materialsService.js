@@ -9,17 +9,6 @@ import { getNow } from "../utils/serverTime";
 
 const TABLE = "materials";
 
-/** Solo los nombres, ordenados. */
-export const listMaterialNames = () => supabase.from(TABLE).select("name").order("name");
-
-/** Catalogo para formularios: materiales con area de produccion asignada. */
-export const listMaterialCatalog = () =>
-  supabase
-    .from(TABLE)
-    .select("name,production_area_code")
-    .not("production_area_code", "is", null)
-    .order("name");
-
 /** Listado completo para administracion. */
 export const listMaterialsForAdmin = () =>
   supabase

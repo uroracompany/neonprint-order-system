@@ -76,9 +76,6 @@ const isSellerVisibleNotification = (notification) => {
   return !SELLER_HIDDEN_NOTIFICATION_EVENTS.has(eventKind);
 };
 
-// â”€â”€â”€ ARCHIVAR ORDEN VENTANA DE CONFIRMACION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-// â”€â”€â”€ MAIN PAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function PageSeller() {
   const navigate = useNavigate();
   const { user: authUser, signOut } = useAuth();
@@ -403,8 +400,7 @@ export default function PageSeller() {
     );
   };
 
-  // â”€â”€ Funcion para cancelar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const handleCancelOrder = (order) => {
+    const handleCancelOrder = (order) => {
     if (!canCancelOrder(order, actor)) {
       showToast("La orden no está disponible para cancelar.", "error");
       return;
@@ -432,8 +428,7 @@ export default function PageSeller() {
     }
   };
 
-  // â”€â”€ Ver detalles de orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const latestRef = useRef({});
+    const latestRef = useRef({});
   useEffect(() => {
     latestRef.current = { wantedId, selectedOrder, leaveOrder };
   });
@@ -549,8 +544,7 @@ export default function PageSeller() {
     run?.(order);
   };
 
-  // â”€â”€ Enviar a CotizaciÃ³n (DiseÃ±o Externo) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const handleConfirmSendToQuotation = async (quoteUserId) => {
+    const handleConfirmSendToQuotation = async (quoteUserId) => {
     if (!sendingToQuotation) return;
 
     setSendingLoading(true);
@@ -671,8 +665,7 @@ export default function PageSeller() {
     void handleOrderUpdated(result?.order || order);
   };
 
-  // â”€â”€ Funcion para archivar orden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const handleArchiveOrder = (order) => {
+    const handleArchiveOrder = (order) => {
     if (!canSellerArchiveOrder(order, actor)) return;
     setArchivingOrder(order);
   };
@@ -697,8 +690,7 @@ export default function PageSeller() {
     }
   };
 
-  // â”€â”€ Metrics Values â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const visibleSellerNotifications = useMemo(
+    const visibleSellerNotifications = useMemo(
     () => notif.notifications.filter(isSellerVisibleNotification),
     [notif.notifications]
   );

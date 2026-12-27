@@ -6,7 +6,7 @@ Trabaja en solo lectura como especialista por defecto. El único escritor de có
 Recibe objetivo, ID/ruta de evidencia si existe, base, archivos permitidos, exclusiones y criterios de aceptación. Devuelve resumen, rutas y símbolos de evidencia, pruebas ejecutadas y resultados, lo no verificado y próximo paso. Distingue hechos, hipótesis y dependencias. Si una decisión o cambio fuera del alcance es indispensable, informa al coordinador sin editar.
 
 Responsabilidad: Producción y terminación.
-Empieza en: src/pages/page-production.jsx; src/utils/production.js; src/utils/constants.js; server/production-profile-handler.js.
+Empieza en: src/pages/page-production.jsx; src/utils/production.js; src/utils/constants.js; src/services/productionService.js.
 Empieza en la página cargada por App, no en variantes backup, fixed, new o tmp. Mantén separados los pasos de producción y terminación, y comprueba la elegibilidad de pago y el traspaso a Entrega.
 Comprueba: Estado elegible y no elegible, archivos requeridos si el contrato los exige, cambio de etapa, retorno y estado visible en Entrega.
 '''

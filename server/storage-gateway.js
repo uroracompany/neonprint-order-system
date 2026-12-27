@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { loadSharp } from "./lazy-sharp.js";
 import { createClient } from "@supabase/supabase-js";
-import { readUnverifiedTokenSubject, requireAdmin } from "./auth-middleware.js";
+import { readUnverifiedTokenSubject } from "./auth-middleware.js";
 import { getEnvValue, getSupabaseAdminEnv, internalError, jsonResponse } from "./admin-user-utils.js";
 import { isAllowedImageFile, validateUploadPolicy } from "../src/utils/fileValidation.js";
 import {
@@ -131,27 +131,6 @@ const formatAmzDate = (date = new Date()) => {
   };
 };
 
-const parseJsonArrayLike = (value) => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value;
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [parsed];
-  } catch {
-    return String(value)
-      .split(/\r?\n|,/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-};
-
-const normalizeAssetUrl = (item) => {
-  if (!item) return null;
-  if (typeof item === "string") return item.trim() || null;
-  if (typeof item.url === "string") return item.url.trim() || null;
-  return null;
-};
-
 const MAX_DOWNLOAD_NAME = 150;
 // The name the person will find in their folder. The type is always the one of the stored file. It goes in the address of the file,
 // where accents and signs such as & lose the rest of the name.
@@ -242,8 +221,6 @@ export const getOrderAssetUploadProvider = ({ bucket, sizeBytes, env = process.e
   }
   return { provider: "r2", configured: true, reason: null };
 };
-
-export const shouldUseR2 = (options) => getOrderAssetUploadProvider(options).provider === "r2";
 
 const r2ConfigurationError = () => jsonResponse(503, {
   code: "R2_UPLOAD_NOT_CONFIGURED",
@@ -931,33 +908,6 @@ const reservePreorderAsset = async ({ supabaseAdmin, orderId, idempotencyKey, pr
   return { reservation, error };
 };
 
-const collectLegacySupabaseTargets = (order) => {
-  const targets = [];
-  const addUrl = (bucket, url) => {
-    const cleanUrl = normalizeAssetUrl(url);
-    if (!cleanUrl || isR2Url(cleanUrl)) return;
-    const path = getStoragePathFromSupabaseUrl({ bucket, url: cleanUrl });
-    if (path) targets.push({ bucket, path });
-  };
-
-  parseJsonArrayLike(order?.order_file_url).forEach((url) => addUrl("order-docs", url));
-  parseJsonArrayLike(order?.reference_images).forEach((url) => addUrl("order-docs", url));
-  addUrl("order-previews", order?.preview_image);
-  addUrl("payment-invoice", order?.invoice_payment);
-  return targets;
-};
-
-const collectLegacyR2Targets = (order) => {
-  const urls = [
-    ...parseJsonArrayLike(order?.order_file_url),
-    ...parseJsonArrayLike(order?.reference_images),
-    order?.preview_image,
-    order?.invoice_payment,
-  ].map(normalizeAssetUrl).filter(Boolean);
-
-  return urls.map(parseR2Url).filter(Boolean);
-};
-
 const getPreviewCleanupPath = ({ provider, bucket, objectKey }) => {
   const orderId = getOrderIdFromPath(objectKey);
   if (
@@ -1003,13 +953,6 @@ export const removeSupabaseTargets = async ({ supabaseAdmin, targets }) => {
   return { removed, errors };
 };
 
-const storagePrefixesForOrder = (orderId) => [
-  { bucket: "order-docs", prefix: `orders/${orderId}/files` },
-  { bucket: "order-docs", prefix: `orders/${orderId}/ref-images` },
-  { bucket: "order-previews", prefix: `orders/${orderId}/preview` },
-  { bucket: "payment-invoice", prefix: orderId },
-];
-
 export const removeSupabasePrefix = async ({ supabaseAdmin, bucket, prefix }) => {
   const limit = 1000;
   let removed = 0;
@@ -1044,19 +987,6 @@ export const removeSupabasePrefix = async ({ supabaseAdmin, bucket, prefix }) =>
     }
 
     if (items.length < limit) break;
-  }
-
-  return { removed, errors };
-};
-
-const removeSupabasePrefixesForOrder = async ({ supabaseAdmin, orderId }) => {
-  let removed = 0;
-  const errors = [];
-
-  for (const target of storagePrefixesForOrder(orderId)) {
-    const result = await removeSupabasePrefix({ supabaseAdmin, ...target });
-    removed += result.removed;
-    errors.push(...result.errors);
   }
 
   return { removed, errors };
@@ -1755,108 +1685,4 @@ export async function handleResolveOrderAssetDownload(payload = {}, env = proces
 // Unlike the old implementation it never returns caller-controlled URLs.
 export async function handleFileDownloadUrl(payload = {}, env = process.env) {
   return handleResolveOrderAssetDownload(payload, env);
-}
-
-export async function handleAdminDeleteOrderWithFiles(payload = {}, env = process.env) {
-  const envResult = getSupabaseAdminEnv(env);
-  if (envResult.error) return envResult.error;
-  const { supabaseUrl, serviceRoleKey } = envResult;
-
-  const auth = await requireAdmin(env.authHeader, env);
-  if (!auth.authorized) return jsonResponse(auth.status || 403, { error: auth.error, code: auth.code });
-
-  const orderId = String(payload?.orderId || "").trim();
-  if (!orderId) return jsonResponse(400, { error: "Falta orderId." });
-
-  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  const { data: order, error: orderError } = await supabaseAdmin
-    .from("orders")
-    .select("*")
-    .eq("id", orderId)
-    .single();
-
-  if (orderError || !order) return jsonResponse(404, { error: "No se encontro la orden." });
-
-  const { data: orderFiles, error: filesError } = await supabaseAdmin
-    .from("order_files")
-    .select("*")
-    .eq("order_id", orderId)
-    .is("deleted_at", null);
-
-  if (filesError) {
-    return internalError("No se pudieron consultar los archivos de la orden.", "ORDER_FILES_LOOKUP_FAILED");
-  }
-
-  const supabaseTargets = [
-    ...collectLegacySupabaseTargets(order),
-    ...(orderFiles || [])
-      .filter((file) => file.provider === "supabase")
-      .map((file) => ({ bucket: file.bucket, path: file.object_key })),
-  ];
-  const r2Targets = [
-    ...collectLegacyR2Targets(order),
-    ...(orderFiles || []).filter((file) => file.provider === "r2"),
-  ];
-
-  const supabasePrefixResult = await removeSupabasePrefixesForOrder({ supabaseAdmin, orderId });
-  const supabaseResult = await removeSupabaseTargets({ supabaseAdmin, targets: supabaseTargets });
-  const r2Result = await removeR2Targets({ targets: r2Targets, env });
-  const errors = [...supabasePrefixResult.errors, ...supabaseResult.errors, ...r2Result.errors];
-  const filesDeleted = supabasePrefixResult.removed + supabaseResult.removed + r2Result.removed;
-
-  if (errors.length > 0) {
-    await supabaseAdmin.from("order_delete_audit").insert({
-      order_id: orderId,
-      deleted_by: auth.user.id,
-      client_name: order.client_name,
-      order_created_at: order.created_at,
-      files_deleted: filesDeleted,
-      storage_errors: errors,
-      delete_status: "skipped_storage_error",
-    });
-    return jsonResponse(409, {
-      error: "No se elimino la orden porque hubo errores borrando archivos.",
-      code: "ORDER_FILE_DELETE_FAILED",
-    });
-  }
-
-  await supabaseAdmin
-    .from("order_files")
-    .update({ status: "deleted", deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-    .eq("order_id", orderId);
-
-  await supabaseAdmin.from("notifications").delete().eq("order_id", orderId);
-
-  const { error: deleteError } = await supabaseAdmin
-    .from("orders")
-    .delete()
-    .eq("id", orderId);
-
-  if (deleteError) {
-    await supabaseAdmin.from("order_delete_audit").insert({
-      order_id: orderId,
-      deleted_by: auth.user.id,
-      client_name: order.client_name,
-      order_created_at: order.created_at,
-      files_deleted: filesDeleted,
-      storage_errors: [{ provider: "database", message: deleteError.message }],
-      delete_status: "failed",
-    });
-    return internalError("Los archivos se borraron, pero no se pudo eliminar la orden.", "ORDER_DELETE_FAILED");
-  }
-
-  await supabaseAdmin.from("order_delete_audit").insert({
-    order_id: orderId,
-    deleted_by: auth.user.id,
-    client_name: order.client_name,
-    order_created_at: order.created_at,
-    files_deleted: filesDeleted,
-    storage_errors: [],
-    delete_status: "deleted",
-  });
-
-  return jsonResponse(200, { deleted: true, order_id: orderId, files_deleted: filesDeleted });
 }
