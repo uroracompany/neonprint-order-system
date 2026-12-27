@@ -1,8 +1,8 @@
 import { supabase } from '../../supabaseClient'
 import { mayBeAnything } from './orderChanges'
 
-// The database tells each person, in a private channel of theirs, that something changed in an order they work with (ADR 0016).
-// It never says what: the screens read it again. A window has one channel, whatever screens it shows.
+// The database tells each person, in a private channel of theirs, that something changed in an order they work with or in what is
+// only theirs: notifications, assignments, reviews, returns, profile (ADR 0016). A window has one channel, whatever screens it shows.
 
 // One action writes several times: the screens read once, when it is over.
 const SETTLE_MS = 250
@@ -14,6 +14,8 @@ export const MIN_GAP_MS = 4_000
 export const STALE_MS = 60_000
 // Changing pages does not close the channel.
 const CLOSE_MS = 5_000
+// A page that has just opened reads once more for what changed while it was connecting, but not while the others are opening.
+const CATCH_UP_MS = 15_000
 
 const FAILURE_STATUSES = new Set(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'])
 // "Read everything": a change without an order, or one that may have been missed.
@@ -54,6 +56,7 @@ function add(listener, change) {
 }
 
 const readEverything = (group) => group.listeners.forEach((listener) => add(listener, EVERYTHING))
+const listenersOf = (group, table) => [...group.listeners].filter((listener) => listener.table === table)
 
 function comeBack({ type }) {
   if (isHidden()) return
@@ -83,14 +86,20 @@ async function connect(group) {
     .channel(`orders:user:${group.userId}`, { config: { private: true } })
     .on('broadcast', { event: 'order_changed' }, (message) => {
       const { order_id: id, operation = 'UPDATE' } = message?.payload || {}
-      group.listeners.forEach((listener) => add(listener, id ? { id, operation } : EVERYTHING))
+      listenersOf(group, 'orders').forEach((listener) => add(listener, id ? { id, operation } : EVERYTHING))
+    })
+    .on('broadcast', { event: 'row_changed' }, (message) => {
+      const { table, operation, row } = message?.payload || {}
+      listenersOf(group, table).forEach((listener) => (listener.onRow && row ? listener.onRow({ operation, row }) : add(listener, EVERYTHING)))
     })
     .subscribe((status, error) => {
       if (groups.get(group.userId) !== group) return
       if (status === 'SUBSCRIBED') {
         group.isLive = true
-        // What changed while it was not connected.
-        readEverything(group)
+        window.clearTimeout(group.catchUpTimer)
+        if (group.wasLive) readEverything(group)
+        else group.catchUpTimer = window.setTimeout(() => readEverything(group), CATCH_UP_MS * (1 + Math.random()))
+        group.wasLive = true
       } else if (FAILURE_STATUSES.has(status)) {
         group.isLive = false
         if (status !== 'CLOSED') console.warn(`Realtime en estado ${status}.`, error || '')
@@ -100,6 +109,7 @@ async function connect(group) {
 
 function close(group) {
   window.clearTimeout(group.closeTimer)
+  window.clearTimeout(group.catchUpTimer)
   window.clearInterval(group.pollTimer)
   if (groups.get(group.userId) === group) groups.delete(group.userId)
   if (group.channel) void supabase.removeChannel(group.channel)
@@ -108,7 +118,7 @@ function close(group) {
 function getGroup(userId) {
   const existing = groups.get(userId)
   if (existing) return existing
-  const group = { userId, listeners: new Set(), channel: null, isLive: false, closeTimer: null, pollTimer: null }
+  const group = { userId, listeners: new Set(), channel: null, isLive: false, wasLive: false, closeTimer: null, catchUpTimer: null, pollTimer: null }
   group.pollTimer = window.setInterval(() => { if (!group.isLive) readEverything(group) }, STALE_MS)
   groups.set(userId, group)
   listenToThePage()
@@ -119,14 +129,16 @@ function getGroup(userId) {
 /**
  * `onChange({ changes })` is asked to read again what the screen shows: changes is [{ id, operation }], the orders that changed, or
  * one without an id when anything may have. The screen makes its first reading by itself. gapMs: for what is expensive to read.
+ * table: another one than the orders, of the rows that are only of this person. With onRow({ operation, row }), a change that brings
+ * its row (notifications, profiles) is given as it comes, and onChange is only for what may have been missed.
  * Answers how to stop listening.
  */
-export function registerRealtimeListener({ userId, onChange, gapMs = MIN_GAP_MS }) {
+export function registerRealtimeListener({ userId, onChange, onRow, table = 'orders', gapMs = MIN_GAP_MS }) {
   if (!userId || typeof onChange !== 'function') return () => undefined
 
   const group = getGroup(userId)
   window.clearTimeout(group.closeTimer)
-  const listener = { onChange, gapMs, pending: new Map(), timer: null, busy: false, closed: false, lastReadAt: now() }
+  const listener = { onChange, onRow, table, gapMs, pending: new Map(), timer: null, busy: false, closed: false, lastReadAt: now() }
   group.listeners.add(listener)
 
   return () => {

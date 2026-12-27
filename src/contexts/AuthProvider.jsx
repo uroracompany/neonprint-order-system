@@ -13,8 +13,9 @@ import {
   subscribeToAuthInvalidation,
 } from "../utils/authManager";
 import { AUTH_NOTICE, getLoginErrorCode } from "../utils/authFeedback";
-import { getAuthProfilePatiently } from "../utils/authProfile";
+import { getAuthProfile, getAuthProfilePatiently } from "../utils/authProfile";
 import { getAuthMfaState } from "../utils/authMfa";
+import useOwnRowsRealtime from "../hooks/useOwnRowsRealtime";
 import { keepServerTime } from "../services/serverTimeService";
 
 export function AuthProvider({ children }) {
@@ -313,24 +314,17 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener("neonprint:mfa-verified", handleMfaVerified);
   }, [loadMfaLevel, profile?.role, session, user?.id]);
 
-  useEffect(() => {
-    if (!user?.id) return undefined;
-
-    const profileChannel = supabase
-      .channel(`auth-profile-${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${user.id}` },
-        (payload) => {
-          if (payload.new) updateProfile(payload.new);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(profileChannel);
-    };
-  }, [updateProfile, user?.id]);
+  // What Administración changes in this profile (the role, whether it works here) is seen at once.
+  const userId = user?.id;
+  useOwnRowsRealtime({
+    userId,
+    table: "profiles",
+    refresh: async () => {
+      const { data } = await getAuthProfile(userId);
+      if (data && userIdRef.current === userId) updateProfile(data);
+    },
+    onRow: ({ row }) => updateProfile(row),
+  });
 
   // Before the pages open, so that they already know what day it is in the shop.
   useEffect(() => (user?.id ? keepServerTime() : undefined), [user?.id]);

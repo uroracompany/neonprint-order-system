@@ -1,45 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
-
-const transferReceiptRealtimeGroups = new Map();
-let transferReceiptChannelSequence = 0;
-
-const subscribeToTransferReceiptChanges = (userId, onChange) => {
-  let group = transferReceiptRealtimeGroups.get(userId);
-
-  if (!group) {
-    const listeners = new Set();
-    const channel = supabase
-      .channel(`production-transfer-receipts-${userId}-${++transferReceiptChannelSequence}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "order_assignment_receipts",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => listeners.forEach((listener) => listener())
-      )
-      .subscribe();
-
-    group = { channel, listeners };
-    transferReceiptRealtimeGroups.set(userId, group);
-  }
-
-  group.listeners.add(onChange);
-
-  return () => {
-    const currentGroup = transferReceiptRealtimeGroups.get(userId);
-    if (!currentGroup) return;
-
-    currentGroup.listeners.delete(onChange);
-    if (currentGroup.listeners.size > 0) return;
-
-    transferReceiptRealtimeGroups.delete(userId);
-    void supabase.removeChannel(currentGroup.channel);
-  };
-};
+import useOwnRowsRealtime from "./useOwnRowsRealtime";
 
 export const groupProductionTransferReceipts = (receipts = []) => receipts.reduce((byOrder, receipt) => {
   if (!receipt?.order_id) return byOrder;
@@ -93,10 +54,7 @@ export default function useProductionTransferReceipts(userId) {
     return () => { refreshVersionRef.current += 1; };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!userId) return undefined;
-    return subscribeToTransferReceiptChanges(userId, refresh);
-  }, [refresh, userId]);
+  useOwnRowsRealtime({ userId, table: "order_assignment_receipts", refresh });
 
   const acknowledgeOrder = useCallback(async (orderId) => {
     if (!orderId || acknowledgingOrderRef.current === orderId) return false;

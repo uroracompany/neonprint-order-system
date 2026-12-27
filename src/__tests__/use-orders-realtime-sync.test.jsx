@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { supabase } from '../../supabaseClient'
 import useOrdersRealtimeSync from '../hooks/useOrdersRealtimeSync'
+import useOwnRowsRealtime from '../hooks/useOwnRowsRealtime'
 import { __resetRealtimeCoordinatorForTests, MIN_GAP_MS, STALE_MS } from '../utils/realtimeCoordinator'
 
 vi.mock('../../supabaseClient', () => ({
@@ -54,7 +55,7 @@ describe('useOrdersRealtimeSync', () => {
   const tell = (id, operation = 'UPDATE') => act(() => channels[0]['broadcast:order_changed']({ payload: { order_id: id, operation } }))
   const connect = async (refreshOrders) => {
     act(() => channels[0].status('SUBSCRIBED'))
-    await pass(MIN_GAP_MS)
+    await pass(31_000)
     refreshOrders.mockClear()
     await pass(MIN_GAP_MS)
   }
@@ -125,7 +126,10 @@ describe('useOrdersRealtimeSync', () => {
   it('reads everything when a change does not say its order, and after connecting', async () => {
     const { refreshOrders } = await setup()
     act(() => channels[0].status('SUBSCRIBED'))
-    await pass(MIN_GAP_MS)
+    // The first time, later: it is only for what changed while it was connecting.
+    await pass(14_000)
+    expect(refreshOrders).not.toHaveBeenCalled()
+    await pass(17_000)
     expect(refreshOrders).toHaveBeenCalledExactlyOnceWith(EVERYTHING)
     refreshOrders.mockClear()
     await pass(MIN_GAP_MS)
@@ -150,6 +154,24 @@ describe('useOrdersRealtimeSync', () => {
     await connect(refreshOrders)
     await pass(STALE_MS * 3)
     expect(refreshOrders).not.toHaveBeenCalled()
+  })
+
+  it('gives each screen only the changes of its table', async () => {
+    const { refreshOrders } = await setup()
+    const refresh = vi.fn().mockResolvedValue()
+    const onRow = vi.fn()
+    renderHook(() => useOwnRowsRealtime({ userId: 'ana', table: 'order_event_reviews', refresh }))
+    renderHook(() => useOwnRowsRealtime({ userId: 'ana', table: 'notifications', refresh: vi.fn(), onRow }))
+    await connect(refreshOrders)
+    refresh.mockClear()
+    const tellRow = (payload) => act(() => channels[0]['broadcast:row_changed']({ payload }))
+    tellRow({ table: 'order_event_reviews', operation: 'INSERT' })
+    tellRow({ table: 'notifications', operation: 'INSERT', row: { id: 'n1' } })
+    expect(onRow).toHaveBeenCalledExactlyOnceWith({ operation: 'INSERT', row: { id: 'n1' } })
+    await pass(2_000)
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(refreshOrders).not.toHaveBeenCalled()
+    expect(channels).toHaveLength(1)
   })
 
   it('keeps a hidden page still and reads what changed when it is seen', async () => {
