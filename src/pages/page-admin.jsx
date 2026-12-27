@@ -46,6 +46,7 @@ import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { getHolderId } from "../utils/semiAdminOrderRules";
 import { formatToday } from "../utils/serverTime";
+import { waitBriefly } from "../utils/waitBriefly";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
@@ -106,7 +107,7 @@ export default function PageAdmin() {
     setSaving(true);
     const { error: stepError } = await request();
     // Who has the next step depends on both, so they change together on the screen.
-    const [fresh] = !stepError || isOrderStale(stepError) ? await Promise.all([refreshOrder(order.id), invoices.refresh()]) : [null];
+    const [fresh] = (!stepError || isOrderStale(stepError)) && await waitBriefly(Promise.all([refreshOrder(order.id), invoices.refresh()])) || [];
     setSaving(false);
     if (stepError) {
       showToast(getOrderActionError(stepError, failure, "page-admin"), "error");
@@ -126,7 +127,7 @@ export default function PageAdmin() {
   // AdminEditWindow shows what this throws.
   const saveChanges = async (order, { order_type: priority, ...changes }) => {
     const { error: saveError } = await editOrder(order, { ...changes, ...(priority ? { order_type: priority === "normal" ? "orden normal" : priority } : {}) });
-    await Promise.all([refreshOrder(order.id), invoices.refresh()]);
+    await waitBriefly(Promise.all([refreshOrder(order.id), invoices.refresh()]));
     if (saveError) throw new Error(getOrderActionError(saveError, "No se pudieron guardar los cambios.", "page-admin"));
     showToast("Cambios guardados");
   };

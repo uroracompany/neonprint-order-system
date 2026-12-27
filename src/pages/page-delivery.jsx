@@ -21,6 +21,7 @@ import { copyText } from "../utils/copyText";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
 import { formatToday } from "../utils/serverTime";
+import { waitBriefly } from "../utils/waitBriefly";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
@@ -65,7 +66,7 @@ export default function PageDelivery() {
       if (isOrderStale(stepError)) void refreshOrder(order.id);
       return false;
     }
-    await refresh();
+    await waitBriefly(refresh());
     setSaving(false);
     setDialog(null);
     showToast(done);

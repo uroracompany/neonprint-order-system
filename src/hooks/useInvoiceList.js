@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isInvoiceFlowOn, listInvoices } from "../services/invoicesService";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { mayBeAnything } from "../utils/orderChanges";
+import { useReadings } from "./useReadings";
 
 const NOTHING = [];
 const EMPTY = { enabled: false, invoices: NOTHING, ownOrderIds: NOTHING, collectedToday: 0, creditBalance: 0, loaded: false, failed: false };
@@ -18,21 +19,22 @@ const toList = (data) => (Array.isArray(data?.invoices) ? data.invoices : NOTHIN
 export function useInvoiceList(userId, search = "") {
   const [state, setState] = useState(EMPTY);
   const [found, setFound] = useState(NOTHING);
-  const versionRef = useRef(0);
+  const { begin, reset } = useReadings();
   // The switch, which a change of an order never moves.
   const enabledRef = useRef(false);
 
   const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId) return false;
-    const version = ++versionRef.current;
+    const { accept, fail } = begin(changes);
     const [flow, list] = await Promise.all([mayBeAnything(changes) ? isInvoiceFlowOn() : { data: enabledRef.current }, listInvoices()]);
-    if (version !== versionRef.current) return true;
     const error = flow.error || list.error;
     if (error) {
+      if (!fail(error)) return true;
       console.warn("No se pudieron cargar las facturas:", error.message || error);
       setState((current) => ({ ...current, failed: true }));
       return false;
     }
+    if (!accept()) return true;
     enabledRef.current = flow.data;
     setState({
       enabled: flow.data === true,
@@ -44,15 +46,15 @@ export function useInvoiceList(userId, search = "") {
       failed: false,
     });
     return true;
-  }, [userId]);
+  }, [begin, userId]);
 
   useEffect(() => {
     void refresh();
     return () => {
-      versionRef.current += 1;
+      reset();
       setState(EMPTY);
     };
-  }, [refresh]);
+  }, [refresh, reset]);
   useOrdersRealtimeSync({ userId, scope: "invoices", refreshOrders: refresh });
 
   const text = search.trim();

@@ -182,9 +182,11 @@ function getInvoiceCheck({ invoice, ruling }) {
 }
 
 // What the order needs, one by one: each check leads to its part of the open order.
-function getDesignerChecks({ description, voucher, files }, { invoicing, order }) {
+function getDesignerChecks({ description, voucher, files, saving = {} }, { invoicing, order }) {
   const { ready, total } = files;
-  const check = (key, label, done, missing = "Falta") => ({ key, label, done, state: done ? "Listo" : missing });
+  const check = (key, label, done, missing = "Falta") => ({
+    key, label, done: done && !saving[key], state: saving[key] ? "Guardando…" : done ? "Listo" : missing,
+  });
   return [
     ...(invoicing.canWrite || invoicing.ruling ? [getInvoiceCheck(invoicing)] : []),
     check("description", "Descripción", !description),

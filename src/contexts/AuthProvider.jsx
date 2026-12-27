@@ -13,7 +13,7 @@ import {
   subscribeToAuthInvalidation,
 } from "../utils/authManager";
 import { AUTH_NOTICE, getLoginErrorCode } from "../utils/authFeedback";
-import { getAuthProfile, getAuthProfilePatiently } from "../utils/authProfile";
+import { getAuthProfile } from "../utils/authProfile";
 import { getAuthMfaState } from "../utils/authMfa";
 import useOwnRowsRealtime from "../hooks/useOwnRowsRealtime";
 import { keepServerTime } from "../services/serverTimeService";
@@ -71,7 +71,7 @@ export function AuthProvider({ children }) {
 
     let data;
     try {
-      data = await getAuthProfilePatiently(userId);
+      data = await getAuthProfile(userId);
     } catch (error) {
       throw Object.assign(error, { code: AUTH_NOTICE.PROFILE_UNAVAILABLE });
     }
@@ -212,7 +212,7 @@ export function AuthProvider({ children }) {
       return nextSession;
     } catch (error) {
       const errorCode = getLoginErrorCode(error);
-      if ([AUTH_NOTICE.RATE_LIMITED, AUTH_NOTICE.NETWORK, AUTH_NOTICE.TIMEOUT].includes(errorCode)) {
+      if ([AUTH_NOTICE.RATE_LIMITED, AUTH_NOTICE.NETWORK, AUTH_NOTICE.TIMEOUT, AUTH_NOTICE.PROFILE_UNAVAILABLE].includes(errorCode)) {
         setAuthError({ code: errorCode, cause: error });
       } else {
         if (isInvalidRefreshTokenError(error)) await expireAuthSession();
@@ -223,6 +223,11 @@ export function AuthProvider({ children }) {
       if (activeRef.current) setBackgroundRefreshing(false);
     }
   }, [applySession, clearAuthState]);
+
+  // The session is good and only the profile is missing: it is read again without asking for another session.
+  const retryProfile = useCallback(async () => {
+    await applySession(session, "PROFILE_RETRY").catch(() => undefined);
+  }, [applySession, session]);
 
   const signOut = useCallback(async () => {
     await signOutAuth();
@@ -253,7 +258,8 @@ export function AuthProvider({ children }) {
       } catch (error) {
         if (authEventSequenceRef.current !== authEventSequenceAtStart) {
           await authEventProcessingRef.current;
-        } else if (providerLifecycleRef.current === lifecycle) {
+        } else if (providerLifecycleRef.current === lifecycle && getLoginErrorCode(error) !== AUTH_NOTICE.PROFILE_UNAVAILABLE) {
+          // Without a profile yet, the person stays: the page waits and tries again (ProtectedRoute).
           clearAuthState({ notice: getLoginErrorCode(error), error });
         }
       } finally {
@@ -343,8 +349,9 @@ export function AuthProvider({ children }) {
     mfaLevel,
     hasVerifiedMfaFactor,
     refresh,
+    retryProfile,
     signOut,
-  }), [authError, authNotice, backgroundRefreshing, hasVerifiedMfaFactor, initialLoading, mfaLevel, profile, refresh, session, signOut, user]);
+  }), [authError, authNotice, backgroundRefreshing, hasVerifiedMfaFactor, initialLoading, mfaLevel, profile, refresh, retryProfile, session, signOut, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

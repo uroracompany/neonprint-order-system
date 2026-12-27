@@ -14,7 +14,10 @@ export default function DesignerOrderVoucher({ order, editable, onSave, partRef 
   const pickerRef = useRef(null);
   // { url, file, progress } of the image that is on its way
   const [sending, setSending] = useKeptState(`${order.id}/voucher-sending`, null);
-  const [error, setError] = useKeptState(`${order.id}/voucher-error`, "");
+  // { text, image }: why it could not be saved, and the voucher that the order had. With another one, it was saved after all.
+  const [failure, setFailure] = useKeptState(`${order.id}/voucher-error`, null);
+  const setError = (text) => setFailure(text ? { text, image: order.preview_image } : null);
+  const error = failure?.image === order.preview_image ? failure.text : "";
   const hasVoucher = Boolean(order.preview_image);
 
   const choose = async ([file]) => {

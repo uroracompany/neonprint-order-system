@@ -4,6 +4,7 @@ import { getAreaPrinters } from "../utils/productionWork";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { usePeopleNames } from "./usePeopleNames";
 import { mayBeAnything } from "../utils/orderChanges";
+import { useReadings } from "./useReadings";
 
 const EMPTY = { orders: [], returns: {}, area: null, loaded: false, error: null };
 
@@ -20,23 +21,24 @@ const readShop = (areaCode) => Promise.all([readProductionArea(areaCode), listPr
 export function useProductionOrders(userId, areaCode) {
   const [state, setState] = useState(EMPTY);
   const [revision, setRevision] = useState(0);
-  const versionRef = useRef(0);
+  const { begin, reset } = useReadings();
   // The area and its printers, which a change of an order never moves.
   const shopRef = useRef(null);
 
   const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId || !areaCode) return false;
-    const version = ++versionRef.current;
+    const { accept, fail } = begin(changes);
     setState((current) => (current.error ? { ...current, error: null } : current));
     const [orders, [area, printers]] = await Promise.all([listProductionOrders(), !shopRef.current || mayBeAnything(changes) ? readShop(areaCode) : shopRef.current]);
     const returned = orders.data ? await listReturnedWork(orders.data.map((order) => order.id)) : null;
-    if (version !== versionRef.current) return true;
     const error = orders.error || area.error || printers.error || (area.data ? null : new Error("Área no encontrada"));
     if (error) {
+      if (!fail(error)) return true;
       console.warn("No se pudieron cargar los trabajos de Producción:", error.message || error);
       setState((current) => (current.loaded ? current : { ...current, error }));
       return false;
     }
+    if (!accept()) return true;
     if (returned.error) console.warn("No se pudieron leer las devoluciones de Entrega:", returned.error.message || returned.error);
     shopRef.current = [area, printers];
     const leaderId = area.data.leader_id || null;
@@ -49,7 +51,7 @@ export function useProductionOrders(userId, areaCode) {
     });
     setRevision((value) => value + 1);
     return true;
-  }, [areaCode, userId]);
+  }, [areaCode, begin, userId]);
 
   const patchFile = useCallback((row) => {
     setState((current) => ({
@@ -61,12 +63,12 @@ export function useProductionOrders(userId, areaCode) {
   }, []);
 
   useEffect(() => {
-    versionRef.current += 1;
+    reset();
     shopRef.current = null;
     setState(EMPTY);
     void refresh();
-    return () => { versionRef.current += 1; };
-  }, [refresh]);
+    return reset;
+  }, [refresh, reset]);
   useOrdersRealtimeSync({ userId, scope: "production", refreshOrders: refresh });
 
   const people = useMemo(() => state.orders.flatMap((order) => [

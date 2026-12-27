@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, single, uploadOrderAsset } = vi.hoisted(() => ({ rpc: vi.fn(), single: vi.fn(), uploadOrderAsset: vi.fn() }));
+const { rpc, maybeSingle, uploadOrderAsset } = vi.hoisted(() => ({ rpc: vi.fn(), maybeSingle: vi.fn(), uploadOrderAsset: vi.fn() }));
 vi.mock("../../supabaseClient", () => {
-  const query = { select: () => query, eq: () => query, single };
+  const query = { select: () => query, eq: () => query, maybeSingle };
   // Without insert, update or delete: every change of an order goes through a database function.
   return { supabase: { supabaseUrl: "https://proyecto.example", rpc, from: () => query } };
 });
@@ -126,12 +126,21 @@ describe("files of an order", () => {
   it("adds an uploaded file without a name, for the designer to write it", async () => {
     uploadOrderAsset.mockResolvedValue({ fileId: "f1" });
     expect(await uploadDesignFile(ORDER_ID, image)).toEqual({ fileId: "f1" });
-    single.mockResolvedValue({ data: { id: "p1", url: "r2://x" }, error: null });
+    maybeSingle.mockResolvedValue({ data: { id: "p1", url: "r2://x" }, error: null });
     await attachDesignFile(ORDER_ID, "f1");
     expect(rpc.mock.calls[0]).toEqual(["designer_mutate_order_file", expect.objectContaining({ p_action: "add", p_order_file_id: "f1", p_public_label: "" })]);
     expect(rpc.mock.calls[1]).toEqual(["designer_configure_order_file", {
       p_order_id: ORDER_ID, p_file_id: "p1", p_expected_url: "r2://x", p_public_label: null, p_area_code: null, p_assigned_to: null, p_print_type: null,
     }]);
+  });
+
+  it("does not empty, on another try, a file that the first one did add", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { id: "p1", url: "r2://x" }, error: null });
+    await attachDesignFile(ORDER_ID, "f1", { isRetry: true });
+    expect(rpc).not.toHaveBeenCalled();
+    maybeSingle.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: { id: "p1", url: "r2://x" }, error: null });
+    await attachDesignFile(ORDER_ID, "f1", { isRetry: true });
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it("does not add a file that the storage could not register", async () => {

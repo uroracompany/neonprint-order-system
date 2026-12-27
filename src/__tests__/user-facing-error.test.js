@@ -49,6 +49,17 @@ describe("userFacingError", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it("dice que no se hizo cuando la base estaba saturada, venga como venga el error", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    ["57014", "25P02", "53300", "PGRST003"].forEach((code) => {
+      expect(toUserMessage({ code, message: "current transaction is aborted" }, "No se pudo guardar.").message)
+        .toBe("El servidor está lento y no llegó a hacerlo. Inténtalo otra vez en un momento.");
+    });
+    expect(toUserMessage({ code: "XX000", message: "algo interno" }, "No se pudo guardar.").message).toMatch(/^No se pudo guardar\. \(Ref/);
+    expect(toUserMessage({ code: "P0001", message: "Falta la factura" }).message).toBe("Falta la factura");
+    expect(isTechnicalMessage("Timed out acquiring connection from connection pool.")).toBe(true);
+  });
+
   it("usa el fallback recibido cuando no hay mensaje", () => {
     expect(toUserMessage(null, "No se pudo crear la orden.").message).toBe("No se pudo crear la orden.");
   });

@@ -47,6 +47,7 @@ import {
   canSellerArchiveOrder,
 } from "../utils/sellerOrderRules";
 import { formatToday } from "../utils/serverTime";
+import { forgetReader, startReading } from "../utils/freshness";
 
 const SELLER_HIDDEN_NOTIFICATION_EVENTS = new Set([
   "admin_edited_order",
@@ -199,7 +200,7 @@ export default function PageSeller() {
       setOrdersLoaded(false);
       visibleOrdersLoadingRef.current = false;
       setLoading(false);
-      return;
+      return false;
     }
 
     const requestId = ordersRequestIdRef.current + 1;
@@ -212,6 +213,8 @@ export default function PageSeller() {
       setLoading(true);
     }
 
+    const endReading = startReading(ordersRequestIdRef);
+    let wasRead = true;
     try {
       const isReturnedFilter = filters.archive === "returned";
       const result = await runSellerOrderAction("list", {
@@ -229,7 +232,7 @@ export default function PageSeller() {
         includeDashboard: false,
       });
 
-      if (requestId !== ordersRequestIdRef.current) return;
+      if (requestId !== ordersRequestIdRef.current) return true;
       setOrdersError(null);
       setOrdersLoaded(true);
 
@@ -249,13 +252,15 @@ export default function PageSeller() {
       }
       if (Number(result?.page) && Number(result.page) !== page) setPage(Number(result.page));
     } catch (error) {
-      if (requestId !== ordersRequestIdRef.current) return;
+      if (requestId !== ordersRequestIdRef.current) return true;
+      wasRead = false;
       if (silent) {
         console.warn("No se pudo refrescar ordenes en segundo plano:", error?.message || error);
       } else {
         setOrdersError(toUserMessage(error, "No se pudieron cargar las ordenes", { context: "pages-seller" }).message);
       }
     } finally {
+      endReading(wasRead);
       if (isVisibleLoad && visibleLoadId === visibleOrdersLoadIdRef.current) {
         visibleOrdersLoadingRef.current = false;
         setLoading(false);
@@ -266,6 +271,7 @@ export default function PageSeller() {
         }
       }
     }
+    return wasRead;
   }, [
     authUser?.id,
     debouncedSearch,
@@ -336,22 +342,25 @@ export default function PageSeller() {
 
   // SincronizaciÃ³n en tiempo real + refresco al volver a la pÃ¡gina
   const sellerUserId = user?.id;
+  useEffect(() => () => forgetReader(ordersRequestIdRef), []);
   const refreshSellerOrdersSilently = useCallback(async ({ changes = [] } = {}) => {
-    if (!sellerUserId) return;
+    if (!sellerUserId) return true;
     if (visibleOrdersLoadingRef.current) {
       changes.forEach((change) => pendingSellerRealtimeChangesRef.current.set(change.id || "*", change));
-      return;
+      return true;
     }
-    await fetchOrders({ nextPage: page, silent: true });
+    // Without an answer, useOrdersRealtimeSync asks again.
+    if (!await fetchOrders({ nextPage: page, silent: true })) return false;
     const openOrderId = selectedOrder?.id;
-    if (!openOrderId || !changes.some((change) => !change.id || change.id === openOrderId)) return;
+    if (!openOrderId || !changes.some((change) => !change.id || change.id === openOrderId)) return true;
 
     try {
       const result = await runSellerOrderAction("detail", { order_id: openOrderId });
-      if (!result?.order) return;
-      showOrder(result.order);
+      if (result?.order) showOrder(result.order);
+      return true;
     } catch (error) {
       console.warn("No se pudo refrescar el detalle tras un cambio:", error?.message || error);
+      return false;
     }
   }, [fetchOrders, page, runSellerOrderAction, selectedOrder?.id, sellerUserId, showOrder]);
 
@@ -412,8 +421,7 @@ export default function PageSeller() {
       setCancelingOrder(null);
       showToast(`Orden ${getOrderCode(cancelingOrder)} cancelada`);
       showOrder(result?.order);
-      await fetchOrders({ nextPage: page, silent: true });
-      await notif.refresh({ showNewToasts: true });
+      void Promise.all([fetchOrders({ nextPage: page, silent: true }), notif.refresh({ showNewToasts: true })]);
     } catch (error) {
       await reportOrderError(error, "Error al cancelar la orden", { orderId: cancelingOrder.id, setWindowOrder: setCancelingOrder });
     } finally {
@@ -506,7 +514,7 @@ export default function PageSeller() {
       if (result?.order) {
         showOrder(result.order);
         setSellerProductionOrder(null);
-        await fetchOrders({ nextPage: page, silent: true });
+        void fetchOrders({ nextPage: page, silent: true });
       }
     } catch (error) {
       await reportOrderError(error, "No se pudo enviar la orden a Producción.", { orderId: sellerProductionOrder.id, setWindowOrder: setSellerProductionOrder });
@@ -554,8 +562,7 @@ export default function PageSeller() {
       showOrder(result?.order);
       if (sendingToQuotation.id === openId) void loadOpenOrder(openId);
       showToast("Enviada a Caja");
-      await fetchOrders({ nextPage: page, silent: true });
-      await notif.refresh({ showNewToasts: true });
+      void Promise.all([fetchOrders({ nextPage: page, silent: true }), notif.refresh({ showNewToasts: true })]);
     } catch (error) {
       await reportOrderError(error, "Error al enviar a caja", { orderId: sendingToQuotation.id, setWindowOrder: setSendingToQuotation });
     } finally {
@@ -577,7 +584,7 @@ export default function PageSeller() {
     }
     setReturningToCashier(null);
     if (openId) void loadOpenOrder(openId);
-    await Promise.all([
+    void Promise.all([
       fetchOrders({ nextPage: page, silent: true }),
       orderReturns.refresh(),
       notif.refresh({ showNewToasts: true }),
@@ -677,8 +684,8 @@ export default function PageSeller() {
         expected_updated_at: archivingOrder.updated_at,
       });
       showOrder(result?.order);
-      await fetchOrders({ nextPage: page, silent: true });
       setArchivingOrder(null);
+      void fetchOrders({ nextPage: page, silent: true });
     } catch (error) {
       await reportOrderError(error, "Error al archivar la orden", { orderId: archivingOrder.id, setWindowOrder: setArchivingOrder });
     } finally {

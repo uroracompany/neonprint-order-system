@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
-import { mayBeAnything } from "../utils/orderChanges";
+import { useReadings } from "./useReadings";
 
 const EMPTY = { orders: [], loaded: false, error: null };
-// With more changes than these, all of them are read.
-const MAX_CHANGED = 10;
 
 const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
 
@@ -19,10 +17,7 @@ const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
 export function useOwnOrders({ userId, column, narrow, select, section, onShow }) {
   const [state, setState] = useState(EMPTY);
   const ordersRef = useRef([]);
-  const shownRef = useRef(false);
-  const versionRef = useRef(0);
-  // The reading of the whole list that is on its way, if any.
-  const wholeRef = useRef(0);
+  const { begin, reset } = useReadings();
   const latestRef = useRef({ onShow, narrow });
   useEffect(() => {
     latestRef.current = { onShow, narrow };
@@ -31,7 +26,6 @@ export function useOwnOrders({ userId, column, narrow, select, section, onShow }
   const show = useCallback((orders) => {
     const previous = ordersRef.current;
     ordersRef.current = orders;
-    shownRef.current = true;
     latestRef.current.onShow?.(previous, orders);
     setState({ orders, loaded: true, error: null });
   }, []);
@@ -43,24 +37,22 @@ export function useOwnOrders({ userId, column, narrow, select, section, onShow }
 
   const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId) return false;
-    const version = ++versionRef.current;
-    const changedIds = shownRef.current && !wholeRef.current && !mayBeAnything(changes) && changes.length <= MAX_CHANGED ? changes.map(({ id }) => id) : null;
-    if (!changedIds) wholeRef.current = version;
+    const { ids: changedIds, accept, fail } = begin(changes);
     setState((current) => (current.error ? { ...current, error: null } : current));
     const { narrow: narrowList = (query) => query } = latestRef.current;
     const query = narrowList(readOrders());
     const { data, error } = await (changedIds ? query.in("id", changedIds) : query).order("created_at", { ascending: false });
-    if (wholeRef.current === version) wholeRef.current = 0;
-    if (version !== versionRef.current) return true;
     if (error || !data) {
+      if (!fail(error)) return true;
       console.warn(`No se pudieron cargar las órdenes de ${section}:`, error?.message || "sin datos");
       setState((current) => (current.loaded ? current : { ...current, error: error || new Error("Sin datos") }));
       return false;
     }
+    if (!accept()) return true;
     // One that changed and is not answered no longer belongs to the list.
     show(changedIds ? [...ordersRef.current.filter((order) => !changedIds.includes(order.id)), ...data].sort(byNewest) : data);
     return true;
-  }, [readOrders, section, show, userId]);
+  }, [begin, readOrders, section, show, userId]);
 
   const refreshOrder = useCallback(async (orderId) => {
     const { data, error } = await readOrders().eq("id", orderId).maybeSingle();
@@ -80,12 +72,11 @@ export function useOwnOrders({ userId, column, narrow, select, section, onShow }
   }, []);
 
   useEffect(() => {
-    versionRef.current += 1;
+    reset();
     ordersRef.current = [];
-    shownRef.current = false;
     setState(EMPTY);
     void refresh();
-  }, [refresh]);
+  }, [refresh, reset]);
 
   return { ...state, loading: !state.loaded && !state.error, refresh, refreshOrder, patchOrder };
 }

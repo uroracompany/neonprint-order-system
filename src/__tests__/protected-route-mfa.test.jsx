@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useAuthMock = vi.hoisted(() => vi.fn());
 
@@ -18,6 +18,44 @@ let ProtectedRoute;
 beforeEach(async () => {
   vi.clearAllMocks();
   ({ default: ProtectedRoute } = await import("../ProtectedRoute.jsx"));
+});
+
+describe("ProtectedRoute while the server is slow", () => {
+  const setup = (auth) => {
+    useAuthMock.mockReturnValue({ loading: false, user: { id: "caja" }, profile: undefined, ...auth });
+    return render(
+      <MemoryRouter initialEntries={["/quote"]}>
+        <Routes>
+          <Route path="/" element={<LoginState />} />
+          <Route path="/quote" element={<ProtectedRoute allowed={["quote"]}><div>Caja OK</div></ProtectedRoute>} />
+        </Routes>
+      </MemoryRouter>
+    );
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("says that it is slow when the profile takes long", () => {
+    vi.useFakeTimers();
+    setup();
+    expect(screen.getByRole("status")).toHaveTextContent("Verificando sesión...");
+    act(() => vi.advanceTimersByTime(8_000));
+    expect(screen.getByRole("status")).toHaveTextContent("El sistema va lento. Tu sesión sigue abierta");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("keeps the person in, and tries again by itself or when they ask, when the profile could not be read", () => {
+    vi.useFakeTimers();
+    const retryProfile = vi.fn();
+    const signOut = vi.fn();
+    setup({ authError: { code: "PROFILE_UNAVAILABLE" }, retryProfile, signOut });
+    expect(screen.queryByText("login")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Intentar ahora" }));
+    expect(retryProfile).toHaveBeenCalledOnce();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(retryProfile).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Salir" }));
+    expect(signOut).toHaveBeenCalledOnce();
+  });
 });
 
 describe("ProtectedRoute MFA enforcement", () => {
