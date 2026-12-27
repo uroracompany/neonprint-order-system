@@ -28,7 +28,7 @@ function DeliveryTags({ view }) {
       <WorkTag tone={delivery.late ? "late" : view.isToday ? "today" : undefined}>
         Entrega {delivery.label}{delivery.late && <span className="ob-sr-only"> (atrasada)</span>}
       </WorkTag>
-      {step === FIX ? <WorkTag>La está corrigiendo Producción</WorkTag> : <PaymentPill tone={view.payment.tone}>{view.payment.longLabel}</PaymentPill>}
+      {step === FIX ? <WorkTag>{view.repeated ? `Se repite: ${view.repeated}` : "La está corrigiendo Producción"}</WorkTag> : <PaymentPill tone={view.payment.tone}>{view.debt ? view.notice : view.payment.longLabel}</PaymentPill>}
       {order.operational_status === "blocked" && <WorkTag tone="late">Bloqueada</WorkTag>}
     </div>
   );

@@ -64,6 +64,12 @@ export const isAuthorizedInQuote = (order, invoice) => (
   && (!getRulingInvoice(invoice) || isInvoiceAuthorized(invoice))
 );
 
+/** Whose turn it is once Caja said yes, { stage, id }: whoever prepared the order sends it to Producción. Null before. */
+export const getSender = (order, invoice) => {
+  if (!isAuthorizedInQuote(order, invoice)) return null;
+  return isExternalDesign(order) ? { stage: "sales", id: order.seller_id || order.created_by || null } : { stage: "design", id: order.designer_id || null };
+};
+
 /** Whoever designed it, brought it with its design or has its Caja sends it to Producción. */
 export const canSendToProduction = (order, actorId) => Boolean(actorId) && !isStopped(order) && (
   order.quote_id === actorId || (isExternalDesign(order) ? [order.seller_id, order.created_by] : [order.designer_id]).includes(actorId)

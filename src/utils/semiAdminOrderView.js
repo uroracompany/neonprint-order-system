@@ -16,6 +16,7 @@ import {
   getHolderId,
   getHolderIds,
   getSemiAdminStage,
+  getSender,
   isAuthorizedInQuote,
   isOwnOfSemiAdmin,
 } from "./semiAdminOrderRules";
@@ -92,7 +93,7 @@ const STEPS = {
         return mine({ key: "route_production", label: "Enviar a Producción" }, { title: "Envíala a Producción", short: "Caja ya autorizó", detail: "Caja ya autorizó. Cada área recibe sus archivos." });
       }
       const designer = names[order.designer_id];
-      return off("En Caja", "", { title: "Caja ya autorizó", detail: `Falta que ${designer || "Diseño"} la envíe a Producción.` });
+      return off("En Caja", "", { title: "Caja ya autorizó", short: "Falta enviarla a Producción", detail: `Falta que ${designer || "Diseño"} la envíe a Producción.` });
     }
     if (canCollectInvoice(order, invoice, actorId)) {
       return mine({ key: "collect", label: "Cobrar factura" }, { title: `Cobra la factura ${invoice.code}`, short: "Falta cobrar la factura", detail: "Al registrar el pago, la orden queda autorizada." });
@@ -117,7 +118,7 @@ const STEPS = {
         detail: isHolder ? "" : `${holder ? `La tiene ${holder}, de Entrega.` : "Está en Entrega."} Si la entregas tú, recibe el aviso.`,
       });
     }
-    const { title, detail } = getDeliverSummary(order);
+    const { title, detail } = getDeliverSummary(order, { debt: invoice });
     const collect = canCollectInvoice(order, invoice, actorId) ? { key: "collect", label: "Cobrar el resto" }
       : canCollectOrder(order, invoice, actorId) ? { key: "pay", label: "Completar pago" } : null;
     if (collect) return mine(collect, { title, short: "Falta completar el pago", detail: isTheirs ? "Cobra lo que queda y ya puedes entregarla." : "Cobra lo que queda para que se pueda entregar." });
@@ -139,7 +140,7 @@ function getStep(order, context) {
 // Who has it
 // ---------------------------------------------------------------------------------------------------------------------
 // The box of the card: { name, text, isMe, isPerson }. `isPerson`: the name is of somebody, not of a section.
-function getHolder(order, step, { actorId, names }) {
+function getHolder(order, step, { actorId, names, invoice }) {
   const stage = getSemiAdminStage(order);
   if (!stage) return { name: "Cancelada", text: step.action.reason || "Esta orden se canceló" };
   if (stage === "done") {
@@ -149,17 +150,19 @@ function getHolder(order, step, { actorId, names }) {
     return { name: isMe ? "La entregaste tú" : handover.name, text: isMe ? handover.moment.charAt(0).toUpperCase() + handover.moment.slice(1) : `La entregó ${handover.moment}`, isMe, isPerson: true };
   }
   if (stage === "production") return { name: "Producción", text: isOwnOfSemiAdmin(order, actorId) ? "Te avisamos cuando termine" : "La está trabajando" };
-  const { area } = STAGE_OF[stage];
-  const holderId = getHolderId(order);
+  // Caja already did its part, and the order waits for whoever prepared it.
+  const sender = getSender(order, invoice);
+  const { area } = STAGE_OF[sender ? sender.stage : stage];
+  const holderId = sender ? sender.id : getHolderId(order);
   if (holderId === actorId) return { name: "La tienes tú", text: step.short || area, isMe: true, isPerson: true };
   const text = step.action.quiet ? "" : step.short;
   return holderId ? { name: names[holderId] || area, text: text || `${area} la tiene`, isPerson: true } : { name: "Por asignar", text: text || `Nadie de ${area} la ha tomado` };
 }
 
 /** The people of the order, for its card "Quién la tiene": [{ key, area, name, isMe, isNow, action }]. */
-export function getHolders(order, { actorId, names }) {
-  const now = getSemiAdminStage(order);
-  const canChange = canChangeHolder(order);
+export function getHolders(order, { actorId, names, invoice }) {
+  const now = getSender(order, invoice)?.stage || getSemiAdminStage(order);
+  const canChange = now === getSemiAdminStage(order) && canChangeHolder(order);
   return Object.entries(getHolderIds(order))
     // An order whose client brought the design does not go through Diseño.
     .filter(([key, id]) => key !== "design" || id || !isExternalDesign(order))

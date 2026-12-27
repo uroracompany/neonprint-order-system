@@ -273,6 +273,9 @@ const applySellerListFilters = (query, payload = {}, sellerId, { global = false 
 
   if (search) {
     const filters = SEARCH_FILTER_FIELDS.map((field) => `${field}.ilike.%${search}%`);
+    // A phone is found however it was written: "(809) 555-0142", "809-555-0142" or "8095550142".
+    const phone = /^[\d\s+.-]+$/.test(search) ? search.replace(/\D/g, "") : "";
+    if (phone.length >= 7) filters.push(`client_contact.ilike.%${[...phone].join("%")}%`);
     const code = search.replace(/^#/, "");
     if (/^\d{1,10}$/.test(code) && Number(code) <= 2147483647) {
       filters.push(`order_code.eq.${Number(code)}`);

@@ -24,6 +24,9 @@ export const acknowledgeHandover = (orderId) => supabase.rpc("acknowledge_order_
 // What Entrega sent back and is still in Producción: [{ order_id, returned_at, files: [{ name, reason }] }].
 export const listCorrections = (orderIds) => supabase.rpc("get_delivery_corrections", { p_order_ids: orderIds });
 
+// What the orders still owe: [{ order_id, code, balance }]. `code`: the one of the invoice.
+export const listDebts = (orderIds) => supabase.rpc("get_delivery_debts", { p_order_ids: orderIds });
+
 // What came back corrected and Entrega has not opened yet: [{ order_id, returned_at }].
 export const listCorrected = (orderIds) => supabase.rpc("get_pending_delivery_rework_return_badges", { p_order_ids: orderIds });
 export const acknowledgeCorrected = (orderId) => supabase.rpc("acknowledge_delivery_rework_return", { p_order_id: orderId });

@@ -37,7 +37,7 @@ const EMPTY_ANALYTICS = {
 
 const TREND_OPTIONS = [
   { key: "dia", label: "Hoy" },
-  { key: "30d", label: "30 dias" },
+  { key: "30d", label: "30 días" },
   { key: "3m", label: "3 meses" },
   { key: "mensual", label: "Mensual" },
 ];
@@ -203,7 +203,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
       done: (metrics.total_orders || 0) > 0,
     },
     {
-      label: "Finalizacion eficiente",
+      label: "Finalización eficiente",
       done: (metrics.completion_rate || 0) >= 70,
     },
     {
@@ -266,7 +266,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
           <div className="pp-profile-ranking-header">
             <div>
               <div className="pp-profile-kicker">Ranking privado</div>
-              <h3>Tu avance en produccion</h3>
+              <h3>Tu avance en Producción</h3>
             </div>
             <div className="pp-profile-rank-display">
               <strong>{rankingPosition}</strong>
@@ -279,7 +279,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
                ranking.score >= 60 ? "Nivel alto" :
                ranking.score >= 40 ? "Nivel en crecimiento" : "Nivel inicial"}
             </span>
-            <span>{formatPercentage(ranking.score)}% score</span>
+            <span>Puntaje: {formatPercentage(ranking.score)}%</span>
           </div>
         </article>
 
@@ -313,7 +313,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
 
       <section className="pp-profile-analytics">
         <div className="pp-profile-analytics-heading">
-          <h3>Analiticas personales</h3>
+          <h3>Tus números</h3>
         </div>
 
         <div className="pp-profile-analytics-grid">
@@ -321,7 +321,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
           <article className="pp-profile-analytics-card">
             <div className="pp-profile-card-heading">
               <div>
-                <span className="pp-profile-kicker">Distribucion</span>
+                <span className="pp-profile-kicker">Distribución</span>
                 <h4>Normales vs 911</h4>
               </div>
               <strong>{orderTypeRows.reduce((sum, r) => sum + (r.value || 0), 0)}</strong>
@@ -361,7 +361,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
 
           <article className="pp-profile-analytics-card wide">
             <div className="pp-profile-card-heading">
-              <h4>Tendencia de ordenes</h4>
+              <h4>Tendencia de órdenes</h4>
               <div className="pp-profile-trend-tabs">
                 {TREND_OPTIONS.map((opt) => (
                   <button
@@ -393,7 +393,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
 
           <article className="pp-profile-analytics-card">
             <div className="pp-profile-card-heading">
-              <h4>Clientes con mas ordenes</h4>
+              <h4>Clientes con más órdenes</h4>
               <Icons.Users />
             </div>
             <PaginatedProgressList items={analytics.top_clients} emptyLabel="Sin clientes con ordenes" accent="#0f766e" />
@@ -401,7 +401,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
 
           <article className="pp-profile-analytics-card">
             <div className="pp-profile-card-heading">
-              <h4>Materiales mas trabajados</h4>
+              <h4>Materiales más trabajados</h4>
               <Icons.Package />
             </div>
             <PaginatedProgressList items={analytics.top_materials} emptyLabel="Sin materiales trabajados" accent="#1d4ed8" />
@@ -463,7 +463,7 @@ export default function ProductionProfileModule({ authUser, fallbackProfile }) {
             <div className="pp-profile-card-heading">
               <div>
                 <span className="pp-profile-kicker">Estados</span>
-                <h4>Estado de produccion</h4>
+                <h4>Estado de Producción</h4>
               </div>
               <Icons.BarChart />
             </div>

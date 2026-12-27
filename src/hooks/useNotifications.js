@@ -76,6 +76,9 @@ export default function useNotifications(userId) {
   const archivedNotificationsRef = useRef([]);
   const toastTimeouts = useRef({});
   const localToastCounter = useRef(0);
+  // The notifications already announced: each one is said once, although a slow reading brings it again.
+  const toldRef = useRef(new Set());
+  const hasLoadedRef = useRef(false);
   const fetchVersionRef = useRef(0);
   const archivedFetchVersionRef = useRef(0);
   const notificationSoundEnabledRef = useRef(true);
@@ -104,9 +107,10 @@ export default function useNotifications(userId) {
   const enqueueToast = useCallback((notification, { playSound = false } = {}) => {
     if (!isActiveNotification(notification) && !isToastOnlyNotification(notification)) return;
 
-    const toastId = `${notification.id}-toast`;
-    if (toastTimeouts.current[toastId]) return;
+    if (toldRef.current.has(notification.id)) return;
+    toldRef.current.add(notification.id);
 
+    const toastId = `${notification.id}-toast`;
     setToasts((prev) => {
       if (prev.some((t) => t.id === notification.id || sameNotificationFingerprint(t, notification))) return prev;
       return [notification, ...prev].slice(0, MAX_TOASTS);
@@ -206,6 +210,7 @@ export default function useNotifications(userId) {
       return;
     }
     setLoading(true);
+    const idsBefore = new Set(notificationsRef.current.map((notification) => notification.id));
     const { data, error } = await supabase
       .from("notifications")
       .select(NOTIFICATION_SELECT_COLUMNS)
@@ -218,12 +223,17 @@ export default function useNotifications(userId) {
     if (fetchVersion !== fetchVersionRef.current) return;
 
     if (!error && data) {
-      const visibleNotifications = filterActiveNotifications(data);
+      const readIds = new Set(data.map((notification) => notification.id));
+      // What came live while this reading was on its way may not be in it.
+      const cameMeanwhile = notificationsRef.current.filter(({ id }) => !idsBefore.has(id) && !readIds.has(id));
+      const visibleNotifications = [...cameMeanwhile, ...filterActiveNotifications(data)].slice(0, MAX_NOTIFICATION_ROWS);
       const previousIds = new Set(notificationsRef.current.map((notification) => notification.id));
-      const newNotifications = showNewToasts
+      // Before the first reading everything is new, and nothing of it is news.
+      const newNotifications = showNewToasts && hasLoadedRef.current
         ? visibleNotifications.filter((notification) => !previousIds.has(notification.id))
         : [];
 
+      hasLoadedRef.current = true;
       notificationsRef.current = visibleNotifications;
       setNotifications(visibleNotifications);
 
@@ -266,6 +276,8 @@ export default function useNotifications(userId) {
   useEffect(() => {
     fetchVersionRef.current += 1;
     archivedFetchVersionRef.current += 1;
+    toldRef.current = new Set();
+    hasLoadedRef.current = false;
     notificationsRef.current = [];
     archivedNotificationsRef.current = [];
     setNotifications([]);

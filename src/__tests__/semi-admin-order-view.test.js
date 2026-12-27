@@ -57,6 +57,7 @@ describe("who has it", () => {
     ["themselves", make({ status: "in_Quote", quote_id: "yo" }), { name: "La tienes tú", isMe: true }],
     ["somebody", make({ status: "in_Design", designer_id: "monica" }), { name: "Mónica Pérez", text: "Diseño la tiene" }],
     ["nobody yet", make({ status: "in_Quote" }), { name: "Por asignar", text: "Nadie de Caja la ha tomado" }],
+    ["whoever has to send it, once Caja said yes", make({ status: "in_Quote", quote_id: "julia", designer_id: "monica", payment_status: "pagado", ...AUTHORIZED }), { name: "Mónica Pérez", text: "Falta enviarla a Producción" }],
     ["Producción", make({ status: "in_Production" }), { name: "Producción", text: "La está trabajando" }],
     ["whoever handed it over", makeDelivered(), { name: "Mónica Pérez", isPerson: true }],
     ["themselves, when they handed it over", makeDelivered({}, { confirmed_by: "yo", executor_type: "semi_admin", executor_name: "Tomás Reyes" }), { name: "La entregaste tú", isMe: true }],

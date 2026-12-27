@@ -5,7 +5,8 @@ import { buildClientWhatsAppUrl } from "./clientWhatsApp";
 import { getDeliverAction, getDeliverSummary, getHandover, getHandoverFacts } from "./handover";
 import { getLinkReason, getStoppedSummary, presentOrder } from "./orderPresentation";
 import { getOrderCode, getOrderStepLabel } from "./orderStage";
-import { getFileName } from "./productionWork";
+import { STEP, getFileName, getFileStep } from "./productionWork";
+import { formatMoney } from "./money";
 import { getNow } from "./serverTime";
 
 /**
@@ -24,7 +25,7 @@ export function getDeliveryStep(order) {
   return handover && handover.byId !== order.delivery_id && !handover.seen ? OTHER : DONE;
 }
 
-/** The pictures of what is handed over: [{ id, name, place, file }]. */
+/** The pictures of what is handed over: [{ id, name, place, file, isReady }]. `isReady`: Producción finished it. */
 export const getHandoverFiles = (order) => (order.order_production_files || [])
   .slice()
   .sort((one, other) => String(one.created_at).localeCompare(String(other.created_at)))
@@ -33,6 +34,7 @@ export const getHandoverFiles = (order) => (order.order_production_files || [])
     file,
     name: getFileName(file),
     place: getPrintType(file.print_type)?.label || getProductionAreaLabel(file.production_area_code),
+    isReady: getFileStep(file) === STEP.DONE,
   }));
 
 export const countWorks = (count) => `${count} ${count === 1 ? "trabajo" : "trabajos"}`;
@@ -52,8 +54,8 @@ function getPrimaryAction(order, step) {
   return step === UNPAID ? { ...action, label: "Falta el pago" } : action;
 }
 
-/** `correction`: what Entrega sent back and is still in Producción, { files: [{ name, reason }] }. */
-export function presentDeliveryOrder(order, { correction = null, now = getNow() } = {}) {
+/** `correction`: what Entrega sent back and is still in Producción, { files: [{ name, reason }] }. `debt`: what it still owes, { code, balance }. */
+export function presentDeliveryOrder(order, { correction = null, debt = null, now = getNow() } = {}) {
   const step = getDeliveryStep(order);
   const files = getHandoverFiles(order);
   const handover = getHandover(order, now);
@@ -64,7 +66,7 @@ export function presentDeliveryOrder(order, { correction = null, now = getNow() 
   const reasons = [...new Set((correction?.files || []).map((file) => file.reason))].join(". ");
   const notice = {
     [READY]: "Lista para entregar",
-    [UNPAID]: "Falta completar el pago",
+    [UNPAID]: debt ? `Falta pagar ${formatMoney(debt.balance)}` : "Falta completar el pago",
     [FIX]: reasons || "La está corrigiendo Producción",
     [OTHER]: handover && `Ya la entregó ${handover.who}`,
     [DONE]: handover ? `La entregó ${handover.who}` : "Entregada al cliente",
@@ -76,6 +78,9 @@ export function presentDeliveryOrder(order, { correction = null, now = getNow() 
     works: files.length ? `${countWorks(files.length)}: ${files.map((file) => file.name).join(", ")}` : order.description || "",
     handover,
     correction: reasons,
+    // Those of the correction, by name: "Stickers redondos".
+    repeated: (correction?.files || []).map((file) => file.name).join(", "),
+    debt,
     notice,
     isToday: today,
     tone: step === UNPAID ? "returned" : base.tone,
@@ -98,8 +103,8 @@ function getSummary(view) {
   if (step === DONE) return { eyebrow, title: "Orden entregada", detail: "" };
   const stopped = getStoppedSummary(view);
   if (stopped) return stopped;
-  if (step === FIX) return { eyebrow: "En Producción", title: "La están corrigiendo", detail: view.correction };
-  return getDeliverSummary(order);
+  if (step === FIX) return { eyebrow: "En Producción", title: "La están corrigiendo", detail: [view.repeated, view.correction].filter(Boolean).join(": ") };
+  return getDeliverSummary(order, { debt: view.debt });
 }
 
 /** What the page of an order of Entrega shows around its content: the dark card, its facts and the buttons. `names`: { [profileId]: name }. `isAdmin`: Administración has the role of Entrega. */

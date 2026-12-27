@@ -28,8 +28,8 @@ const NO_DELIVERIES = { ...EMPTY.done, title: "No hay entregas aquí" };
 // Only what is still here can be new; what somebody else handed over has its own dark card.
 const isWaiting = (order) => [DELIVERY_STEP.READY, DELIVERY_STEP.UNPAID].includes(getDeliveryStep(order));
 
-/** `corrections`: what is still in Producción, and `corrected`: what came back and was not opened yet, both by order. */
-export default function DeliveryOrders({ orders, userId, loading, error, corrections, corrected, newOrders, reviews, onRetry, onAction, busy }) {
+/** `corrections`: what is still in Producción, `corrected`: what came back and was not opened yet, and `debts`: what is owed, all by order. */
+export default function DeliveryOrders({ orders, userId, loading, error, corrections, corrected, debts, newOrders, reviews, onRetry, onAction, busy }) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("ready");
   const [period, setPeriod] = useState("today");
@@ -42,8 +42,8 @@ export default function DeliveryOrders({ orders, userId, loading, error, correct
   const { offset, limit } = shown;
   // Only the visible page is prepared.
   const views = useMemo(
-    () => matching.slice(offset, offset + limit).map((order) => presentDeliveryOrder(order, { correction: corrections[order.id] })),
-    [corrections, limit, matching, offset]
+    () => matching.slice(offset, offset + limit).map((order) => presentDeliveryOrder(order, { correction: corrections[order.id], debt: debts[order.id] })),
+    [corrections, debts, limit, matching, offset]
   );
   const thumbnails = useProductionThumbnails(useMemo(() => views.map((view) => view.files[0]?.file.order_file_id).filter(Boolean), [views]));
 

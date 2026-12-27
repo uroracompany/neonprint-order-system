@@ -56,12 +56,14 @@ export const validateClientPayload = (payload) => {
 
   if (!phone) {
     errors.phone = "Escribe el número de teléfono del cliente.";
+  } else if (/\p{L}/u.test(phone.replace(/ext\.?/i, ""))) {
+    errors.phone = "El teléfono lleva solo números.";
   } else if (phoneDigits.length < 3) {
-    errors.phone = "El telefono debe tener al menos 3 digitos.";
+    errors.phone = "El teléfono debe tener al menos 3 dígitos.";
   }
 
   if (email && !CLIENT_EMAIL_PATTERN.test(email)) {
-    errors.email = "Escribe un correo valido.";
+    errors.email = "Escribe un correo válido.";
   }
 
   return errors;

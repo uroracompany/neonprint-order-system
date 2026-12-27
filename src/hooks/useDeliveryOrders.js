@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { listCorrected, listCorrections } from "../services/deliveryService";
+import { listCorrected, listCorrections, listDebts } from "../services/deliveryService";
 import { DELIVERY_STEP, getDeliveryStep } from "../utils/deliveryOrderView";
 import { DELIVERY_ORDER_SELECT } from "../utils/orderListSelect";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
@@ -22,7 +22,7 @@ function useOrderRows(orders, step, request) {
     let current = true;
     request(key.split(",").map((part) => part.split("@")[0])).then(({ data, error }) => {
       if (!current) return;
-      if (error) console.warn("No se pudo leer lo que se devolvió a Producción:", error.message);
+      if (error) console.warn("No se pudo leer lo que acompaña a las órdenes de Entrega:", error.message);
       else setRows(byOrder(data));
     });
     return () => { current = false; };
@@ -32,6 +32,7 @@ function useOrderRows(orders, step, request) {
 
 /**
  * The orders of a person of Entrega, kept up to date in real time, with the names of their people.
+ * - debts: what each one that is not paid still owes.
  * - corrections: what they sent back and Producción still has. corrected: what came back and they have not opened; `forgetCorrected` reads it again.
  * The rest is as in useOwnOrders.
  */
@@ -41,6 +42,7 @@ export function useDeliveryOrders(userId) {
   const names = usePeopleNames(people);
   const [corrections] = useOrderRows(own.orders, DELIVERY_STEP.FIX, listCorrections);
   const [corrected, readCorrected] = useOrderRows(own.orders, DELIVERY_STEP.READY, listCorrected);
+  const [debts] = useOrderRows(own.orders, DELIVERY_STEP.UNPAID, listDebts);
   useOrdersRealtimeSync({ userId, scope: "delivery", refreshOrders: own.refresh });
-  return { ...own, names, corrections, corrected, forgetCorrected: readCorrected };
+  return { ...own, names, corrections, corrected, debts, forgetCorrected: readCorrected };
 }

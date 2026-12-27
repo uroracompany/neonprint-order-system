@@ -183,7 +183,7 @@
   .ob-page:has(> .ob-page__main > .op) { --ob-page-side: 18px; }
   .ob-root.op { --op-gap: 12px; --op-frame: 170px; padding-bottom: 76px; }
   .op-top { flex-direction: column; align-items: stretch; gap: 12px; }
-  .op-actions { gap: 6px; }
+  .op-actions { flex-wrap: wrap; gap: 6px; }
   .ob-root .op-actions > :is(.op-button, .ob-quick__button) { flex: 1 1 auto; gap: 6px; padding: 0 8px; }
   .ob-root :is(.op-button, .op-actions .ob-quick__button) { min-height: 46px; }
   .ob-root .op-foot { align-self: stretch; }

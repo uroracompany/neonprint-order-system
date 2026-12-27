@@ -6,7 +6,7 @@
 // - covered: an order is open over it. quiet: something else is being done, so the notices wait.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePendingCreditsAlert } from "../../hooks/usePendingCreditsAlert";
-import { CREDIT_LIST } from "../../utils/quoteCreditView";
+import { CREDIT_LIST, getDebt } from "../../utils/quoteCreditView";
 import DueRemindersWindow from "../credits/DueRemindersWindow";
 import PendingCreditsWindow from "../credits/PendingCreditsWindow";
 import ReminderWindow from "../credits/ReminderWindow";
@@ -135,7 +135,7 @@ export default function QuoteCredits({ credits, balances, address, userId, order
         </BoardPage>
       )}
       {dialog?.key === "settle" && (
-        <SettleWindow key={`settle-${dialog.target.client.id}`} target={dialog.target} asksMethod={dialog.target.items.some((item) => item.order_id in balances)} saving={saving} problem={dialog.problem} onClose={closeDialog} onConfirm={settle} />
+        <SettleWindow key={`settle-${dialog.target.client.id}`} target={dialog.target} debt={getDebt(dialog.target.items, balances)} asksMethod={dialog.target.items.some((item) => item.order_id in balances)} saving={saving} problem={dialog.problem} onClose={closeDialog} onConfirm={settle} />
       )}
       {dialog?.key === "remind" && (
         <ReminderWindow

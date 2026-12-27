@@ -235,7 +235,7 @@ function getInvoiceSummary({ invoice, canWrite, ruling }, checks) {
   }
   const missing = checks.filter((check) => !check.done && check.key !== "invoice").length;
   if (isInvoiceAuthorized(ruling)) {
-    return { eyebrow: "Caja ya cobró y autorizó", title: missing ? countMissing(missing) : "Lista para Producción", detail: "" };
+    return { eyebrow: ruling.status === INVOICE_STATUS.CREDIT ? "Caja la autorizó a crédito" : "Caja ya cobró y autorizó", title: missing ? countMissing(missing) : "Lista para Producción", detail: "" };
   }
   return {
     eyebrow: `Factura ${ruling.code} en Caja`,
@@ -271,7 +271,7 @@ function getSummary(view, { handoff, checks, primary }) {
   if (status === ORDER_STATUS.IN_QUOTE && primary) {
     return { eyebrow: view.notice, title: "Envíala a Producción", detail: "Cada área recibe sus archivos." };
   }
-  if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverSummary(order, "Está en Entrega. Si la entregas tú, le llega el aviso.");
+  if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverSummary(order, { detail: "Está en Entrega. Si la entregas tú, le llega el aviso." });
   const hasLeft = status in PLACE_DETAILS;
   return {
     eyebrow: getOrderStepLabel(order),

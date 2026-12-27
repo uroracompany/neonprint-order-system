@@ -31,6 +31,13 @@ describe("in what an order is", () => {
     expect(see({ status: "in_Production", order_production_assignments: makers }).holder.name).toBe("Diego Paz y 1 más");
   });
 
+  it("stops pointing at Caja once Caja said yes", () => {
+    const view = see(AUTHORIZED);
+    expect(view.holder).toMatchObject({ name: "Mónica Pérez", text: "Falta enviarla a Producción hace 2 días" });
+    expect(getAdminSummary(view).detail).toBe("Caja ya autorizó. Falta que Mónica Pérez la envíe a Producción.");
+    expect(getAdminHolders(view, NAMES, new Set()).find((holder) => holder.isNow).area).toBe("Diseño");
+  });
+
   it("says what is owed by the invoice, and without one only after Caja", () => {
     expect(see({}, { invoice: invoice() })).toMatchObject({ owes: true, debt: 2000 });
     expect(see({ status: "in_Delivered", payment_status: "credito" })).toMatchObject({ owes: true, debt: null });

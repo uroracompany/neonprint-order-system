@@ -457,6 +457,29 @@ describe("useNotifications", () => {
     expect(result.current.unreadCount).toBe(0);
   });
 
+  it("announces each notification once and keeps it, although a slow reading does not bring it", async () => {
+    const { subscriptions } = setupSupabase();
+    const { result } = renderHook(() => useNotifications(userId));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const slow = deferred();
+    setupSupabase({ notificationResults: [slow.promise, Promise.resolve({ data: [makeNotification()], error: null })] });
+    let reading;
+    act(() => { reading = result.current.refresh({ showNewToasts: true }); });
+    act(() => subscriptions.INSERT({ new: makeNotification() }));
+    expect(result.current.toasts).toHaveLength(1);
+    act(() => result.current.dismissToast("notification-1"));
+    await act(async () => {
+      slow.resolve({ data: [], error: null });
+      await reading;
+    });
+    expect(result.current.notifications).toHaveLength(1);
+
+    await act(async () => { await result.current.refresh({ showNewToasts: true }); });
+    expect(result.current.notifications).toHaveLength(1);
+    expect(result.current.toasts).toHaveLength(0);
+  });
+
   it("ignores realtime inserts that are already archived or deleted", async () => {
     const { subscriptions } = setupSupabase();
     const { result } = renderHook(() => useNotifications(userId));

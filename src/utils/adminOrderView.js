@@ -10,7 +10,7 @@ import { getLinkReason, isExternalDesign, presentOrder } from "./orderPresentati
 import { formatMoment, getOrderCode, isOrderReturned } from "./orderStage";
 import { buildOrderTrackingUrl } from "./orderTrackingUrl";
 import { getFileName } from "./productionWork";
-import { getHolderId, getHolderIds, getSemiAdminStage } from "./semiAdminOrderRules";
+import { getHolderId, getHolderIds, getSemiAdminStage, getSender } from "./semiAdminOrderRules";
 import { SEMI_ADMIN_STAGES } from "./semiAdminOrderView";
 import { getNow } from "./serverTime";
 
@@ -53,16 +53,16 @@ export const getOrderWork = (order) => (order.order_production_files || []).map(
 const getMakers = (order, names) => [...new Set((order.order_production_assignments || []).map((item) => names[item.assigned_to]).filter(Boolean))];
 
 /** The name of whoever has it now: a person, or the section while nobody took it. */
-function getHolderName(order, stage, names) {
+function getHolderName(order, stage, sender, names) {
   if (stage === "production") {
     const [first, ...others] = getMakers(order, names);
     return { name: first ? `${first}${others.length ? ` y ${others.length} más` : ""}` : "Producción", isPerson: Boolean(first) };
   }
-  const id = getHolderId(order);
-  return id ? { name: names[id] || STAGE_OF[stage].area, isPerson: Boolean(names[id]) } : { name: "Por asignar", isPerson: false };
+  const id = sender ? sender.id : getHolderId(order);
+  return id ? { name: names[id] || STAGE_OF[sender ? sender.stage : stage].area, isPerson: Boolean(names[id]) } : { name: "Por asignar", isPerson: false };
 }
 
-function getHolder(order, stage, { names, now }) {
+function getHolder(order, stage, { names, invoice, now }) {
   if (!stage) return { name: "Cancelada", text: String(order.cancellation_reason || "").trim() || "Esta orden se canceló", days: 0 };
   if (stage === "done") {
     const handover = getHandover(order, now);
@@ -73,8 +73,11 @@ function getHolder(order, stage, { names, now }) {
   const changedAt = Date.parse(order.status_changed_at);
   const days = Number.isFinite(changedAt) ? Math.max(0, Math.floor((now.getTime() - changedAt) / DAY_MS)) : 0;
   const { area } = STAGE_OF[stage];
-  const text = isBlocked(order) ? `Bloqueada en ${area}` : `En ${area}${days ? ` hace ${countDays(days)}` : ""}`;
-  return { ...getHolderName(order, stage, names), text, days };
+  // Caja already did its part, and the order waits for whoever prepared it.
+  const sender = getSender(order, invoice);
+  const place = sender ? "Falta enviarla a Producción" : `En ${area}`;
+  const text = isBlocked(order) ? `Bloqueada en ${area}` : `${place}${days ? ` hace ${countDays(days)}` : ""}`;
+  return { ...getHolderName(order, stage, sender, names), text, days, turn: sender ? sender.stage : stage };
 }
 
 // What is left to collect once Caja has seen it: the amount if it has an invoice, and if not the state of its payment.
@@ -99,7 +102,7 @@ export function presentAdminOrder(order, { names = {}, invoice = null, userId = 
     step,
     title: returned ? "Devuelta" : STAGE_OF[step]?.title || base.title,
     delivery: isOver ? { ...base.delivery, late: false } : base.delivery,
-    holder: getHolder(order, step, { names, now }),
+    holder: getHolder(order, step, { names, invoice, now }),
     isMine: Boolean(userId) && [getHolderId(order), order.designer_id || order.seller_id].includes(userId),
     owes,
     debt: amount,
@@ -139,7 +142,7 @@ export function getTellAction(view) {
 const CHANGES = { sales: "assign_seller", design: "set_designer_assignee", quote: "set_quote_assignee", production: "reassign_production", delivery: "set_delivery_assignee" };
 
 /** The people of the order, for HoldersCard. `keys`: getPossibleActions. `userId`: who looks. `now`: who has the next step. */
-export function getAdminHolders(view, names, keys, { userId, now = view.step } = {}) {
+export function getAdminHolders(view, names, keys, { userId, now = view.holder.turn } = {}) {
   const { order, step, holder } = view;
   const people = Object.entries(getHolderIds(order))
     .filter(([key, id]) => key !== "design" || id || !isExternalDesign(order))
@@ -164,6 +167,7 @@ export function getAdminSummary(view) {
   const eyebrow = delivery.late ? "Atrasada" : view.returned ? "Devuelta" : STAGE_OF[step].title;
   if (step === "done") return { eyebrow, title: answer, detail: "" };
   const since = holder.days ? ` hace ${countDays(holder.days)}` : "";
-  const detail = view.returned ? order.return_reason.trim() : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
+  const toSend = `Caja ya autorizó. Falta que ${holder.isPerson ? holder.name : STAGE_OF[holder.turn].area} la envíe a Producción.`;
+  const detail = holder.turn !== step ? toSend : view.returned ? order.return_reason.trim() : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
   return { eyebrow, title: answer, detail };
 }
