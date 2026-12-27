@@ -2,8 +2,8 @@
 export const ORDER_ID = "7f3a2c1b-0000-4000-8000-000000000001";
 export const NOW = new Date("2026-12-26T16:00:00Z");
 export const PRINTERS = [
-  { id: "e1", name: "Estándar 1", print_type: "estandar", is_active: true },
-  { id: "e2", name: "Estándar 2", print_type: "estandar", is_active: true },
+  { id: "e1", name: "Impresora 1", print_type: "estandar", is_active: true },
+  { id: "e2", name: "Impresora 2", print_type: "estandar", is_active: true },
   { id: "r1", name: "Roland", print_type: "roland", is_active: true },
 ];
 export const DTF_PRINTERS = [

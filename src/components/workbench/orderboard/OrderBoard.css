@@ -7,6 +7,8 @@
   container: ob / inline-size;
   color: var(--ob-ink);
   font: 500 var(--ob-size-md)/1.45 "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  /* A word that is longer than its box, such as the name of a file, never widens it. */
+  overflow-wrap: break-word;
 }
 .ob-root *,
 .ob-root *::before,

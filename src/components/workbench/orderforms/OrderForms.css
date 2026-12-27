@@ -41,7 +41,7 @@
 .of-over { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; gap: 12px; border: 2px solid var(--ob-blue); border-radius: var(--ob-radius-lg); background: var(--ob-blue-soft); box-shadow: 0 0 0 5px var(--ob-blue-strong); color: var(--ob-blue); font-size: var(--ob-size-lg); }
 
 /* A file on its way (UploadProgress.jsx) */
-.of-uploads { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.of-uploads { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .of-upload { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; overflow: hidden; min-height: 76px; box-sizing: border-box; padding: 11px 16px 11px 12px; border: 1.5px solid var(--ob-focus); border-radius: var(--ob-radius-lg); background: var(--ob-white); }
 .of-upload__fill { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--ob-blue-tint), var(--ob-blue-strong)); transform-origin: left; transition: transform 0.3s ease; }
 .of-upload.is-moving .of-upload__fill { width: 55%; background: linear-gradient(90deg, transparent, var(--ob-blue-strong), transparent); animation: of-moving 1.2s ease-in-out infinite alternate; }

@@ -17,6 +17,7 @@ import {
   suggestFileName,
 } from "../utils/designerFileSettings";
 import { createFileThumbnail } from "../utils/fileThumbnail";
+import { shortenFileName } from "../utils/fileValidation";
 import { getOrderActionError } from "../utils/orderStale";
 import { useKeptState } from "./useKeptState";
 import { useOrderThumbnails } from "./useOrderThumbnails";
@@ -141,7 +142,7 @@ export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
       if (fileId) void refresh(orderId);
       const message = getMessage(error, "No se pudo subir el archivo.");
       patchUpload(key, { status: "failed", progress: null, error: message });
-      onUploadFailed?.(`${file.name}: ${message}`);
+      onUploadFailed?.(`${shortenFileName(file.name)}: ${message}`);
     }
   };
 
