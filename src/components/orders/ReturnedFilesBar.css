@@ -1,7 +1,8 @@
 @import "../workbench/tokens.css";
 
-/* What Producción sent back, in sight while the page moves (ReturnedFilesBar.jsx) */
-.rf-bar { position: sticky; z-index: 10; top: 0; display: flex; flex: none; align-items: center; gap: 14px; padding: 10px var(--ob-header-side); background: var(--ob-red); color: var(--ob-white); }
+/* What Producción sent back, under the header (ReturnedFilesBar.jsx) */
+.ob-page:has(> .ob-page__top > .rf-bar) { --ob-notice-height: 64px; }
+.rf-bar { display: flex; flex: none; align-items: center; gap: 14px; padding: 10px var(--ob-header-side); background: var(--ob-red); color: var(--ob-white); }
 .rf-bar > svg { flex: none; }
 .rf-bar > div { flex: 1; min-width: 0; }
 .rf-bar b { display: block; font-size: var(--ob-size-md); font-weight: 800; }
