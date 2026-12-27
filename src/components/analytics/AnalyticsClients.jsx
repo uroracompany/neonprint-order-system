@@ -21,9 +21,9 @@ function getFigures({ clients, known }) {
   const hasBack = known >= NEEDS.clients;
   const orders = `${Number(clients.orders.toFixed(1))} ${clients.orders === 1 ? "pedido" : "pedidos"}`;
   return [
-    { key: "total", icon: "people", label: "Compraron", value: asNumber(total), note: clients.totalNote },
+    { key: "total", icon: "people", label: "Hicieron pedidos", value: asNumber(total), note: clients.totalNote },
     { key: "fresh", icon: "plus", label: "Clientes nuevos", value: asNumber(fresh), note: clients.freshNote },
-    { key: "back", icon: "refresh", label: "Volvieron a comprar", value: hasBack ? formatPercent(back / (total || 1)) : "Aún no", note: plain(hasBack ? countOf(back, "cliente") : "Con 2 meses de datos") },
+    { key: "back", icon: "refresh", label: "Volvieron a pedir", value: hasBack ? formatPercent(back / (total || 1)) : "Aún no", note: plain(hasBack ? countOf(back, "cliente") : "Con 2 meses de datos") },
     clients.isByAmount
       ? { key: "value", icon: "cash", label: known >= NEEDS.year ? "Deja un cliente al año" : "Ha dejado cada cliente", value: roundThousands(clients.value), note: plain(`En ${orders}`) }
       : { key: "value", icon: "orders", label: known >= NEEDS.year ? "Pide un cliente al año" : "Ha pedido cada cliente", value: orders, note: plain("En promedio") },
@@ -32,7 +32,7 @@ function getFigures({ clients, known }) {
 
 export default function AnalyticsClients({ view, onLeaving }) {
   const { clients, known } = view;
-  const { months, top, first3, first10, groups, cohorts, isByAmount } = clients;
+  const { months, top, first3, first10, groups, cohorts, isByAmount, isMixed } = clients;
   const hasMonths = months.length > 2;
   const of = isByAmount ? "la venta" : "los pedidos";
   const dependsTooMuch = top[0]?.share > TOO_MUCH_OF_ONE || first3 > TOO_MUCH_OF_THREE;
@@ -40,7 +40,7 @@ export default function AnalyticsClients({ view, onLeaving }) {
     <>
       <div className="an-figures"><BusinessFigures figures={getFigures(view)} /></div>
       <div className="ah-pair">
-        <Panel title="Nuevos y los que vuelven" hint="Clientes que compraron cada mes" aside={hasMonths && <ChartKey items={[["Volvieron", "blue"], ["Nuevos", "green"]]} />}>
+        <Panel title="Nuevos y los que vuelven" hint="Clientes que pidieron cada mes" aside={hasMonths && <ChartKey items={[["Volvieron", "blue"], ["Nuevos", "green"]]} />}>
           {hasMonths ? (
             <TimeColumns
               label="Clientes por mes"
@@ -57,7 +57,7 @@ export default function AnalyticsClients({ view, onLeaving }) {
               Tus 3 mayores son el <b>{formatPercent(first3)}</b> y los 10 mayores el <b>{formatPercent(first10)}</b>.
               {known >= NEEDS.cohorts && (dependsTooMuch ? " Es mucho: si uno se va, se nota." : " Está bien repartido: si uno se va, no te deja en problemas.")}
             </p>
-          ) : <p className="ah-say">Con las primeras órdenes verás quién te compra más.</p>}
+          ) : <p className="ah-say">{isMixed ? "La mayoría de las órdenes todavía no tiene factura. Cuando la mitad la tenga sabrás de quién sale el dinero." : "Con las primeras órdenes verás quién te compra más."}</p>}
         </Panel>
       </div>
       <Panel title="Tus clientes por grupo" hint="Según cuánto y cuándo han pedido en el año">
@@ -75,7 +75,7 @@ export default function AnalyticsClients({ view, onLeaving }) {
           </ul>
         ) : <NotYet known={known} needs={NEEDS.clients} text="Con 2 meses se sabe quién vuelve y quién se pierde." />}
       </Panel>
-      <Panel title="Cuántos nuevos se quedan" hint="De los que compraron por primera vez cada mes, cuántos volvieron">
+      <Panel title="Cuántos nuevos se quedan" hint="De los que pidieron por primera vez cada mes, cuántos volvieron">
         {known >= NEEDS.cohorts ? (
           <table className="an-table an-cohorts">
             <thead><tr><th scope="col">Llegaron en</th><th scope="col">Nuevos</th>{DAYS_BACK.map((days) => <th key={days} scope="col">En {days} días</th>)}</tr></thead>

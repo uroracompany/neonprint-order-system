@@ -58,6 +58,7 @@ declare
   v_admin uuid := pg_temp.person('admin', 'Prueba Dueño');
   v_seller uuid := pg_temp.person('seller', 'Prueba Ventas');
   v_semi uuid := pg_temp.person('semi_admin', 'Prueba Semi');
+  v_designer uuid := pg_temp.person('designer', 'Prueba Diseño');
   v_old uuid := pg_temp.client('Cliente viejo de prueba', now() - interval '200 days');
   v_new uuid := pg_temp.client('Cliente nuevo de prueba');
   v_gone uuid := pg_temp.client('Cliente que se fue de prueba', now() - interval '200 days');
@@ -65,7 +66,7 @@ declare
   v_last date := (date_trunc('month', now() at time zone 'America/Santo_Domingo') - interval '1 month')::date;
   -- The first day of last month at noon, so it is always "to date".
   v_before timestamptz := (v_last + time '12:00') at time zone 'America/Santo_Domingo';
-  a jsonb; b jsonb; v_order uuid; v_other uuid; v_invoice uuid; v_row record; v_role uuid;
+  a jsonb; b jsonb; v_order uuid; v_order2 uuid; v_other uuid; v_invoice uuid; v_row record; v_role uuid;
 begin
   -- Only Administración.
   foreach v_role in array array[v_seller, v_semi] loop
@@ -147,6 +148,18 @@ begin
   insert into public.order_production_files(order_id, url, production_area_code, material_names, termination_name)
   values (v_other, 'https://example.invalid/c', 'digital', array['Papel de prueba'], 'Laminado de prueba');
   perform pg_temp.ok('use of a material', (select orders = 1 from public.admin_list_workshop_use() where kind = 'material' and name = 'Papel de prueba'));
+  -- An order is designed when it leaves Diseño for good, not when it has a file.
+  v_order2 := pg_temp.new_order(v_seller, v_new);
+  update private.order_history set designer_id = v_designer where order_id = v_order2;
+  delete from private.order_history_stages where order_id = v_order2;
+  insert into private.order_history_stages(order_id, stage, entered_at) values (v_order2, 'in_Design', now() - interval '1 hour');
+  perform pg_temp.ok('still in Diseño', not exists (select 1 from public.admin_list_team_work() where person_id = v_designer));
+  update private.order_history_stages set left_at = now() where order_id = v_order2;
+  perform pg_temp.ok('designed', (select value = 1 from public.admin_list_team_work() where person_id = v_designer and kind = 'designed' and month = v_this));
+
+  insert into public.order_production_files(order_id, url, production_area_code, material_names)
+  values (v_order2, 'https://example.invalid/d', 'digital', array['PAPEL de prueba ']);
+  perform pg_temp.ok('the same material with other capitals', (select count(*) = 1 and sum(orders) = 2 from public.admin_list_workshop_use() where kind = 'material' and lower(name) = 'papel de prueba'));
   perform pg_temp.ok('use of a finish', (select orders = 1 from public.admin_list_workshop_use() where kind = 'termination' and name = 'Laminado de prueba'));
 
   perform public.admin_set_business_goal(v_this, null);

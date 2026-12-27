@@ -7,7 +7,7 @@ vi.mock("../utils/serverTime", () => ({ getNow: () => new Date("2026-12-16T16:00
 
 import Analytics from "../components/analytics/Analytics";
 import LineChart from "../components/charts/LineChart";
-import { COSTS, makeAnalytics, makeNewAnalytics } from "../test-utils/business-analytics";
+import { COSTS, makeAnalytics, makeFewAnalytics, makeNewAnalytics } from "../test-utils/business-analytics";
 
 const onGo = vi.fn();
 const onMessage = vi.fn();
@@ -114,6 +114,24 @@ describe("Analítica", () => {
     expect(screen.getAllByText("6 de 60 días guardados")).toHaveLength(2);
     await part("Proyección");
     expect(screen.getByText("0 de 180 días guardados")).toBeInTheDocument();
+  });
+
+  it("with only a few orders says what there is, without percents or averages", async () => {
+    mocks.numbers = makeFewAnalytics();
+    await open();
+    expect(screen.queryByText(/%/)).toBeNull();
+    await part("Dinero");
+    expect(screen.getByText("Nadie te debe")).toBeInTheDocument();
+    expect(screen.getByText(/Cobraste lo mismo que vendiste/)).toBeInTheDocument();
+    expect(screen.getByText(/Entran/)).toBeInTheDocument();
+    await part("Operación");
+    expect(screen.getByText("2 de 2")).toBeInTheDocument();
+    expect(screen.getByText("6 de 30 órdenes guardadas")).toBeInTheDocument();
+    expect(screen.getByText("7 de 30 archivos en 6 meses")).toBeInTheDocument();
+    await part("Clientes");
+    expect(screen.getByText(/La mayoría de las órdenes todavía no tiene factura/)).toBeInTheDocument();
+    await part("Proyección");
+    expect(screen.getByText(/Con 10 facturas podrás mover/)).toBeInTheDocument();
   });
 
   it("can be tried again when it could not be read", async () => {

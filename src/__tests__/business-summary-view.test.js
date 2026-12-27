@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeEmptySummary, makeSummary } from "../test-utils/business-summary";
-import { addMonths, compare, getClosing, getGoalOptions, getScale, presentBusiness } from "../utils/businessSummaryView";
+import { addMonths, compare, compareCount, getClosing, getGoalOptions, getScale, presentBusiness } from "../utils/businessSummaryView";
 
 const heroOf = (options) => presentBusiness(makeSummary(options)).hero;
 const figure = (summary, key) => presentBusiness(summary).figures.find((item) => item.key === key);
@@ -54,6 +54,16 @@ describe("the figures", () => {
     expect(presentBusiness(makeSummary()).old).toMatchObject({ amount: 15000, count: 2, oldest: { client_name: "Colegio Sur" } });
     expect(presentBusiness(makeEmptySummary()).old).toBeNull();
   });
+});
+
+it("from only a few it does not make a percent, a pace or a reason", () => {
+  const business = presentBusiness(makeSummary({ november: { sales: 2, delivered: 3 }, december: { billed: 400, billed_to_date: 400, sales: 1, delivered: 2, on_time: 2 } }));
+  expect(business.hero.comparison).toEqual({ change: null, text: "Muy pocos para comparar" });
+  expect(business.hero.text).not.toMatch(/cierras en/);
+  expect(business.figures.find(({ key }) => key === "on-time")).toMatchObject({ value: "2 de 2", note: { change: null } });
+  expect(business.sources.client.insight).toBe("Es una sola factura: con 10 se empieza a ver de dónde sale la venta.");
+  expect(compareCount(8, 1, { tail: "que en noviembre" })).toEqual({ change: 7, isFew: true, text: "7 más que en noviembre" });
+  expect(compareCount(20, 10).text).toBe("100% más");
 });
 
 describe("where the sales come from", () => {
