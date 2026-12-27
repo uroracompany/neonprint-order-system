@@ -151,9 +151,12 @@ export function presentDesignerOrder(order, { actorId, now = getNow(), invoice =
   const primary = getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing });
   const editReason = getEditReason(order, status, actorId);
   const whatsApp = getWhatsAppAction(order);
+  const base = presentOrder(order, { returned: Boolean(returned), now });
 
   return {
-    ...presentOrder(order, { returned: Boolean(returned), now }),
+    ...base,
+    // What Producción wrote needs the whole width.
+    showPaymentOnCard: base.showPaymentOnCard && !getReturnedFiles(order).length,
     notice: getNotice(order, status, { returned, gapsText, invoicing }),
     invoicing,
     gaps,

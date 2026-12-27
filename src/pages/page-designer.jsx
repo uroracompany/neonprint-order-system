@@ -32,6 +32,7 @@ import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
+import { useReturnedFiles } from "../hooks/useReturnedFiles";
 import { useToast } from "../hooks/useToast";
 import { deliverOrder } from "../services/deliveryService";
 import {
@@ -92,6 +93,8 @@ export default function PageDesigner() {
   const invoicePage = useInvoicePage({ findOrder: (id) => orders.find((order) => order.id === id), ready: isReady, invoices, actorId: userId });
   const isInvoiceOpen = Boolean(invoicePage.order) || invoicePage.isOpening;
   const isOverList = isInvoiceOpen || Boolean(openOrder) || (Boolean(openId) && !isReady && !error);
+
+  const returnedFiles = useReturnedFiles({ orders, userId, openId, isSoundOn: !notif.notificationSoundLoading && notif.notificationSoundEnabled });
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, patch, done, failure }) => {
@@ -227,12 +230,12 @@ export default function PageDesigner() {
     />
   );
 
-  const getNotice = (orderId) => <ReturnedFilesBar orders={orders} openId={orderId} onOpen={(order) => viewOrder(order, "files")} />;
+  const notice = <ReturnedFilesBar files={returnedFiles.shown} onOpen={(order) => viewOrder(order, "files")} onClose={returnedFiles.close} />;
 
   return (
     <div className="pd-root">
       <BoardPage
-        notice={getNotice()}
+        notice={notice}
         covered={isOverList}
         header={{
           ...header,
@@ -266,7 +269,7 @@ export default function PageDesigner() {
         />
       </BoardPage>
       {isInvoiceOpen && (
-        <BoardPage key={`invoice-${invoicePage.order?.id}`} notice={getNotice()} header={{ ...header, notifications: bell }}>
+        <BoardPage key={`invoice-${invoicePage.order?.id}`} notice={notice} header={{ ...header, notifications: bell }}>
           {invoicePage.order ? (
             <OrderInvoice
               order={invoicePage.order}
@@ -281,7 +284,7 @@ export default function PageDesigner() {
         </BoardPage>
       )}
       {(openOrder || (openId && loading)) && (
-        <BoardPage key={openId} notice={getNotice(openId)} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
+        <BoardPage key={openId} notice={notice} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
           {openOrder ? (
             <DesignerOrderPage
               order={openOrder}

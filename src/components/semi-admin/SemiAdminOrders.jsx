@@ -6,10 +6,12 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
 import { getPlainPageOptions } from "../../utils/boardPageOptions";
 import { getPageWindow } from "../../utils/pageWindow";
+import { getReturnedFiles } from "../../utils/orderStage";
 import { SEMI_ADMIN_SCOPES, filterSemiAdminOrders, summarizeSemiAdminOrders } from "../../utils/semiAdminOrderFilters";
 import { presentSemiAdminOrder } from "../../utils/semiAdminOrderView";
 import NewOrderBadge from "../orders/NewOrderBadge";
 import OrderReviewBadge from "../orders/OrderReviewBadge";
+import ReturnedFileMark from "../orders/ReturnedFileMark";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
@@ -86,6 +88,7 @@ export default function SemiAdminOrders({ orders, getContext, userId, myName, lo
         renderCard={(props) => <SemiAdminCard {...props} myName={myName} />}
         getBadge={(order) => (
           <>
+            {order.designer_id === userId && getReturnedFiles(order).length > 0 && <ReturnedFileMark />}
             {((created.isNew && order.id === created.id) || newOrders[order.id]) && <NewOrderBadge at={newOrders[order.id]?.assigned_at || order.created_at} />}
             {reviews[order.id] && <OrderReviewBadge />}
           </>

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   __resetNotificationSoundForTests,
+  ALARM_EVERY_MS,
+  playAlarmSound,
   playNotificationSound,
 } from "../utils/notificationSound";
 
@@ -68,5 +70,21 @@ describe("notification sound", () => {
     expect(playNotificationSound({ ...notification, id: "local-toast-1" })).toBe(true);
     expect(playNotificationSound(notification)).toBe(false);
     expect(oscillators).toHaveLength(2);
+  });
+
+  it("rings three bells for what has to be answered, once each half minute in all the tabs", () => {
+    const { oscillators } = installAudioContext();
+    localStorage.clear();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    expect(playAlarmSound()).toBe(true);
+    expect(oscillators).toHaveLength(6);
+    const starts = oscillators.map(({ start }) => start.mock.calls[0][0]);
+    expect(starts[2]).toBeGreaterThan(starts[0]);
+    expect(playAlarmSound()).toBe(false);
+    clock.mockReturnValue(1_000_000 + ALARM_EVERY_MS);
+    expect(playAlarmSound()).toBe(true);
+    // The clock of the computer went back: it still rings.
+    clock.mockReturnValue(5_000);
+    expect(playAlarmSound()).toBe(true);
   });
 });

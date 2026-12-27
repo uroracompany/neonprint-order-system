@@ -6,6 +6,7 @@ import { hasDesignerGaps } from "./designerOrderRules";
 import { isReturnedDesignerOrder } from "./designerOrderEdits";
 import { getOrderDeadlineState } from "./orderDeadline";
 import { matchesDelivery, matchesOrderText, matchesPriority } from "./orderListFilters";
+import { getReturnedFiles } from "./orderStage";
 import { getNow } from "./serverTime";
 
 // Where the order is for the designer. "Por producir" is an order in Caja that Caja already authorised.
@@ -47,6 +48,9 @@ const matchesArchive = {
   returned: isReturned,
 };
 
+// What Producción sent back goes first: it waits for them.
+const byReturnedFile = (one, other) => (getReturnedFiles(other).length > 0) - (getReturnedFiles(one).length > 0);
+
 export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_FILTER_DEFAULTS, now = getNow() } = {}) {
   return orders.filter((order) => (
     matchesArchive[filters.archive](order)
@@ -58,7 +62,7 @@ export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_F
     && matchesDelivery[filters.delivery](getOrderDeadlineState(order, now))
     && (filters.client === "all" || order.client_id === filters.client)
     && matchesOrderText(order, search)
-  ));
+  )).sort(byReturnedFile);
 }
 
 export function summarizeDesignerOrders(orders) {
@@ -70,7 +74,7 @@ export function summarizeDesignerOrders(orders) {
     }
     summary.active += 1;
     const stage = getDesignerStage(order);
-    if (stage === "returned") summary.returned += 1;
+    if (isReturned(order)) summary.returned += 1;
     if (stage === DESIGNER_STAGES.DESIGN) summary.design += 1;
     if (stage === DESIGNER_STAGES.QUOTE) summary.quote += 1;
     if (stage === DESIGNER_STAGES.TO_PRODUCE) summary.toProduce += 1;
