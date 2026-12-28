@@ -10,6 +10,7 @@ import {
   isToastOnlyNotification,
 } from "../utils/notifications";
 import { playNotificationSound, unlockNotificationSound } from "../utils/notificationSound";
+import { getNow } from "../utils/serverTime";
 import useBrowserPush from "./useBrowserPush";
 import useOwnRowsRealtime from "./useOwnRowsRealtime";
 
@@ -410,7 +411,7 @@ export default function useNotifications(userId) {
 
     setNotifications((prev) => prev.map((notification) => (
       notification.id === id
-        ? { ...notification, is_read: true, read_at: new Date().toISOString() }
+        ? { ...notification, is_read: true, read_at: getNow().toISOString() }
         : notification
     )));
     return { ok: true };
@@ -440,7 +441,7 @@ export default function useNotifications(userId) {
 
     setNotifications((prev) => prev.map((notification) => {
       return persistedIds.has(notification.id)
-        ? { ...notification, is_read: true, read_at: new Date().toISOString() }
+        ? { ...notification, is_read: true, read_at: getNow().toISOString() }
         : notification;
     }));
     return { ok: true };
@@ -463,7 +464,7 @@ export default function useNotifications(userId) {
       const archivedNotification = {
         ...target,
         is_archived: true,
-        archived_at: new Date().toISOString(),
+        archived_at: getNow().toISOString(),
       };
       setArchivedNotifications((prev) => {
         const next = removeNotificationById(prev, id);
@@ -502,7 +503,7 @@ export default function useNotifications(userId) {
 
     let query = supabase
       .from("notifications")
-      .update({ deleted_at: new Date().toISOString() })
+      .update({ deleted_at: getNow().toISOString() })
       .eq("user_id", userId)
       .is("deleted_at", null);
 
@@ -550,7 +551,7 @@ export default function useNotifications(userId) {
         message,
         order_id: orderId,
         metadata: resolvedMetadata,
-        created_at: new Date().toISOString(),
+        created_at: getNow().toISOString(),
         is_read: true,
         is_archived: false,
         deleted_at: null,
