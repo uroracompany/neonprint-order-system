@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import useNotifications from "../hooks/useNotifications";
 import { __resetRealtimeCoordinatorForTests } from "../utils/realtimeCoordinator";
+import { setServerTime } from "../utils/serverTime";
 import { supabase } from "../../supabaseClient";
 
 vi.mock("../../supabaseClient", () => ({
@@ -394,6 +395,29 @@ describe("useNotifications", () => {
     });
 
     expect(result.current.notifications).toHaveLength(0);
+  });
+
+  it("dates deleted, read and archived notifications with the time of the server, not of the computer", async () => {
+    setServerTime(Date.parse("2040-03-01T12:00:00Z"));
+    try {
+      setupSupabase({
+        notificationRows: [makeNotification({ id: "one" }), makeNotification({ id: "two", title: "Otro cliente" })],
+        mutationResults: [{ data: [{ id: "one" }], error: null }],
+      });
+      const { result } = renderHook(() => useNotifications(userId));
+      await waitFor(() => expect(result.current.notifications).toHaveLength(2));
+
+      await act(async () => { await result.current.markAsRead("one"); });
+      expect(result.current.notifications.find(({ id }) => id === "one").read_at).toMatch(/^2040-03-01T12:00/);
+      await act(async () => { await result.current.archive("two"); });
+      expect(result.current.archivedNotifications[0].archived_at).toMatch(/^2040-03-01T12:00/);
+
+      await act(async () => { await result.current.deleteNotificationsByScope("active"); });
+      const [changes] = supabase.from.mock.results.flatMap(({ value }) => value.update.mock.calls).at(-1);
+      expect(changes.deleted_at).toMatch(/^2040-03-01T12:00/);
+    } finally {
+      setServerTime(null);
+    }
   });
 
   it("clears visible notifications immediately when the authenticated user changes", async () => {
