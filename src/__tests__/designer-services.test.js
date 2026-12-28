@@ -70,6 +70,15 @@ describe("steps of an order in Diseño", () => {
     expect(rpc.mock.calls.map(([, args]) => args.p_expected_updated_at)).toEqual([order.updated_at, "nueva"]);
   });
 
+  it("saves the Voucher in the order that went to Caja before the screen knew it", async () => {
+    rpc.mockResolvedValueOnce(STALE);
+    const answer = await updateDesignerOrder(order, { preview_image: "r2://order-previews/nuevo.png" }, async () => ({ ...order, updated_at: "nueva", status: "in_Quote" }));
+    expect(answer.error).toBeNull();
+    expect(rpc).toHaveBeenLastCalledWith("update_invoiced_order_work", {
+      p_order_id: ORDER_ID, p_expected_updated_at: "nueva", p_changes: { preview_image: "r2://order-previews/nuevo.png" },
+    });
+  });
+
   it("keeps trying while files that upload together go on changing the order", async () => {
     rpc.mockResolvedValueOnce(STALE).mockResolvedValueOnce(STALE).mockResolvedValueOnce(STALE);
     let version = 0;
