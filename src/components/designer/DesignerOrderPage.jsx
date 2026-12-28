@@ -89,7 +89,7 @@ export default function DesignerOrderPage({
 
   // Answers { problem, order }: "" or why it could not be saved, and the order as it is now.
   const save = async (edits, failure, done) => {
-    const { error } = await updateDesignerOrder(order, edits, onRefresh, { isInvoiced: isCompleting, isAdmin: Boolean(adminRights) });
+    const { error } = await updateDesignerOrder(order, edits, onRefresh, { isAdmin: Boolean(adminRights) });
     // Also after an error: if someone changed the order first, the person sees the new version.
     const current = await onRefresh(order.id);
     // The server may have saved it although its answer never came.
