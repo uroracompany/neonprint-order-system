@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DTF, DTF_PRINTERS, NOW, PRINTERS, ROOM, makeWorkFile, makeWorkOrder } from "../test-utils/production-work";
-import { STEP, countOpenWork, countPrinterWork, describeQueue, describeWorkPlace, getAreaPrinters, getDownloadName, getFileStep, getMachineWork, getPrinterOptions, getPrinterQueues, getProductionWork, isTypeMissing, matchesWork } from "../utils/productionWork";
+import { STEP, countOpenWork, describeQueue, describeWorkPlace, getAreaPrinters, getDownloadName, getFileStep, getMachineWork, getPrinterOptions, getPrinterQueues, getProductionWork, groupPrinterWork, isTypeMissing, matchesWork } from "../utils/productionWork";
 
 const workOf = (orders, options = {}) => getProductionWork(orders, { area: DTF, now: NOW, ...options });
 const plot = (id, row = {}) => makeWorkFile(id, { production_area_code: "ploteo", print_type: "estandar", ...row });
@@ -124,7 +124,8 @@ describe("printers of an area", () => {
 
   it("without a leader have the work of their type, unless two of them make it", () => {
     const files = [{ print_type: "uv" }, { print_type: "uv" }, { print_type: null }, { print_type: "estandar" }, { print_type: "estandar", printer_id: "e2" }];
-    expect(countPrinterWork(files, [...DTF_PRINTERS, ...PRINTERS])).toEqual({ s1: 0, t1: 0, u1: 2, e1: 0, e2: 1, r1: 0 });
+    const groups = groupPrinterWork(files, [...DTF_PRINTERS, ...PRINTERS]);
+    expect(Object.fromEntries(Object.entries(groups).map(([id, own]) => [id, own.length]))).toEqual({ s1: 0, t1: 0, u1: 2, e1: 0, e2: 1, r1: 0, none: 2 });
   });
 });
 

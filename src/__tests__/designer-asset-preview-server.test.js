@@ -4,7 +4,6 @@ import {
   createDesignerPreviewBuffer,
   getDesignerPreviewObjectPath,
   isCanonicalOrderAssetObjectKey,
-  isDesignerBrowserPdf,
   isDesignerPreviewObjectPath,
   isDesignerPreviewableRaster,
 } from "../../server/order-asset-preview.js";
@@ -12,7 +11,7 @@ import {
 const orderId = "11111111-1111-4111-8111-111111111111";
 
 describe("Designer asset preview server helpers", () => {
-  it("recognizes supported raster assets and browser-native PDFs only from order design assets", () => {
+  it("recognizes supported raster assets only from order design assets", () => {
     const tiff = {
       order_id: orderId,
       provider: "r2",
@@ -22,10 +21,8 @@ describe("Designer asset preview server helpers", () => {
       content_type: "image/tiff",
       category: "design",
     };
-    const pdf = { ...tiff, original_filename: "design.pdf", object_key: `orders/${orderId}/files/design.pdf`, content_type: "application/pdf" };
 
     expect(isDesignerPreviewableRaster(tiff)).toBe(true);
-    expect(isDesignerBrowserPdf(pdf)).toBe(true);
     expect(isDesignerPreviewableRaster({ ...tiff, content_type: "image/svg+xml" })).toBe(false);
     expect(isDesignerPreviewableRaster({ ...tiff, category: "payment" })).toBe(false);
   });
@@ -65,7 +62,6 @@ describe("Designer asset preview server helpers", () => {
 
     expect(isCanonicalOrderAssetObjectKey({ orderId, objectKey })).toBe(false);
     expect(isDesignerPreviewableRaster(fileRecord)).toBe(false);
-    expect(isDesignerBrowserPdf({ ...fileRecord, content_type: "application/pdf" })).toBe(false);
     expect(getDesignerPreviewObjectPath({
       orderId,
       provider: "r2",

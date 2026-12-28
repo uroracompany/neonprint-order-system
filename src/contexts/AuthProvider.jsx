@@ -2,13 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
 import { AuthContext } from "./authStateContext";
 import {
-  clearCachedAuthSession,
   consumeAuthNotice,
   expireAuthSession,
   getAuthSession,
   isInvalidRefreshTokenError,
   refreshAuthSession,
-  setCachedAuthSession,
   signOutAuth,
   subscribeToAuthInvalidation,
 } from "../utils/authManager";
@@ -43,7 +41,6 @@ export function AuthProvider({ children }) {
   }, []);
 
   const clearAuthState = useCallback(({ notice = null, error = null, clearNotice = false } = {}) => {
-    clearCachedAuthSession();
     if (!activeRef.current) return;
 
     setSession(null);
@@ -130,7 +127,6 @@ export function AuthProvider({ children }) {
       && userIdRef.current === nextUserId
     );
     if (!activeRef.current || (lifecycle !== null && providerLifecycleRef.current !== lifecycle)) return;
-    setCachedAuthSession(nextSession);
 
     const nextUser = nextSession?.user || null;
     const previousUserId = userIdRef.current;

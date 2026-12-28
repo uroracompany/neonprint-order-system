@@ -18,6 +18,7 @@ import OrderFinder from "../components/admin/OrderFinder";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
 import Analytics from "../components/analytics/Analytics";
 import BoardToast from "../components/workbench/BoardToast";
+import Segments from "../components/workbench/Segments";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
 import OrderPageLoading from "../components/workbench/orderpage/OrderPageLoading";
@@ -51,6 +52,7 @@ import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
 const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no exista.";
+const TEAM_TABS = [{ value: "users", label: "Personas", icon: "team" }, { value: "productivity", label: "Productividad", icon: "chart" }];
 const NO_CATALOG = { data: null, error: null };
 
 export default function PageAdmin() {
@@ -218,6 +220,7 @@ export default function PageAdmin() {
             {part.id === "home" && (
               <MonthPicker title={business?.title || ""} canGoBack={Boolean(business?.canGoBack)} canGoOn={Boolean(business && !business.isNow)} onMove={(step) => setMonth(addMonths(business.month, step))} />
             )}
+            {part.id === "team" && <Segments label="Ver del equipo" options={TEAM_TABS} value={tab} onChange={goToTab} />}
           </AdminNav>
           {part.id === "home" && (
             <AdminHome
@@ -234,7 +237,7 @@ export default function PageAdmin() {
           {part.id === "orders" && <AdminOrders views={views} error={error} list={list} onListChange={setList} isSearching={isSearching} userId={userId} onRetry={refresh} onAction={handleAction} />}
           {part.id === "clients" && <AdminClients {...shared} filter={clientFilter} onFilterChange={setClientFilter} onCreateOrder={createOrder} onOpenOrder={openAddress} />}
           {part.id === "money" && <AdminMoney {...shared} tab={tab} onTab={goToTab} onOpenOrder={openAddress} />}
-          {part.id === "team" && <AdminTeam {...shared} />}
+          {part.id === "team" && <AdminTeam {...shared} tab={tab} onTab={goToTab} />}
           {part.id === "shop" && <AdminShop {...shared} tab={tab} onTab={goToTab} />}
           {part.id === "analytics" && <Analytics onGo={goTo} onMessage={showToast} />}
         </div>

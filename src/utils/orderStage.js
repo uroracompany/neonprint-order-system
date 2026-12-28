@@ -69,14 +69,6 @@ export function getReturnReason(order) {
 }
 export const isOrderReturned = (order) => Boolean(getReturnReason(order));
 
-// An order with internal design that is Pending again may come back from Diseño or from Caja; only an open return
-// hand-off (`byCashier`) says it was Caja.
-export const getOrderReturnTitle = (order, byCashier = false) => (
-  !byCashier && normalizeOrderStatus(order?.status) === ORDER_STATUS.PENDING && order.order_design_type === "INTERNAL_DESING"
-    ? "Devuelta a Ventas"
-    : "Devuelta por Caja"
-);
-
 export const getOrderCode = (order) => `#${String(order?.id || "").slice(0, 8).toUpperCase()}`;
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];

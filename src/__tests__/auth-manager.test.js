@@ -124,11 +124,11 @@ describe("authManager", () => {
     authMock.signOut.mockResolvedValue({ error: null });
 
     const manager = await loadManager();
-    await expect(manager.maintainAuthSession({ forceRefresh: true, invalidateAtExpiry: true }))
+    await expect(manager.getFreshAccessToken({ forceRefresh: true }))
       .rejects.toMatchObject({ status: 429 });
 
     expect(authMock.signOut).not.toHaveBeenCalled();
-    await expect(manager.maintainAuthSession({ forceRefresh: true, invalidateAtExpiry: true }))
+    await expect(manager.getFreshAccessToken({ forceRefresh: true }))
       .rejects.toMatchObject({ status: 429 });
     expect(authMock.refreshSession).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
@@ -187,8 +187,9 @@ describe("authManager", () => {
     const listener = vi.fn();
     manager.subscribeToAuthInvalidation(listener);
 
-    await expect(manager.maintainAuthSession({ forceRefresh: true, invalidateAtExpiry: true }))
-      .rejects.toThrow("Invalid Refresh Token");
+    const error = await manager.getFreshAccessToken({ forceRefresh: true }).catch((reason) => reason);
+    expect(manager.isInvalidRefreshTokenError(error)).toBe(true);
+    await manager.expireAuthSession();
 
     expect(authMock.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(listener).toHaveBeenCalledWith({ notice: "SESSION_EXPIRED" });

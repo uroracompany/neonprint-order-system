@@ -4,16 +4,13 @@
 //   lists (clients), whose select has its own search.
 // - onFilter(id, value) changes a group; with the filters closed the applied ones show as chips that remove them.
 // - resultCount: how many orders match, for the button that closes the filters; null while it is not known.
+// - viewMode, onViewModeChange: useBoardLayout. Without the second one there is nothing to choose.
 // - items: [one, many], what the list is made of. Without `groups` there is no button of filters.
 import { useId, useRef, useState } from "react";
 import { FilterSelect } from "../../ui/FilterSelect";
 import BoardIcon from "./BoardIcon";
+import ViewSwitch from "./ViewSwitch";
 import "./OrderBoard.css";
-
-const VIEWS = [
-  { id: "table", label: "Ver en tabla", icon: "table" },
-  { id: "cards", label: "Ver en cartas", icon: "cards" },
-];
 
 export default function OrderToolbar({
   search,
@@ -41,7 +38,6 @@ export default function OrderToolbar({
   };
   let resultLabel = `Ver ${items}`;
   if (resultCount !== null) resultLabel = `Ver ${resultCount} ${resultCount === 1 ? item : items}`;
-  const otherView = VIEWS.find((view) => view.id !== viewMode);
 
   return (
     <section className="ob-toolbar" aria-label="Buscar y filtrar">
@@ -64,16 +60,7 @@ export default function OrderToolbar({
             <span>{filtersLabel}</span>
           </button>
         )}
-        <button type="button" className="ob-pill ob-pill--view" aria-label={otherView.label} onClick={() => onViewModeChange(otherView.id)}>
-          <BoardIcon name={otherView.icon} />
-        </button>
-        <div className="ob-views" role="group" aria-label="Forma de ver la lista">
-          {VIEWS.map((view) => (
-            <button key={view.id} type="button" aria-label={view.label} title={view.label} aria-pressed={viewMode === view.id} onClick={() => onViewModeChange(view.id)}>
-              <BoardIcon name={view.icon} />
-            </button>
-          ))}
-        </div>
+        {onViewModeChange && <ViewSwitch viewMode={viewMode} onChange={onViewModeChange} />}
       </div>
 
       {categories.length > 0 && (

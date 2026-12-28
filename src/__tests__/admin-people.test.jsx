@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const business = vi.hoisted(() => Object.fromEntries(["listClientAccounts", "listTeamWork", "listOpenCredits"].map((name) => [name, vi.fn()])));
+const business = vi.hoisted(() => Object.fromEntries(["listClientAccounts", "readTeamProductivity", "listOpenCredits", "listDebtors"].map((name) => [name, vi.fn()])));
 const people = vi.hoisted(() => Object.fromEntries([
   "listEmployees", "saveEmployee", "setEmployeeActive", "restoreEmployee", "retireEmployee", "retireClient", "restoreClient", "updateClient", "listClientOrders", "listClientPurchases",
 ].map((name) => [name, vi.fn()])));
@@ -15,11 +15,13 @@ vi.mock("../hooks/useInvoiceList", () => ({ useInvoiceList: () => invoices.list 
 import AdminClients from "../components/admin/AdminClients";
 import AdminDebtors from "../components/admin/AdminDebtors";
 import AdminTeam from "../components/admin/AdminTeam";
+import { TEAM } from "../test-utils/team-productivity";
 import { getNow } from "../utils/serverTime";
 
 const answer = (data) => ({ data, error: null });
 const daysAgo = (days) => new Date(getNow().getTime() - days * 86_400_000).toISOString();
 const onMessage = vi.fn();
+const onTab = vi.fn();
 const button = (name, where = screen) => where.getByRole("button", { name });
 const press = (name, where) => act(async () => { fireEvent.click(button(name, where)); });
 const write = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -70,6 +72,7 @@ describe("Quién debe", () => {
     const onOpenOrder = vi.fn();
     invoices.list = { loaded: true, failed: false, refresh: vi.fn(), all: [{ id: "f1", code: "F-1", billing_code: "B-10", client_id: "c1", client_name: "Café Aurora", client_phone: "8095550112", status: "partial", balance: 2000, sent_at: daysAgo(10), order_id: "o1" }] };
     business.listOpenCredits.mockResolvedValue(answer([{ id: "r1", order_id: "o2", client_id: "c2", invoice_number: "B-2", issued_at: daysAgo(90), client: { name: "Colegio Sur", phone: null } }]));
+    business.listDebtors.mockResolvedValue(answer([{ id: "f1", client: { id: "c1", name: "Café Aurora", phone: "8095550199" } }]));
     await open(<AdminDebtors userId="yo" onOpenInvoice={onOpenInvoice} onOpenOrder={onOpenOrder} />);
     expect(screen.getByText("Te deben RD$ 2,000 en total")).toBeInTheDocument();
     const [oldest, newest] = screen.getAllByRole("button", { name: "Ver" });
@@ -80,7 +83,7 @@ describe("Quién debe", () => {
     expect(onOpenOrder).toHaveBeenCalledWith("o2");
     if (screen.queryByRole("dialog")) await press("Cerrar", dialog());
     await act(async () => { fireEvent.click(newest); });
-    expect(screen.getByRole("link", { name: "Recordarle por WhatsApp" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Recordarle por WhatsApp" }).href).toContain("8095550199");
     await press("Ver B-10");
     expect(onOpenInvoice).toHaveBeenCalledWith("f1");
   });
@@ -88,11 +91,10 @@ describe("Quién debe", () => {
 
 describe("Equipo", () => {
   const person = (extra) => ({ id: "carla", name: "Carla Ruiz", email: "carla@food.test", role: "seller", employment_status: true, deleted_at: null, ...extra });
-  const openTeam = () => open(<AdminTeam userId="yo" onMessage={onMessage} />);
-  const card = (name) => within(screen.getByText(name).closest("article"));
+  const openTeam = () => open(<AdminTeam userId="yo" tab="users" onTab={onTab} onMessage={onMessage} />);
   beforeEach(() => {
-    people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
-    business.listTeamWork.mockResolvedValue(answer([]));
+    people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", email: "rosa@food.test", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
+    business.readTeamProductivity.mockResolvedValue(answer(TEAM));
   });
 
   it("adds an employee only with a password that is long enough", async () => {
@@ -115,7 +117,7 @@ describe("Equipo", () => {
   it("does not let who has work leave, and says why", async () => {
     people.retireEmployee.mockResolvedValue({ data: null, error: new Error("Todavía tiene 2 trabajos a su nombre. Pásaselos a otra persona primero.") });
     await openTeam();
-    await press("Administrar", card("Carla Ruiz"));
+    await press("Editar a Carla Ruiz");
     await press("Dar de baja", dialog());
     await press("Dar de baja", dialog("¿Dar de baja a Carla Ruiz?"));
     expect(screen.getByText(/Todavía tiene 2 trabajos/)).toBeInTheDocument();
@@ -124,11 +126,68 @@ describe("Equipo", () => {
 
   it("does not let the person who looks leave themselves out", async () => {
     await openTeam();
-    await press("Administrar", card("Rosa Gil"));
+    await press("Editar a Rosa Gil");
     expect(screen.queryByRole("button", { name: "Desactivar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Dar de baja" })).not.toBeInTheDocument();
-    await press("Editar datos");
     expect(screen.queryByText("¿Dónde trabaja?")).not.toBeInTheDocument();
+  });
+
+  it("finds somebody and changes their data at once", async () => {
+    people.saveEmployee.mockResolvedValue(answer({}));
+    await openTeam();
+    await act(async () => write("Buscar a un empleado", "carla@"));
+    expect(screen.queryByText("Rosa Gil")).not.toBeInTheDocument();
+    await press("Editar a Carla Ruiz");
+    expect(button("Guardar cambios")).toBeDisabled();
+    write("Nombre", "Carla Ruiz Mota");
+    await press("Guardar cambios");
+    expect(people.saveEmployee).toHaveBeenCalledWith("carla", { name: "Carla Ruiz Mota", email: "carla@food.test", role: "seller", password: "" });
+    expect(onMessage).toHaveBeenCalledWith("Cambios guardados");
+  });
+
+  it("stops somebody after asking, and lets them enter again without it", async () => {
+    people.setEmployeeActive.mockResolvedValue(answer({}));
+    people.listEmployees.mockResolvedValue(answer([person(), person({ id: "beto", name: "Beto", employment_status: false })]));
+    await openTeam();
+    await press("Editar a Carla Ruiz");
+    await press("Desactivar");
+    expect(people.setEmployeeActive).not.toHaveBeenCalled();
+    await press("Desactivar", dialog("¿Desactivar a Carla Ruiz?"));
+    expect(people.setEmployeeActive).toHaveBeenCalledWith("carla", false);
+    await press("Editar a Beto");
+    await press("Activar");
+    expect(people.setEmployeeActive).toHaveBeenLastCalledWith("beto", true);
+  });
+
+  it("brings back somebody who left, whose data is not a form", async () => {
+    people.restoreEmployee.mockResolvedValue(answer({}));
+    await openTeam();
+    await press("Ver las de baja (1)");
+    await press("Editar a Ana Paz");
+    expect(screen.queryByLabelText("Nombre")).not.toBeInTheDocument();
+    await press("Volver al equipo");
+    expect(people.restoreEmployee).toHaveBeenCalledWith("ana");
+  });
+
+  it("leads from a department to its productivity", async () => {
+    await openTeam();
+    await press("Ver la productividad de Ventas");
+    expect(onTab).toHaveBeenCalledWith("productivity");
+  });
+
+  it("puts each person in the table with what they did this month", async () => {
+    await openTeam();
+    const sales = within(screen.getByRole("rowgroup", { name: "Ventas" }));
+    expect(sales.getByRole("row", { name: /Carla Ruiz/ })).toHaveTextContent("RD$ 300,000");
+    expect(screen.getByRole("columnheader", { name: "Contra el mes anterior" })).toBeInTheDocument();
+  });
+
+  it("shows only the department that is chosen, but searches in all of them", async () => {
+    await openTeam();
+    await press("Administración");
+    expect(screen.queryByText("Carla Ruiz")).not.toBeInTheDocument();
+    await act(async () => write("Buscar a un empleado", "carla"));
+    expect(screen.getByText("Carla Ruiz")).toBeInTheDocument();
   });
 
   it("shows who left only when asked", async () => {
@@ -139,7 +198,7 @@ describe("Equipo", () => {
   });
 
   it("still shows the team when what they did cannot be read", async () => {
-    business.listTeamWork.mockResolvedValue({ data: null, error: { message: "sin red" } });
+    business.readTeamProductivity.mockResolvedValue({ data: null, error: { message: "sin red" } });
     await openTeam();
     expect(screen.getByText("Carla Ruiz")).toBeInTheDocument();
     expect(screen.getByText("No se pudo cargar lo que hizo cada uno.")).toBeInTheDocument();

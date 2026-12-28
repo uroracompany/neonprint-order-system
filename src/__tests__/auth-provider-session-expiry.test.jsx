@@ -6,11 +6,9 @@ import { useAuth } from "../hooks/useAuth";
 
 const authManagerMock = vi.hoisted(() => ({
   invalidationHandler: null,
-  clearCachedAuthSession: vi.fn(),
   consumeAuthNotice: vi.fn(() => null),
   getAuthSession: vi.fn(),
   refreshAuthSession: vi.fn(),
-  setCachedAuthSession: vi.fn(),
   signOutAuth: vi.fn(),
   subscribeToAuthInvalidation: vi.fn(),
 }));

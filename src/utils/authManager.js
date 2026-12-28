@@ -14,7 +14,6 @@ const TOKEN_REFRESH_RETRY_JITTER_MAX_MS = 10_000;
 let sessionPromise = null;
 let refreshPromise = null;
 let sessionEndPromise = null;
-let cachedSession = null;
 let pendingAuthNotice = null;
 let refreshFailureCount = 0;
 let refreshBlockedUntil = 0;
@@ -95,14 +94,6 @@ const notifyInvalidation = (notice) => {
   });
 };
 
-export function setCachedAuthSession(session) {
-  cachedSession = session || null;
-}
-
-export function clearCachedAuthSession() {
-  cachedSession = null;
-}
-
 export function markAuthNotice(code) {
   pendingAuthNotice = code || null;
 }
@@ -123,7 +114,6 @@ export async function getAuthSession({ forceRefresh = false } = {}) {
     .then(({ data, error }) => {
       if (error) throw error;
       const session = data?.session || null;
-      setCachedAuthSession(session);
       logAuthDebug("getSession", "end", { durationMs: Date.now() - startedAt });
       return session;
     })
@@ -161,7 +151,6 @@ export async function refreshAuthSession({ forceRefresh = false, rejectedAccessT
       const { data, error } = await supabase.auth.refreshSession();
       if (error) throw error;
       const refreshed = data?.session || null;
-      setCachedAuthSession(refreshed);
       resetRateLimit();
       logAuthDebug("refreshSession", "end", { durationMs: Date.now() - startedAt });
       return refreshed;
@@ -176,21 +165,6 @@ export async function refreshAuthSession({ forceRefresh = false, rejectedAccessT
 
   refreshPromise = request;
   return request;
-}
-
-export async function maintainAuthSession({ forceRefresh = false, invalidateAtExpiry = false } = {}) {
-  try {
-    const session = await getAuthSession();
-    if (!session?.access_token) return null;
-    if (!forceRefresh && isSessionFreshEnough(session)) return session;
-    return await refreshAuthSession({ forceRefresh: true });
-  } catch (error) {
-    const expiry = Number(cachedSession?.expires_at) * 1_000;
-    if (isInvalidRefreshTokenError(error) || (invalidateAtExpiry && expiry && expiry <= Date.now())) {
-      await expireAuthSession();
-    }
-    throw error;
-  }
 }
 
 export async function getFreshAccessToken({ forceRefresh = false, rejectedAccessToken = null } = {}) {
@@ -226,7 +200,6 @@ async function endAuthSession({ scope = "global", notice = null, suppressRemoteE
       const { error } = await supabase.auth.signOut({ scope });
       if (error && !suppressRemoteError) throw error;
     } finally {
-      clearCachedAuthSession();
       if (scope === "global") clearAuthSessionStorage();
       if (notice) notifyInvalidation(notice);
     }
@@ -263,5 +236,4 @@ export function __resetAuthManagerForTests() {
   refreshFailureCount = 0;
   refreshBlockedUntil = 0;
   invalidationListeners.clear();
-  clearCachedAuthSession();
 }

@@ -1,6 +1,7 @@
 // Orders as one joined table. `columns` picks and sorts the columns of each screen; every column says its width on a
 // wide, medium and narrow board (null hides it there). On phones each row becomes a compact block. A list that is not of
-// orders brings its own columns, as in COLUMNS.
+// orders brings its own columns, as in COLUMNS. With `groups`, [{ key, name, stage, views }], the rows go under a band for each
+// one, where each column draws its `renderGroup(group)`.
 import { getAvatarInitials } from "../../../utils/avatar-initials";
 import { OrderMenu, PrimaryAction, QuickActions } from "./OrderActions";
 import OrderMarks from "./OrderMarks";
@@ -77,8 +78,21 @@ const getTemplates = (columns) => Object.fromEntries(["wide", "medium", "narrow"
   [`--ob-columns-${size}`, columns.map(({ widths }) => widths[index]).filter(Boolean).join(" ")]
 )));
 
-export default function OrderTable({ views, columns: shown = ORDER_TABLE_COLUMNS, label = "Órdenes", onAction, getBadge, busy = false, firstRow = null, skeletonRows = 0, footer = null }) {
+export default function OrderTable({ views = [], groups = [], columns: shown = ORDER_TABLE_COLUMNS, label = "Órdenes", onAction, getBadge, busy = false, firstRow = null, skeletonRows = 0, footer = null }) {
   const columns = shown.map((column) => (typeof column === "string" ? { key: column, ...COLUMNS[column] } : column));
+  const drawRow = (view) => (
+    <div key={view.id} role="row" className={`ob-row${view.returned ? " is-returned" : ""}`} data-stage={view.stage} data-item-id={view.id}>
+      {columns.map(({ key, render }) => (
+        <div
+          key={key}
+          role="cell"
+          className={`ob-cell--${key}${key === "next" && !view.rowAction ? " is-notice" : ""}${key === "delivery" && view.delivery?.late ? " is-late" : ""}`}
+        >
+          {render({ view, onAction, busy, badge: getBadge?.(view.order) })}
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className="ob-table" style={getTemplates(columns)}>
       <div role="table" aria-label={label} aria-busy={skeletonRows > 0}>
@@ -90,17 +104,13 @@ export default function OrderTable({ views, columns: shown = ORDER_TABLE_COLUMNS
           ))}
         </div>
         {firstRow && <div role="row"><div role="cell" aria-colspan={columns.length}>{firstRow}</div></div>}
-        {views.map((view) => (
-          <div key={view.id} role="row" className={`ob-row${view.returned ? " is-returned" : ""}`} data-stage={view.stage} data-item-id={view.id}>
-            {columns.map(({ key, render }) => (
-              <div
-                key={key}
-                role="cell"
-                className={`ob-cell--${key}${key === "next" && !view.rowAction ? " is-notice" : ""}${key === "delivery" && view.delivery?.late ? " is-late" : ""}`}
-              >
-                {render({ view, onAction, busy, badge: getBadge?.(view.order) })}
-              </div>
-            ))}
+        {views.map(drawRow)}
+        {groups.map((group) => (
+          <div key={group.key} role="rowgroup" aria-label={group.name} data-stage={group.stage}>
+            <div role="row" className="ob-band">
+              {columns.map(({ key, renderGroup }) => <div key={key} role="cell" className={`ob-cell--${key}`}>{renderGroup?.(group)}</div>)}
+            </div>
+            {group.views.map(drawRow)}
           </div>
         ))}
         {Array.from({ length: skeletonRows }, (_, index) => (

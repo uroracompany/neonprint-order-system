@@ -11,9 +11,9 @@ usuarios).
 - Cada archivo de `api/` es un punto de entrada mínimo: método, límite de peticiones
   (`server/rateLimit.js`) y llamada a un handler.
 - La lógica vive en `server/*-handler.js`, que recibe dependencias por parámetro y se
-  puede probar sin Vercel (`server/__tests__`).
-- Se agrupan rutas relacionadas en una función (`api/profile.js` sirve seis perfiles
-  con `?scope=`, y `vercel.json` conserva las URLs antiguas con rewrites).
+  puede probar sin Vercel (`src/__tests__`).
+- Se agrupan rutas relacionadas en una función (`api/admin.js` sirve todas las acciones de usuarios
+  y clientes según `action`).
 - Todo handler que use la `service_role` valida antes el Bearer token, el perfil y el
   rol (`server/auth-middleware.js`). La autoridad es `profiles.role`.
 

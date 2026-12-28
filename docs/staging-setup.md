@@ -4,8 +4,8 @@ Proyecto Supabase de staging: `neonprint-staging`, ref `yhnjojixrepwolpaqecq`.
 Producción es otro proyecto y **nunca** se usa para desarrollo ni Preview.
 
 ## Hecho
-- Esquema aplicado desde `supabase/baseline/schema.sql` y verificado con
-  `npm run db:verify-staging` (42 tablas, 312 funciones, políticas, buckets…).
+- Esquema creado con `npm run db:bootstrap-staging` y comprobado con
+  `npm run db:verify-staging`.
 - 4 de 5 jobs de `pg_cron` creados (`dispatch-*` y `purge-expired-notifications-daily`).
 - Producción protegida: el ruleset `Food Taster: protect main` exige PR y los checks
   `Quality checks` + `Food Taster gate` con la rama al día.

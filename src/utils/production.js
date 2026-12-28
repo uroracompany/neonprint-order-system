@@ -1,20 +1,9 @@
 import {
-  PRODUCTION_AREA_LABELS,
   PRODUCTION_FILE_STATUS,
   PRODUCTION_FILE_STATUS_LABELS,
   getFileNameFromUrl,
 } from "./constants";
 import { getOrderFiles } from "./orderAssets";
-
-export const isProductionFileDetailsComplete = ({
-  publicLabel,
-  areaCode,
-} = {}) => (
-  typeof publicLabel === "string"
-  && Boolean(publicLabel.trim())
-  && typeof areaCode === "string"
-  && Boolean(areaCode.trim())
-);
 
 export const normalizeProductionFile = (file, index = 0) => {
   if (!file) return null;
@@ -81,38 +70,3 @@ export const getProductionFileStatusLabel = (status) => (
   PRODUCTION_FILE_STATUS_LABELS[status] || "Pendiente"
 );
 
-export const buildProductionFileRows = ({ orderId, urls, files, areaCodes, publicLabels, materialNames, terminationNames, userId }) => (
-  (urls || []).map((url, index) => ({
-    order_id: orderId,
-    url,
-    filename: files?.[index]?.name || getFileNameFromUrl(url),
-    public_label: String(publicLabels?.[index] || "").trim() || null,
-    production_area_code: areaCodes?.[index] || null,
-    material_names: Array.from(new Set((materialNames?.[index] || []).map((name) => String(name || "").trim()).filter(Boolean))),
-    termination_name: String(terminationNames?.[index] || "").trim() || null,
-    status: PRODUCTION_FILE_STATUS.PENDING,
-    created_by: userId || null,
-    updated_by: userId || null,
-  }))
-);
-
-export const buildProductionCatalogs = (materials = [], terminations = []) => {
-  const byArea = { materials: {}, terminations: {} };
-
-  materials.forEach((item) => {
-    const area = String(item?.production_area_code || "").trim();
-    const name = String(item?.name || "").trim();
-    if (!area || !name) return;
-    byArea.materials[area] = [...(byArea.materials[area] || []), name];
-  });
-  terminations.forEach((item) => {
-    const area = String(item?.production_area_code || "").trim();
-    const name = String(item?.name || "").trim();
-    if (!area || !name) return;
-    byArea.terminations[area] = [...(byArea.terminations[area] || []), name];
-  });
-
-  Object.values(byArea.materials).forEach((items) => items.sort((a, b) => a.localeCompare(b, "es")));
-  Object.values(byArea.terminations).forEach((items) => items.sort((a, b) => a.localeCompare(b, "es")));
-  return byArea;
-};

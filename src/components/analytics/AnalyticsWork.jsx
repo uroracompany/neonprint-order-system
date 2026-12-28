@@ -1,20 +1,16 @@
-// "Operación": how long the work takes, where it stops, and how much the machines and the people do. view: presentAnalytics.
+// "Operación": how long the work takes, where it stops, and when it comes in. view: presentAnalytics.
 import { NEEDS, ORDERS_NEEDED } from "../../utils/businessAnalyticsView";
-import { formatTime, sayPeriod } from "../../utils/businessPeriods";
-import { countOf, formatPercent } from "../../utils/businessSummaryView";
+import { formatTime } from "../../utils/businessPeriods";
+import { countOf } from "../../utils/businessSummaryView";
 import BusinessFigures from "../admin/BusinessFigures";
-import ChangeNote from "../admin/ChangeNote";
 import Panel from "../admin/Panel";
 import ChartKey from "../charts/ChartKey";
 import HeatGrid from "../charts/HeatGrid";
-import HorizontalBars from "../charts/HorizontalBars";
 import LineChart from "../charts/LineChart";
-import { PersonAvatar } from "../workbench/PersonOption";
 import NotYet from "./NotYet";
 import StageTimes from "./StageTimes";
 
 const ORDERS = { one: "orden", many: "órdenes", saved: "órdenes guardadas" };
-const FILES = { one: "archivo", many: "archivos", saved: "archivos en 6 meses" };
 const MARKS = [0, 5, 10, 15];
 const plain = (text) => ({ change: null, text });
 
@@ -35,14 +31,14 @@ function WorkFlow({ stuck, longest }) {
 }
 
 export default function AnalyticsWork({ view }) {
-  const { work, known, recorded, range } = view;
-  const { stages, stuck, longest, leadWeeks, printers, busiest, busy, people } = work;
+  const { work, known, recorded } = view;
+  const { stages, stuck, longest, leadWeeks, busy } = work;
   const hasWeeks = known >= NEEDS.leadWeeks && leadWeeks.length > 1 && recorded >= ORDERS_NEEDED;
   return (
     <>
       <div className="an-figures"><BusinessFigures figures={getFigures(work)} /></div>
       <div className="ah-pair">
-        <Panel title="Dónde se detiene el trabajo" hint="Tiempo de una orden en cada etapa" aside={stages.some(({ usual }) => usual) && <ChartKey items={[["Lo normal", "limit"]]} />}>
+        <Panel title="Dónde se detiene el trabajo" hint="Tiempo de una orden en cada etapa, con noches y domingos" aside={stages.some(({ usual }) => usual) && <ChartKey items={[["Lo normal", "limit"]]} />}>
           <StageTimes stages={stages} stuck={stuck} />
           <p className="ah-say"><WorkFlow stuck={stuck} longest={longest} /></p>
         </Panel>
@@ -61,36 +57,10 @@ export default function AnalyticsWork({ view }) {
             : <NotYet known={recorded} needs={ORDERS_NEEDED} unit={ORDERS} text="Con 30 órdenes verás si vas más rápido o más lento." />}
         </Panel>
       </div>
-      <div className="an-half">
-        <Panel title="Cuánto usas cada impresora" hint="Últimas 4 semanas contra sus mejores semanas">
-          {known < NEEDS.printers
-            ? <NotYet known={known} needs={NEEDS.printers} text="Con 8 semanas se sabe cuánto puede dar cada una." />
-            : printers.length > 0
-              ? <HorizontalBars top={1} rows={printers.map(({ key, name, use }) => ({ key, name, value: use, text: formatPercent(use) }))} />
-              : <NotYet known={busiest} needs={ORDERS_NEEDED} unit={FILES} text="Con 30 archivos en una impresora se sabe cuánto puede dar." />}
-        </Panel>
-        <Panel title="Cuándo entra el trabajo" hint="Órdenes nuevas por día y hora, en 4 meses">
-          <HeatGrid caption="Más oscuro, más órdenes" columns={busy.hours} rows={busy.rows} describe={(day, hour, value) => `${day} a las ${hour}: ${countOf(value, "orden", "órdenes")}`} />
-          {busy.peak && <p className="ah-say">La hora más fuerte es el <b>{busy.peak.day} a las {busy.peak.hour}</b>.</p>}
-        </Panel>
-      </div>
-      {people.length > 0 && (
-        <Panel title="Productividad del equipo" hint={`Trabajos terminados ${sayPeriod(range)}`}>
-          <table className="an-table an-people">
-            <thead><tr><th scope="col">Persona</th><th scope="col">Trabajos</th><th scope="col">Contra antes</th><th scope="col">Tarda en cada uno</th></tr></thead>
-            <tbody>
-              {people.map((person) => (
-                <tr key={person.key}>
-                  <th scope="row"><div><PersonAvatar name={person.name} /><span>{person.name}<small>{person.area}</small></span></div></th>
-                  <td><b>{person.done}</b></td>
-                  <td><ChangeNote note={person.move || plain("Sin comparación")} /></td>
-                  <td>{formatTime(person.time)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
-      )}
+      <Panel title="Cuándo entra el trabajo" hint="Órdenes nuevas por día y hora, en 4 meses">
+        <HeatGrid caption="Más oscuro, más órdenes" columns={busy.hours} rows={busy.rows} describe={(day, hour, value) => `${day} a las ${hour}: ${countOf(value, "orden", "órdenes")}`} />
+        {busy.peak && <p className="ah-say">La hora más fuerte es el <b>{busy.peak.day} a las {busy.peak.hour}</b></p>}
+      </Panel>
     </>
   );
 }

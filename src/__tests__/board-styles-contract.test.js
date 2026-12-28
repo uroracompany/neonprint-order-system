@@ -39,6 +39,11 @@ describe("shared base of the order boards", () => {
     expect(css).not.toContain("scrollbar-gutter");
   });
 
+  it("keeps the header of every screen in sight, and what stays in sight below it", () => {
+    expect(readFileSync(`${WORKBENCH}/orderboard/BoardPage.css`, "utf8")).toMatch(/\.ob-page__top \{[^}]*position: sticky;[^}]*top: 0/);
+    expect(readFileSync(`${WORKBENCH}/orderpage/OrderPage.css`, "utf8")).toMatch(/\.op-side \{ position: sticky; top: calc\(var\(--ob-page-top\)/);
+  });
+
   it("lets a click on the drawing of a file box reach the button under it", () => {
     expect(readFileSync(`${WORKBENCH}/EmptyArt.css`, "utf8")).toMatch(/\.ea \{[^}]*pointer-events: none/);
   });

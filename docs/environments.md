@@ -7,7 +7,7 @@ con datos aislados**, y el desarrollo diario nunca toca datos reales.
 
 | Entorno | Para qué | Supabase | Vercel | Storage (R2) |
 |---|---|---|---|---|
-| **Local** | Desarrollo y pruebas del dev | Staging (o stack local con Docker) | `npm run dev` | `neonprint-order-files-dev` |
+| **Local** | Desarrollo y pruebas del dev | Staging | `npm run dev` | `neonprint-order-files-dev` |
 | **Staging** | Validar cambios y migraciones con datos sintéticos | Proyecto Supabase **separado** | Scope *Preview* | bucket de staging (dev) |
 | **Producción** | Clientes reales | `dnzouxbbmkgcpyvexmoy` (host fijado en `scripts/validate-supabase-client-env.mjs`) | Scope *Production* | `neonprint-order-files-prod` |
 
@@ -37,10 +37,9 @@ Estas acciones crean recursos o costos fuera del repo y **no** las hace el códi
 
 1. **Supabase:** crear un proyecto nuevo (p. ej. `neonprint-staging`), misma región
    que producción. Guardar sus claves en un gestor de secretos, nunca en el repo.
-2. **Esquema:** aplicar `supabase/baseline/schema.sql` con `npm run db:bootstrap-staging`
-   (pasos y límites en `supabase/README.md`). Después, con la CLI enlazada al proyecto
-   de staging, `npx supabase db push` para las migraciones nuevas.
-   Verificar dos veces que el `project-ref` es el de staging antes de ejecutar.
+2. **Esquema:** `npm run db:bootstrap-staging` crea la base completa, con todas las
+   migraciones (pasos y límites en `supabase/README.md`), y `npm run db:verify-staging`
+   la comprueba. Verificar dos veces que la cadena de conexión es la de staging.
 3. **Auth:** configurar *Site URL* y *Redirect URLs* con el dominio de Preview;
    activar *Leaked password protection*.
 4. **Datos:** usuarios y datos **sintéticos** (un usuario por rol). No copiar datos
@@ -53,14 +52,13 @@ Estas acciones crean recursos o costos fuera del repo y **no** las hace el códi
 7. **Vercel:** en el proyecto, variables con alcance *Preview* apuntando a staging
    (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, R2). Las de *Production* no se tocan.
-8. **GitHub:** proteger `main` exigiendo los checks de Food Taster (y, cuando sea
-   estable, `Migrations from scratch`).
+8. **GitHub:** proteger `main` exigiendo los checks de Food Taster.
 9. **Local:** en `.env.local` usar las claves de staging y `NEONPRINT_DEV_STRICT=1`.
 
 ## Flujo de promoción
 
 ```
-rama de feature ──► PR a main ──► CI (Food Taster + Migrations from scratch)
+rama de feature ──► PR a main ──► CI (Food Taster)
         │                                   │
         ▼                                   ▼
   Preview de Vercel (staging)        revisión + checks verdes
@@ -79,8 +77,7 @@ rama de feature ──► PR a main ──► CI (Food Taster + Migrations from 
 3. Revisar el advisor de seguridad y rendimiento en staging.
 4. Solo entonces aplicarla en producción, en horario de baja carga, con el plan de
    reversión escrito en el PR (migración inversa o restauración).
-5. El workflow `Migrations from scratch` (manual por ahora) verificará que todo el
-   historial aplica sobre una base vacía cuando se adapte `db reset` al baseline.
+5. Escribir su reverso en `supabase/rollback/` y su prueba en `supabase/tests/`.
 
 ### Cambios sin migración
 
@@ -92,15 +89,7 @@ shell. Si falla, revertir el commit de merge desde GitHub.
 Ver `.env.example`. Reglas fijas: ninguna clave secreta usa prefijo `VITE_`; la
 service-role solo existe en servidor; cada entorno tiene sus propios secretos.
 
-## Stack local opcional (sin tocar ningún servicio online)
+## Stack local con Docker
 
-Requiere Docker Desktop encendido:
-
-```powershell
-npx supabase start
-npx supabase db reset   # aplica migraciones y supabase/seed.sql
-```
-
-Usuarios del seed (solo local): `<rol>@neonprint.test`, contraseña `local-dev-only`.
-El seed está envuelto para no romper `db reset` si alguna tabla cambia; si imprime
-una advertencia `seed skipped`, ajusta `supabase/seed.sql`.
+Hoy no se puede usar: `npx supabase start` aplica `supabase/migrations/` sin las tablas
+base, que están en `supabase/baseline/`. El desarrollo se hace contra staging.

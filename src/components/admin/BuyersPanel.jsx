@@ -1,5 +1,5 @@
 // Who bought in the month, new or coming back, and the good clients that stopped ordering.
-// - buyers: { total, fresh, back }. gone: [{ id, name, phone, days }]. onSeeAll: the whole list of the ones that stopped.
+// - buyers: { total, fresh, back, isKnown }, `isKnown`: whether it can be told who is new. gone: [{ id, name, phone, days }]. onSeeAll: the whole list of the ones that stopped.
 import { LOST_AFTER_DAYS } from "../../utils/businessSummaryView";
 import { buildClientWhatsAppUrl } from "../../utils/clientWhatsApp";
 import { PersonLabel } from "../workbench/PersonOption";
@@ -10,10 +10,16 @@ const SHOWN = 3;
 const MESSAGE = "Hola, le escribimos de Neon Print. Hace tiempo que no sabemos de usted. ¿Tiene algún trabajo en el que le podamos ayudar?";
 
 export default function BuyersPanel({ monthName, buyers, gone, onSeeAll }) {
-  const { total, fresh, back } = buyers;
+  const { total, fresh, back, isKnown } = buyers;
   return (
-    <Panel title="Clientes" hint={total ? `${total} ${total === 1 ? "compró" : "compraron"} en ${monthName}` : `Todavía nadie ha comprado en ${monthName}`}>
-      {total > 0 && (
+    <Panel title="Clientes" hint={total ? `${isKnown ? `${total} c` : "C"}${total === 1 ? "ompró" : "ompraron"} en ${monthName}` : `Todavía nadie ha comprado en ${monthName}`}>
+      {total > 0 && !isKnown && (
+        <div className="ah-buyers ah-buyers--early">
+          <b>{total}</b>
+          <p>Con 2 meses de órdenes verás cuántos son nuevos y cuántos vuelven a comprar.</p>
+        </div>
+      )}
+      {total > 0 && isKnown && (
         <div className="ah-buyers">
           <div aria-hidden="true">
             {fresh > 0 && <i className="is-new" style={{ flex: fresh }} />}

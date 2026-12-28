@@ -4,15 +4,6 @@
 
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
 
-// Shown wherever an order has no description yet (the designer writes it).
-export const MISSING_DESCRIPTION_LABEL = "Sin descripción (la agrega Diseño)";
-// Shorter form for the description row of an order detail.
-export const MISSING_DESCRIPTION_SHORT_LABEL = "La agrega Diseño";
-
-export const getOrderDescriptionText = (order, fallback = MISSING_DESCRIPTION_LABEL) => (
-  hasText(order?.description) ? order.description.trim() : fallback
-);
-
 // What the designer still has to complete. Description and Voucher block "Enviar a Caja";
 // a "Por definir" delivery date is only a reminder (owner decision D4).
 export const getOrderCompletionGaps = (order) => {
@@ -31,4 +22,3 @@ export const getOrderCompletionGaps = (order) => {
     needsCompletion: blocking.length > 0,
   };
 };
-

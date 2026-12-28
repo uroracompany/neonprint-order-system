@@ -14,12 +14,16 @@ Ninguna migración ni SQL del repo crea las tablas base (`orders`, `profiles`, �
 la primera migración (`20260612…`) ya asume que existen. Por eso `db reset` / `db push`
 sobre una base **vacía** no funciona con `migrations/` solo.
 
-`baseline/schema.sql` resuelve el arranque de un proyecto nuevo. Es el **esquema actual**
-de producción (solo estructura, sin datos, sin secretos), generado el 2026-12-13 con
-consultas de solo lectura al catálogo: 42 tablas, 312 funciones, 54 triggers, 110
-índices, 74 políticas (public + storage), grants, 3 buckets y 11 tablas de la
-publicación realtime. Se aplicó el 2026-12-13 sobre el proyecto `neonprint-staging` y
-`npm run db:verify-staging` confirmó que los conteos coinciden con producción.
+`baseline/` resuelve el arranque de un proyecto nuevo:
+
+- `schema.sql`: la estructura de producción al 2026-12-13 (sin datos ni secretos),
+  sacada con consultas de solo lectura al catálogo.
+- `003-reference-data.sql`: las áreas de Producción y los plazos por etapa.
+- `004-browser-push.sql`: las alertas del navegador, que producción todavía no tenía ese día.
+
+Las migraciones posteriores al baseline (`BASELINE_LAST_VERSION`, en
+`scripts/bootstrap-staging-schema.mjs`) se aplican encima, en orden. Por eso el baseline
+**no hay que regenerarlo**: cada migración nueva entra sola en la próxima base que se cree.
 
 ### Crear staging con el baseline
 1. Crear el proyecto Supabase de staging y habilitar las extensiones `pg_cron`,
@@ -28,11 +32,13 @@ publicación realtime. Se aplicó el 2026-12-13 sobre el proyecto `neonprint-sta
    Si tu red es solo IPv4 (`getaddrinfo ENOTFOUND db.<ref>.supabase.co`), usa la cadena
    del **Session pooler** (usuario `postgres.<ref>`, host `aws-N-<región>.pooler.supabase.com`).
 3. `npm run db:bootstrap-staging`. El script se niega a ejecutarse contra producción
-   o contra una base que ya tenga tablas, aplica el baseline en una transacción y
-   registra las migraciones existentes como ya aplicadas.
-4. `npm run db:verify-staging` compara los conteos de objetos con los de producción.
-5. Desde ahí, las migraciones nuevas se aplican con `supabase db push` en staging y,
-   tras validarlas, en producción.
+   o contra una base que ya tenga tablas. Aplica el baseline y todas las migraciones
+   posteriores en una sola transacción: si algo falla, dice en qué archivo y la base
+   queda vacía otra vez.
+4. `npm run db:verify-staging` comprueba que no falte ninguna migración y que haya al
+   menos los objetos del baseline.
+5. Desde ahí, las migraciones nuevas se aplican primero en staging y, tras validarlas,
+   en producción.
 
 ### Qué NO incluye el baseline
 - Datos, usuarios de Auth y configuración de Auth (URLs de redirección, proveedores).
@@ -41,12 +47,9 @@ publicación realtime. Se aplicó el 2026-12-13 sobre el proyecto `neonprint-sta
 - Secretos de Vault y de Edge Functions.
 - Edge Functions (`supabase functions deploy`) y buckets de R2.
 
-### Mantenerlo al día
-Cada migración nueva cambia el esquema de producción; el baseline solo sirve para
-crear entornos nuevos. Regenerarlo antes de crear un entorno nuevo o tras muchos
-cambios, con `npx supabase db dump --schema-only --linked` (requiere `supabase login`
-y Docker) o repitiendo las consultas de catálogo de solo lectura, y comparando contra
-`supabase db diff`. Este baseline se generó por catálogo porque Docker no estaba disponible.
+### Cambiar el baseline
+Solo hace falta si un día se quiere acortar el historial. Al regenerarlo, cambiar también
+`BASELINE_LAST_VERSION` por la última migración que ya trae.
 
-> `supabase db reset` local sigue sin funcionar con `migrations/` solo; para un
-> stack local usa el mismo baseline con `psql` y luego las migraciones nuevas.
+> El stack local de la CLI (`supabase start`, `supabase db reset`) no funciona con este
+> historial, porque aplica `migrations/` sin el baseline. Para desarrollar se usa staging.

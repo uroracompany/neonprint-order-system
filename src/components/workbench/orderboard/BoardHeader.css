@@ -1,9 +1,9 @@
 @import "@fontsource-variable/plus-jakarta-sans/wght.css";
 @import "../tokens.css";
 
-/* Header of the order board (docs/architecture.md): a bar at the top, from side to side, which scrolls with the page. The
-   screen gives --ob-header-side so that its content lines up with the board. It sits above the board so that the
-   notifications open over it. */
+/* Header of the order board (docs/architecture.md): a bar at the top, from side to side, that BoardPage keeps in
+   sight. The screen gives --ob-header-side so that its content lines up with the board. The notifications open over what
+   goes under it. */
 .ob-header { position: relative; z-index: 15; display: flex; flex: 0 0 auto; align-items: center; gap: 12px; box-sizing: border-box; min-height: 72px; padding: 0 var(--ob-header-side, 32px); background: var(--ob-navy); color: var(--ob-white); font: 500 var(--ob-size-sm)/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif; }
 .ob-header *,
 .ob-header *::before,

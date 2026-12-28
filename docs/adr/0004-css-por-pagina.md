@@ -5,7 +5,7 @@
 ## Contexto
 Cada rol tiene una pantalla con identidad visual propia. El proyecto usa Tailwind 4
 (`src/index.css`) y hojas de estilo por página en `src/css-components/`
-(`page-designer.css`, `page-admin.css`, `page-kpi.css`…).
+(`page-designer.css`, `page-seller.css`, `page-production.css`).
 
 ## Decisión
 - Las pantallas siguen con su CSS propio con prefijo de clase por pantalla
@@ -15,8 +15,7 @@ Cada rol tiene una pantalla con identidad visual propia. El proyecto usa Tailwin
 
 ## Consecuencias
 - (+) Cada pantalla evoluciona sin afectar a las demás en lo visual.
-- (−) CSS muy grande (`page-kpi.css` ≈11 000 líneas, `page-admin.css` ≈6 600) y
-  con cascada global: los PR #21–#23 corrigieron diferencias entre desarrollo y
+- (−) Llegó a haber hojas de más de 10 000 líneas con cascada global: los PR #21–#23 corrigieron diferencias entre desarrollo y
   producción que venían de ese orden de carga.
 - (−) Un error de layout puede ser sutil (p. ej. el pie del drawer del diseñador con
   `flex: 1 1 220px` en columna).
@@ -31,3 +30,7 @@ Cada rol tiene una pantalla con identidad visual propia. El proyecto usa Tailwin
 ## Alternativas consideradas
 - CSS Modules o solo Tailwind: viable, pero exige reescritura; se evalúa dentro de la
   modularización, no antes.
+
+## Estado (2026-12-27)
+Las pantallas rehechas llevan su hoja junto a cada componente. De las hojas de página
+quedan tres, pequeñas, con la base común; nada nuevo se escribe en ellas.

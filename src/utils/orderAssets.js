@@ -23,10 +23,3 @@ export const getOrderFiles = (order) => normalizeAssetUrls(order?.order_file_url
 export const getReferenceImages = (order) => normalizeAssetUrls(order?.reference_images);
 export const getPreviewImage = (order) => normalizeAssetItem(order?.preview_image);
 
-export const serializeReferenceImages = (urls) => normalizeAssetUrls(urls);
-
-export const hasAnyOrderAsset = (order) => (
-  Boolean(getPreviewImage(order)) ||
-  getOrderFiles(order).length > 0 ||
-  getReferenceImages(order).length > 0
-);

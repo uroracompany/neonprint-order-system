@@ -38,7 +38,6 @@ import {
   listActiveProducers,
   listActiveProfilesByRoles,
   listActiveSemiAdmins,
-  listActiveStaff,
   listProfileContacts,
   listProfileNames,
   listProfilesByRole,
@@ -97,16 +96,6 @@ describe("profilesService", () => {
       ["select", "notification_sound_enabled"],
       ["eq", "id", "u1"],
       ["maybeSingle"],
-    ]);
-  });
-
-  it("listActiveStaff trae solo personal activo y no eliminado", async () => {
-    await listActiveStaff();
-    expect(lastChain()).toEqual([
-      ["from", "profiles"],
-      ["select", "id, name, email, role, employment_status, deleted_at"],
-      ["eq", "employment_status", true],
-      ["is", "deleted_at", null],
     ]);
   });
 

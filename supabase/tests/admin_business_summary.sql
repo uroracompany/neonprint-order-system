@@ -66,7 +66,7 @@ declare
   v_last date := (date_trunc('month', now() at time zone 'America/Santo_Domingo') - interval '1 month')::date;
   -- The first day of last month at noon, so it is always "to date".
   v_before timestamptz := (v_last + time '12:00') at time zone 'America/Santo_Domingo';
-  a jsonb; b jsonb; v_order uuid; v_order2 uuid; v_other uuid; v_invoice uuid; v_row record; v_role uuid;
+  a jsonb; b jsonb; v_client uuid; v_late uuid; v_order uuid; v_order2 uuid; v_other uuid; v_invoice uuid; v_row record; v_role uuid;
 begin
   -- Only Administración.
   foreach v_role in array array[v_seller, v_semi] loop
@@ -105,6 +105,41 @@ begin
   perform pg_temp.ok('an old client is not new', pg_temp.of_month(b, v_last, 'new_clients') = pg_temp.of_month(a, v_last, 'new_clients'));
   perform pg_temp.ok('owed today', (select (b->'ages'->0->>'amount')::numeric - (a->'ages'->0->>'amount')::numeric) = 2000);
   perform pg_temp.ok('twelve weeks', jsonb_array_length(b->'weeks') = 12);
+
+  -- Somebody written down long ago who buys now for the first time is new, and stays new when they buy again.
+  a := b;
+  v_client := pg_temp.client('Cliente apuntado hace tiempo', now() - interval '200 days');
+  perform pg_temp.bill(null, v_client, 100, 100, now(), 'paid');
+  perform pg_temp.bill(null, v_client, 100, 100, now(), 'paid');
+  b := public.admin_business_summary(v_last);
+  perform pg_temp.ok('new when they buy, not when they are written down', pg_temp.of_month(b, v_this, 'new_clients') - pg_temp.of_month(a, v_this, 'new_clients') = 1);
+
+  -- A cancelled order is not a new one of the week, the same as in Analítica.
+  a := b;
+  v_order2 := pg_temp.new_order(v_seller, v_client);
+  b := public.admin_business_summary(v_last);
+  perform pg_temp.ok('an order of this week', (b->'weeks'->11->>'orders')::int - (a->'weeks'->11->>'orders')::int = 1);
+  update private.order_history set cancelled_at = now() where order_id = v_order2;
+  perform pg_temp.ok('a cancelled order does not count', public.admin_business_summary(v_last)->'weeks' = a->'weeks');
+
+  -- Delivered on time or late, also when the cleanup has deleted the order.
+  a := public.admin_business_summary(v_last);
+  v_late := gen_random_uuid();
+  insert into private.order_history(order_id, client_name, created_at, due_on, delivered_at)
+  values (gen_random_uuid(), 'Prueba', v_before, v_last, v_before), (v_late, 'Prueba', v_before, v_last - 1, v_before), (gen_random_uuid(), 'Prueba', v_before, null, v_before);
+  b := public.admin_business_summary(v_last);
+  perform pg_temp.ok('delivered with a date', pg_temp.of_month(b, v_last, 'delivered') - pg_temp.of_month(a, v_last, 'delivered') = 2);
+  perform pg_temp.ok('and on time', pg_temp.of_month(b, v_last, 'on_time') - pg_temp.of_month(a, v_last, 'on_time') = 1);
+  -- One of the last minute of last month is not compared until this month gets there.
+  a := b;
+  insert into private.order_history(order_id, client_name, created_at, due_on, delivered_at)
+  values (gen_random_uuid(), 'Prueba', v_before, v_this, (v_this - interval '1 minute') at time zone 'America/Santo_Domingo');
+  b := public.admin_business_summary(v_last);
+  perform pg_temp.ok('until this same moment', pg_temp.of_month(b, v_last, 'on_time') - pg_temp.of_month(a, v_last, 'on_time') = 1
+    and pg_temp.of_month(b, v_last, 'on_time_to_date') - pg_temp.of_month(a, v_last, 'on_time_to_date')
+      = (v_this - interval '1 minute' < v_last + ((now() at time zone 'America/Santo_Domingo') - v_this))::int
+    and pg_temp.of_month(b, v_last, 'sales_to_date') between 1 and pg_temp.of_month(b, v_last, 'sales'));
+  perform pg_temp.ok('since the first order', (b->>'orders_since')::date <= v_last and (b->>'credits')::int >= 0);
 
   -- A draft, a returned and a void one do not count.
   a := b;

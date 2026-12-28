@@ -1,6 +1,7 @@
 // What Analítica says first: if each part of the business goes well, and the three things that move it the most now.
 import { formatTime } from "./businessPeriods";
-import { countOf, formatPercent, roundThousands } from "./businessSummaryView";
+import { countOf, formatPercent } from "./businessSummaryView";
+import { formatMoney } from "./money";
 
 // From which value something goes well, and from which one it only needs care; under it, somebody has to look at it.
 const LEVELS = {
@@ -22,24 +23,24 @@ const DAYS_TO_KNOW_CLIENTS = 90;
 
 function getSales({ hasMoney, money, orders, ordersNote }) {
   const change = hasMoney ? money?.billedNote.change ?? null : percentOf(ordersNote);
-  const now = hasMoney ? { value: roundThousands(money?.billed || 0), text: "facturado" } : { value: orders.toLocaleString("en-US"), text: "órdenes nuevas" };
+  const now = hasMoney ? { value: formatMoney(money?.billed), text: "facturado" } : { value: orders.toLocaleString("en-US"), text: "órdenes nuevas" };
   return { key: "sales", go: "money", name: hasMoney ? "Ventas" : "Órdenes", ...(change === null ? now : { value: signed(change), text: "contra el periodo anterior" }), state: getState("sales", change) };
 }
 
-function getProfit({ money }) {
+function getProfit({ money, moneyKnown }) {
   const sign = { key: "profit", go: "money", name: "Ganancia" };
   if (!money) return { ...sign, value: "Sin facturas", text: "empieza con la primera", state: null };
   if (!money.costs) return { ...sign, value: "Sin gastos", text: "escríbelos para saberla", state: null };
   const share = money.costs.shareUntilNow;
   if (share === null) return { ...sign, value: "Sin ventas", text: "todavía", state: null };
-  return { ...sign, value: share > 0 ? formatPercent(share) : "Aún no hay", text: share > 0 ? "de cada venta, a este ritmo" : "no cubre los gastos", state: getState("profit", share) };
+  return { ...sign, value: share > 0 ? formatPercent(share) : "Aún no hay", text: share > 0 ? "de cada venta, a este ritmo" : "no cubre los gastos", state: moneyKnown < DAYS_TO_JUDGE ? null : getState("profit", share) };
 }
 
 function getCollect({ money }) {
   const sign = { key: "collect", go: "money", name: "Cobro" };
   if (!money) return { ...sign, value: "Sin facturas", text: "empieza con la primera", state: null };
   const days = money.daysToCollect;
-  if (days === null) return { ...sign, value: roundThousands(money.owed), text: "te deben hoy", state: null };
+  if (days === null) return { ...sign, value: formatMoney(money.owed), text: "te deben hoy", state: null };
   return { ...sign, value: countOf(days, "día"), text: "tardas en cobrar", state: getState("collect", -days) };
 }
 
@@ -98,7 +99,7 @@ export function getFindings({ work, clients, money, projection, known, hasMoney 
       go: "clients",
       icon: "people",
       title: `${countOf(leaving.clients, "cliente bueno", "clientes buenos")} se ${leaving.clients === 1 ? "está" : "están"} perdiendo`,
-      text: `En el año ${clients.isByAmount ? `compraron ${roundThousands(leaving.amount)}` : `hicieron ${countOf(leaving.orders, "pedido")}`}. Llevan más de 45 días sin pedir.`,
+      text: `En el año ${clients.isByAmount ? `compraron ${formatMoney(leaving.amount)}` : `hicieron ${countOf(leaving.orders, "pedido")}`}. Llevan más de 45 días sin pedir.`,
     },
     room && known >= 300 && room.months < 12 && {
       key: "room",
@@ -114,7 +115,7 @@ export function getFindings({ work, clients, money, projection, known, hasMoney 
       title: `Tus 3 mejores clientes son el ${formatPercent(clients.first3)}`,
       text: `El mayor es ${first.name}, con ${formatPercent(first.share)} de ${clients.isByAmount ? "la venta" : "los pedidos"} del año.`,
     },
-    money?.owed > 0 && { key: "owed", go: "money", icon: "cash", title: `Te deben ${roundThousands(money.owed)}`, text: "Es dinero ya trabajado que todavía no entra a la caja." },
+    money?.owed > 0 && { key: "owed", go: "money", icon: "cash", title: `Te deben ${formatMoney(money.owed)}`, text: "Es dinero ya trabajado que todavía no entra a la caja." },
     !hasMoney && { key: "invoices", go: "money", icon: "receipt", title: "Falta el dinero", text: "Con la primera factura verás lo que vendes, lo que cobras y lo que te deben." },
     busy.peak && { key: "hours", go: "work", icon: "clock", title: `La hora más fuerte es el ${busy.peak.day} a las ${busy.peak.hour}`, text: "Es cuando entran más órdenes nuevas." },
   ];

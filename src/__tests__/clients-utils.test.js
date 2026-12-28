@@ -5,7 +5,6 @@ import {
   clientMatchesQuery,
   filterClientsByQuery,
   formatClientPhoneForStorage,
-  getSelectedClientOrderFields,
   formatPhoneForDisplay,
   normalizeClientPhone,
   orderMatchesClientFilter,
@@ -45,20 +44,6 @@ describe("client utilities", () => {
   it("filtra órdenes sin cliente registrado", () => {
     expect(orderMatchesClientFilter({ client_id: null }, NO_CLIENT_FILTER_VALUE)).toBe(true);
     expect(orderMatchesClientFilter({ client_id: "client-1" }, NO_CLIENT_FILTER_VALUE)).toBe(false);
-  });
-
-  it("mapea un cliente seleccionado a campos de orden", () => {
-    expect(getSelectedClientOrderFields(client, "client_contact")).toEqual({
-      client_id: "client-1",
-      client_name: "Imprenta Ámbar",
-      client_contact: "809-555-1234",
-    });
-  });
-
-  it("limpia solo client_id cuando se quita el cliente seleccionado", () => {
-    expect(getSelectedClientOrderFields(null, "client_contact")).toEqual({
-      client_id: null,
-    });
   });
 
   it("conserva los códigos de país al preparar teléfonos para guardar", () => {

@@ -30,6 +30,3 @@ export function getAuthMfaState(userId, { force = false } = {}) {
   return request;
 }
 
-export function __resetAuthMfaRequests() {
-  mfaPromises.clear();
-}

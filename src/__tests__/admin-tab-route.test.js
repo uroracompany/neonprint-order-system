@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getAdminTabFromSearch, getAdminTabSearch } from "../utils/adminTabRoute";
+import { getAdminPart, getAdminTabFromSearch, getAdminTabSearch } from "../utils/adminTabRoute";
 
 describe("admin tab route", () => {
   it("restaura una sección válida desde la URL", () => {
     expect(getAdminTabFromSearch("?tab=users")).toBe("users");
+    expect(getAdminPart(getAdminTabFromSearch("?tab=productivity")).id).toBe("team");
     expect(getAdminTabFromSearch("?tab=unknown")).toBe("overview");
     expect(getAdminTabFromSearch("?tab=profile")).toBe("overview");
   });

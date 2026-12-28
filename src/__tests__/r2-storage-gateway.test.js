@@ -9,10 +9,10 @@ import {
   parseR2Url,
   parseSupabaseAssetRef,
   presignR2Url,
-  shouldUseR2,
 } from "../../server/storage-gateway.js";
 
 const MB = 1024 * 1024;
+const shouldUseR2 = (options) => getOrderAssetUploadProvider(options).provider === "r2";
 const readProjectFile = (path) => readFileSync(join(process.cwd(), path), "utf8");
 const readLatestMigration = (suffix) => {
   const dir = join(process.cwd(), "supabase", "migrations");

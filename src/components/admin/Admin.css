@@ -18,6 +18,7 @@
 /* The bar over a list: what is seen of it, a short fact and its button */
 .ad-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
 .ad-bar > p { flex: 1; min-width: 0; font-weight: 700; }
+.ad-bar__end { margin-left: auto; }
 .sa-stages + .ad-bar { margin-top: 18px; }
 .ob-root .ad-bar .ob-search input { background: var(--ob-white); }
 .ob-root .ad-bar .ob-primary { gap: 8px; margin-left: auto; }
@@ -28,6 +29,7 @@
 .ad-tiles > div { padding: 12px 15px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); }
 .ad-tiles dt { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
 .ad-tiles dd { display: -webkit-box; margin: 0; overflow: hidden; font-size: var(--ob-size-sm); font-weight: 800; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ad-tiles .ad-tiles__note { margin-top: 2px; color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 500; }
 .ad-tiles .is-alert { color: var(--ob-red-text); }
 
 /* Clients or orders one under the other, each with its button */
@@ -63,12 +65,6 @@ a.bw-button { box-sizing: border-box; text-decoration: none; }
 .ad-actions button:disabled b { color: var(--ob-text-soft); }
 
 /* Somebody of the team */
-.ob-card.ad-person { gap: 14px; }
-.ad-person__top { display: flex; align-items: center; gap: 13px; min-width: 0; }
-.ad-person__top .po-avatar { flex-basis: 48px; width: 48px; height: 48px; }
-.ad-person__fact { display: grid; justify-items: start; align-content: start; flex: 1; gap: 3px; padding: 13px 16px; border: 1.5px solid var(--ob-border); border-radius: var(--ob-radius-md); }
-.ad-person__fact small { color: var(--ob-text); font-size: var(--ob-size-xs); font-weight: 600; }
-.ad-person__fact strong { font-size: var(--ob-size-2xl); font-weight: 800; letter-spacing: -0.03em; }
 
 /* The department that is shown and who leads it */
 .ad-lead { display: flex; align-items: center; gap: 13px; margin-bottom: 16px; padding: 14px 20px; border-radius: var(--ob-radius-xl); background: var(--ob-white); }
@@ -101,6 +97,10 @@ a.bw-button { box-sizing: border-box; text-decoration: none; }
   .ad-bar .bw-segments { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
   .ob-root .ad-bar .bw-segments button { flex: 1 0 auto; padding: 0 13px; }
   .ob-root .ad-bar .ob-primary { flex: 1 1 100%; }
+  .ad-orders .ad-bar .bw-segments { flex: 1 1 0; min-width: 0; }
+  .ad-orders .ob-row > .ob-cell--stage { grid-column: 2 / -1; margin-right: 6px; }
+  .ad-orders .ob-row > :is(.ob-cell--holder, .ob-cell--do) { grid-column: 1 / -1; margin-right: 6px; }
+  .ad-orders .ob-row > .ob-cell--do .ob-primary { width: 100%; }
   .ad-lead { flex-wrap: wrap; }
   .ad-lead > .bw-segments { flex: 1 1 100%; }
   .ad-lead > .bw-segments button { flex: 1; }

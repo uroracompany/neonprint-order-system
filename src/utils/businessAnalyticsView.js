@@ -1,14 +1,14 @@
 // The numbers of Analítica, ready to be drawn. The database adds everything up (admin_business_analytics says what each part of its
 // answer is); here they are cut by period, compared and put in words. The components only draw this.
-import { countWorkdays, formatDay, formatLongDay, getColumns, getPeriod, getRange, getStart, getWeekdayName, movePeriod, PERIODS, toDay, toKey } from "./businessPeriods";
+import { countWorkdays, formatDay, formatHour, formatLongDay, getColumns, getPeriod, getRange, getStart, getWeekdayName, movePeriod, PERIODS, toDay, toKey } from "./businessPeriods";
 import { getFindings, getHealth } from "./businessAnalyticsWords";
-import { compare, compareCount, FEW, formatPercent, formatShare, getClosing, getMonthLabel, getMonthName, getMonthTitle, roundThousands } from "./businessSummaryView";
+import { compare, compareCount, DAYS_TO_KNOW_CLIENTS, FEW, formatPercent, formatShare, getClosing, getMonthLabel, getMonthName, getMonthTitle, roundThousands } from "./businessSummaryView";
 import { formatMoney } from "./money";
 import { getMethodLabel } from "./invoiceView";
 import { forecastSales } from "./salesForecast";
 
 // With fewer days than these there is not enough to tell.
-export const NEEDS = { onTime: 14, collect: 30, leadWeeks: 42, printers: 56, clients: 60, usual: 120, cohorts: 120, forecast: 180, year: 300 };
+export const NEEDS = { onTime: 14, average: 14, collect: 30, leadWeeks: 42, clients: DAYS_TO_KNOW_CLIENTS, usual: 120, cohorts: 120, forecast: 180, year: 300 };
 /** And how many orders, or files of a printer, for what is measured week by week. */
 export const ORDERS_NEEDED = 30;
 // An hour is the strongest one when orders came in it at least this many times.
@@ -86,30 +86,37 @@ function getMoney({ data, read, range, billedSince }) {
   const costsOf = (day) => data.costs.findLast(({ month }) => month <= toKey(day)) || data.costs[0];
   const fixedOf = ({ payroll, rent, power, other }) => payroll + rent + power + other;
   const last = costsOf(end - 0.01);
+  const ofAWeek = (fixedOf(last) * 12) / 52;
+  // The days before the first invoice did not sell anything here, so they do not have to pay the costs either.
+  const partSince = (start, next) => (billedSince <= start ? 1 : countWorkdays(billedSince, next) / countWorkdays(start, next));
   let fixed = 0;
   let materials = 0;
   if (kind === "week") {
-    fixed = (fixedOf(last) * 12) / 52;
+    fixed = ofAWeek * partSince(from, range.to);
     materials = billed * last.materials_share;
   } else {
     for (let month = getStart("month", Math.max(from, billedSince)); month < end; month = movePeriod("month", month, 1)) {
       const costs = costsOf(month);
-      fixed += fixedOf(costs);
-      materials += read.billed(month, Math.min(end, movePeriod("month", month, 1))) * costs.materials_share;
+      const next = movePeriod("month", month, 1);
+      fixed += fixedOf(costs) * partSince(month, next);
+      materials += read.billed(month, Math.min(end, next)) * costs.materials_share;
     }
   }
+  // In whole pesos, so that what the screen says adds up.
+  fixed = Math.round(fixed);
+  materials = Math.round(materials);
   const share = billed ? materials / billed : last.materials_share;
   let left = 0;
   let coveredOn = null;
   for (let day = from; day < end && coveredOn === null; day += 1) {
     left += read.billed(day, Math.min(end, day + 1)) * (1 - costsOf(day).materials_share);
-    if (left >= fixed) coveredOn = formatLongDay(day);
+    if (left > 0 && left >= fixed) coveredOn = formatLongDay(day);
   }
   // Of what is running, only the part of the costs that its days have to pay.
   const unit = kind === "week" ? "week" : "month";
   const start = getStart(unit, end - 0.01);
   const pending = isNow ? 1 - countWorkdays(start, end) / countWorkdays(start, movePeriod(unit, start, 1)) : 0;
-  const fixedUntilNow = fixed - pending * (kind === "week" ? fixed : fixedOf(last));
+  const fixedUntilNow = fixed - pending * (kind === "week" ? ofAWeek : fixedOf(last));
   const profit = billed - materials - fixed;
   return {
     ...money,
@@ -118,6 +125,7 @@ function getMoney({ data, read, range, billedSince }) {
       fixed,
       profit,
       coveredOn,
+      since: billedSince > from ? formatLongDay(billedSince) : null,
       needed: fixed / (1 - share),
       neededDaily: fixedOf(last) / (1 - last.materials_share) / WORKDAYS_OF_A_MONTH,
       share: billed ? profit / billed : null,
@@ -205,19 +213,20 @@ function getBusyHours(busy) {
   const rows = Array.from({ length: days }, (_, day) => ({ name: WEEKDAYS[day], values: Array(last - first + 1).fill(0) }));
   busy.forEach(([day, hour, orders]) => { if (day <= days && hour >= first && hour <= last) rows[day - 1].values[hour - first] = orders; });
   const peak = rows.flatMap((row) => row.values.map((orders, index) => ({ orders, day: row.name.toLowerCase(), index }))).reduce((most, item) => (item.orders > most.orders ? item : most));
-  const labels = Array.from({ length: last - first + 1 }, (_, index) => String(((first + index + 11) % 12) + 1));
-  return { rows, hours: labels, peak: peak.orders >= ORDERS_OF_A_PEAK ? { day: peak.day, hour: labels[peak.index] } : null };
+  const columns = Array.from({ length: last - first + 1 }, (_, index) => {
+    const hour = first + index;
+    const name = formatHour(hour);
+    // 6 am, 12 pm and 6 pm say which half of the day it is, and also the first one unless it is beside one of them.
+    const isKey = hour % 6 === 0 || (index === 0 && hour % 6 < 4);
+    return { name, isKey, label: isKey ? name.replace(/\.\s?/g, "") : name.split("\u00a0")[0] };
+  });
+  return { rows, hours: columns, peak: peak.orders >= ORDERS_OF_A_PEAK ? { day: peak.day, hour: columns[peak.index].name } : null };
 }
 
 function getWork({ data, known, note, range }) {
   const { now, before } = data.work;
   // Of only a few, how many of them: "2 de 3". It is not a percent to judge or to compare.
   const onTime = now.dated < FEW ? null : now.on_time / now.dated;
-  // An area that has no printers comes with its own name, and it is not one.
-  const printers = data.printers.filter(({ name, area }) => name !== AREAS[area]).map(({ name, area, weeks }) => {
-    const list = toWeeks(weeks, 26);
-    return { key: `${area}-${name}`, name, files: sum(list), use: Math.min(1, mean(list.slice(0, 4)) / best(list)) };
-  });
   const returned = Number(((now.repeated / now.finished) * 100).toFixed(1));
   return {
     lead: now.lead,
@@ -231,9 +240,6 @@ function getWork({ data, known, note, range }) {
     ...getStages(data.stages, known),
     leadWeeks: data.lead_weeks.filter(({ week }) => toDay(week) >= range.end - known).map(({ week, half, most }) => ({ key: week, label: formatDay(toDay(week)), half, most })),
     busy: getBusyHours(data.busy),
-    printers: printers.filter(({ files }) => files >= ORDERS_NEEDED).sort((one, other) => other.use - one.use),
-    busiest: Math.max(0, ...printers.map(({ files }) => files)),
-    people: data.people.map((person) => ({ ...person, key: `${person.name}-${person.area}`, area: AREAS[person.area] || (person.area ? "Producción" : "Diseño"), move: range.hasBefore ? getMove(person.done, person.before) : null })),
   };
 }
 
@@ -246,7 +252,8 @@ function getClients({ data, known, note, range, invoices }) {
     total: buyers.now.total,
     totalNote: note(buyers.now.total, buyers.before.total),
     fresh: buyers.now.fresh,
-    freshNote: note(buyers.now.fresh, buyers.before.fresh),
+    // At first everybody is new here, although they have been buying for years.
+    freshNote: known < NEEDS.clients ? { change: null, text: "Su primer pedido en el sistema" } : note(buyers.now.fresh, buyers.before.fresh),
     back: buyers.now.total - buyers.now.fresh,
     months: data.client_months.filter(({ month }) => movePeriod("month", toDay(month), 1) > range.end - known)
       .map(({ month, total, fresh }) => ({ key: month, label: getMonthLabel(month), name: getMonthTitle(month), fresh, back: total - fresh })),
@@ -281,14 +288,14 @@ function getRooms(areas, now) {
   }).sort((one, other) => one.months - other.months);
 }
 
-function getProjection({ data, read, now, since, billedSince }) {
+function getProjection({ data, read, now, billedSince }) {
   const thisMonth = getStart("month", now);
-  const recent = Math.max(1, Math.min(90, now - since));
-  const invoices = read.invoices(now - 90, now);
-  // The average of a few invoices is not what the shop sells.
+  const recent = Math.max(1, Math.min(90, now - (billedSince ?? now)));
+  const invoices = read.invoices(now - recent, now);
+  // A few invoices, or those of a few days, are not what the shop sells in a month.
   const base = {
-    orders: Math.max(1, Math.round((read.orders(now - recent, now) * 30) / recent)),
-    average: invoices >= FEW ? Math.max(50, Math.round(read.billed(now - 90, now) / invoices / 50) * 50) : 0,
+    orders: Math.max(1, Math.round((invoices * 30) / recent)),
+    average: invoices >= FEW && recent >= NEEDS.average ? Math.max(50, Math.round(read.billed(now - recent, now) / invoices / 50) * 50) : 0,
   };
   const projection = { base, rooms: getRooms(data.areas, now), months: [], ahead: [], hasForecast: false, soFar: 0, closing: null };
   if (billedSince === null) return projection;
@@ -340,7 +347,9 @@ export function presentAnalytics(data, { kind, step }) {
   const [collected, collectedBefore] = inBoth("collected");
   const [invoices, invoicesBefore] = inBoth("invoices");
   const known = today - since;
-  const { unit, columns } = getColumns(range, (day) => read.orders(day, day + 1) + read.collected(day, day + 1) > 0);
+  // Each number on its own: five orders and ten pesos given back do not leave a day empty.
+  const used = new Set(data.days.filter(([, ...numbers]) => numbers.some((value) => Number(value))).map(([day]) => day));
+  const { unit, columns } = getColumns(range, (day) => used.has(toKey(day)));
   const money = getMoney({ data, read, range, billedSince });
 
   const view = {
@@ -367,7 +376,7 @@ export function presentAnalytics(data, { kind, step }) {
     },
     work: getWork({ data, known: range.end - since, note, range }),
     clients: getClients({ data, known: range.end - since, note: countNote, range, invoices: read.invoices(movePeriod("year", range.end, -1), range.end) }),
-    projection: getProjection({ data, read, now, since, billedSince }),
+    projection: getProjection({ data, read, now, billedSince }),
   };
   return { ...view, health: getHealth(view), findings: getFindings(view) };
 }

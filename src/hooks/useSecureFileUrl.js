@@ -49,8 +49,6 @@ const resolveAndCacheUrl = (assetRef, cacheKey, expiresIn, download, variant) =>
   return request;
 };
 
-export const getSecureUrlRefreshDelay = (expiresIn = DEFAULT_EXPIRES_IN) => Math.max(1_000, normalizeExpiresIn(expiresIn) * 1_000 - SIGNED_URL_REFRESH_MARGIN_MS);
-
 const getManagedAssetRef = (url = '') => {
   if (!url) return null;
   if (requiresOrderAssetGateway(url)) return url;
@@ -112,21 +110,5 @@ export async function prefetchSecureImage(url) {
   } catch { /* opening it asks again */ }
 }
 
-export async function resolveBatchSecureUrls(urls, options = {}) {
-  const results = new Map(); const toResolve = new Map();
-  const expiresIn = normalizeExpiresIn(options.expiresIn); const download = options.download === true;
-  const variant = options.variant === "preview" ? "preview" : "original";
-  urls.forEach(url => { const assetRef = getManagedAssetRef(url); if (!assetRef) results.set(url, null); else toResolve.set(url, assetRef); });
-  const concurrencyLimit = 6; const entries = Array.from(toResolve.entries());
-  for (let i = 0; i < entries.length; i += concurrencyLimit) {
-    const batch = entries.slice(i, i + concurrencyLimit);
-    await Promise.all(batch.map(async ([originalUrl, urlToResolve]) => {
-      const cacheKey = getCacheKey(urlToResolve, { expiresIn, download, variant });
-      const cached = getCachedEntry(cacheKey);
-      if (cached) { results.set(originalUrl, cached.url); return; }
-      try { const entry = await resolveAndCacheUrl(urlToResolve, cacheKey, expiresIn, download, variant); results.set(originalUrl, entry.url); } catch { results.set(originalUrl, null); } }));
-  }
-  return results;
-}
-
+// For tests.
 export function clearSecureUrlCache() { urlCache.clear(); pendingUrlResolutions.clear(); }

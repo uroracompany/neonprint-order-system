@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getOrderCompletionGaps,
-  getOrderDescriptionText,
-  MISSING_DESCRIPTION_LABEL,
-  MISSING_DESCRIPTION_SHORT_LABEL,
-} from "../utils/orderCompletion";
+import { getOrderCompletionGaps } from "../utils/orderCompletion";
 
 describe("order completion (Ventas crea, Diseño completa)", () => {
   it("marks a Sales order without description or Voucher as blocking Caja", () => {
@@ -27,12 +22,5 @@ describe("order completion (Ventas crea, Diseño completa)", () => {
   it("is complete once description and Voucher exist, even with a 'Por definir' date", () => {
     const gaps = getOrderCompletionGaps({ description: "Letrero", preview_image: "r2://order-previews/a.png", delivery_date: null });
     expect(gaps.needsCompletion).toBe(false);
-  });
-
-  it("never shows an empty description", () => {
-    expect(getOrderDescriptionText({ description: null })).toBe(MISSING_DESCRIPTION_LABEL);
-    expect(getOrderDescriptionText({ description: "" }, MISSING_DESCRIPTION_SHORT_LABEL)).toBe("La agrega Diseño");
-    expect(getOrderDescriptionText({ description: "  Lona 3x2  " })).toBe("Lona 3x2");
-    expect(getOrderDescriptionText(undefined)).toBe("Sin descripción (la agrega Diseño)");
   });
 });
