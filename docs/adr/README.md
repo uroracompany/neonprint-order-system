@@ -27,5 +27,6 @@ nuevo que sustituye al anterior (el anterior se marca como "Reemplazado").
 | [0019](0019-trabajo-parado-y-cartas-pequenas.md) | Un trabajo de Producción se puede parar con su motivo, y sus cartas son pequeñas | Vigente |
 | [0020](0020-equipo-y-productividad.md) | El equipo se ve por departamento, y lo que hace cada persona e impresora se guarda y se compara | Vigente |
 | [0021](0021-los-numeros-dicen-lo-mismo.md) | Los apartados de Administración suman con las mismas reglas, y una prueba los compara | Vigente |
+| [0022](0022-control-de-facturacion.md) | Los diseñadores atienden y venden, y Control de facturación revisa antes de Caja | Vigente donde se encienda |
 
 Formato: Contexto, Decisión, Consecuencias, Alternativas. Máximo una página.

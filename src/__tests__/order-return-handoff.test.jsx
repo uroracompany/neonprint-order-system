@@ -4,7 +4,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
 import { groupOrderReturnHandoffs } from "../hooks/useOrderReturnHandoffs";
-import PageSeller from "../pages/pages-seller";
 import PageDesigner from "../pages/page-designer";
 import PageQuote from "../pages/page-quote";
 
@@ -13,7 +12,6 @@ const read = (...segments) => fs.readFileSync(path.join(root, ...segments), "utf
 
 describe("order return handoffs", () => {
   it("loads every affected workflow page", () => {
-    expect(PageSeller).toBeTypeOf("function");
     expect(PageDesigner).toBeTypeOf("function");
     expect(PageQuote).toBeTypeOf("function");
   });

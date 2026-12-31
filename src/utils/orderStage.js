@@ -45,12 +45,11 @@ export const getReturnedFiles = (order) => (
 );
 
 /**
- * What Producción stopped of an order, with its reasons (ADR 0019): { notice, title, reason }, or null. The list of Ventas brings
- * only those files, as `stopped_files`.
+ * What Producción stopped of an order, with its reasons (ADR 0019): { notice, title, reason }, or null.
  */
 export function getStoppedWork(order) {
   if (getOrderStage(order.status).stage !== "production") return null;
-  const files = (order.stopped_files || order.order_production_files || []).filter((file) => file.stop_reason);
+  const files = (order.order_production_files || []).filter((file) => file.stop_reason);
   if (!files.length) return null;
   const reason = [...new Set(files.map((file) => file.stop_reason))].join(" · ");
   return files.length === 1

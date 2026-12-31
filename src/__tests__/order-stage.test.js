@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isAfterDelivery, getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage, isOrderReturned } from "../utils/orderStage";
 import { getPageOfOffset, getPageWindow } from "../utils/pageWindow";
 import { buildClientWhatsAppUrl } from "../utils/clientWhatsApp";
-import { getSellerPageOptions, SELLER_FILTER_DEFAULTS } from "../utils/sellerOrderFilters";
+import { getDesignerPageOptions, DESIGNER_FILTER_DEFAULTS } from "../utils/designerOrderFilters";
 
 // 11 p. m. in Santo Domingo; already the 25th in UTC.
 const now = new Date("2026-12-25T03:00:00.000Z");
@@ -86,18 +86,18 @@ describe("pages of the list", () => {
   });
 
   it("offers a new order only on the whole list: 11 cards and that one, or 10 rows below it", () => {
-    const filters = SELLER_FILTER_DEFAULTS;
-    expect(getSellerPageOptions({ viewMode: "cards", search: "", filters })).toEqual({ pageSize: 12, reserveFirstSlot: true, showCreate: true });
-    expect(getSellerPageOptions({ viewMode: "table", search: "", filters })).toEqual({ pageSize: 10, reserveFirstSlot: false, showCreate: true });
-    expect(getSellerPageOptions({ viewMode: "cards", search: "", filters: { ...filters, archive: "active" } }).showCreate).toBe(true);
-    expect(getSellerPageOptions({ viewMode: "cards", search: "ana", filters })).toEqual({ pageSize: 12, reserveFirstSlot: false, showCreate: false });
-    expect(getSellerPageOptions({ viewMode: "cards", search: "", filters: { ...filters, status: "Pending" } }).showCreate).toBe(false);
+    const filters = DESIGNER_FILTER_DEFAULTS;
+    expect(getDesignerPageOptions({ viewMode: "cards", search: "", filters })).toEqual({ pageSize: 12, reserveFirstSlot: true, showCreate: true });
+    expect(getDesignerPageOptions({ viewMode: "table", search: "", filters })).toEqual({ pageSize: 10, reserveFirstSlot: false, showCreate: true });
+    expect(getDesignerPageOptions({ viewMode: "cards", search: "", filters: { ...filters, archive: "active" } }).showCreate).toBe(true);
+    expect(getDesignerPageOptions({ viewMode: "cards", search: "ana", filters })).toEqual({ pageSize: 12, reserveFirstSlot: false, showCreate: false });
+    expect(getDesignerPageOptions({ viewMode: "cards", search: "", filters: { ...filters, stage: "design" } }).showCreate).toBe(false);
   });
 
   it("fills four rows with the cards that fit side by side, and twelve on a phone", () => {
-    const sizeWith = (columns) => getSellerPageOptions({ viewMode: "cards", columns, search: "", filters: SELLER_FILTER_DEFAULTS }).pageSize;
+    const sizeWith = (columns) => getDesignerPageOptions({ viewMode: "cards", columns, search: "", filters: DESIGNER_FILTER_DEFAULTS }).pageSize;
     expect([null, 1, 2, 4, 5, 7].map(sizeWith)).toEqual([12, 12, 8, 16, 20, 28]);
-    expect(getSellerPageOptions({ viewMode: "table", columns: 7, search: "", filters: SELLER_FILTER_DEFAULTS }).pageSize).toBe(10);
+    expect(getDesignerPageOptions({ viewMode: "table", columns: 7, search: "", filters: DESIGNER_FILTER_DEFAULTS }).pageSize).toBe(10);
   });
 
   it("finds the page that keeps an order in sight when the page size changes", () => {

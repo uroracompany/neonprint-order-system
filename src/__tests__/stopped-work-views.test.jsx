@@ -25,13 +25,12 @@ describe("a stopped work in the other sections", () => {
     expect(getStoppedWork({ ...orderWith(stopped("a")), status: "in_Completed" })).toBeNull();
   });
 
-  it("is what Ventas, Diseño, the Semi-Administrador and Administración read in the list and in the order", () => {
+  it("is what Diseño, the Semi-Administrador and Administración read in the list and in the order", () => {
     const order = orderWith(stopped("a"), makeWorkFile("b"));
     const notice = "Un trabajo parado: Máquina dañada";
     const words = { title: "Un trabajo está parado", detail: "Máquina dañada" };
 
-    // The list of Ventas only brings the files that are stopped.
-    const seller = presentSellerOrder({ ...order, order_production_files: undefined, stopped_files: [{ id: "a", stop_reason: "Máquina dañada" }] }, { now: NOW });
+    const seller = presentSellerOrder(order, { now: NOW });
     expect(seller.notice).toBe(notice);
     expect(getSellerPage(seller).summary).toMatchObject(words);
     const designer = presentDesignerOrder(order, { actorId: "monica", now: NOW });

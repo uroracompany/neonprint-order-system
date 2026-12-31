@@ -19,6 +19,7 @@ export default function CollectOrderInvoice({ order, invoice, names, userId, hea
     ...detail,
     order: { ...order, seller_name: names[order.seller_id || order.created_by] },
     owner_name: names[detail.owner_id],
+    reviewing_by_name: names[detail.reviewing_by],
   };
   return (
     <QuoteInvoices

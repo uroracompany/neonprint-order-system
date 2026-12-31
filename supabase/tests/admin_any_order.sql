@@ -236,7 +236,7 @@ begin
   -- An admin that no longer works here
   update public.profiles set employment_status = false where id = admin;
   perform pg_temp.be(admin);
-  perform pg_temp.refuses('without a job, without permission', format('select public.save_order_invoice(%L, %L, null, true)', k, pg_temp.invoice(100)), 'Solo Diseño o Ventas');
+  perform pg_temp.refuses('without a job, without permission', format('select public.save_order_invoice(%L, %L, null, true)', k, pg_temp.invoice(100)), 'puede crear facturas');
 end $$;
 
 select 'admin any order: all checks passed' as result;

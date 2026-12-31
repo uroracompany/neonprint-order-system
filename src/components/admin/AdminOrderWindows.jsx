@@ -11,7 +11,6 @@ import AdminPaymentWindow from "./AdminPaymentWindow";
 import MoveOrderWindow from "./MoveOrderWindow";
 
 const PEOPLE = {
-  assign_seller: { role: "seller", area: "Ventas", field: "seller_id", withMe: true },
   set_designer_assignee: { role: "designer", area: "Diseño", field: "designer_id", withMe: true },
   set_quote_assignee: { role: "quote", area: "Caja", field: "quote_id", withMe: true },
   set_delivery_assignee: { role: "delivery", area: "Entrega", field: "delivery_id" },

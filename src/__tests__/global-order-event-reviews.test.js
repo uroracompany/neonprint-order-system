@@ -39,21 +39,6 @@ describe("global order event reviews", () => {
     expect(migration).toContain("after insert or update or delete on public.order_production_assignments");
   });
 
-  it("connects seller UI badges to pending order reviews", () => {
-    const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
-    const sellerOrders = readProjectFile("src/components/seller/SellerOrders.jsx");
-    const reviewCard = readProjectFile("src/components/orders/OrderReviewCard.jsx");
-    const sellerCss = readProjectFile("src/css-components/page-seller.css");
-
-    expect(sellerPage).toContain("useOrderEventReviews");
-    expect(sellerPage).toContain("reviews={pendingOrderReviews}");
-    expect(sellerOrders).toContain("reviews[order.id] && <OrderReviewBadge />");
-    expect(sellerPage).toContain("review={selectedOrderReview}");
-    expect(readProjectFile("src/components/seller/SellerOrderPage.jsx")).toContain("<OrderReviewCard pendingReview={review}");
-    expect(reviewCard).toContain("Enterado");
-    expect(sellerCss).not.toContain(".ps-order-review-badge"); // the badge renders .order-review-badge
-  });
-
   it("unifies durable reviews for every assigned module", () => {
     const migration = readProjectFile("supabase/migrations/20260627150918_unify_admin_order_review_history.sql");
     const designer = readProjectFile("src/pages/page-designer.jsx");
@@ -165,14 +150,12 @@ describe("global order event reviews", () => {
 
   it("does not emit duplicate generic seller toasts for admin edits", () => {
     const migration = readProjectFile("supabase/migrations/20260626173000_deduplicate_seller_admin_edit_toasts.sql");
-    const sellerPage = readProjectFile("src/pages/pages-seller.jsx");
 
     expect(migration).toContain("create or replace function public.handle_admin_order_edit_review");
     expect(migration).toContain("perform public.create_order_event_reviews");
     expect(migration).toContain("perform public.notify_admin_order_edit_area_alerts");
     expect(migration).not.toContain("'Orden editada por admin'");
     expect(migration).not.toContain("'La orden #' || order_label || ' fue actualizada por administracion.'");
-    expect(sellerPage).toContain('"admin_edited_order"');
   });
 
   it("cleans up already-created generic admin edit notifications", () => {

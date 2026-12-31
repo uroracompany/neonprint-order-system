@@ -1,4 +1,4 @@
-// The windows of the steps that Administración does with the role of Ventas, Diseño or Caja. Entrega and Producción bring their own.
+// The windows of the steps that Administración does with the role of Atención, Diseño or Caja. Entrega and Producción bring their own.
 // - action: the key of the button that opened it. command(action, payload, words, reason): runs it and closes the window if it was
 //   saved. clientFields, clientLock: as in AdminEditWindow.
 import { ADMIN_MIN_REASON_LENGTH, toReason } from "../../utils/adminOrderActions";
@@ -38,7 +38,7 @@ export default function HatWindows({ action, order, userId, busy, clientFields, 
         minLength={ADMIN_MIN_REASON_LENGTH}
         busy={busy}
         onClose={onClose}
-        onConfirm={(reason) => command(to === "sales" ? "route_sales" : "return_to_design", {}, { done: `Devuelta a ${to === "sales" ? "Ventas" : "Diseño"}`, failure: "No se pudo devolver la orden." }, toReason(reason))}
+        onConfirm={(reason) => command(to === "sales" ? "route_sales" : "return_to_design", {}, { done: to === "sales" ? "Orden devuelta" : "Devuelta a Diseño", failure: "No se pudo devolver la orden." }, toReason(reason))}
       />
     );
   }

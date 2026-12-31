@@ -9,8 +9,8 @@ const REASONS = {
 };
 
 export default function ReturnOrderWindow({ order, to = getReturnTarget(order), personName = "", minLength, busy, onClose, onConfirm }) {
-  const area = to === "sales" ? "Ventas" : "Diseño";
-  const action = `Devolver a ${area}`;
+  const action = to === "sales" ? "Devolver a quien la creó" : "Devolver a Diseño";
+  const receiver = to === "sales" ? personName || "Quien la creó" : personName ? `${personName}, de Diseño,` : "Diseño";
   return (
     <ReasonWindow
       order={order}
@@ -18,7 +18,7 @@ export default function ReturnOrderWindow({ order, to = getReturnTarget(order), 
       question="¿Qué hace falta?"
       reasons={REASONS[to]}
       minLength={minLength}
-      hint={`${personName ? `${personName}, de ${area},` : area} recibe la orden con este motivo.`}
+      hint={`${receiver} recibe la orden con este motivo.`}
       confirmLabel={action}
       busyLabel="Devolviendo…"
       stage={to}

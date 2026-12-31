@@ -10,7 +10,7 @@ describe("browser push payload", () => {
     expect(buildPushUrl("digital_producer", ORDER)).toBe(`/production?orderId=${ORDER}`);
     expect(buildPushUrl("ploteo_producer", ORDER)).toBe(`/production?orderId=${ORDER}`);
     expect(buildPushUrl("delivery", ORDER)).toBe(`/delivery?orderId=${ORDER}`);
-    expect(buildPushUrl("seller", ORDER)).toBe(`/page-seller?orderId=${ORDER}`);
+    expect(buildPushUrl("billing", ORDER)).toBe(`/billing?orderId=${ORDER}`);
   });
 
   it("falls back safely for unknown roles, missing or malformed order ids", () => {

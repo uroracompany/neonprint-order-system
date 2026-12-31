@@ -5,6 +5,8 @@ import { ARCHIVE_MODULES, ORDER_STATUS, isPaymentProductionEligible, normalizeOr
 import { canEditDesignerFullOrder } from "./designerFullOrderEdit";
 import { getDesignerReturnReason } from "./designerOrderEdits";
 import {
+  canDesignerCancel,
+  canDesignerPass,
   canDesignerReturnToSales,
   canDesignerRouteToProduction,
   canDesignerSendToQuote,
@@ -15,17 +17,19 @@ import {
   canCompleteInvoicedOrder,
   canWriteInvoice,
   getRulingInvoice,
+  isInReview,
   isInvoiceAuthorized,
 } from "./invoiceRules";
 import { FILE_UPLOAD, getMissingExpressFiles } from "./expressRules";
 import { describeHandover, getDeliverAction, getDeliverProblem, getDeliverSummary, getHandoverFacts } from "./handover";
-import { getCollectingNotice, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
+import { getCollectingNotice, getInvoiceStatus, getInvoiceStep, getWritingNotice, getWritingTitle } from "./invoiceView";
 import {
   STAGE_NOTICES,
   STAGE_PLACES,
   getClosedReason,
   getLinkButton,
   getLinkReason,
+  getPriorityAction,
   getQuoteNotice,
   getStoppedSummary,
   getWhatsAppAction,
@@ -68,6 +72,7 @@ function getExpressNotice({ ruling, lacksFile, fileUpload }) {
   if (lacksFile && fileUpload === FILE_UPLOAD.SAVED) return "Su archivo quedó guardado";
   if (lacksFile && fileUpload === FILE_UPLOAD.FAILED) return `${isInvoiceAuthorized(ruling) ? "Ya pagó, pero su" : "Su"} archivo no se pudo subir. Súbelo otra vez`;
   if (isInvoiceAuthorized(ruling)) return lacksFile ? "Ya pagó. Sube el archivo y pasa a Producción" : "Ya pagó. Envíala a Producción";
+  if (isInReview(ruling)) return lacksFile ? "En revisión. Falta el archivo" : getCollectingNotice(ruling);
   return lacksFile ? "En Caja. Falta el archivo" : "Espera su pago en Caja";
 }
 
@@ -82,15 +87,15 @@ function getNotice(order, status, { returned, gapsText, invoicing }) {
   if (status === ORDER_STATUS.IN_QUOTE) return getQuoteNotice(order);
   if (status === ORDER_STATUS.IN_COMPLETED) return getDeliverProblem(order) || "Está en Entrega. Puedes entregarla tú.";
   if (status === ORDER_STATUS.IN_DELIVERED) return describeHandover(order);
-  return getStoppedWork(order)?.notice || STAGE_NOTICES[status] || "Ventas la está preparando";
+  return getStoppedWork(order)?.notice || STAGE_NOTICES[status] || "Todavía no llega a Diseño";
 }
 
-function getProductionReason(order, status, actorId, ruling) {
+function getProductionReason(order, status, ruling) {
   const closed = getDesignerClosedReason(order);
   if (closed) return closed;
   if (status !== ORDER_STATUS.IN_QUOTE) return "Esta orden ya se envió a Producción";
-  if (order.order_design_type === "EXTERNAL_DESING" && order.created_by !== actorId) return "Ventas envía esta orden a Producción";
   if (order.express && ruling && !isInvoiceAuthorized(ruling)) return "Pasa sola a Producción cuando Caja la cobre";
+  if (isInReview(ruling)) return "Control de facturación todavía la revisa";
   if (ruling && !isInvoiceAuthorized(ruling)) return "Caja todavía no cobra la factura";
   if (!isPaymentProductionEligible(order.payment_status)) return "Caja todavía no registra el pago";
   if (!(order.production_authorized_at && order.production_authorized_by)) return "Caja todavía no autoriza Producción";
@@ -118,7 +123,7 @@ function getPrimaryAction(order, status, { returned, gapsText, actorId, invoicin
   // Diseño can hand over what it designed, once it is in Entrega (ADR 0011).
   if (status === ORDER_STATUS.IN_COMPLETED || status === ORDER_STATUS.IN_DELIVERED) return getDeliverAction(order);
   if (canDesignerRouteToProduction(order, actorId)) return { key: "route_production", label: "Enviar a Producción" };
-  return { key: null, label: "Enviar a Producción", disabled: true, reason: getProductionReason(order, status, actorId, invoicing.ruling) };
+  return { key: null, label: "Enviar a Producción", disabled: true, reason: getProductionReason(order, status, invoicing.ruling) };
 }
 
 function getEditReason(order, status, actorId) {
@@ -130,9 +135,10 @@ function getEditReason(order, status, actorId) {
 
 /**
  * One order for its card, its row and its page. `invoice`: the one of the order, or null; `invoicesOn`: new orders go to Caja
- * with one (ADR 0009). `fileUpload`: how the files of an express one go, see FILE_UPLOAD.
+ * with one (ADR 0009). `fileUpload`: how the files of an express one go, see FILE_UPLOAD. `isDesigner`: who looks works in Diseño, and so
+ * also cancels it, marks it 911 or passes it on.
  */
-export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false, fileUpload = "" } = {}) {
+export function presentDesignerOrder(order, { actorId, now = getNow(), invoice = null, invoicesOn = false, fileUpload = "", isDesigner = false } = {}) {
   const status = normalizeOrderStatus(order.status);
   const returned = getDesignerReturnReason(order);
   const gaps = getDesignerGaps(order);
@@ -151,6 +157,7 @@ export function presentDesignerOrder(order, { actorId, now = getNow(), invoice =
   const primary = getPrimaryAction(order, status, { returned, gapsText, actorId, invoicing });
   const editReason = getEditReason(order, status, actorId);
   const whatsApp = getWhatsAppAction(order);
+  const priority = isDesigner && order.designer_id === actorId ? getPriorityAction(order) : null;
   const base = presentOrder(order, { returned: Boolean(returned), now });
 
   return {
@@ -171,8 +178,11 @@ export function presentDesignerOrder(order, { actorId, now = getNow(), invoice =
       { key: "view", label: "Ver detalle", icon: "eye" },
       ...(getLinkReason(order) ? [] : [{ key: "copy_link", label: "Copiar enlace", icon: "link" }]),
       ...(whatsApp ? [whatsApp] : []),
-      ...(canDesignerReturnToSales(order, actorId) ? [{ key: "return_to_sales", label: "Devolver a Ventas", icon: "back" }] : []),
+      ...(priority ? [priority] : []),
+      ...(isDesigner && canDesignerPass(order, actorId) ? [{ key: "pass", label: "Pasar a otro diseñador", icon: "send" }] : []),
+      ...(canDesignerReturnToSales(order, actorId) ? [{ key: "return_to_sales", label: "Devolver a quien la creó", icon: "back" }] : []),
       ...(canArchiveOrder(order, ARCHIVE_MODULES.DESIGNER, actorId) ? [{ key: "archive", label: "Archivar orden", icon: "archive" }] : []),
+      ...(isDesigner && canDesignerCancel(order, actorId) ? [{ key: "cancel", label: "Cancelar orden", icon: "cancel", danger: true }] : []),
     ],
   };
 }
@@ -181,7 +191,7 @@ const INVOICE_STATES = { [INVOICE_STATUS.DRAFT]: "Borrador", [INVOICE_STATUS.RET
 
 function getInvoiceCheck({ invoice, ruling }) {
   const done = isInvoiceAuthorized(ruling);
-  const state = done ? ruling.code : ruling ? "Por cobrar" : INVOICE_STATES[invoice?.status] || "Falta";
+  const state = done ? ruling.code : ruling ? getInvoiceStatus(ruling).label : INVOICE_STATES[invoice?.status] || "Falta";
   return { key: "invoice", label: done ? "Factura autorizada" : "Factura", done, state };
 }
 
@@ -241,6 +251,13 @@ function getInvoiceSummary({ invoice, canWrite, ruling }, checks) {
   if (isInvoiceAuthorized(ruling)) {
     return { eyebrow: ruling.status === INVOICE_STATUS.CREDIT ? "Caja la autorizó a crédito" : "Caja ya cobró y autorizó", title: missing ? countMissing(missing) : "Lista para Producción", detail: "" };
   }
+  if (isInReview(ruling)) {
+    return {
+      eyebrow: `Factura ${ruling.code} en Control`,
+      title: missing ? countMissing(missing) : "Falta que la revisen",
+      detail: missing ? "Complétala mientras la revisan y la cobran." : "Después Caja la cobra. Te avisamos.",
+    };
+  }
   return {
     eyebrow: `Factura ${ruling.code} en Caja`,
     title: missing ? countMissing(missing) : "Falta que Caja cobre",
@@ -263,7 +280,7 @@ function getSummary(view, { handoff, checks, primary }) {
   const files = getReturnedFiles(order).length;
   const stopped = getStoppedSummary(view, {
     archived: order.is_archived || order.is_archived_designer,
-    returnedBy: files ? { section: "Producción", what: files === 1 ? "un archivo" : `${files} archivos` } : handoff || view.returned ? { name: handoff?.cashier_name, section: "Caja" } : null,
+    returnedBy: files ? { section: "Producción", what: files === 1 ? "un archivo" : `${files} archivos` } : handoff || view.returned ? { name: handoff?.cashier_name, section: view.invoicing.invoice?.needs_review ? "Control de facturación" : "Caja" } : null,
     reason: handoff?.return_reason,
   });
   if (stopped) return view.invoicing.invoice?.status === INVOICE_STATUS.RETURNED ? { ...stopped, title: "Devolvió la factura" } : stopped;
@@ -307,6 +324,6 @@ export function getDesignerPage(view, { actorId, handoff = null, gaps = view.gap
     // Who took it, to whom and when; before that, the date of the delivery.
     facts: normalizeOrderStatus(order.status) === ORDER_STATUS.IN_DELIVERED ? getHandoverFacts(order) : undefined,
     actions: [getLinkButton(order), view.quick.find((action) => action.key === "edit")].filter((action) => !action.disabled),
-    menu: view.menu.filter((action) => ["return_to_sales", "archive"].includes(action.key)),
+    menu: view.menu.filter((action) => !["view", "copy_link", "whatsapp"].includes(action.key)),
   };
 }

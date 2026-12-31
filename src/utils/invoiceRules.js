@@ -20,7 +20,9 @@ const isOneOf = (invoice, statuses) => Boolean(invoice) && statuses.includes(inv
 export const isInvoiceOpen = (invoice) => isOneOf(invoice, [DRAFT, RETURNED]);
 // Caja already collected it, whole or in part, or gave the credit.
 export const isInvoiceAuthorized = (invoice) => isOneOf(invoice, [PARTIAL, PAID, CREDIT]);
-export const isInvoiceCollectable = (invoice) => isOneOf(invoice, [SENT, PARTIAL, CREDIT]);
+// Control de facturación has to check it and write its code before Caja collects it (ADR 0022).
+export const isInReview = (invoice) => isOneOf(invoice, [SENT]) && invoice.needs_review === true;
+export const isInvoiceCollectable = (invoice) => isOneOf(invoice, [SENT, PARTIAL, CREDIT]) && !isInReview(invoice);
 
 const hasNoPayment = (order) => normalizePaymentStatus(order.payment_status) === PAYMENT_STATUS.PENDING;
 
@@ -56,12 +58,15 @@ export const canAdminVoidInvoice = (invoice) => {
 export const canCorrectCollected = (invoice) => isInvoiceAuthorized(invoice) && Boolean(invoice.order)
   && !isOrderStatus(invoice.order.status, ORDER_STATUS.CANCELLED) && invoice.order.operational_status !== "blocked";
 
-// The billing code is written with the first payment; afterwards Caja or Administración can only correct it.
-export const canChangeBillingCode = isInvoiceAuthorized;
+// The billing code is written when the invoice is reviewed or, without Control, with the first payment; afterwards it is only corrected.
+export const canChangeBillingCode = (invoice) => isInvoiceAuthorized(invoice) || (isInvoiceCollectable(invoice) && Boolean(invoice.billing_code));
 export const MAX_BILLING_CODE = 40;
 
 // Paid by WhatsApp: whoever attends the client says how much and brings the photo. In the shop only Caja knows.
 export const isPaidRemotely = (location) => location === "whatsapp";
+
+// A wrong price is corrected while it is reviewed, unless the client already paid that amount.
+export const canCorrectInReview = (invoice) => isInReview(invoice) && (!isPaidRemotely(invoice.client_location) || invoice.payment_plan === "credit");
 
 // The assigned designer finishes the work while Caja collects.
 export const canCompleteInvoicedOrder = (order, invoice, actorId) => Boolean(
@@ -167,7 +172,7 @@ export function toInvoiceInput(draft) {
 }
 
 /**
- * The correction of an invoice that was collected: { input: { items, discount }, total, left, refund, problem }. `draft`: the one of
+ * The correction of an invoice that was collected, or that is in review: { input: { items, discount }, total, left, refund, problem }. `draft`: the one of
  * getInvoiceDraft, with `reason` and `refundMethod`.
  */
 export function checkCorrection(invoice, draft) {
@@ -223,12 +228,13 @@ export function checkPaymentDraft(invoice, draft) {
   const written = draft.mode === "full" ? balance : parseMoney(draft.amount);
   const receives = Math.min(written || 0, balance);
   const needsClient = draft.mode === "credit" && !(invoice.client_id || invoice.order?.client_id);
-  const needsCode = invoice.status === SENT;
+  const isFirst = invoice.status === SENT;
+  const needsCode = isFirst && !invoice.billing_code;
   const needsMethod = draft.mode !== "credit" || receives > 0;
-  const needsReceipt = needsMethod && draft.method === "transfer" && isPaidRemotely(invoice.client_location) && !(needsCode && invoice.receipt_file_id);
+  const needsReceipt = needsMethod && draft.method === "transfer" && isPaidRemotely(invoice.client_location) && !(isFirst && invoice.receipt_file_id);
   let problem = "";
   if (needsCode && !draft.code.trim()) problem = "Escribe el código de facturación";
-  else if (!needsCode && !invoice.billing_code) problem = "Agrega primero el código de facturación";
+  else if (!isFirst && !invoice.billing_code) problem = "Agrega primero el código de facturación";
   else if (!draft.mode) problem = "Elige cuánto paga";
   else if (written === null) problem = "Revisa el monto recibido";
   else if (draft.mode === "partial" && !written) problem = "Escribe el monto recibido";

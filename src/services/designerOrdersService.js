@@ -25,6 +25,21 @@ export const returnOrderToSales = (order, reason) => supabase.rpc("designer_retu
   p_expected_updated_at: order.updated_at,
 });
 
+// Only while nothing was paid. With a payment, Administración cancels it.
+export const cancelDesignerOrder = (order, reason) => supabase.rpc("designer_cancel_order", {
+  p_order_id: order.id,
+  p_reason: reason,
+  p_expected_updated_at: order.updated_at,
+});
+
+/** Another designer goes on with it, with its files and its invoice. `note`: what they have to know, or "". */
+export const passOrder = (order, designerId, note) => supabase.rpc("designer_pass_order", {
+  p_order_id: order.id,
+  p_designer_id: designerId,
+  p_note: note || null,
+  p_expected_updated_at: order.updated_at,
+});
+
 // Answers Caja's return: `handoff` is the open one.
 export const returnOrderToCashier = (handoff, note) => supabase.rpc("return_order_to_cashier", {
   p_handoff_id: handoff.id,

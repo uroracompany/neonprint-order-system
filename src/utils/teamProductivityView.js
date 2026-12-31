@@ -41,6 +41,7 @@ const MEASURES = {
     { key: "paid", label: "Ya cobrado", isRate: true, needsMoney: true, read: ({ paid = 0, amount }) => (amount ? { value: paid / amount, text: formatPercent(paid / amount) } : NOTHING) },
   ],
   design: [count, time("Tarda en cada una"), share("good", "Bien a la primera")],
+  billing: [{ ...count, label: "Facturas" }, time("Tarda en cada una")],
   quote: [count, money("amount", "Cobrado", ({ amount }) => amount), time("Tarda en cada una")],
   production: [{ ...count, label: "Archivos" }, time("Tarda en cada uno"), share("good", "Bien a la primera")],
   delivery: [count, share("good", "A tiempo"), time("Espera en Entrega")],
@@ -57,7 +58,7 @@ function getBacklog(waiting, done, workdays) {
   return days < 1 ? "Menos de un día de trabajo" : `${countOf(days, "día")} de trabajo`;
 }
 
-// What says the most of a person or a department: what Ventas sold, once there are invoices, and how much the others finished.
+// What says the most of a person or a department: what they sold, once there are invoices, and how much the others finished.
 function getMain({ key, unit }, now, before, { hasMoney, note, moneyNote }) {
   const { done = 0, amount = 0 } = now;
   const text = done ? countOf(done, ...unit) : "";
@@ -70,6 +71,7 @@ const PACE = [["Tardan", "time"], ["Bien hechos", "good"]];
 const FACTS = {
   sales: [["Vendido", "amount"], ["Ya cobrado", "paid"]],
   design: PACE,
+  billing: [["Tardan", "time"], ["Por persona"]],
   quote: [["Tardan", "time"], ["Por persona"]],
   production: PACE,
   delivery: [["Esperan", "time"], ["A tiempo", "good"]],
@@ -85,7 +87,7 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
   const moved = note(now.done, before.done, { tail }) || NO_COMPARISON;
   if (key === "sales") {
     const fresh = figure("people", "Clientes nuevos", String(now.fresh), "Su primer pedido en el sistema");
-    if (!hasMoney) return [figure("orders", "Órdenes", done, moved), fresh, figure("alert", "Esperan en Ventas", String(waiting), backlog)];
+    if (!hasMoney) return [figure("orders", "Órdenes", done, moved), fresh, figure("alert", "Sin enviar", String(waiting), backlog)];
     return [
       figure("cash", "Vendido", read("amount")(now).text, moneyNote(now.amount, before.amount, { of: before.bills, tail }) || NO_COMPARISON),
       figure("receipt", "Venta promedio", read("average")(now).text, `De ${countOf(now.bills, "factura")}`),
@@ -99,6 +101,13 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
       figure("orders", "Diseñadas", done, moved),
       figure("clock", "Tardan en cada una", read("time")(now).text, timeNote),
       figure("check", "Bien a la primera", read("good")(now).text, now.judged ? (again ? `Producción devolvió ${countOf(again, "orden", "órdenes")}` : "Producción no devolvió ninguna") : "Se cuenta desde el 27 de diciembre"),
+      figure("alert", "Esperan ahora", String(waiting), backlog),
+    ];
+  }
+  if (key === "billing") {
+    return [
+      figure("receipt", "Revisadas", done, moved),
+      figure("clock", "Tardan en cada una", read("time")(now).text, timeNote),
       figure("alert", "Esperan ahora", String(waiting), backlog),
     ];
   }

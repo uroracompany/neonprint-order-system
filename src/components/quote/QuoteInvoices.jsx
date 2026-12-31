@@ -1,14 +1,17 @@
-// The invoices of Caja: the list, the page of the one that is open and the windows that send one back or correct its code. It is always mounted,
-// because an invoice also opens from Créditos and from the bell.
+// The invoices of Caja and of Control de facturación: the list, the page of the one that is open and the windows that send one back or
+// correct it. It is always mounted, because an invoice also opens from Créditos and from the bell. One in review opens in its own page
+// for both: when nobody is in Control, Caja writes the code.
+// - reviews: this is Control, which never collects.
 // - list: useInvoiceList, or nothing when only one is opened (CollectOrderInvoice). open: the invoice that is open, or null. isShown: its list is the one in sight.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
 // - canCorrect: Administración also corrects one that was collected. canCredit, people, backLabel: as in CollectInvoicePage. bar: goes over the open invoice. onReturned(): it was sent back.
 // - onSaved(): something changed. onMessage: showToast.
 import { useState } from "react";
-import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, uploadReceipt } from "../../services/invoicesService";
-import { INVOICE_STATUS, canChangeBillingCode, canCorrectCollected, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { collectInvoice, getInvoiceError, isInvoiceStale, returnInvoice, reviewInvoice, uploadReceipt } from "../../services/invoicesService";
+import { INVOICE_STATUS, canChangeBillingCode, canCorrectCollected, canCorrectInReview, isInReview, isInvoiceAuthorized } from "../../utils/invoiceRules";
 import { CORRECT_ACTION, getCodeAction, getInvoiceName, getReturnAction, isExpressToCollect } from "../../utils/invoiceView";
 import { waitBriefly } from "../../utils/waitBriefly";
+import ReviewInvoicePage from "../billing/ReviewInvoicePage";
 import CollectExpressWindow from "../express/CollectExpressWindow";
 import ExpressTag from "../express/ExpressTag";
 import NewOrderBadge from "../orders/NewOrderBadge";
@@ -21,13 +24,14 @@ import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
 import CollectInvoicePage from "./CollectInvoicePage";
 
 const RETURN_REASONS = ["El pago no ha llegado", "El monto no coincide", "Falta el comprobante"];
+const REVIEW_REASONS = ["El precio no es el correcto", "Falta algo que cobrar", "El comprobante no coincide"];
 
 function getAuthorizedMessage({ code, order }) {
   if (!order?.express) return `Factura ${code} autorizada`;
   return order.is_ready ? `Factura ${code} cobrada. La orden pasó a Producción` : `Factura ${code} cobrada. Diseño completa lo que falta`;
 }
 
-export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, canCorrect = false, canCredit, people, backLabel, bar = null, onReturned = onClose }) {
+export default function QuoteInvoices({ list, filters, onFiltersChange, isShown, covered, open, isOpening, userId, header, newOrders, onOpen, onClose, onSaved, onMessage, reviews = false, canCorrect = false, canCredit, people, backLabel = "Regresar a las facturas", bar = null, onReturned = onClose }) {
   const [returning, setReturning] = useState(null);
   // The express invoice that is collected over the list, and what the list says about it now.
   const [collectingId, setCollectingId] = useState(null);
@@ -52,6 +56,11 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
     const isFirst = invoice.status === INVOICE_STATUS.SENT;
     return run(() => collectInvoice(invoice, payment), "No se pudo registrar el pago.", isFirst ? getAuthorizedMessage(invoice) : "Pago registrado");
   };
+  const review = async (invoice, code) => {
+    const answer = await run(() => reviewInvoice(invoice, code), "No se pudo guardar el código.", `Factura ${invoice.code} pasó a Caja`);
+    if (!answer.problem && reviews) onClose();
+    return answer;
+  };
   const sendBack = async (reason) => {
     const { problem, isStale } = await run(() => returnInvoice(returning, reason), "No se pudo devolver la factura.", `Factura ${returning.code} devuelta`);
     if (!problem || isStale) setReturning(null);
@@ -69,7 +78,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
     else onOpen(invoice);
   };
   const getMenu = (invoice) => [
-    ...(canCorrect && canCorrectCollected(invoice) ? [CORRECT_ACTION] : []),
+    ...(canCorrectInReview(invoice) || (canCorrect && canCorrectCollected(invoice)) ? [CORRECT_ACTION] : []),
     ...(invoice.status === INVOICE_STATUS.SENT ? [getReturnAction(invoice)] : []),
     ...(canChangeBillingCode(invoice) ? [getCodeAction(invoice)] : []),
   ];
@@ -84,11 +93,12 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
             filters={filters}
             onFiltersChange={onFiltersChange}
             userId={userId}
-            screen="quote-invoices"
-            collects
+            screen={reviews ? "billing-invoices" : "quote-invoices"}
+            collects={!reviews}
+            reviews={reviews}
             getBadge={(invoice) => (
               <>
-                {invoice.status === INVOICE_STATUS.SENT && newOrders[invoice.order_id] && <NewOrderBadge at={newOrders[invoice.order_id].assigned_at} />}
+                {invoice.status === INVOICE_STATUS.SENT && isInReview(invoice) === reviews && newOrders?.[invoice.order_id] && <NewOrderBadge at={newOrders[invoice.order_id].assigned_at} />}
                 {invoice.order?.express && <>{" "}<ExpressTag /></>}
               </>
             )}
@@ -100,9 +110,24 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
       {(open || isOpening) && (
         <BoardPage key={open?.id || "opening"} header={{ ...header.page, notifications: header.bell }}>
           {bar}
-          {open ? (
+          {!open && <OrderPageLoading />}
+          {open && isInReview(open) && (
+            <ReviewInvoicePage
+              invoice={open}
+              userId={userId}
+              menu={getMenu(open)}
+              busy={saving}
+              onAction={handleAction}
+              onReview={(code) => review(open, code)}
+              onBack={onClose}
+              backLabel={backLabel}
+              people={people}
+            />
+          )}
+          {open && !isInReview(open) && (
             <CollectInvoicePage
               invoice={open}
+              collects={!reviews}
               menu={getMenu(open)}
               busy={saving}
               onAction={handleAction}
@@ -113,7 +138,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
               canCredit={canCredit}
               people={people}
             />
-          ) : <OrderPageLoading />}
+          )}
         </BoardPage>
       )}
       {open && isCoding && <BillingCodeWindow invoice={open} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCoding(false)} />}
@@ -137,7 +162,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
           order={{ id: returning.order_id, client_name: returning.client_name }}
           title={`${returnAction.label}: ${getInvoiceName(returning).toLowerCase()}`}
           question="¿Qué hace falta?"
-          reasons={RETURN_REASONS}
+          reasons={isInReview(returning) ? REVIEW_REASONS : RETURN_REASONS}
           hint={`La factura y su orden regresan a ${returning.owner_name || "quien la envió"} con este motivo. No se cobra nada.`}
           confirmLabel={returnAction.label}
           busyLabel="Devolviendo…"

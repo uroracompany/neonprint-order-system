@@ -1,7 +1,7 @@
 // What a Semi-Administrador can do with each order: any stage can be theirs. The database checks it again; this only decides what
 // the screens offer.
 import { ORDER_STATUS, PAYMENT_STATUS, isOrderStatus, normalizeOrderStatus, normalizePaymentStatus } from "./constants";
-import { getRulingInvoice, isInvoiceAuthorized, isInvoiceCollectable } from "./invoiceRules";
+import { getRulingInvoice, isInReview, isInvoiceAuthorized, isInvoiceCollectable } from "./invoiceRules";
 import { isExternalDesign } from "./orderPresentation";
 import { getPaymentMode } from "./quoteOrderRules";
 
@@ -47,9 +47,9 @@ export function canChangeHolder(order) {
   return stage === "delivery";
 }
 
-/** They have its Caja and there is an invoice to collect. The rest of one whose order was delivered belongs to Créditos. */
+/** They have its Caja and there is an invoice to review or to collect. The rest of one whose order was delivered belongs to Créditos. */
 export const canCollectInvoice = (order, invoice, actorId) => (
-  Boolean(actorId) && order.quote_id === actorId && !isStopped(order) && isInvoiceCollectable(getRulingInvoice(invoice))
+  Boolean(actorId) && order.quote_id === actorId && !isStopped(order) && (isInReview(invoice) || isInvoiceCollectable(getRulingInvoice(invoice)))
 );
 
 /** They have its Caja and there is a payment to write, in an order without an invoice. */
@@ -67,7 +67,7 @@ export const isAuthorizedInQuote = (order, invoice) => (
 /** Whose turn it is once Caja said yes, { stage, id }: whoever prepared the order sends it to Producción. Null before. */
 export const getSender = (order, invoice) => {
   if (!isAuthorizedInQuote(order, invoice)) return null;
-  return isExternalDesign(order) ? { stage: "sales", id: order.seller_id || order.created_by || null } : { stage: "design", id: order.designer_id || null };
+  return isExternalDesign(order) && !order.designer_id ? { stage: "sales", id: order.seller_id || order.created_by || null } : { stage: "design", id: order.designer_id || null };
 };
 
 /** Whoever designed it, brought it with its design or has its Caja sends it to Producción. */

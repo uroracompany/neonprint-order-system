@@ -3,8 +3,8 @@ import { useState } from "react";
 import { OrderMenu, PrimaryAction } from "../workbench/orderboard/OrderActions";
 import "./invoices.css";
 
-/** The button of an invoice: dark when there is something to collect. */
-export const InvoiceAction = ({ view, onAction, busy }) => (view.canCollect
+/** The button of an invoice: dark when there is something to do with it. */
+export const InvoiceAction = ({ view, onAction, busy }) => (view.isNext
   ? <PrimaryAction action={view.primary} order={view.order} onAction={onAction} busy={busy} />
   : <button type="button" className="iv-see" disabled={busy} onClick={() => onAction(view.primary, view.order)}>{view.primary.label}</button>);
 

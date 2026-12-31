@@ -1,4 +1,4 @@
-// "Editar la orden": what Ventas writes, the client, the priority and the delivery day. `clientLock`: why the client stays.
+// "Editar la orden": who asked for it, the client, the priority and the delivery day. `clientLock`: why the client stays.
 // onSave(order, changes): only what changed, with the names of the database; it rejects when it could not be saved.
 import { useState } from "react";
 import { getDeliveryProblem, getOrderFormChanges, getOrderFormValues } from "../../utils/designerOrderForm";

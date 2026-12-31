@@ -231,14 +231,6 @@ describe("Cloudflare R2 hybrid storage", () => {
     expect(gateway).toContain('headers: contentType ? { "Content-Type": String(contentType).trim().toLowerCase() } : {},');
   });
 
-  it("blocks seller file writes while an order is in quote", () => {
-    const gateway = readProjectFile("server/storage-gateway.js");
-
-    expect(gateway).toContain('const SELLER_FILE_WRITE_BLOCKED_STATUSES = new Set(["in_Quote"])');
-    expect(gateway).toContain('role === "seller" && SELLER_FILE_WRITE_BLOCKED_STATUSES.has(order?.status)');
-    expect(gateway).toContain("No se pueden modificar archivos de una orden en cotizacion.");
-  });
-
   it("adds the formal storage gateway migration with RLS, audit and production file linkage", () => {
     const migration = readLatestMigration("_activate_r2_storage_gateway.sql");
 

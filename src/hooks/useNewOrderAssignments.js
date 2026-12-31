@@ -11,7 +11,7 @@ export const groupNewOrderAssignments = (assignments = []) => assignments.reduce
   return byOrder;
 }, {});
 
-/** `assignmentModule`: "design", "quote", "production" or "delivery"; ANY_MODULE for whoever works in all of them. */
+/** `assignmentModule`: "design", "billing", "quote", "production" or "delivery"; ANY_MODULE for whoever works in all of them. */
 export const ANY_MODULE = "any";
 export default function useNewOrderAssignments(userId, assignmentModule) {
   const [assignments, setAssignments] = useState([]);

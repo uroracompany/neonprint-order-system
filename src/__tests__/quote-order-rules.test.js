@@ -60,9 +60,9 @@ describe("what can be saved of a payment", () => {
     expect(check(order, { status: "pagado", invoice: "F-1" })).toMatchObject({ canSave: true, needsClient: false });
   });
 
-  it("waits for the code that Ventas writes", () => {
+  it("waits for the code that whoever attends the client writes", () => {
     const order = makeQuoteOrder({ invoice_assignment_mode: "seller" });
-    expect(check(order, { status: "pagado", invoice: "inventado" })).toMatchObject({ writesInvoice: false, canSave: false, problem: expect.stringMatching(/^Ventas debe registrar/) });
+    expect(check(order, { status: "pagado", invoice: "inventado" })).toMatchObject({ writesInvoice: false, canSave: false, problem: expect.stringMatching(/^Falta que quien atiende al cliente registre/) });
     expect(check({ ...order, invoice_number: "F-9" }, { status: "pagado", invoice: "inventado" })).toMatchObject({ canSave: true, invoice: "F-9" });
   });
 

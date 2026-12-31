@@ -45,12 +45,12 @@ const TABLE_COLUMNS = ["client", "stage", "next", "files", "delivery", "actions"
 
 // A counter with nothing in it is good news, not a filter that failed.
 const SETTLED = {
-  design: { title: "No tienes órdenes por diseñar", text: "Las nuevas aparecen aquí cuando Ventas te las envía." },
+  design: { title: "No tienes órdenes por diseñar", text: "Las nuevas aparecen aquí cuando te las envían." },
   quote: { title: "Ninguna orden espera a Caja", text: "Aquí verás las que envíes mientras Caja las cobra." },
   toProduce: { title: "No tienes órdenes por producir", text: "Aparecen aquí cuando Caja autoriza Producción." },
   returned: { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." },
 };
-const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Llegan cuando Ventas te las envía o cuando creas una." };
+const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Aparecen cuando creas una o cuando otra persona te la pasa." };
 
 /** `search`: the page has it, because it also asks the server. `invoices`: useOrderInvoices. `uploads`: the ones of useExpressOrders. */
 export default function DesignerOrders({ orders, invoices, uploads = NONE, userId, loading, error, search, onSearchChange, isSearching, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
@@ -70,7 +70,7 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
   const { offset, limit } = shown;
   // Only the visible page is prepared.
   const views = useMemo(
-    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn, fileUpload: uploads[order.id] })),
+    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn, fileUpload: uploads[order.id], isDesigner: true })),
     [invoiceByOrder, invoicesOn, limit, matching, offset, uploads, userId]
   );
 

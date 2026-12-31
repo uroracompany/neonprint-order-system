@@ -6,7 +6,7 @@ import { isExternalDesign } from "./orderPresentation";
 import { getHolderIds, getSemiAdminStage, getSender } from "./semiAdminOrderRules";
 
 const HATS = [
-  { key: "sales", label: "Ventas" },
+  { key: "sales", label: "Atención" },
   { key: "design", label: "Diseño" },
   { key: "quote", label: "Caja" },
   { key: "production", label: "Producción" },

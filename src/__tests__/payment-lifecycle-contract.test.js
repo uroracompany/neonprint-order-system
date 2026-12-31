@@ -37,9 +37,7 @@ describe("global payment lifecycle contract", () => {
   });
 
   it("restricts payment-invoice uploads to the assigned Cashier and exact order path", () => {
-    const handler = projectFile("server/seller-order-actions-handler.js");
     const storageGateway = projectFile("server/storage-gateway.js");
-    expect(handler).toContain("CASHIER_PAYMENT_OWNERSHIP_REQUIRED");
     expect(storageGateway).toContain('return role === "quote" && order.status === "in_Quote" && order.quote_id === userId');
     expect(storageGateway).not.toContain("canCompletePartialPayment");
     expect(cashierOwnershipMigration).toContain("(storage.foldername(object_name))[2]");

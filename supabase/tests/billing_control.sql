@@ -62,6 +62,7 @@ begin
   perform pg_temp.be(designer); i := public.save_order_invoice(o, pg_temp.lines(500), null, true);
   perform pg_temp.ok('Control hears it, Caja does not yet', i.needs_review and pg_temp.told(control, o, 'Nueva factura por revisar') = 1 and pg_temp.told(caja, o, 'Nueva factura por cobrar') = 0);
   perform pg_temp.ok('not new for Caja yet', not exists (select 1 from public.order_assignment_receipts where order_id = o and user_id = caja));
+  perform pg_temp.ok('new for Control', exists (select 1 from public.order_assignment_receipts where order_id = o and user_id = control and assignment_module = 'billing' and seen_at is null));
   perform pg_temp.refuses('the designer does not review', format('select public.review_order_invoice(%L, %s, %L)', i.id, i.version, 'B-1'), 'Solo Control');
   perform pg_temp.be(producer);
   perform pg_temp.refuses('nor Producción', format('select public.review_order_invoice(%L, %s, %L)', i.id, i.version, 'B-1'), 'Solo Control');
@@ -150,6 +151,11 @@ begin
   select * into i from public.order_invoices where id = i.id;
   i := public.save_order_invoice(o, pg_temp.lines(700), i.version, true);
   perform pg_temp.ok('and sends it to Caja', i.status = 'sent');
+  perform pg_temp.be(caja); i := public.collect_order_invoice(i.id, i.version, 'full', null, 'cash', null, 'B-500');
+  perform pg_temp.ok('the one who has it hears that it can go on', exists (select 1 from public.notifications where user_id = other and order_id = o and metadata->>'event_kind' = 'production_authorized')
+    and not exists (select 1 from public.notifications where user_id = designer and order_id = o and metadata->>'event_kind' = 'production_authorized'));
+  perform pg_temp.be(control); i := public.change_invoice_billing_code(i.id, i.version, 'B-501');
+  perform pg_temp.ok('Control corrects its code later too', i.billing_code = 'B-501');
 end $$;
 
 -- What each one reads of the table itself

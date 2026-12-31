@@ -19,7 +19,6 @@ describe("Semi-Admin Cotización solo acepta perfiles Caja", () => {
   const migration = read(migrationPath);
   const assignModal = read("src/components/ui/AssignModal.jsx");
   const semiAdminPage = read("src/pages/page-semi-admin.jsx");
-  const handler = read("server/seller-order-actions-handler.js");
 
   it("filtra el selector de Caja de Semi-Admin por rol, vigencia y baja, y acepta Semi-Administración (D1)", () => {
     expect(assignModal).toContain('.or("employment_status.eq.true,employment_status.is.null")');
@@ -120,26 +119,5 @@ describe("Semi-Admin Cotización solo acepta perfiles Caja", () => {
     expect(routingHelper).toContain("o.seller_id = p_actor_id or o.created_by = p_actor_id");
     expect(batchCatalog).toContain("v_order.order_design_type = 'EXTERNAL_DESING'");
     expect(batchCatalog).toContain("v_order.seller_id = v_actor or v_order.created_by = v_actor");
-    expect(handler).toContain("loaded.order.seller_id !== auth.profile.id");
-    expect(handler).toContain("loaded.order.created_by !== auth.profile.id");
-    expect(handler).toContain("Solo el responsable Semi-Admin de Ventas puede enviar esta orden externa a Caja.");
-  });
-
-  it("preflights role, employment and deleted status in the HTTP handler before quote writes", () => {
-    const normalizedHandler = handler.replace(/\s+/g, " ");
-    const sendToQuoteStart = normalizedHandler.indexOf("async function handleSendToQuote(");
-    const nextHandlerStart = normalizedHandler.indexOf("async function ", sendToQuoteStart + 1);
-    const sendToQuote = normalizedHandler.slice(sendToQuoteStart, nextHandlerStart);
-    const assigneeCheck = sendToQuote.indexOf("assertAssigneeRole(");
-    const writeCommand = sendToQuote.indexOf("callSellerOrderCommand(");
-
-    expect(normalizedHandler).toContain('.select("id,role,employment_status,deleted_at")');
-    expect(normalizedHandler).toContain("profile.employment_status === false");
-    expect(handler).toContain("profile.deleted_at != null");
-    expect(handler).toContain('payload.quote_user_id || payload.quoteUserId');
-    expect(sendToQuote).toContain('"quote", "un usuario de caja", env, { requireNotDeleted: true }');
-    expect(assigneeCheck).toBeGreaterThanOrEqual(0);
-    expect(writeCommand).toBeGreaterThan(assigneeCheck);
-    expect(handler).toContain('if (normalizeKey(payload.stage) !== "quote") return null;');
   });
 });

@@ -179,14 +179,14 @@ export default function PageSemiAdmin() {
     done: "Regresó a Caja",
     failure: "No se pudo regresar la orden a Caja.",
   });
-  // From Diseño to Ventas, or from Caja to whoever sent it.
+  // From Diseño to whoever created it, or from Caja to whoever sent it.
   const sendBack = (reason) => {
     const { key, order } = dialog;
     const isFromDesign = key === "return_to_sales";
     return run({
       order,
       request: () => (isFromDesign ? returnDesignToSales(order, reason) : returnOrderFromQuote(order, reason)),
-      done: isFromDesign || getReturnTarget(order) === "sales" ? "Devuelta a Ventas" : "Devuelta a Diseño",
+      done: isFromDesign || getReturnTarget(order) === "sales" ? "Orden devuelta" : "Devuelta a Diseño",
       failure: "No se pudo devolver la orden.",
     });
   };
@@ -492,7 +492,7 @@ export default function PageSemiAdmin() {
           onConfirm={deliver}
         />
       )}
-      {windowOf("cancel") && <CancelOrderWindow order={dialog.order} actor={actor} cancelling={saving} onClose={closeDialog} onCancel={cancel} />}
+      {windowOf("cancel") && <CancelOrderWindow order={dialog.order} minLength={SEMI_ADMIN_MIN_REASON_LENGTH} cancelling={saving} onClose={closeDialog} onCancel={cancel} />}
       <BoardToast toast={toast} aside={Boolean(openOrder)} />
     </div>
   );

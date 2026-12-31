@@ -269,6 +269,14 @@ select pg_temp.patch('public.return_order_invoice(uuid,integer,text)',
   $s$returned_by = v_actor, returned_at = now(),$s$,
   $s$returned_by = v_actor, returned_at = now(), reviewing_by = null, reviewing_at = null,$s$);
 
+-- Control wrote the code, so it also corrects it after Caja collected.
+select pg_temp.patch('public.change_invoice_billing_code(uuid,integer,text)',
+  $s$  if v_role is distinct from 'admin' and private.can_collect_invoice(p_invoice_id) is not true then
+    raise exception 'Solo Caja o$s$,
+  $s$  if coalesce(v_role, '') not in ('admin', 'billing') and private.can_collect_invoice(p_invoice_id) is not true then
+    raise exception 'Solo Control de facturación, Caja o$s$);
+select pg_temp.patch('public.cashier_paid_without_receipt_is_current(uuid,text,timestamptz)', $s$actor.role in ('quote', 'admin', 'semi_admin')$s$, $s$actor.role in ('quote', 'admin', 'semi_admin', 'billing')$s$);
+
 -- Who made a correction.
 select pg_temp.patch('public.get_order_invoice_timeline(uuid)',
   $s$' corregida por Administración'$s$,
@@ -278,13 +286,18 @@ select pg_temp.patch('public.get_order_invoice_timeline(uuid)',
   $s$          'invoice_code_changed')$s$,
   $s$          'invoice_code_changed', 'invoice_reviewed')$s$);
 
--- Caja sees as new the ones it can already collect.
+-- What nobody opened yet is new: in Control the ones to review, in Caja the ones it can already collect.
+alter table public.order_assignment_receipts drop constraint order_assignment_receipts_assignment_module_check;
+alter table public.order_assignment_receipts add constraint order_assignment_receipts_assignment_module_check check (assignment_module in ('sales', 'design', 'billing', 'quote', 'production', 'delivery'));
+select pg_temp.patch('public.mark_order_assignment_receipts_seen(uuid,text)', $s$p_assignment_module not in ('sales', 'design', 'quote', 'production', 'delivery')$s$, $s$p_assignment_module not in ('sales', 'design', 'billing', 'quote', 'production', 'delivery')$s$);
 create or replace function private.record_new_invoice_receipts() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_module text := case when new.needs_review then 'billing' else 'quote' end;
 begin
-  if new.needs_review or (tg_op = 'UPDATE' and old.status = 'sent' and not old.needs_review) then return null; end if;
+  if tg_op = 'UPDATE' and old.status = 'sent' and old.needs_review = new.needs_review then return null; end if;
   insert into public.order_assignment_receipts (order_id, user_id, assignment_module, assignment_source, source_assignment_id)
-  select new.order_id, person, 'quote', 'order_invoices.status', new.id from unnest(private.active_people('quote')) person;
+  select new.order_id, person, v_module, 'order_invoices.status', new.id from unnest(private.active_people(v_module)) person;
   return null;
 end;
 $$;
@@ -440,6 +453,25 @@ begin
 end;
 $$;
 
+-- With the client's own design, the designer who has it is also who sends it, although another person created it.
+select pg_temp.patch('public.can_send_order_to_production(uuid,uuid)',
+  $s$    return v_order.designer_id = v_actor
+      and (v_order.order_design_type = 'INTERNAL_DESING'
+        or (v_order.order_design_type = 'EXTERNAL_DESING' and v_order.created_by = v_actor));
+$s$,
+  $s$    return v_order.designer_id = v_actor;
+$s$);
+select pg_temp.patch('public.authorize_order_for_production(uuid,timestamptz)',
+  $s$v_updated.created_by = v_updated.designer_id) then$s$,
+  $s$v_updated.designer_id is not null) then$s$);
+select pg_temp.patch('public.authorize_order_for_production(uuid,timestamptz)',
+  $s$v_updated.created_by is distinct from v_updated.designer_id then$s$,
+  $s$v_updated.designer_id is null then$s$);
+select pg_temp.patch('public.return_quote_order_for_correction(uuid,text)',
+  $s$     and v_order.created_by = v_order.designer_id
+     and v_order.designer_id is not null then$s$,
+  $s$     and v_order.designer_id is not null then$s$);
+
 -- What comes back reaches the designer who has it, also when the client brought the design, and says why.
 select pg_temp.patch('public.handle_order_change_notification()',
   $s$        or (coalesce(new.order_design_type, '') <> 'EXTERNAL_DESING' and new.status = 'in_Design')$s$,
@@ -462,8 +494,18 @@ select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestampt
 $s$,
   $s$      and p.deleted_at is null;
   end if;
-  if v_sales_recipient is null then raise exception 'Quien creó la orden ya no atiende clientes. Pásala a otro diseñador.'; end if;
+  if v_sales_recipient is null then raise exception 'Esta orden no se puede devolver a quien la creó. Pásala a otro diseñador.'; end if;
 $s$);
+
+-- What people read no longer speaks of Ventas.
+select pg_temp.patch('public.handle_order_change_notification()', $s$Nueva orden de Ventas: agrega la descripción del trabajo y el voucher.$s$, $s$Nueva orden: agrega la descripción del trabajo y el voucher.$s$);
+select pg_temp.patch('public.handle_order_change_notification()', $s$then 'Orden devuelta a Ventas'$s$, $s$then 'Orden devuelta a quien la creó'$s$);
+select pg_temp.patch('public.handle_order_change_notification()', $s$La orden fue devuelta a Ventas.$s$, $s$La orden fue devuelta a quien la creó.$s$);
+select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)', $s$no está disponible para devolver a Ventas.$s$, $s$no está disponible para devolverla.$s$);
+select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)', $s$puede devolver la orden a Ventas.$s$, $s$puede devolver la orden.$s$);
+select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)', $s$|| ' fue devuelta a Ventas. Motivo: '$s$, $s$|| ' volvió de Diseño. Motivo: '$s$);
+select pg_temp.patch('public.designer_update_full_order(uuid,timestamptz,jsonb,jsonb,jsonb)', $s$una orden de Ventas no se cambia desde Diseño.$s$, $s$una orden que creó otra persona no se cambia desde Diseño.$s$);
+select pg_temp.patch('public.save_order_invoice(uuid,jsonb,integer,boolean)', $s$Solo Diseño o Ventas puede crear facturas.$s$, $s$Solo Diseño puede crear facturas.$s$);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 revoke all on function private.can_review_invoice(uuid), private.active_people(text), private.lock_sent_invoice(uuid, integer),

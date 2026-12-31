@@ -4,7 +4,7 @@
 import { presentDesignerOrder } from "./designerOrderView";
 import { canDeliver, describeHandover, getDeliverAction, getDeliverSummary, getHandover, getHandoverFacts, isOwnToDeliver } from "./handover";
 import { getInvoiceStep, getWritingNotice } from "./invoiceView";
-import { canCompleteInvoicedOrder, canWriteInvoice, getRulingInvoice } from "./invoiceRules";
+import { canCompleteInvoicedOrder, canWriteInvoice, getRulingInvoice, isInReview } from "./invoiceRules";
 import { getClosedReason, getFirstName, getLinkButton, getPriorityAction, getStoppedSummary, isExternalDesign, presentOrder } from "./orderPresentation";
 import { formatMoment, getReturnReason, getReturnedFiles, getStoppedWork } from "./orderStage";
 import { getQuotePage, presentQuoteOrder } from "./quoteOrderView";
@@ -24,7 +24,7 @@ import { canCancelOrder, canSellerEditOrder, isOwnOrder } from "./sellerOrderRul
 import { getNow } from "./serverTime";
 
 export const SEMI_ADMIN_STAGES = [
-  { id: "sales", label: "Pendientes", title: "Pendiente", area: "Ventas", color: "sales" },
+  { id: "sales", label: "Pendientes", title: "Pendiente", area: "Atención", color: "sales" },
   { id: "design", label: "Diseño", title: "Diseño", area: "Diseño", color: "design" },
   { id: "quote", label: "Caja", title: "Caja", area: "Caja", color: "quote" },
   { id: "production", label: "Producción", title: "Producción", area: "Producción", color: "production" },
@@ -65,7 +65,7 @@ const getSectionStep = (view, words = {}) => (
 
 const STEPS = {
   sales(order, { actorId, invoice, invoicesOn, handoff }) {
-    if (!isOwnOrder(order, actorId)) return off("En Ventas", "", { title: "Ventas la está preparando" });
+    if (!isOwnOrder(order, actorId)) return off("Pendiente", "", { title: "Quien la creó la está preparando" });
     const returned = getReturnReason(order);
     if (!isExternalDesign(order)) {
       return mine({ key: "send_to_designer", label: "Enviar a Diseño" }, {
@@ -96,6 +96,7 @@ const STEPS = {
       return off("En Caja", "", { title: "Caja ya autorizó", short: "Falta enviarla a Producción", detail: `Falta que ${designer || "Diseño"} la envíe a Producción.` });
     }
     if (canCollectInvoice(order, invoice, actorId)) {
+      if (isInReview(invoice)) return mine({ key: "collect", label: "Revisar factura" }, { title: `Revisa la factura ${invoice.code}`, short: "Espera en Control de facturación", detail: "Con su código de facturación ya se puede cobrar." });
       return mine({ key: "collect", label: "Cobrar factura" }, { title: `Cobra la factura ${invoice.code}`, short: "Falta cobrar la factura", detail: "Al registrar el pago, la orden queda autorizada." });
     }
     // Its files are completed while Caja collects.
@@ -134,7 +135,7 @@ const STEPS = {
   done: (order) => off("Entregada", "", { title: "Orden entregada", detail: getHandover(order) ? "" : describeHandover(order) }),
 };
 
-const OFF_LABELS = { sales: "En Ventas", design: "En Diseño", quote: "En Caja", production: "En Producción", delivery: "En Entrega" };
+const OFF_LABELS = { sales: "Pendiente", design: "En Diseño", quote: "En Caja", production: "En Producción", delivery: "En Entrega" };
 function getStep(order, context) {
   const stage = getSemiAdminStage(order);
   if (!stage) return off("Cancelada", String(order.cancellation_reason || "").trim());

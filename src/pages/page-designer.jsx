@@ -7,12 +7,14 @@ import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
 import ExpressFilesWindow from "../components/express/ExpressFilesWindow";
 import ExpressWindow from "../components/express/ExpressWindow";
 import OrderInvoice from "../components/invoices/OrderInvoice";
+import PassOrderWindow from "../components/designer/PassOrderWindow";
 import MaterialWindow from "../components/materials/MaterialWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
 import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import ReturnedFilesBar from "../components/orders/ReturnedFilesBar";
 import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
 import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
+import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import { AssignModal } from "../components/ui/AssignModal";
 import BoardToast from "../components/workbench/BoardToast";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
@@ -30,12 +32,15 @@ import useNotifications from "../hooks/useNotifications";
 import { useProfileName } from "../hooks/useProfileName";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
+import { useOrderPriority } from "../hooks/useOrderPriority";
 import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
 import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useReturnedFiles } from "../hooks/useReturnedFiles";
 import { useToast } from "../hooks/useToast";
 import { deliverOrder } from "../services/deliveryService";
 import {
+  cancelDesignerOrder,
+  passOrder,
   returnOrderToCashier,
   returnOrderToSales,
   sendOrderToProduction,
@@ -135,11 +140,28 @@ export default function PageDesigner() {
     const saved = await run({
       order,
       request: () => returnOrderToSales(order, reason),
-      done: "Devuelta a Ventas",
-      failure: "No se pudo devolver la orden a Ventas.",
+      done: "Orden devuelta",
+      failure: "No se pudo devolver la orden.",
     });
     if (saved) closeOrder();
   };
+  const cancel = (reason) => run({
+    order: dialog.order,
+    request: () => cancelDesignerOrder(dialog.order, reason),
+    patch: { status: ORDER_STATUS.CANCELLED, cancellation_reason: reason },
+    done: "Orden cancelada",
+    failure: "No se pudo cancelar la orden.",
+  });
+  const pass = async (person, note) => {
+    const saved = await run({
+      order: dialog.order,
+      request: () => passOrder(dialog.order, person.id, note),
+      done: `Ahora la lleva ${person.name}`,
+      failure: "No se pudo pasar la orden.",
+    });
+    if (saved && openOrder) closeOrder();
+  };
+  const changePriority = useOrderPriority({ onSaved: (order) => refreshOrder(order.id), onMessage: showToast });
   const returnToCashier = (note) => run({
     order: dialog.order,
     request: () => returnOrderToCashier(returns.incomingByOrder[dialog.order.id], note),
@@ -171,6 +193,7 @@ export default function PageDesigner() {
     else if (action.key === "files") viewOrder(order, "files");
     else if (action.key === "invoice") invoicePage.open(order);
     else if (action.key === "copy_link") void copyLink(order);
+    else if (action.key === "priority") void changePriority(order);
     else setDialog({ key: action.key, order });
   };
 
@@ -275,6 +298,7 @@ export default function PageDesigner() {
               order={invoicePage.order}
               invoice={invoicePage.invoice}
               canWrite={invoicePage.canWrite}
+              share
               actorId={userId}
               onBack={invoicePage.close}
               onSaved={() => Promise.all([invoices.refresh(), refreshOrder(invoicePage.order.id), returns.refresh()])}
@@ -298,6 +322,7 @@ export default function PageDesigner() {
               invoice={invoices.byOrder[openId] || null}
               invoicesOn={invoices.enabled}
               fileUpload={express.uploads[openId]}
+              isDesigner
               handoff={handoff}
               returns={returns.historyByOrder[openId]}
               review={review}
@@ -379,6 +404,8 @@ export default function PageDesigner() {
       {windowOf("return_to_sales") && (
         <ReturnOrderWindow order={dialog.order} to="sales" personName={sellerName} busy={saving} onClose={closeDialog} onConfirm={returnToSales} />
       )}
+      {windowOf("cancel") && <CancelOrderWindow order={dialog.order} cancelling={saving} onClose={closeDialog} onCancel={cancel} />}
+      {windowOf("pass") && <PassOrderWindow order={dialog.order} userId={userId} busy={saving} onClose={closeDialog} onConfirm={pass} />}
       {windowOf("deliver") && (
         <DeliverOrderWindow
           order={dialog.order}

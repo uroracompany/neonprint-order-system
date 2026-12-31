@@ -88,7 +88,7 @@ export default function QuoteOrderPage({
             order={order}
             hasReferences={false}
             facts={people ? [] : [
-              [order.seller_id ? "Vendió" : "La creó", seller && order.seller_id ? `${seller}, de Ventas` : seller],
+              [order.seller_id ? "Vendió" : "La creó", seller],
               ["Diseñó", order.designer_id !== order.created_by || order.seller_id ? names[order.designer_id] : ""],
             ]}
           />

@@ -27,13 +27,14 @@ import { getOrderStepLabel } from "./orderStage";
 import { getNow } from "./serverTime";
 
 // Who prepares the files, and so who sends the order to Producción.
-const getFilesOwner = (order) => (isExternalDesign(order) ? "Ventas" : "Diseño");
+const getFilesOwner = (order) => (isExternalDesign(order) && !order.designer_id ? "quien la creó" : "Diseño");
+const startSentence = (text) => text[0].toUpperCase() + text.slice(1);
 
 // What the files still lack to go to Producción; empty when they are ready.
 function getFilesProblem(order) {
   const { total, withoutArea, ready } = getQuoteFiles(order);
   if (ready) return "";
-  const owner = getFilesOwner(order);
+  const owner = startSentence(getFilesOwner(order));
   if (!total) return `${owner} debe subir los archivos`;
   return `${owner} debe elegir el área de ${withoutArea} ${withoutArea === 1 ? "archivo" : "archivos"}`;
 }
@@ -57,7 +58,7 @@ function getNotice(order, status, { returned }) {
     return order.production_authorized_at ? `Autorizada, ${getFilesOwner(order)} la envía a Producción` : getQuoteClosedReason(order) || "Esta orden está archivada";
   }
   if (getPaymentMode(order) === "complete") return "Falta cobrar el resto";
-  return STAGE_NOTICES[status] || (status === ORDER_STATUS.IN_DESIGN ? "Todavía está en Diseño" : "Ventas la está preparando");
+  return STAGE_NOTICES[status] || (status === ORDER_STATUS.IN_DESIGN ? "Todavía está en Diseño" : "Todavía se está preparando");
 }
 
 // The step that comes next. A grey button says why it waits.
@@ -118,7 +119,7 @@ function getSummary(view, { hasUnsaved }) {
     return { eyebrow, title: "Todo está listo", detail: isPartial ? PARTIAL_NOTE : "" };
   }
   if (isInQuote(order)) {
-    return { eyebrow: getOrderStepLabel(order), title: "Producción autorizada", detail: `${getFilesOwner(order)} la envía a Producción.${isPartial ? ` ${PARTIAL_NOTE}` : ""}` };
+    return { eyebrow: getOrderStepLabel(order), title: "Producción autorizada", detail: `${startSentence(getFilesOwner(order))} la envía a Producción.${isPartial ? ` ${PARTIAL_NOTE}` : ""}` };
   }
   return {
     eyebrow: getOrderStepLabel(order),

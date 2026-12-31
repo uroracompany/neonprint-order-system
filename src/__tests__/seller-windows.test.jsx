@@ -26,7 +26,6 @@ import CancelOrderWindow from "../components/seller/CancelOrderWindow";
 import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import EditOrderWindow from "../components/seller/EditOrderWindow";
 import NewOrderWindow from "../components/seller/NewOrderWindow";
-import SendToDesignWindow from "../components/seller/SendToDesignWindow";
 
 const seller = { actorId: "seller-1", isSemiAdmin: false };
 const semiAdmin = { actorId: "semi-1", isSemiAdmin: true };
@@ -279,22 +278,11 @@ describe("leaving Agregar cliente", () => {
   });
 });
 
-describe("choosing who designs", () => {
-
-  it("proposes the designer who had it before", async () => {
-    const onSend = vi.fn();
-    render(<SendToDesignWindow order={{ ...order, designer_id: "d2" }} actor={seller} onClose={vi.fn()} onSend={onSend} sending={false} />);
-    expect(screen.getByRole("dialog", { name: "Enviar a Diseño" })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Enviar a Laura" }));
-    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
-  });
-});
-
 describe("CancelOrderWindow", () => {
   const open = (props = {}) => {
     const onCancel = vi.fn();
     const onClose = vi.fn();
-    render(<CancelOrderWindow order={order} actor={seller} onClose={onClose} onCancel={onCancel} cancelling={false} {...props} />);
+    render(<CancelOrderWindow order={order} onClose={onClose} onCancel={onCancel} cancelling={false} {...props} />);
     return { onCancel, onClose, field: screen.getByRole("textbox", { name: "¿Por qué se cancela?" }) };
   };
 
@@ -313,8 +301,8 @@ describe("CancelOrderWindow", () => {
     expect(onCancel).toHaveBeenCalledWith("Orden duplicada de ayer");
   });
 
-  it("asks a semi_admin for at least 10 characters", () => {
-    const { field } = open({ actor: semiAdmin });
+  it("asks for a longer reason where it is required", () => {
+    const { field } = open({ minLength: 10 });
     fireEvent.change(field, { target: { value: "No va" } });
     expect(button("Sí, cancelar")).toBeDisabled();
     expect(field).toHaveAccessibleDescription("Escribe al menos 10 caracteres.");

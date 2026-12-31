@@ -141,7 +141,7 @@ begin
     perform public.change_invoice_billing_code(i.id, i.version, 'X');
     v_text := 'ok';
   exception when others then v_text := sqlerrm; end;
-  perform pg_temp.ok('another Semi-Administrador does not touch it', v_text like '%Solo Caja%');
+  perform pg_temp.ok('another Semi-Administrador does not touch it', v_text like '%Solo Control de facturación, Caja%');
   -- The Diseño and the Caja of a Semi-Administrador, with the commands of each section
   o := pg_temp.new_order(semi, semi, delivery, 'Pending_Payment', 'in_Design');
   perform set_config('app.neonprint_order_command', 'on', true);

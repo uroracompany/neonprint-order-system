@@ -14,11 +14,13 @@ En **Administración → Cobros → Facturas**, tarjeta **Trabajar con facturas*
 
 Se usa el primero que resuelva. El nivel 3 es el único que no se puede deshacer y no hace falta para volver a trabajar como antes.
 
+**Control de facturación** ([ADR 0022](adr/0022-control-de-facturacion.md)) tiene su propio interruptor, al lado. Al apagarlo, lo que esperaba allí pasa a Caja, que escribe el código al cobrar. Para retirar sus tablas: primero [`20261231170000_close_sales.sql`](../supabase/rollback/20261231170000_close_sales.sql), que devuelve a Ventas sus personas y sus órdenes, y después [`20261231160000_billing_control.sql`](../supabase/rollback/20261231160000_billing_control.sql), las dos antes que cualquier paso del nivel 3.
+
 ### Qué pasa con las órdenes en curso
 
 | La orden | Al apagar | Al encender |
 |---|---|---|
-| No tiene factura | Sigue con el flujo anterior | Diseño o Ventas le hace su factura |
+| No tiene factura | Sigue con el flujo anterior | Diseño le hace su factura |
 | Factura en borrador | El borrador se guarda, no se muestra, y la orden sigue con el flujo anterior | El borrador vuelve a verse |
 | Factura por cobrar, sin pagos | Caja la cobra, o la devuelve y la orden sigue con el flujo anterior | Sin cambio |
 | Factura con pagos o a crédito | Termina con su factura | Sin cambio |
@@ -40,17 +42,16 @@ Las órdenes conservan su número, su estado de pago y su autorización.
 ## El flujo anterior, como referencia
 
 1. **Diseño completa la orden:** descripción, voucher y archivos, cada uno con nombre, área y responsable.
-2. **Diseño la envía a Caja** y elige quién cobra. Si falta algo, no se puede. Cuando el cliente trae su diseño, la envía Ventas.
+2. **Diseño la envía a Caja** y elige quién cobra. Si falta algo, no se puede.
 3. **Caja registra el pago:** código escrito a mano y estado Pagado, Parcial o Crédito, sin montos. Crédito exige un cliente registrado.
 4. **Caja autoriza Producción** en un paso aparte. Exige el pago y al menos un archivo con su área.
-5. **Diseño envía a Producción** (Ventas, si el cliente trajo su diseño). Se revisan otra vez archivos, áreas y responsables.
+5. **Diseño envía a Producción**. Se revisan otra vez archivos, áreas y responsables.
 6. **Si algo está mal, Caja la devuelve** con su motivo; al corregirla vuelve a Caja.
 7. **Un pago parcial** permite producir, no entregar. Caja lo completa después.
 
 | Paso | Flujo anterior | Con facturas |
 |---|---|---|
 | Enviar a Caja desde Diseño | `designer_send_order_to_quote_with_files` | `save_order_invoice` |
-| Enviar a Caja desde Ventas | `seller_send_order_to_quote` | `save_order_invoice` |
 | Registrar el pago | `quote_save_cashier_payment` | `collect_order_invoice` |
 | Autorizar Producción | `authorize_order_for_production` | `collect_order_invoice` (el primer pago) |
 | Completar un pago parcial | `quote_resolve_production_partial_payment_cashier` | `collect_order_invoice` |

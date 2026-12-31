@@ -182,15 +182,15 @@ describe("editing an order in Diseño", () => {
 describe("sending an order back", () => {
   const spies = () => ({ onClose: vi.fn(), onConfirm: vi.fn() });
 
-  it("names who receives it, by the kind of design", () => {
+  it("names who receives it: its designer or, without one, whoever created it", () => {
     const props = spies();
     const { rerender } = render(<ReturnOrderWindow order={makeDesignerOrder()} {...props} />);
     expect(button("Devolver a Diseño")).toBeDisabled();
-    rerender(<ReturnOrderWindow order={makeDesignerOrder({ order_design_type: "EXTERNAL_DESING" })} {...props} />);
-    expect(button("Devolver a Ventas")).toBeDisabled();
+    rerender(<ReturnOrderWindow order={makeDesignerOrder({ order_design_type: "EXTERNAL_DESING", designer_id: null })} {...props} />);
+    expect(button("Devolver a quien la creó")).toBeDisabled();
     fireEvent.click(button("Falta la medida"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: " Falta la medida del fondo " } });
-    fireEvent.click(button("Devolver a Ventas"));
+    fireEvent.click(button("Devolver a quien la creó"));
     expect(props.onConfirm).toHaveBeenCalledWith("Falta la medida del fondo");
   });
 

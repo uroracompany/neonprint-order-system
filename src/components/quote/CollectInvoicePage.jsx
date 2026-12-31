@@ -1,6 +1,6 @@
 // One invoice for Caja: what it charges, what the client pays now and, beside them, what is left and the button that registers
 // it. The first payment also authorises the order. Mount it with the invoice's id as key, inside BoardPage.
-// - canCredit: whoever collects can give credit. people: as in InvoicePage. - onCollect(payment) answers { problem }. onUploadReceipt: as in ReceiptField.
+// - collects: false for Control, which only reads it once it was reviewed. canCredit: whoever collects can give credit. people: as in InvoicePage. - onCollect(payment) answers { problem }. onUploadReceipt: as in ReceiptField.
 import { useState } from "react";
 import { INVOICE_STATUS, checkPaymentDraft, getCollectModes, getPaymentDraft, isInvoiceAuthorized, isInvoiceCollectable } from "../../utils/invoiceRules";
 import { METHOD_OPTIONS, PLAN_OPTIONS, getCodeAction, getInvoiceNote, isPaymentClaimed } from "../../utils/invoiceView";
@@ -21,8 +21,8 @@ function getPrimary(invoice, draft, check) {
   return { key: "collect", label: isFirst ? `${label} y autorizar` : label, busyLabel: "Guardando…" };
 }
 
-export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCollect, onUploadReceipt, onBack, backLabel = "Regresar a las facturas", canCredit = true, people = null }) {
-  const canCollect = isInvoiceCollectable(invoice);
+export default function CollectInvoicePage({ invoice, menu, busy, onAction, onCollect, onUploadReceipt, onBack, backLabel, collects = true, canCredit = true, people = null }) {
+  const canCollect = collects && isInvoiceCollectable(invoice);
   // Null after a payment: the page shows how the invoice was left, and another one starts only when it is asked for.
   const [draft, setDraft] = useState(() => (canCollect ? getPaymentDraft(invoice, { canCredit }) : null));
   const [problem, setProblem] = useState("");

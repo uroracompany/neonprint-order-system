@@ -13,7 +13,7 @@ describe("the next step of an order of Caja", () => {
     ["authorises it with a partial payment", { payment_status: "parcial" }, "Todo listo para autorizar", { key: "authorize" }],
     ["waits for the files of Diseño", { payment_status: "credito", order_production_files: [] }, "Diseño debe subir los archivos", { disabled: true, label: "Autorizar Producción" }],
     ["waits for the area of a file", { payment_status: "pagado", order_production_files: [WITHOUT_AREA] }, "Diseño debe elegir el área de 1 archivo", { disabled: true }],
-    ["waits for the files of Ventas", { payment_status: "pagado", order_design_type: "EXTERNAL_DESING", order_production_files: [] }, "Ventas debe subir los archivos", { disabled: true }],
+    ["waits for the files of whoever created it", { payment_status: "pagado", order_design_type: "EXTERNAL_DESING", designer_id: null, order_production_files: [] }, "Quien la creó debe subir los archivos", { disabled: true }],
     ["waits for Diseño to send what was authorised", { payment_status: "pagado", ...AUTHORIZED }, "Autorizada, Diseño la envía a Producción", { disabled: true, label: "Producción autorizada" }],
     ["collects the rest", { payment_status: "parcial", status: "in_Production", ...AUTHORIZED }, "Falta cobrar el resto", { key: "pay", label: "Completar pago" }],
     ["waits for the order", { status: "in_Design" }, "Todavía está en Diseño", { disabled: true, label: "Registrar pago" }],
@@ -33,7 +33,7 @@ describe("the next step of an order of Caja", () => {
     expect(menuOf({ client_id: null, client_contact: "" })).toEqual(["view", "link_client", "return"]);
     expect(menuOf({ payment_status: "parcial" })).toContain("pay");
     expect(menuOf({ payment_status: "pagado" })).toEqual(["view", "pay", "whatsapp", "archive"]);
-    expect(present({ order_design_type: "EXTERNAL_DESING" }).menu.at(-1).label).toBe("Devolver a Ventas");
+    expect(present({ order_design_type: "EXTERNAL_DESING", designer_id: null }).menu.at(-1).label).toBe("Devolver a quien la creó");
   });
 
   it("names the payment by what is left to do", () => {

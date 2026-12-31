@@ -17,8 +17,6 @@ Solo la persona de Entrega asignada podía marcar una orden como entregada, pero
 
 La misma migración repara dos fallos que ya estaban en producción: tomar una etapa y "Devolver" desde Caja se rechazaban siempre, porque cambiaban la orden sin decir desde qué comando. Las funciones anteriores siguen ahí para las pestañas abiertas durante la publicación, así que la migración se aplica antes que el código. Las entregas viejas no dicen quién recibió. El regreso está en `supabase/rollback/` y las pruebas en `supabase/tests/order_handover.sql`.
 
-Queda por limpiar en otro cambio: los modos de Ventas y Semi-Administrador de `EditOrderModal` y sus acciones en `server/seller-order-actions-handler.js`, que ninguna pantalla usa ya.
-
 ## Alternativas
 
 Que cada quien tome la etapa de Entrega antes de entregar deja a Entrega sin la orden y sin saber por qué. Una pantalla de Semi-Administrador con sus propias ventanas repetiría Diseño, Caja y Entrega y se separaría de ellas con el tiempo.

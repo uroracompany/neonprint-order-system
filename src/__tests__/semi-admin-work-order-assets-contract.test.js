@@ -5,13 +5,6 @@ import { resolve } from "node:path";
 const read = (path) => readFileSync(resolve(path), "utf8");
 
 describe("Semi-Admin work-order asset contract", () => {
-  it("forwards explicit asset removals through the authenticated command", () => {
-    const handler = read("server/seller-order-actions-handler.js");
-    expect(handler).toContain("removed_file_urls: removedFileUrls");
-    expect(handler).toContain('asset_operation: payload.asset_operation === "manage_assets" ? "manage_assets" : null');
-    expect(handler).toContain("asset_removal_only: payload.asset_removal_only === true");
-  });
-
   it("uses the catalog plus durable outbox before deleting production metadata", () => {
     const migration = read("supabase/migrations/20260905175107_semi_admin_work_order_asset_integrity.sql");
     expect(migration).toContain("create or replace function public.semi_admin_update_order_with_assets");

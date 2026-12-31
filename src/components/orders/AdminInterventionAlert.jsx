@@ -8,6 +8,7 @@ const PRIVATE_PANEL_PATHS = new Set([
   "/dashboard",
   "/designer",
   "/page-seller",
+  "/billing",
   "/quote",
   "/production",
   "/delivery",

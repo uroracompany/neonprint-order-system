@@ -30,7 +30,7 @@ export const getDesignerActiveStat = (filters) => getActiveStat(filters, DESIGNE
 export const hasDesignerFilters = (filters) => hasBoardFilters(filters, DESIGNER_FILTER_DEFAULTS);
 export const getDesignerPageOptions = (options) => getBoardPageOptions({ ...options, defaults: DESIGNER_FILTER_DEFAULTS });
 
-// Each designer keeps their own archive; what Ventas archives stays in this list.
+// Each designer keeps their own archive; what somebody else archives stays in this list.
 const isDesignerOrderArchived = (order) => Boolean(order.is_archived_designer);
 const isReturned = (order) => isReturnedDesignerOrder(order) && !isDesignerOrderArchived(order);
 

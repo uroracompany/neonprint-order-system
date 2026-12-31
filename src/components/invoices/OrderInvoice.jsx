@@ -1,7 +1,7 @@
-// The invoice of an order for whoever has the order (Diseño, or Ventas when the client brought the design): writes it while it
+// The invoice of an order for whoever has the order (its designer, or whoever attends one without a designer): writes it while it
 // can, and then only shows it. Mount it with the order's id as key, inside BoardPage.
 // - invoice: the one of useOrderInvoices, or null. canWrite: canWriteInvoice. onSaved(): the order and its invoice changed.
-// - share: Ventas sends it to its client by WhatsApp. isAdmin: Administración also corrects the one that Caja has not collected, and
+// - share: whoever attends the client sends it to its client by WhatsApp. isAdmin: Administración also corrects the one that Caja has not collected, and
 //   voids or corrects one with payments.
 import { useState } from "react";
 import { useInvoiceDetail } from "../../hooks/useOrderInvoices";
@@ -40,9 +40,9 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
     return { data, problem };
   };
   const save = async (input, send) => {
-    const { data, problem } = await run(() => saveInvoice({ order, invoice, input, send }), send ? "No se pudo enviar la factura a Caja." : "No se pudo guardar la factura.");
+    const { data, problem } = await run(() => saveInvoice({ order, invoice, input, send }), send ? "No se pudo enviar la factura." : "No se pudo guardar la factura.");
     if (problem) return { problem };
-    onMessage(send ? `Factura ${data.code} ${invoice?.status === INVOICE_STATUS.SENT ? "corregida" : "enviada a Caja"}` : "Factura guardada");
+    onMessage(send ? `Factura ${data.code} ${invoice?.status === INVOICE_STATUS.SENT ? "corregida" : "enviada"}` : "Factura guardada");
     if (send) onBack();
     return {};
   };

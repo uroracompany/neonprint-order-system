@@ -42,7 +42,7 @@ describe("orders of Diseño", () => {
     fireEvent.click(button("Abrir los archivos, orden #AAAAAAAA"));
     expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "files" }), ready);
     fireEvent.click(button("Más acciones de la orden #AAAAAAAA"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Devolver a Ventas" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Devolver a quien la creó" }));
     expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "return_to_sales" }), ready);
   });
 

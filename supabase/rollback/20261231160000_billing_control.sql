@@ -20,10 +20,19 @@ alter table public.profiles drop constraint profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'semi_admin', 'seller', 'designer', 'quote',
   'printer', 'digital_producer', 'dtf_producer', 'ploteo_producer', 'delivery')) not valid;
 
+select pg_temp.patch('public.handle_order_change_notification()', $s$Nueva orden: agrega la descripción del trabajo y el voucher.$s$, $s$Nueva orden de Ventas: agrega la descripción del trabajo y el voucher.$s$);
+select pg_temp.patch('public.handle_order_change_notification()', $s$then 'Orden devuelta a quien la creó'$s$, $s$then 'Orden devuelta a Ventas'$s$);
+select pg_temp.patch('public.handle_order_change_notification()', $s$La orden fue devuelta a quien la creó.$s$, $s$La orden fue devuelta a Ventas.$s$);
+select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)', $s$no está disponible para devolverla.$s$, $s$no está disponible para devolver a Ventas.$s$);
+select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)', $s$puede devolver la orden.$s$, $s$puede devolver la orden a Ventas.$s$);
+select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)', $s$|| ' volvió de Diseño. Motivo: '$s$, $s$|| ' fue devuelta a Ventas. Motivo: '$s$);
+select pg_temp.patch('public.designer_update_full_order(uuid,timestamptz,jsonb,jsonb,jsonb)', $s$una orden que creó otra persona no se cambia desde Diseño.$s$, $s$una orden de Ventas no se cambia desde Diseño.$s$);
+select pg_temp.patch('public.save_order_invoice(uuid,jsonb,integer,boolean)', $s$Solo Diseño puede crear facturas.$s$, $s$Solo Diseño o Ventas puede crear facturas.$s$);
+
 select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)',
   $s$      and p.deleted_at is null;
   end if;
-  if v_sales_recipient is null then raise exception 'Quien creó la orden ya no atiende clientes. Pásala a otro diseñador.'; end if;
+  if v_sales_recipient is null then raise exception 'Esta orden no se puede devolver a quien la creó. Pásala a otro diseñador.'; end if;
 $s$,
   $s$      and p.deleted_at is null;
   end if;
@@ -31,6 +40,23 @@ $s$);
 select pg_temp.patch('public.designer_return_order_to_sales(uuid,text,timestamptz)',
   $s$and p.role in ('seller', 'semi_admin', 'admin')$s$,
   $s$and p.role = 'seller'$s$, 2);
+select pg_temp.patch('public.return_quote_order_for_correction(uuid,text)',
+  $s$     and v_order.designer_id is not null then$s$,
+  $s$     and v_order.created_by = v_order.designer_id
+     and v_order.designer_id is not null then$s$);
+select pg_temp.patch('public.authorize_order_for_production(uuid,timestamptz)',
+  $s$v_updated.designer_id is null then$s$,
+  $s$v_updated.created_by is distinct from v_updated.designer_id then$s$);
+select pg_temp.patch('public.authorize_order_for_production(uuid,timestamptz)',
+  $s$v_updated.designer_id is not null) then$s$,
+  $s$v_updated.created_by = v_updated.designer_id) then$s$);
+select pg_temp.patch('public.can_send_order_to_production(uuid,uuid)',
+  $s$    return v_order.designer_id = v_actor;
+$s$,
+  $s$    return v_order.designer_id = v_actor
+      and (v_order.order_design_type = 'INTERNAL_DESING'
+        or (v_order.order_design_type = 'EXTERNAL_DESING' and v_order.created_by = v_actor));
+$s$);
 select pg_temp.patch('public.handle_order_change_notification()',
   $s$        'Te devolvieron una orden',
         'Orden de ' || coalesce(nullif(new.client_name, ''), 'cliente') || ': ' || coalesce(nullif(btrim(new.return_reason), ''), 'revísala.'),$s$,
@@ -98,6 +124,12 @@ select pg_temp.patch('public.list_order_invoices(text,uuid)',
 select pg_temp.patch('private.broadcast_order_invoice()',
   $s$p.role in ('quote', 'billing') and$s$,
   $s$p.role = 'quote' and$s$);
+select pg_temp.patch('public.change_invoice_billing_code(uuid,integer,text)',
+  $s$  if coalesce(v_role, '') not in ('admin', 'billing') and private.can_collect_invoice(p_invoice_id) is not true then
+    raise exception 'Solo Control de facturación, Caja o$s$,
+  $s$  if v_role is distinct from 'admin' and private.can_collect_invoice(p_invoice_id) is not true then
+    raise exception 'Solo Caja o$s$);
+select pg_temp.patch('public.cashier_paid_without_receipt_is_current(uuid,text,timestamptz)', $s$actor.role in ('quote', 'admin', 'semi_admin', 'billing')$s$, $s$actor.role in ('quote', 'admin', 'semi_admin')$s$);
 select pg_temp.patch('public.get_order_invoice_timeline(uuid)',
   $s$          'invoice_code_changed', 'invoice_reviewed')$s$,
   $s$          'invoice_code_changed')$s$);
@@ -144,6 +176,10 @@ $s$,
   $s$  v_was_returned boolean := false;
 $s$);
 
+delete from public.order_assignment_receipts where assignment_module = 'billing';
+alter table public.order_assignment_receipts drop constraint order_assignment_receipts_assignment_module_check;
+alter table public.order_assignment_receipts add constraint order_assignment_receipts_assignment_module_check check (assignment_module in ('sales', 'design', 'quote', 'production', 'delivery'));
+select pg_temp.patch('public.mark_order_assignment_receipts_seen(uuid,text)', $s$p_assignment_module not in ('sales', 'design', 'billing', 'quote', 'production', 'delivery')$s$, $s$p_assignment_module not in ('sales', 'design', 'quote', 'production', 'delivery')$s$);
 create or replace function private.record_new_invoice_receipts() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin

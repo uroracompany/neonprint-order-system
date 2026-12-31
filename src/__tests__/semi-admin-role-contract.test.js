@@ -11,14 +11,13 @@ const stageTriggerCompatibilityMigration = read("supabase/migrations/20260905052
 const compositeResultFixMigration = read("supabase/migrations/20260905112523_fix_semi_admin_command_composite_results.sql");
 const orderFlowReconciliation = read("supabase/migrations/20260905131848_reconcile_admin_semi_admin_order_flow.sql");
 const clientCancelPaymentReconciliation = read("supabase/migrations/20260906110000_semi_admin_client_cancel_payment.sql");
-const sellerActions = read("server/seller-order-actions-handler.js");
 const assignModal = read("src/components/ui/AssignModal.jsx");
 const app = read("src/App.jsx");
 const lobby = read("src/pages/lobby.jsx");
 
 describe("Semi-Administrador authorization contract", () => {
   it("keeps the role separate from admin and exposes only the seller route", () => {
-    expect(app).toContain('["seller", "semi_admin"]');
+    expect(app).toContain('allowed={["semi_admin"]}');
     expect(app).toContain('allowed={["admin"]}');
     expect(lobby).toContain('semi_admin: "/page-seller"');
     expect(migration).toContain("role = 'semi_admin'");
@@ -27,8 +26,6 @@ describe("Semi-Administrador authorization contract", () => {
   });
 
   it("protects foreign seller and client identity at both API and SQL layers", () => {
-    expect(sellerActions).toContain("ORDER_PROTECTED_FIELDS");
-    expect(sellerActions).toContain("semi_admin_update_order");
     expect(migration).toContain("No puedes cambiar el cliente de una orden ajena.");
     expect(migration).toContain("v_old.seller_id is distinct from v_actor");
     expect(migration).toContain("p_new_production_files jsonb default '[]'::jsonb");
@@ -59,19 +56,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(migration).toContain("v_old.status in ('in_Quote','cancelled','in_Delivered')");
   });
 
-  it("exposes only semi-admin operational commands through the seller API", () => {
-    expect(sellerActions).not.toContain('set_payment: handleSetPayment');
-    expect(sellerActions).not.toContain('mark_credit: handleMarkCredit');
-    expect(sellerActions).toContain('production_file_status: handleProductionFileStatus');
-    expect(sellerActions).toContain('reassign_production_file: handleReassignProductionFile');
-    expect(sellerActions).toContain('production_specifications: handleProductionSpecifications');
-    expect(sellerActions).toContain('mark_delivered: handleMarkDelivered');
-    expect(sellerActions).toContain('operational_catalog: handleSemiAdminOperationalCatalog');
-    expect(sellerActions).toContain('route_production: handleRouteProduction');
-    expect(sellerActions).toContain('code: "SEMI_ADMIN_ONLY"');
-    expect(sellerActions).toContain("semi_admin_operational_users");
-  });
-
   it("keeps responsibilities independent by stage and Production area", () => {
     expect(stageResponsibilityMigration).toContain("semi_admin_assign_stage_responsibility");
     expect(stageResponsibilityMigration).toContain("p_stage not in ('design','quote','production','delivery')");
@@ -89,8 +73,6 @@ describe("Semi-Administrador authorization contract", () => {
     // The Semi-Admin lookup lives in the profiles data layer; the modal must use it.
     expect(assignModal).toContain("listActiveSemiAdmins()");
     expect(read("src/services/profilesService.js")).toMatch(/listActiveSemiAdmins[\s\S]*?\.eq\("role", "semi_admin"\)[\s\S]*?\.eq\("employment_status", true\)[\s\S]*?\.is\("deleted_at", null\)/);
-    expect(sellerActions).toContain('semiAdminActor ? ["designer", "semi_admin"] : "designer"');
-    expect(sellerActions).toContain('"semi_admin_execute_order_command"');
     expect(read("supabase/migrations/20260902205733_semi_admin_design_self_assignment.sql")).toContain("v_target_role is null or v_target_role not in ('designer','semi_admin')");
   });
 
@@ -105,10 +87,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(reconciliation).toContain("revoke all on function public.semi_admin_send_design_to_quote");
     expect(reconciliation).toContain("La orden no tiene archivos de Producción.");
     expect(reconciliation).toContain("La edición comercial no está disponible en esta etapa.");
-    expect(sellerActions).toContain("semi_admin_cancel_owned_unpaid_order");
-    expect(sellerActions).toContain("isSemiAdminCancellableOrder");
-    expect(sellerActions).toContain('"seller_id",');
-    expect(sellerActions).toContain('"created_by",');
   });
 
   it("keeps named RPC parameters aligned with the Semi-Admin transition callers", () => {
@@ -120,7 +98,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(namedTransitionRpcMigration).toContain("p_expected_updated_at timestamptz");
     expect(namedTransitionRpcMigration).toContain("notify pgrst, 'reload schema'");
     expect(namedTransitionRpcMigration).toContain("semi_admin_transition_order(p_order_id, 'send_to_designer', p_designer_id");
-    expect(sellerActions).toContain("p_designer_id: assignee.profile.id");
   });
 
   it("keeps the legacy stage-assignment trigger compatible with Semi-Admin responsibilities", () => {
@@ -165,7 +142,6 @@ describe("Semi-Administrador authorization contract", () => {
     expect(productionDeliveryMigration).toContain("Semi-Administración no puede gestionar Producción.");
     expect(productionDeliveryMigration).toContain("p_payload->>'stage' = 'production'");
     expect(productionDeliveryMigration).toContain("semi_admin_execute_order_command_base");
-    expect(sellerActions).toContain("SEMI_ADMIN_PRODUCTION_FORBIDDEN");
   });
 
   it("allows direct Semi-Admin delivery only after canonical completion and payment", () => {
@@ -182,8 +158,6 @@ describe("Semi-Administrador authorization contract", () => {
   });
 
   it("removes Semi-Admin financial powers at the UI, API, and command gateway", () => {
-    expect(sellerActions).not.toContain('set_payment: handleSetPayment');
-    expect(sellerActions).not.toContain('mark_credit: handleMarkCredit');
     expect(orderFlowReconciliation).toContain("Semi-Administración no puede modificar el estado de pago ni otorgar crédito.");
     expect(orderFlowReconciliation).toContain("not in ('register_payment', 'grant_credit')");
   });
