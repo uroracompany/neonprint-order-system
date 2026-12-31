@@ -80,7 +80,9 @@ begin
     perform pg_temp.refuses('nor marks it 911', format('select public.set_order_priority(%L, true)', o), 'Solo quien atiende');
   end loop;
   perform pg_temp.be(designer);
-  perform pg_temp.refuses('Diseño does not write for the client', format('select public.add_order_request(%L, %L)', o, 'x'), 'Solo quien atiende');
+  -- The designer who has the order attends the client too (ADR 0022).
+  k := public.add_order_request(o, 'Lo quiere mate');
+  perform public.remove_order_request(k);
   set local role authenticated;
   begin select count(*) into n from public.order_requests; n := -1; exception when insufficient_privilege then n := 0; end;
   reset role;
