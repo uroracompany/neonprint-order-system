@@ -46,7 +46,10 @@
   .ob-root .sa-stage { padding: 14px 12px 10px; }
   .sa-stage small { display: none; }
   .sa .ob-toolbar { margin-top: 14px; }
-  .sa .ob-toolbar .bw-segments { flex: 1 0 100%; }
+  .sa .ob-toolbar .bw-segments { flex: 1 0 100%; order: 1; }
   .ob-root.sa .ob-toolbar .bw-segments button { flex: 1; padding: 0 10px; }
+  :is(.sa, .ad-orders) .ob-row > .ob-cell--stage { grid-column: 2 / -1; margin-right: 6px; }
+  :is(.sa, .ad-orders) .ob-row > :is(.ob-cell--holder, .ob-cell--do) { grid-column: 1 / -1; margin-right: 6px; }
+  :is(.sa, .ad-orders) .ob-row > .ob-cell--do .ob-primary { width: 100%; }
   .sa .ob-cards { --ob-card-min: 260px; }
 }

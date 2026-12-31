@@ -99,16 +99,15 @@ describe("Inicio", () => {
 });
 
 describe("Órdenes", () => {
-  it("shows them in cards or in a table, and opens again as it was left", async () => {
+  it("shows them in a table or in cards, and opens again as it was left", async () => {
     const path = "/dashboard?tab=orders";
     await open(path);
-    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en tabla" })[0]); });
     const table = within(screen.getByRole("table", { name: "Tabla de órdenes" }));
     expect(table.getByRole("row", { name: /Café Aurora/ })).toHaveTextContent("Mónica Pérez");
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en cartas" })[0]); });
     cleanup();
     await open(path);
-    expect(screen.getByRole("table", { name: "Tabla de órdenes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
   });
 });
 

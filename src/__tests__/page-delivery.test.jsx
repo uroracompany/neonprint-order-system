@@ -23,6 +23,7 @@ const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { 
 const open = (path = "/delivery") => act(async () => { render(<MemoryRouter initialEntries={[path]}><PageDelivery /></MemoryRouter>); });
 const openOrder = () => open(`/delivery?orderId=${ORDER_ID}`);
 const card = () => document.querySelector(".dl-card");
+const chooseCards = () => localStorage.setItem("neonprint:list-view:delivery-orders:yo", "cards");
 const VERSION = { p_order_id: ORDER_ID, p_expected_updated_at: "v1" };
 
 beforeEach(() => {
@@ -87,6 +88,7 @@ describe("handing an order over", () => {
 
   it("is off while something is owed", async () => {
     mocks.list.orders = [makeDeliveryOrder({ payment_status: "parcial" })];
+    chooseCards();
     await open();
     await press(/Falta el pago/);
     expect(button("Falta el pago", within(card()))).toBeDisabled();
@@ -94,7 +96,16 @@ describe("handing an order over", () => {
 });
 
 describe("the one that somebody else handed over", () => {
+  it("says who in the table, with Enterado beside it", async () => {
+    mocks.list.orders = [makeDelivered()];
+    await open();
+    expect(screen.getByText("Ya la entregó Mónica Pérez, de Diseño")).toBeInTheDocument();
+    await press(/^Marcar que te enteraste/);
+    expect(mocks.rpc).toHaveBeenCalledWith("acknowledge_order_handover", { p_order_id: ORDER_ID });
+  });
+
   it("is a dark card with who and to whom, until Enterado", async () => {
+    chooseCards();
     mocks.list.orders = [makeDelivered({}, { receiver_type: "other_person", receiver_name: "La hermana" })];
     await open();
     expect(card()).toHaveClass("is-handed");
@@ -120,6 +131,7 @@ describe("what comes back", () => {
   });
 
   it("is green and says that it was corrected, until it is opened", async () => {
+    chooseCards();
     mocks.list.corrected = { [ORDER_ID]: { order_id: ORDER_ID, returned_at: "2026-12-26T15:00:00Z" } };
     await open();
     expect(within(card()).getByText("Corregida")).toBeInTheDocument();

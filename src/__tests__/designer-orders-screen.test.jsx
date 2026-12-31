@@ -31,6 +31,7 @@ beforeEach(() => localStorage.clear());
 
 describe("orders of Diseño", () => {
   it("says what each one lacks and runs its next step", () => {
+    localStorage.setItem(`neonprint:list-view:designer-orders:${ME}`, "cards");
     const { onAction } = setup();
     expect(screen.getByText("Lista para enviar a Caja")).toBeInTheDocument();
     expect(screen.getByText("Falta el voucher")).toBeInTheDocument();

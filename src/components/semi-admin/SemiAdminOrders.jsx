@@ -15,19 +15,19 @@ import ReturnedFileMark from "../orders/ReturnedFileMark";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
+import ViewSwitch from "../workbench/orderboard/ViewSwitch";
 import Segments from "../workbench/Segments";
+import { getOrderColumns } from "./orderColumns";
 import SemiAdminCard from "./SemiAdminCard";
 import StageCounters from "./StageCounters";
 import "./SemiAdmin.css";
-
-// This list only has cards.
-const getCardOptions = (layout) => getPlainPageOptions({ ...layout, viewMode: "cards" });
 
 export default function SemiAdminOrders({ orders, getContext, userId, myName, loading, error, search, onSearchChange, isSearching, newOrders, created, reviews, onRetry, onAction, busy }) {
   const [scope, setScope] = useState("mine");
   const [stage, setStage] = useState("");
   const appliedSearch = useDeferredValue(search).trim();
-  const { page, setPage, changeCardColumns, pageOptions } = useBoardLayout("semi-admin-orders", userId, getCardOptions);
+  const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout("semi-admin-orders", userId, getPlainPageOptions);
+  const columns = useMemo(() => getOrderColumns("Siguiente paso", myName), [myName]);
 
   const views = useMemo(() => orders.map((order) => presentSemiAdminOrder(order, getContext(order))), [getContext, orders]);
   const summary = useMemo(() => summarizeSemiAdminOrders(views, { scope, actorId: userId }), [scope, userId, views]);
@@ -74,11 +74,13 @@ export default function SemiAdminOrders({ orders, getContext, userId, myName, lo
             options={SEMI_ADMIN_SCOPES.map((option) => ({ ...option, count: isKnown ? summary.scopes[option.value] : undefined }))}
             onChange={(value) => show(value, "")}
           />
+          <ViewSwitch viewMode={viewMode} onChange={changeViewMode} />
         </div>
       </section>
       <OrderBoard
         views={visible}
-        viewMode="cards"
+        columns={columns}
+        viewMode={viewMode}
         loading={loading || isWaiting}
         skeletonCount={pageOptions.pageSize}
         message={error || (isKnown && !matching.length) ? getBoardMessage({ error, search: appliedSearch, empty, onRetry, onClearSearch: () => onSearchChange("") }) : null}

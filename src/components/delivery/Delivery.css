@@ -48,6 +48,8 @@
 
 @media (max-width: 860px) {
   .dl-cards .ob-cards { --ob-card-min: 260px; }
+  /* Who handed it over, or what it lacks, also on a phone */
+  .dl-cards .ob-row > .ob-cell--next.is-notice { display: flex; }
   .dl-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .dl-gallery .pw-art { height: 108px; }
 }

@@ -30,7 +30,7 @@ const button = (name, where = screen) => where.getByRole("button", { name });
 const press = (name, where) => act(async () => { fireEvent.click(button(name, where)); });
 const open = (path = "/page-seller") => act(async () => { render(<MemoryRouter initialEntries={[path]}><PageSemiAdmin /></MemoryRouter>); });
 const show = (...orders) => { mocks.list.orders = orders; };
-const card = () => within(document.querySelector(".ob-card"));
+const row = () => within(document.querySelector(".ob-row"));
 const dialog = () => within(screen.getByRole("dialog"));
 const command = (action, payload) => ["semi_admin_execute_order_command", { p_order_id: ORDER_ID, p_action: action, p_payload: payload, p_expected_updated_at: "v1" }];
 
@@ -58,7 +58,7 @@ describe("the list", () => {
   it("sends its own order to Diseño", async () => {
     show(make(OWN));
     await open();
-    await press("Enviar a Diseño", card());
+    await press("Enviar a Diseño", row());
     await press("Elegir");
     expect(mocks.rpc).toHaveBeenCalledWith(...command("send_to_designer", { target_user_id: "elegida" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("taking a stage", () => {
 it("hands over its own order, always in its name", async () => {
   show(make({ ...OWN, status: "in_Completed", payment_status: "pagado", delivery_id: "eladio" }));
   await open();
-  await press("Entregar", card());
+  await press("Entregar", row());
   expect(dialog().queryByText("¿Quién la entrega?")).not.toBeInTheDocument();
   await press("Confirmar entrega");
   expect(mocks.rpc).toHaveBeenCalledWith("deliver_order", { p_order_id: ORDER_ID, p_receiver_name: null, p_comment: null, p_other_executor_name: null, p_expected_updated_at: "v1" });

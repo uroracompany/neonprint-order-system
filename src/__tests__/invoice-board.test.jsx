@@ -15,12 +15,12 @@ describe("the list of invoices", () => {
 
   it("lets Caja choose how to see it", () => {
     open();
-    expect(screen.getByLabelText("Cartas de facturas")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tabla de facturas")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Forma de ver la lista" })).toBeInTheDocument();
   });
 
   it("is only a table in Administración, also for who had left it in cards", () => {
-    localStorage.setItem("neonprint:view-mode:facturas:yo", "cards");
+    localStorage.setItem("neonprint:list-view:facturas:yo", "cards");
     open({ onlyTable: true });
     expect(screen.getByRole("table", { name: "Tabla de facturas" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ver en (cartas|tabla)/ })).not.toBeInTheDocument();
