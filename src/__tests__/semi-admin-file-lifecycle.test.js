@@ -31,24 +31,8 @@ describe("SemiAdmin file lifecycle contract", () => {
     expect(migration).toContain("Semi-Administración no puede gestionar Producción.");
   });
 
-  it("allows asset-only edits in quote and completed states while preserving seller restrictions", () => {
-    const handler = read("server/seller-order-actions-handler.js");
-
-    expect(handler).toContain("const assetOperation = isSemiAdminProfile(auth.profile) && payload.asset_operation === \"manage_assets\";");
-    expect(handler).toContain("SEMI_ADMIN_ASSET_FIELDS.has(field)");
-    expect(handler).toContain("SEMI_ADMIN_ASSET_EDITABLE_STATUSES.has(normalizeText(order?.status))");
-    expect(handler).toContain("const commandProductionFileRows = assetOperation");
-    expect(handler).toContain("new_production_files: commandProductionFileRows");
-  });
-
   it("keeps the participant fields and delivery catalogue gate aligned", () => {
-    const handler = read("server/seller-order-actions-handler.js");
     const catalogMigration = read("supabase/migrations/20260923100000_align_semi_admin_participant_catalog.sql");
-
-    expect(handler).toContain('const SEMI_ADMIN_PARTICIPANT_FIELDS = ["created_by", "seller_id", "designer_id", "quote_id", "delivery_id"];');
-    expect(handler).toContain("const isSemiAdminParticipant = (order, profile)");
-    expect(handler).toContain("const canSemiAdminConfirmDelivery = (order, profile)");
-    expect(handler).toContain('catalog.actions = (catalog.actions || []).filter((action) => action?.key !== "mark_delivered");');
     expect(catalogMigration).toContain("v_delivery_responsible := v_order.delivery_id = v_actor;");
     expect(catalogMigration).toContain("Solo el responsable asignado a Entrega puede confirmar esta orden.");
     expect(catalogMigration).toContain("semi_admin_can_manage_order_assets(p_order_id)");

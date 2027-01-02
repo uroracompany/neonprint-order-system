@@ -24,7 +24,7 @@ export function getOrderFormChanges(order, values) {
   };
 }
 
-// "Falta el cliente, el trabajo y el voucher", or empty when the order can be saved. An order that Ventas sent without its
+// "Falta el cliente, el trabajo y el voucher", or empty when the order can be saved. An order that arrived without its
 // work or its voucher can be saved in parts, but what it already has cannot be left empty.
 export function describeOrderFormGaps({ client, description }, { order = null, hasVoucher }) {
   const missing = [

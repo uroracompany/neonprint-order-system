@@ -91,6 +91,6 @@ describe("Productividad", () => {
     expect(screen.getByText("No pudimos cargar los números")).toBeInTheDocument();
     readTeamProductivity.mockResolvedValue({ data: TEAM, error: null });
     await press("Reintentar");
-    expect(panel("Los departamentos").getAllByRole("article")).toHaveLength(5);
+    expect(panel("Los departamentos").getAllByRole("article")).toHaveLength(6);
   });
 });

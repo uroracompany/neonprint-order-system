@@ -18,7 +18,7 @@ describe("whose turn it is", () => {
   it.each([
     ["their own new order", make({ created_by: "yo", seller_id: "yo" }), { key: "send_to_designer", label: "Enviar a Diseño" }, true],
     ["one of theirs whose client brought the design", make({ seller_id: "yo", order_design_type: "EXTERNAL_DESING" }), { key: "send_to_quote", label: "Enviar a Caja" }, true],
-    ["a new one of Ventas", make(), { key: null, label: "En Ventas", disabled: true }, false],
+    ["a new one", make(), { key: null, label: "Pendiente", disabled: true }, false],
     ["one in Diseño without files", make({ status: "in_Design", designer_id: "monica" }), { key: "take", label: "Tomar Diseño", quiet: true }, false],
     ["one in Diseño with files", make({ status: "in_Design", designer_id: "monica", preview_image: "r2://order-previews/v.png" }), { key: null, label: "En Diseño", disabled: true }, false],
     ["one in Caja without a payment", make({ status: "in_Quote", quote_id: "julia" }), { key: "take", label: "Tomar Caja" }, false],

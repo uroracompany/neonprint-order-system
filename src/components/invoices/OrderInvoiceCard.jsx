@@ -2,7 +2,7 @@
 // list, or null while there is none; `canWrite`: this person can make it or correct it; `canCollect`:
 // they collect it.
 import { getInvoiceNote } from "../../utils/invoiceView";
-import { INVOICE_STATUS } from "../../utils/invoiceRules";
+import { INVOICE_STATUS, isInReview } from "../../utils/invoiceRules";
 import { formatMoney } from "../../utils/money";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderEmpty from "../workbench/orderpage/OrderEmpty";
@@ -29,8 +29,8 @@ export default function OrderInvoiceCard({ invoice, canWrite = false, canCollect
   ];
   let button = { icon: "eye", label: "Ver factura" };
   if (canWrite) button = { icon: "edit", label: isDraft ? "Completar" : "Corregir" };
-  else if (canCollect) button = { icon: "receipt", label: "Cobrar" };
-  const note = isDraft ? "Caja todavía no la ve" : getInvoiceNote(invoice);
+  else if (canCollect) button = { icon: "receipt", label: isInReview(invoice) ? "Revisar" : "Cobrar" };
+  const note = isDraft ? "Todavía no la envías" : getInvoiceNote(invoice);
   return (
     <OrderPageCard ref={partRef} title="Factura" className="iv-card" aside={<InvoiceTag invoice={invoice} />}>
       <dl className="iv-facts">

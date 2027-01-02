@@ -1,11 +1,11 @@
-// Sales creates an order with only the client, the priority and an optional delivery date: Diseño completes the rest
+// Whoever attends creates an order with only the client, the priority and an optional delivery date: Diseño completes the rest
 // (docs/architecture.md). `orderId` is also the idempotency key, so a retry never creates the order twice.
-// `start`: { stage, personId }, where Administración makes it start and who has it (ADR 0015).
+// `designerId`: who has it, when Administración creates it already in Diseño (ADR 0015).
 import { supabase } from "../../supabaseClient";
 import { ORDER_STATUS, PAYMENT_STATUS } from "../utils/constants";
 
-export const createSellerOrder = ({ orderId, client, urgent, deliveryDate, userId, isSemiAdmin, start = null }) => supabase.rpc(
-  start ? "admin_create_order" : isSemiAdmin ? "semi_admin_create_order_with_client" : "create_seller_order_with_file_specifications",
+export const createSellerOrder = ({ orderId, client, urgent, deliveryDate, userId, isSemiAdmin, designerId = null }) => supabase.rpc(
+  designerId ? "admin_create_order" : isSemiAdmin ? "semi_admin_create_order_with_client" : "create_seller_order_with_file_specifications",
   {
     p_idempotency_key: orderId,
     p_order: {
@@ -28,6 +28,6 @@ export const createSellerOrder = ({ orderId, client, urgent, deliveryDate, userI
       order_file_url: null,
     },
     ...(isSemiAdmin ? { p_client: null } : {}),
-    ...(start ? { p_stage: start.stage, p_person: start.personId } : { p_production_files: [], p_asset_refs: [] }),
+    ...(designerId ? { p_stage: "design", p_person: designerId } : { p_production_files: [], p_asset_refs: [] }),
   },
 );

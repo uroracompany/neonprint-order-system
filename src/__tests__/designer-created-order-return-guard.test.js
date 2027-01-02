@@ -17,7 +17,7 @@ describe("bloqueo de devolución de órdenes creadas por Diseño", () => {
   });
 
   it("no ofrece la acción al Diseñador que creó la orden", () => {
-    const order = { created_by: "ventas", designer_id: "yo", status: "in_Design", order_design_type: "INTERNAL_DESING" };
+    const order = { created_by: "semi", seller_id: "semi", designer_id: "yo", status: "in_Design", order_design_type: "INTERNAL_DESING" };
     expect(canDesignerReturnToSales(order, "yo")).toBe(true);
     expect(canDesignerReturnToSales({ ...order, created_by: "yo" }, "yo")).toBe(false);
   });

@@ -109,7 +109,7 @@ describe("the productivity of the team", () => {
 
     it("shows no money, no comparison and the days of the week", () => {
       expect(early.range.hasBefore).toBe(false);
-      expect(Object.keys(valuesOf("sales", early))).toEqual(["Órdenes", "Clientes nuevos", "Esperan en Ventas"]);
+      expect(Object.keys(valuesOf("sales", early))).toEqual(["Órdenes", "Clientes nuevos", "Sin enviar"]);
       expect(early.history).toMatchObject({ title: "Día a día", missing: 2 });
       expect(of("sales", early).steps.map(({ value }) => value)).toEqual([0, 1, 0, 2, 0, 0]);
       expect(of("sales", early).split).toBeNull();

@@ -26,8 +26,7 @@ import DesignerOrderWork from "./DesignerOrderWork";
 const useCreator = (order, actorId) => {
   const id = order.seller_id || order.created_by;
   const name = useProfileName(id === actorId ? null : id);
-  if (id === actorId) return "Tú";
-  return name && order.seller_id ? `${name}, de Ventas` : name;
+  return id === actorId ? "Tú" : name;
 };
 
 export default function DesignerOrderPage({
@@ -60,12 +59,14 @@ export default function DesignerOrderPage({
   canCollect = false,
   // Whether this person also attends the client, and so writes what they ask for.
   attendsClient = false,
+  // Whether they work in Diseño: as in presentDesignerOrder.
+  isDesigner = false,
   // For Administración: what it can change at this stage, { work, files, invoice }, and what it changes of the page:
   // { checks, summary, primary, actions, menu }.
   adminRights = null,
   changes = null,
 }) {
-  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, fileUpload });
+  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, fileUpload, isDesigner });
   const { isCompleting } = view.invoicing;
   const canEdit = adminRights ? adminRights.work : canEditDesignerFullOrder(order, actorId) || isCompleting;
   const canChangeFiles = adminRights ? adminRights.files : canChangeDesignerFiles(order, actorId);
@@ -193,7 +194,7 @@ export default function DesignerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
-      <OrderRequestsCard order={order} canWrite={attendsClient && !getClosedReason(order)} hideEmpty={!attendsClient} />
+      <OrderRequestsCard order={order} canWrite={(attendsClient || isDesigner) && !getClosedReason(order)} hideEmpty={!attendsClient && !isDesigner} />
       {(view.invoicing.invoice || view.invoicing.canWrite) && (
         <OrderInvoiceCard
           canCollect={canCollect}

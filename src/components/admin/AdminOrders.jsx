@@ -7,24 +7,16 @@ import { ALL_ORDERS, ADMIN_SCOPES, filterAdminOrders, summarizeAdminOrders } fro
 import { RECENT_DAYS } from "../../utils/recentOrders";
 import { getPlainPageOptions } from "../../utils/boardPageOptions";
 import { getPageWindow } from "../../utils/pageWindow";
-import OrderHolder from "../semi-admin/OrderHolder";
+import { getOrderColumns } from "../semi-admin/orderColumns";
 import SemiAdminCard from "../semi-admin/SemiAdminCard";
 import StageCounters from "../semi-admin/StageCounters";
 import Segments from "../workbench/Segments";
 import { getBoardMessage } from "../workbench/orderboard/boardMessages";
 import OrderBoard from "../workbench/orderboard/OrderBoard";
 import ViewSwitch from "../workbench/orderboard/ViewSwitch";
-import { doColumn } from "./AdminColumns";
 import "./Admin.css";
-import "./AdminTable.css";
 
-const HOLDER = {
-  key: "holder",
-  label: "Quién la tiene",
-  widths: ["minmax(200px, 1fr)", "minmax(180px, 1fr)", "minmax(160px, 1fr)"],
-  render: ({ view }) => <OrderHolder holder={view.holder} />,
-};
-const COLUMNS = ["client", "stage", HOLDER, "payment", "delivery", doColumn("Administrar")];
+const COLUMNS = getOrderColumns("Administrar");
 
 export default function AdminOrders({ views, error, list, onListChange, isSearching, userId, onRetry, onAction }) {
   const { scope, stage, search } = list;

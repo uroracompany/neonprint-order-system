@@ -46,7 +46,7 @@ const CLIENT = "?view=credits&client=c1";
 const button = (name, scope = screen) => scope.getByRole("button", { name });
 const press = (name, scope) => act(async () => { fireEvent.click(button(name, scope)); });
 const dialog = () => within(screen.getByRole("dialog"));
-const card = (name) => within(screen.getByText(name).closest("article, li"));
+const card = (name) => within(screen.getByText(name).closest(".ob-row, li"));
 
 beforeEach(() => {
   vi.resetAllMocks();

@@ -54,7 +54,7 @@ const SETTLED = {
   partial: { title: "Ninguna orden debe el resto", text: "Aquí verás las que solo pagaron una parte." },
   paidToday: { title: "Todavía no hay pagos de hoy", text: "Las órdenes que se paguen hoy aparecen aquí." },
 };
-const FIRST_ORDER = { title: "Aquí verás tus órdenes de Caja", text: "Llegan cuando Diseño o Ventas te las envía." };
+const FIRST_ORDER = { title: "Aquí verás tus órdenes de Caja", text: "Llegan cuando Diseño te las envía." };
 
 function getSellers(orders, names) {
   const ids = [...new Set(orders.map(getSellerId))];

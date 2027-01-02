@@ -171,7 +171,7 @@ begin
   perform pg_temp.refuses('the current flow cannot charge it', format('select public.quote_save_cashier_payment(%L, %L, %L, (select updated_at from public.orders where id = %L))', o, i.code, 'pagado', o), 'responsable');
   i := public.collect_order_invoice(i.id, i.version, 'full', null, 'transfer', null, 'B-102');
   perform pg_temp.be(designer);
-  perform pg_temp.refuses('Diseño does not touch the code', format('select public.change_invoice_billing_code(%L, %s, %L)', i.id, i.version, 'B-103'), 'Solo Caja');
+  perform pg_temp.refuses('Diseño does not touch the code', format('select public.change_invoice_billing_code(%L, %s, %L)', i.id, i.version, 'B-103'), 'Solo Control de facturación, Caja');
   perform pg_temp.be(caja);
   i := public.change_invoice_billing_code(i.id, i.version, 'B-103');
   perform pg_temp.ok('the code of a paid order is corrected', (select invoice_number || payment_status from public.orders where id = o) = 'B-103pagado');

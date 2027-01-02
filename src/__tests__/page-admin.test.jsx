@@ -99,16 +99,15 @@ describe("Inicio", () => {
 });
 
 describe("Órdenes", () => {
-  it("shows them in cards or in a table, and opens again as it was left", async () => {
+  it("shows them in a table or in cards, and opens again as it was left", async () => {
     const path = "/dashboard?tab=orders";
     await open(path);
-    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en tabla" })[0]); });
     const table = within(screen.getByRole("table", { name: "Tabla de órdenes" }));
     expect(table.getByRole("row", { name: /Café Aurora/ })).toHaveTextContent("Mónica Pérez");
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en cartas" })[0]); });
     cleanup();
     await open(path);
-    expect(screen.getByRole("table", { name: "Tabla de órdenes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
   });
 });
 
@@ -192,23 +191,23 @@ describe("an order worked with the role of its stage", () => {
   it("opens in the role that has the next step, and only goes back to the ones before", async () => {
     await openOrder({ status: "in_Quote" });
     expect(role()).toHaveTextContent("Rol de CajaLa tienes tú");
-    expect(roles()).toEqual(["Ventas", "Diseño", "Cajaahora"]);
+    expect(roles()).toEqual(["Atención", "Diseño", "Cajaahora"]);
     expect(button("Autorizar Producción")).toBeInTheDocument();
   });
 
   it("corrects what another role did without moving the order, and comes back", async () => {
     await openOrder({ status: "in_Quote" });
-    await press("Ventas");
-    expect(role()).toHaveTextContent("Rol de VentasLa orden sigue en Caja");
-    expect(screen.getByText("Corriges lo de Ventas")).toBeInTheDocument();
+    await press("Atención");
+    expect(role()).toHaveTextContent("Rol de AtenciónLa orden sigue en Caja");
+    expect(screen.getByText("Corriges lo de Atención")).toBeInTheDocument();
     expect(mocks.rpc).not.toHaveBeenCalledWith("admin_execute_order_command", expect.anything());
     await press("Volver a Caja");
     expect(role()).toHaveTextContent("Rol de Caja");
   });
 
-  it("changes the client and the priority with the role of Ventas", async () => {
+  it("changes the client and the priority with the role of whoever attends", async () => {
     await openOrder({ status: "in_Quote" });
-    await press("Ventas");
+    await press("Atención");
     await press("Editar");
     await press(/^911/, dialog());
     await press("Guardar cambios", dialog());
@@ -218,7 +217,7 @@ describe("an order worked with the role of its stage", () => {
 
   it("sends it to Diseño, also to oneself", async () => {
     await openOrder({ status: "Pending", designer_id: null, quote_id: null });
-    expect(role()).toHaveTextContent("Rol de Ventas");
+    expect(role()).toHaveTextContent("Rol de Atención");
     await press("Enviar a Diseño");
     await press(/^Yo/, dialog());
     await press(/Enviar/, dialog());
@@ -230,15 +229,15 @@ describe("an order worked with the role of its stage", () => {
     mocks.invoicesOn = true;
     await openOrder({ status: "in_Quote", ...AUTHORIZED }, { status: "paid", balance: 0 });
     expect(role()).toHaveTextContent("Rol de Diseño");
-    expect(roles()).toEqual(["Ventas", "Diseñoahora", "Caja"]);
+    expect(roles()).toEqual(["Atención", "Diseñoahora", "Caja"]);
     expect(button("Enviar a Producción")).toBeInTheDocument();
   });
 
   it("only reads what was done in a delivered order", async () => {
     await openOrder({ status: "in_Delivered", payment_status: "pagado" });
     expect(role()).toHaveTextContent("Ya se entregó");
-    await press("Ventas");
-    expect(screen.getByText("Lo que hizo Ventas")).toBeInTheDocument();
+    await press("Atención");
+    expect(screen.getByText("Lo que hizo Atención")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
   });
 });

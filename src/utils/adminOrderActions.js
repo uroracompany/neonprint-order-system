@@ -30,7 +30,7 @@ export const toReason = (detail) => ({ category: CATEGORY_OF[detail] || "other",
 
 // Where an order can go. `role`: who receives it there.
 const DESTINATIONS = {
-  route_sales: { label: "Ventas", isBack: true },
+  route_sales: { label: "Atención", isBack: true },
   route_design: { label: "Diseño", role: "designer" },
   return_to_design: { label: "Diseño", isBack: true },
   route_quote: { label: "Caja", role: "quote" },

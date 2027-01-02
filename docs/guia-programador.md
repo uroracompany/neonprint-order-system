@@ -6,19 +6,19 @@ Lo que hace falta saber para hacer el primer cambio. El detalle de cada pieza es
 
 1. Node 22 (la misma versión que usan las pruebas de GitHub) y `npm ci`.
 2. Copiar `.env.example` como `.env.local` y escribir la dirección y las claves de **staging**. Con `NEONPRINT_DEV_STRICT=1` el sistema no arranca si apunta a producción.
-3. `npm run dev` y entrar con un usuario de prueba. Sin `SUPABASE_SERVICE_ROLE_KEY` de staging, lo que pasa por `/api` (la lista de Ventas, los archivos y los usuarios) responde con error; lo demás funciona.
+3. `npm run dev` y entrar con un usuario de prueba. Sin `SUPABASE_SERVICE_ROLE_KEY` de staging, lo que pasa por `/api` (los archivos y los usuarios) responde con error; lo demás funciona.
 
 ## 2. Dónde está cada cosa
 
 ```text
 api/          Funciones de Vercel. Solo limitan la frecuencia y llaman a server/
-server/       Lo que necesita la clave de servicio: usuarios, archivos, acciones de Ventas
+server/       Lo que necesita la clave de servicio: usuarios y archivos
 src/
   pages/        Una por rol. Solo unen componentes y ejecutan acciones
   components/
     workbench/    Piezas de todas las pantallas: listas, orden abierta, ventanas, formularios
     ui/           Otras piezas compartidas
-    <apartado>/   Lo propio de cada uno: seller, designer, quote, production, delivery, admin…
+    <apartado>/   Lo propio de cada uno: designer, billing, quote, production, delivery, admin…
   hooks/        Estado y lecturas que se mantienen al día
   services/     Llamadas a la base de datos. Lo que escribe pasa por aquí
   utils/        Funciones sin pantalla: reglas, textos, filtros, fechas

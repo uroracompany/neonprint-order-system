@@ -3,7 +3,7 @@
 // - onIntent(order): the pointer rests on an order, or the keyboard reaches it; the module can prepare its detail.
 // - message: props of BoardMessage; it replaces the list when there is nothing to show.
 // - pagination: props of BoardPagination.
-// - createHint: what "create order" says under its title, when it is not what Ventas says.
+// - createHint: what "create order" says under its title, when it is not the usual.
 // - renderCard(props), columns, items: how each one is drawn and what they are called, when the list is not of orders.
 // - onCardColumnsChange(count): how many cards fit side by side, first measured before the board is painted.
 import { Fragment, useEffect, useRef } from "react";

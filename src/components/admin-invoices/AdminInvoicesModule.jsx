@@ -1,4 +1,4 @@
-// Facturas of the admin: the switch that decides how the orders reach Caja, every invoice and, in the page of one, the way to
+// Facturas of the admin: the switches that decide how the orders reach Caja, every invoice and, in the page of one, the way to
 // void it, correct it or change its billing code. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
 // `choice`: what goes over the list, to see something else.
 import { useState } from "react";
@@ -15,7 +15,7 @@ import InvoicePage from "../invoices/InvoicePage";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
 import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
-import InvoiceFlowCard from "./InvoiceFlowCard";
+import FlowSwitches from "./FlowSwitches";
 
 const VOID_REASONS = ["El cliente canceló el pedido", "Hay un monto equivocado", "Se cobró en otra factura"];
 
@@ -90,7 +90,7 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
         <button type="button" className="ob-pill" onClick={() => setDialog("count")}><BoardIcon name="cash" />Cuadre del día</button>
       </div>
       {dialog === "count" && <CashCountWindow onClose={() => setDialog(null)} />}
-      {list.loaded && <div className="ob-root op iv-flow-place"><InvoiceFlowCard enabled={list.enabled} onChanged={list.refresh} onMessage={(text) => onMessage("success", text)} /></div>}
+      {list.loaded && <FlowSwitches list={list} onMessage={(text) => onMessage("success", text)} />}
       <InvoiceBoard list={list} filters={filters} onFiltersChange={setFilters} userId={userId} screen="admin-invoices" onlyTable onAction={(_action, chosen) => openInvoice(chosen.id)} />
     </>
   );

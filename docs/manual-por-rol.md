@@ -41,7 +41,7 @@ Hazlo una vez en cada equipo o tablet que uses. Si dice "El permiso está bloque
 | Estado | Dónde está la orden |
 |---|---|
 | Diseño | El diseñador la está preparando |
-| Caja | Esperando el pago o la autorización |
+| Caja | Esperando la revisión de Control, el pago o la autorización |
 | Producción | Los productores la están fabricando |
 | Terminación | En acabados |
 | Completada | Lista; la tiene Entrega |
@@ -53,7 +53,7 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 
 ## Diseño
 
-**Tu trabajo:** crear la orden, subir los archivos de cada área y llevarla a Caja y luego a Producción.
+**Tu trabajo:** atender al cliente, crear la orden y su factura con el precio, subir los archivos de cada área y enviarla a Producción cuando esté pagada.
 
 ### Crear una orden
 
@@ -63,6 +63,15 @@ Una etiqueta roja **Atrasada** indica que pasó la fecha de entrega.
 4. Elige la fecha de entrega, o marca **Por definir**.
 5. Pega el voucher con **Ctrl+V** o arrástralo al recuadro.
 6. Pulsa **Crear orden**.
+
+En la orden puedes anotar **Lo que pidió el cliente** con sus palabras, y en los tres puntos marcarla como **911** si es urgente.
+
+### Pasarla a otro diseñador, o cancelarla
+
+En los tres puntos de la orden, mientras no haya llegado a Producción:
+
+- **Pasar a otro diseñador:** elige quién sigue y déjale una nota. Se va con sus archivos y su factura. La venta sigue siendo de quien la creó.
+- **Cancelar orden:** escribe el motivo. Si ya tiene un pago, solo la cancela Administración.
 
 ### Subir los archivos
 
@@ -86,10 +95,10 @@ Si Administración encendió **Trabajar con facturas**, a Caja va la factura en 
 2. Pulsa **Enviar a Caja**. Mientras Caja cobra puedes seguir subiendo archivos.
 3. Cuando veas **Factura autorizada** y la orden esté completa, pulsa **Enviar a Producción**.
 
+Si Administración también encendió **Control de facturación**, la factura pasa primero por Control, que la revisa y le pone su código. Si corrige un precio te llega un aviso, y si te la devuelve verás el motivo: corrígela y envíala otra vez.
+
 - **En el local:** no escribes nada del pago. El cliente paga en Caja y Caja lo registra.
 - **Por WhatsApp:** di cuánto pagó (**Todo**, **Una parte** o **Pide crédito**) y agrega la foto del comprobante. Sin la foto no se puede enviar, salvo que pida crédito.
-
-Si el cliente trajo su diseño, la factura la hace Ventas.
 
 ### Factura express
 
@@ -103,15 +112,33 @@ Para algo simple que el cliente espera. Está donde se trabaja con facturas:
 
 Cuando Caja la cobra y cada producto tiene su archivo, la orden **pasa sola a Producción**. No lleva voucher y se entrega el mismo día. Si lleva más de dos productos, usa **Hacer una orden normal**: el cliente y lo que escribiste se conservan.
 
-### Si Caja te devuelve la orden
+### Si Control o Caja te la devuelven
 
-Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla a Caja: llega a la misma persona que la devolvió.
+Te llega un aviso con el motivo. Corrige lo indicado y vuelve a enviarla.
 
 ### Si Producción te devuelve un archivo
 
 Te sale una barra roja arriba y suena una campana. Pulsa **Ver y corregir**: el archivo dice qué está mal, con las fotos que enviaron. Reemplázalo, cambia su área o pulsa **Responder** si está bien como está. En los tres casos vuelve solo a Producción.
 
 Si estás con un cliente, cierra la barra con la **X**. La orden queda de primera en tu lista, en rojo, y la campana suena cada medio minuto hasta que la contestes. El sonido sigue lo que elegiste en la campana de avisos.
+
+---
+
+## Control de facturación
+
+**Tu trabajo:** revisar cada factura que envía Diseño, registrarla en el sistema de facturación de la empresa y escribir aquí su código. No recibes dinero: eso es de Caja.
+
+1. Abre la primera de la lista. Están en orden: express, clientes que esperan en el local y WhatsApp. Si otra persona ya la tiene abierta, lo dice; sigue con la siguiente.
+2. Compara lo que se cobra con el trabajo y el voucher, que están al lado.
+3. Regístrala en el sistema de facturación, copia el código que te da y escríbelo aquí.
+4. Pulsa **Pasar a Caja**. Caja recibe el aviso y ya puede cobrarla.
+
+En los tres puntos:
+
+- **Corregir factura**, si el precio o la cantidad están mal. Escribe el motivo; Diseño recibe el aviso. Si el cliente ya pagó por WhatsApp no se puede: devuélvela.
+- **Devolver a Diseño**, si falta algo o hay que hablar con el cliente. Escribe el motivo.
+
+Si una factura que ya registraste cambia o se anula, te llega un aviso para corregirla también en el sistema de facturación.
 
 ---
 
@@ -137,7 +164,7 @@ También puedes cobrar sin abrir la orden: en la lista, cada una trae su botón 
 Si Administración encendió **Trabajar con facturas**, tu lista principal es **Facturas**:
 
 1. Abre la factura y revisa qué se cobra. **Por confirmar** quiere decir que el cliente pagó por WhatsApp: mira la foto y comprueba que el dinero llegó.
-2. Escribe el **código de facturación**. Sin él no se registra el pago ni se autoriza la orden.
+2. Escribe el **código de facturación**. Sin él no se registra el pago ni se autoriza la orden. Si trabajan con **Control de facturación**, ya viene puesto; si no hay nadie en Control, puedes escribirlo tú y queda registrado.
 3. Elige si paga **Todo**, **Una parte** o **A crédito**, y la forma de pago.
 4. Pulsa **Registrar pago y autorizar** (o **Confirmar pago y autorizar**). Diseño recibe el aviso para enviar la orden a Producción.
 
@@ -192,7 +219,7 @@ Si eres quien completa el último archivo pendiente, aparece **una sola ventana*
 2. Elige el motivo (máquina dañada, falta material, se fue la luz, espera respuesta del cliente) o escríbelo.
 3. Si se dañó la máquina, elige **Todo lo de** esa máquina y se paran juntos.
 
-El trabajo se queda en su paso, en amarillo y con su motivo. Ventas recibe un aviso. Cuando se pueda, pulsa **Seguir**; si había otros parados por lo mismo, te ofrece seguirlos también. Si quien lidera lo manda a otra impresora, deja de estar parado.
+El trabajo se queda en su paso, en amarillo y con su motivo. Quien atiende al cliente recibe un aviso. Cuando se pueda, pulsa **Seguir**; si había otros parados por lo mismo, te ofrece seguirlos también. Si quien lidera lo manda a otra impresora, deja de estar parado.
 
 ### Si el archivo tiene un problema
 
@@ -272,10 +299,10 @@ Todas, por etapa y por lo que necesitan. **Las mías** son las que llevas tú.
 
 Abre una y entras con el **rol de quien tiene el siguiente paso**, la tenga quien la tenga: ves y haces lo mismo que esa persona. La orden sigue siendo suya.
 
-- **Cambiar rol** te lleva a un rol anterior para corregir lo suyo, sin devolver la orden. Por ejemplo, el cliente con Ventas o la descripción con Diseño.
+- **Cambiar rol** te lleva a un rol anterior para corregir lo suyo, sin devolver la orden. Por ejemplo, el cliente o la descripción con Diseño.
 - **Hasta cuándo se corrige:** el cliente, hasta que se cobra la factura; la fecha, la prioridad, la descripción y el Voucher, hasta entregar; los archivos, hasta que pasa a Entrega.
 - **Quien la tiene ve qué cambiaste**, con una etiqueta verde, antes y después.
-- **Nueva orden:** eliges si empieza en Ventas o en Diseño, y si la llevas tú u otra persona.
+- **Nueva orden:** empieza en Diseño; eliges si la llevas tú u otra persona.
 
 Lo que se le pide a cada rol también se te pide a ti: la factura para Caja, el código para cobrar, el pago o el crédito para Producción y para entregar.
 
@@ -294,6 +321,6 @@ Lo que hagas queda en el historial de la orden con tu nombre. Una orden con pago
 ### Clientes, Cobros, Equipo y Taller
 
 - **Clientes:** cuánto compra y debe cada uno, y desde cuándo no pide.
-- **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí ves el **Cuadre del día**, corriges un código de facturación o una factura ya cobrada (**Corregir factura**: dice si falta cobrar o cuánto se devuelve), o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). Cobrar y saldar un crédito se hace en Caja.
+- **Cobros:** quién debe, con el mensaje listo para recordárselo, y todas las facturas. Aquí ves el **Cuadre del día**, corriges un código de facturación o una factura ya cobrada (**Corregir factura**: dice si falta cobrar o cuánto se devuelve), o anulas una factura con pagos antes de que la orden pase a Producción. **Trabajar con facturas** enciende o apaga esta forma de trabajar para todos; apagarla no borra nada (ver [cómo volver](facturas-y-regreso.md)). **Control de facturación** decide si cada factura pasa antes por Control o va directo a Caja. Cobrar y saldar un crédito se hace en Caja.
 - **Equipo:** agregas empleados, cambias dónde trabajan o su contraseña, y desactivas a quien se fue.
 - **Taller:** los departamentos (Ploteo, DTF y Digital), los materiales y las terminaciones. En Ploteo y DTF están sus impresoras, lo que tiene cada una y quién lidera; en Digital, sus personas y lo que tiene cada una.

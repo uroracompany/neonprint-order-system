@@ -6,7 +6,6 @@ import { handleAdminUpdateUser } from './server/admin-update-user-handler.js'
 import { handleAdminListUsers } from './server/admin-list-users-handler.js'
 import { handleAdminSetUserStatus } from './server/admin-set-user-status-handler.js'
 import { handleAdminRetireClient, handleAdminRetireUser, handleAdminRestoreClient, handleAdminRestoreUser, handleAdminUserRetirementPreflight } from './server/admin-retirement-handler.js'
-import { handleSellerOrderAction } from './server/seller-order-actions-handler.js'
 import { handlePublicTracking } from './server/public-tracking-handler.js'
 import {
   handleCompleteFileUpload,
@@ -109,7 +108,6 @@ return {
       tailwindcss(),
       createActionsHandler("/api/admin", ADMIN_ACTIONS),
       createActionsHandler("/api/files", FILES_ACTIONS),
-      createApiHandler("/api/seller-orders", handleSellerOrderAction),
       createApiHandler("/api/tracking", handlePublicTracking),
     ],
     // Working copies and tool output hold tens of thousands of files; watching

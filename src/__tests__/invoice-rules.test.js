@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  canAdminVoidInvoice, canCompleteInvoicedOrder, canVoidInvoice, canWriteInvoice, checkInvoiceDraft, checkPaymentDraft, getCollectModes,
-  getInvoiceDraft, getPaymentDraft, getRulingInvoice, newInvoiceLine, toInvoiceInput,
+  canAdminVoidInvoice, canChangeBillingCode, canCompleteInvoicedOrder, canCorrectInReview, canVoidInvoice, canWriteInvoice, checkInvoiceDraft, checkPaymentDraft, getCollectModes,
+  getInvoiceDraft, getPaymentDraft, getRulingInvoice, isInvoiceCollectable, newInvoiceLine, toInvoiceInput,
 } from "../utils/invoiceRules";
-import { filterInvoices, getAgreedAmount, getInvoiceMessage, presentInvoice, summarizeInvoices } from "../utils/invoiceView";
+import { filterInvoices, getAgreedAmount, getInvoiceMessage, presentInvoice, sortReviews, summarizeInvoices } from "../utils/invoiceView";
 import { formatMoney, parseMoney } from "../utils/money";
 import { formatPaperDate } from "../utils/orderStage";
 
@@ -152,6 +152,44 @@ describe("the payment", () => {
   });
 });
 
+describe("while Control de facturación reviews it", () => {
+  const waiting = { ...invoice, needs_review: true };
+
+  it("is not collected until it has its code, which Caja then finds written", () => {
+    expect(isInvoiceCollectable(waiting)).toBe(false);
+    expect(canChangeBillingCode(waiting)).toBe(false);
+    const reviewed = { ...waiting, needs_review: false, billing_code: "B-7" };
+    expect(isInvoiceCollectable(reviewed)).toBe(true);
+    expect(checkPaymentDraft(reviewed, getPaymentDraft(reviewed)).needsCode).toBe(false);
+    expect(checkPaymentDraft(invoice, getPaymentDraft(invoice)).needsCode).toBe(true);
+  });
+
+  it("is corrected there unless the client already paid that amount from a distance", () => {
+    expect(canCorrectInReview(waiting)).toBe(true);
+    expect(canCorrectInReview({ ...waiting, client_location: "whatsapp" })).toBe(false);
+    expect(canCorrectInReview({ ...waiting, client_location: "whatsapp", payment_plan: "credit" })).toBe(true);
+    expect(canCorrectInReview(invoice)).toBe(false);
+  });
+
+  it("counts apart from what Caja has to collect", () => {
+    expect(summarizeInvoices([waiting, invoice])).toMatchObject({ all: 2, review: 1, sent: 1 });
+    expect(filterInvoices([waiting, invoice], { category: "sent" })).toEqual([invoice]);
+    expect(filterInvoices([waiting, invoice], { category: "review" })).toEqual([waiting]);
+  });
+
+  it("is the turn of Control, and Caja sees that it waits there", () => {
+    expect(presentInvoice(waiting, { reviews: true })).toMatchObject({ isNext: true, status: { label: "Por revisar" }, primary: { label: "Revisar" } });
+    expect(presentInvoice(waiting, { collects: true })).toMatchObject({ isNext: false, status: { label: "Por revisar" } });
+    expect(presentInvoice(invoice, { reviews: true })).toMatchObject({ isNext: false });
+  });
+
+  it("goes first to who waits in the shop, then in the order they arrived", () => {
+    const at = (id, sent_at, change) => ({ ...waiting, id, sent_at, ...change });
+    const list = [at("remoto", "2026-12-25T10:00:00Z", { client_location: "whatsapp" }), at("tarde", "2026-12-25T12:00:00Z"), at("temprano", "2026-12-25T11:00:00Z")];
+    expect(sortReviews(list).map(({ id }) => id)).toEqual(["temprano", "tarde", "remoto"]);
+  });
+});
+
 describe("the list of invoices", () => {
   const now = new Date();
   const paidToday = { ...invoice, id: "f2", code: "F-1002", status: "paid", client_name: "Hotel Marea", client_phone: "8095550112", payments: [{ amount: 10000, method: "card", received_at: now.toISOString() }] };
@@ -169,7 +207,7 @@ describe("the list of invoices", () => {
     expect(getAgreedAmount(partial)).toBe(4000);
     expect(presentInvoice(partial, { collects: true })).toMatchObject({ amount: "RD$ 4,000", how: "Pagó una parte de RD$ 10,000", status: { label: "Por confirmar" }, primary: { label: "Confirmar pago" } });
     expect(presentInvoice(invoice, { collects: true })).toMatchObject({ amount: "RD$ 10,000", how: "Paga en Caja", primary: { label: "Revisar y cobrar" }, notice: "En el local. La envió Mónica Pérez" });
-    expect(presentInvoice(partial)).toMatchObject({ primary: { label: "Ver factura" }, canCollect: false });
+    expect(presentInvoice(partial)).toMatchObject({ primary: { label: "Ver factura" }, isNext: false });
     expect(presentInvoice(credit, { collects: true })).toMatchObject({ amount: "RD$ 6,000", primary: { label: "Registrar pago" }, notice: "Su orden ya no está en el sistema" });
   });
 

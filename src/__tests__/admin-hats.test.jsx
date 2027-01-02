@@ -84,9 +84,9 @@ describe("a change of Administración in the history", () => {
   });
 });
 
-describe("where a new order starts", () => {
+describe("who has a new order", () => {
   const onChange = vi.fn();
-  const show = async (value) => act(async () => { render(<StartPicker value={value} userId="yo" onChange={onChange} />); });
+  const show = async (personId) => act(async () => { render(<StartPicker personId={personId} userId="yo" onChange={onChange} />); });
   const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
   beforeEach(() => {
     vi.clearAllMocks();
@@ -94,27 +94,25 @@ describe("where a new order starts", () => {
   });
 
   it("is of whoever creates it, without asking for people", async () => {
-    await show({ stage: "sales", personId: "yo" });
-    press("Diseño");
-    expect(onChange).toHaveBeenLastCalledWith({ stage: "design", personId: "yo" });
+    await show("yo");
     press("Otra persona");
-    expect(onChange).toHaveBeenLastCalledWith({ stage: "sales", personId: null });
+    expect(onChange).toHaveBeenLastCalledWith(null);
     expect(mocks.people).not.toHaveBeenCalled();
   });
 
-  it("offers the people of that section, and forgets the one of the other", async () => {
-    await show({ stage: "design", personId: null });
+  it("offers the designers, and goes back to oneself", async () => {
+    await show(null);
     expect(mocks.people).toHaveBeenCalledWith(["designer"]);
     press(/Mónica Pérez/);
-    expect(onChange).toHaveBeenLastCalledWith({ stage: "design", personId: "monica" });
-    press("Ventas");
-    expect(onChange).toHaveBeenLastCalledWith({ stage: "sales", personId: null });
+    expect(onChange).toHaveBeenLastCalledWith("monica");
+    press("Yo");
+    expect(onChange).toHaveBeenLastCalledWith("yo");
   });
 
   it("asks again when the people do not arrive", async () => {
     mocks.people.mockResolvedValueOnce({ data: null, error: { message: "sin red" } });
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    await show({ stage: "design", personId: null });
+    await show(null);
     expect(screen.getByText("No se pudo cargar la lista de personas.")).toBeInTheDocument();
     press(/Reintentar|Intentar/);
     await waitFor(() => expect(screen.getByRole("button", { name: /Mónica Pérez/ })).toBeInTheDocument());

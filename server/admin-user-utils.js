@@ -1,8 +1,8 @@
 export const ADMIN_USER_ROLES = [
   "admin",
   "semi_admin",
-  "seller",
   "designer",
+  "billing",
   "quote",
   "printer",
   "digital_producer",

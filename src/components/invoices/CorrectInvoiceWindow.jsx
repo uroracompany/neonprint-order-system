@@ -1,9 +1,10 @@
 // Administración corrects an invoice that Caja already collected (ADR 0018): its lines and its discount. What the client paid stays;
-// the difference is collected by Caja or given back here. Mount it to open it.
+// the difference is collected by Caja or given back here. Whoever reviews one that nobody collected corrects its price here too, and its
+// designer hears about it. Mount it to open it.
 // - invoice: with its items and `order`. onSaved(): the invoice changed, read it again. onMessage(text, tone).
 import { useState } from "react";
-import { correctInvoice, getInvoiceError, isInvoiceStale } from "../../services/invoicesService";
-import { checkCorrection, getInvoiceDraft } from "../../utils/invoiceRules";
+import { correctInvoice, correctInvoiceInReview, getInvoiceError, isInvoiceStale } from "../../services/invoicesService";
+import { checkCorrection, getInvoiceDraft, isInReview } from "../../utils/invoiceRules";
 import { METHOD_OPTIONS, getInvoiceName } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
 import BoardNote from "../workbench/BoardNote";
@@ -22,10 +23,12 @@ export default function CorrectInvoiceWindow({ invoice, onSaved, onMessage, onCl
     setDraft((current) => ({ ...current, ...patch }));
   };
   const check = checkCorrection(invoice, draft);
+  const inReview = isInReview(invoice);
 
   const save = async () => {
     setBusy(true);
-    const { error } = await correctInvoice(invoice, { ...check.input, reason: draft.reason.trim(), refundMethod: check.refund ? draft.refundMethod : null });
+    const correction = { ...check.input, reason: draft.reason.trim() };
+    const { error } = await (inReview ? correctInvoiceInReview(invoice, correction) : correctInvoice(invoice, { ...correction, refundMethod: check.refund ? draft.refundMethod : null }));
     // If someone changed it first, the person sees the new version; any other error is said at once.
     const reading = onSaved();
     if (!error || isInvoiceStale(error)) await reading;
@@ -69,10 +72,10 @@ export default function CorrectInvoiceWindow({ invoice, onSaved, onMessage, onCl
       </div>
       <dl className="iv-facts">
         <div><dt>Total de la factura</dt><dd>{check.total === Number(invoice.total) ? formatMoney(check.total) : `${formatMoney(invoice.total)} → ${formatMoney(check.total)}`}</dd></div>
-        <div><dt>Ya pagó</dt><dd>{formatMoney(invoice.paid)}</dd></div>
-        <div><dt>{check.refund > 0 ? "Se le devuelve" : "Queda por cobrar"}</dt><dd>{formatMoney(check.refund || check.left)}</dd></div>
+        {!inReview && <div><dt>Ya pagó</dt><dd>{formatMoney(invoice.paid)}</dd></div>}
+        {!inReview && <div><dt>{check.refund > 0 ? "Se le devuelve" : "Queda por cobrar"}</dt><dd>{formatMoney(check.refund || check.left)}</dd></div>}
       </dl>
-      {check.problem && <p className="bw-hint" role="status">{check.problem}.</p>}
+      {(check.problem || inReview) && <p className="bw-hint" role="status">{check.problem || `${invoice.owner_name || "Quien la envió"} recibe un aviso con el cambio`}.</p>}
     </BoardWindow>
   );
 }

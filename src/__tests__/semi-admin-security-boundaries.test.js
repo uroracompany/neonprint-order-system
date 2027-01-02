@@ -32,14 +32,6 @@ describe("Semi-Admin authorization boundaries", () => {
     expect(migration).toContain("revoke all on function public.semi_admin_assign_stage_responsibility(uuid, text, uuid, timestamptz, text)\n  from public, anon, authenticated;");
   });
 
-  it("keeps the Production action informational until Caja/Admin authorization is persisted", () => {
-    const handler = readProjectFile("server/seller-order-actions-handler.js");
-
-    expect(handler).toContain("loaded.order.production_authorized_at && loaded.order.production_authorized_by");
-    expect(handler).toContain('action?.key !== "route_production"');
-    expect(handler).toContain("Caja o Administración debe autorizar la orden");
-  });
-
   it("keeps the admin-archive flag denied across the SQL asset helper and command entry point", () => {
     expect(migration).toContain("or coalesce(v_order.is_archived_admin, false)");
     expect(migration).toContain("rename to semi_admin_update_order_with_assets_pre_archive_guard");

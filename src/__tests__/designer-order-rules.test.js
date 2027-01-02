@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canChangeDesignerFiles,
+  canDesignerCancel,
+  canDesignerPass,
   canDesignerReturnToSales,
   canDesignerRouteToProduction,
   canDesignerSendToQuote,
@@ -53,13 +55,23 @@ describe("what a designer can do with an order", () => {
     expect(canDesignerRouteToProduction(makeDesignerOrder(AUTHORIZED, [makeFile("a.png", { production_area_code: null })]), ME)).toBe(false);
   });
 
-  it("leaves the client's own design to whoever created the order", () => {
+  it("also moves on an order with the client's own design, whoever created it", () => {
     const external = (order) => makeDesignerOrder({ order_design_type: "EXTERNAL_DESING", ...order }, [makeFile("a.png", { design_asset_role: "client_source" })]);
-    expect(canDesignerSendToQuote(external(), ME)).toBe(false);
-    expect(canDesignerSendToQuote(external({ created_by: ME }), ME)).toBe(true);
-    expect(canDesignerRouteToProduction(external(AUTHORIZED), ME)).toBe(false);
-    expect(canDesignerRouteToProduction(external({ ...AUTHORIZED, created_by: ME }), ME)).toBe(true);
+    expect(canDesignerSendToQuote(external(), ME)).toBe(true);
+    expect(canDesignerSendToQuote(external(), "otro")).toBe(false);
+    expect(canDesignerRouteToProduction(external(AUTHORIZED), ME)).toBe(true);
     expect(canDesignerReturnToSales(external(), ME)).toBe(false);
+  });
+
+  it("passes its order on until Producción has it, and cancels it only while nothing was paid", () => {
+    for (const status of ["in_Design", "in_Quote"]) {
+      expect(canDesignerPass(makeDesignerOrder({ status }), ME)).toBe(true);
+      expect(canDesignerPass(makeDesignerOrder({ status }), "otro")).toBe(false);
+      expect(canDesignerCancel(makeDesignerOrder({ status }), ME)).toBe(true);
+      expect(canDesignerCancel(makeDesignerOrder({ status, payment_status: "parcial" }), ME)).toBe(false);
+    }
+    expect(canDesignerPass(makeDesignerOrder({ status: "in_Production" }), ME)).toBe(false);
+    expect(canDesignerCancel(makeDesignerOrder({ operational_status: "blocked" }), ME)).toBe(false);
   });
 
   it("still corrects the files after sending the order", () => {
@@ -116,18 +128,23 @@ describe("what the list says of each order", () => {
       [{ ...AUTHORIZED, production_authorized_at: null }, "Caja todavía no autoriza Producción"],
       [{ status: "cancelled" }, "Esta orden está cancelada"],
       [{ operational_status: "blocked" }, "Esta orden está bloqueada"],
-      [{ ...AUTHORIZED, order_design_type: "EXTERNAL_DESING" }, "Ventas envía esta orden a Producción"],
     ]) expect(view(order).primary).toMatchObject({ disabled: true, reason });
     const edit = (order) => view(order).quick.find((action) => action.key === "edit");
     expect(edit({})).toMatchObject({ disabled: false });
     expect(edit({ status: "in_Quote" })).toMatchObject({ disabled: true, reason: "No se puede editar mientras está en Caja" });
   });
 
-  it("offers to return to Ventas only the orders that came from there", () => {
+  it("offers to return only the orders that somebody else created", () => {
     const keys = (order) => view(order).menu.map((action) => action.key);
     expect(keys({})).toContain("return_to_sales");
     expect(keys({ created_by: ME })).not.toContain("return_to_sales");
     expect(keys({ status: "in_Quote" })).not.toContain("return_to_sales");
+  });
+
+  it("only offers whoever works in Diseño to pass, cancel and mark 911", () => {
+    const keys = (isDesigner) => presentDesignerOrder(makeDesignerOrder(), { actorId: ME, isDesigner }).menu.map((action) => action.key);
+    expect(keys(true)).toEqual(expect.arrayContaining(["priority", "pass", "cancel"]));
+    for (const key of ["priority", "pass", "cancel"]) expect(keys(false)).not.toContain(key);
   });
 });
 

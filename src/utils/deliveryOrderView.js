@@ -86,10 +86,9 @@ export function presentDeliveryOrder(order, { correction = null, debt = null, no
     tone: step === UNPAID ? "returned" : base.tone,
     primary,
     rowAction: step === READY ? primary : null,
-    quick: [notify || { key: "view", label: "Ver orden", description: "Ver la orden", icon: "eye" }],
+    quick: [notify || (step === OTHER ? { ...primary, description: "Marcar que te enteraste", icon: "check" } : { key: "view", label: "Ver orden", description: "Ver la orden", icon: "eye" })],
     menu: [
       { key: "view", label: "Ver detalle", icon: "eye" },
-      ...(step === OTHER ? [{ key: "acknowledge", label: "Enterado", icon: "check" }] : []),
       ...(getLinkReason(order) ? [] : [{ key: "copy_link", label: "Copiar enlace", icon: "link" }]),
       ...(step === READY || step === UNPAID ? [{ key: "return", label: "Devolver a Producción", icon: "back" }] : []),
     ],

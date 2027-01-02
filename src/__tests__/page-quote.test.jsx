@@ -205,7 +205,7 @@ describe("steps from the list", () => {
   it("does not authorise what still waits for its files", async () => {
     show({ payment_status: "pagado", order_production_files: [WITHOUT_AREA] });
     await open();
-    expect(button("Autorizar Producción")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Autorizar Producción" })).not.toBeInTheDocument();
     expect(screen.getByText("Diseño debe elegir el área de 1 archivo")).toBeInTheDocument();
   });
 

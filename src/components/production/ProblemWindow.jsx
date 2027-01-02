@@ -35,7 +35,7 @@ export default function ProblemWindow({ item, designer = "", busy = false, onCon
       placeholder="Escríbele a Diseño qué está mal"
       onPaste={draft.onPaste}
       extra={<DraftFiles draft={draft} kind="evidence" addLabel="Agregar foto o archivo" disabled={isSending} />}
-      hint={`${order.designer_id ? `Le llega a ${designer || "Diseño"} y le suena hasta que lo conteste.` : "Ventas y Administración reciben un aviso."} Este archivo espera en Por hacer; los demás siguen.`}
+      hint={`${order.designer_id ? `Le llega a ${designer || "Diseño"} y le suena hasta que lo conteste.` : "Administración recibe un aviso."} Este archivo espera en Por hacer; los demás siguen.`}
       confirmLabel={order.designer_id ? "Enviar a Diseño" : "Avisar"}
       busyLabel="Enviando…"
       stage="production"

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 const read = (path) => readFileSync(path, "utf8");
 const migration = read("supabase/migrations/20260928125133_semi_admin_payment_exclusive_and_operational_routing.sql");
-const handler = read("server/seller-order-actions-handler.js");
 
 describe("Caja-only payment ownership and Semi-Admin production routing", () => {
   it("gates payment and credit RPCs by active assigned Caja with row lock and concurrency", () => {
@@ -33,16 +32,10 @@ describe("Caja-only payment ownership and Semi-Admin production routing", () => 
     expect(migration).toContain("as restrictive for delete to public");
   });
 
-  it("removes Admin and Semi-Admin payment affordances and rejects the old handler command", () => {
-    expect(handler).toContain("CASHIER_PAYMENT_OWNERSHIP_REQUIRED");
-  });
-
   it("exposes Semi-Admin routing only for the functional responsible after authorization", () => {
     expect(migration).toContain("public.semi_admin_is_order_routing_responsible(p_order_id, v_actor)");
     expect(migration).toContain("o.order_design_type = 'INTERNAL_DESING' and o.designer_id = p_actor_id");
     expect(migration).toContain("o.order_design_type = 'EXTERNAL_DESING'");
     expect(migration).toContain("v_order.production_authorized_at is not null and v_order.production_authorized_by is not null");
-    expect(handler).toContain('"designer_id"');
-    expect(handler).toContain('"is_archived_admin"');
   });
 });

@@ -29,7 +29,7 @@ const isOnHold = (order) => Boolean(
 
 export const isInQuote = (order) => isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE);
 
-// Whoever created the order, when nobody of Ventas did.
+// Whoever created the order, when nobody is said to have sold it.
 export const getSellerId = (order) => order.seller_id || order.created_by || null;
 
 export const isReturnedByQuote = (order) => (
@@ -65,7 +65,7 @@ export function getPaymentChoices(order, mode = getPaymentMode(order), { isSemiA
   return [];
 }
 
-// Caja writes the invoice code only while nothing was collected, and only if Ventas does not do it.
+// Caja writes the invoice code only while nothing was collected, and only if whoever attends the client does not do it.
 const canWriteInvoice = (order, mode = getPaymentMode(order)) => (
   mode === "register"
   && normalizePaymentStatus(order.payment_status) === PENDING
@@ -88,7 +88,7 @@ export function checkPayment(order, draft, options) {
   const needsInvoice = !invoice && mode !== "correct";
   const needsClient = status === CREDIT && !order.client_id;
   let problem = "";
-  if (needsInvoice && !writesInvoice && mode) problem = "Ventas debe registrar el código de factura antes de cobrar.";
+  if (needsInvoice && !writesInvoice && mode) problem = "Falta que quien atiende al cliente registre el código de factura.";
   else if (needsClient) problem = "Para darle crédito, la orden necesita un cliente registrado.";
   else if (needsInvoice && status) problem = "Escribe el código de factura para guardar el pago.";
   return { mode, choices, writesInvoice, invoice, status, isInvoiceOnly, needsClient, problem, canSave: !problem && Boolean(status || isInvoiceOnly) };

@@ -1,7 +1,7 @@
 // The words of an invoice for every section. The components only draw this.
 import { ORDER_STATUS } from "./constants";
 import { describeExpress } from "./expressRules";
-import { INVOICE_STATUS, isInvoiceAuthorized, isInvoiceCollectable, isPaidRemotely } from "./invoiceRules";
+import { INVOICE_STATUS, isInReview, isInvoiceAuthorized, isInvoiceCollectable, isPaidRemotely } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { matchesText } from "./orderListFilters";
 import { formatMoment, getMoment, getOrderCode, getOrderStage } from "./orderStage";
@@ -21,8 +21,12 @@ const STATUSES = {
 };
 // The client says it is already paid: Caja checks that the money arrived.
 const CLAIMED = { ...STATUSES[SENT], label: "Por confirmar" };
+const IN_REVIEW = { label: "Por revisar", tone: "partial", stage: "sales" };
 export const isPaymentClaimed = (invoice) => invoice.status === SENT && isPaidRemotely(invoice.client_location) && invoice.payment_plan !== "credit";
-export const getInvoiceStatus = (invoice) => (isPaymentClaimed(invoice) ? CLAIMED : STATUSES[invoice.status] || STATUSES[DRAFT]);
+export function getInvoiceStatus(invoice) {
+  if (isInReview(invoice)) return IN_REVIEW;
+  return isPaymentClaimed(invoice) ? CLAIMED : STATUSES[invoice.status] || STATUSES[DRAFT];
+}
 
 export const PLAN_OPTIONS = [
   { value: "full", label: "Todo" },
@@ -56,16 +60,16 @@ export const PRINT_ACTION = { key: "print", label: "Imprimir", icon: "print", pl
 /** Caja and Administración correct the billing code, or add the one an older invoice does not have. */
 export const getCodeAction = (invoice) => ({ key: "code", label: invoice.billing_code ? "Corregir código" : "Agregar código", icon: "edit" });
 
-/** Administración: canCorrectCollected. */
+/** Administración: canCorrectCollected. Whoever reviews it: canCorrectInReview. */
 export const CORRECT_ACTION = { key: "correct", label: "Corregir factura", icon: "edit" };
 
 /** "RD$ 500", or "Devuelto RD$ 500" for what was given back to the client. */
 export const formatPayment = ({ amount }) => (Number(amount) < 0 ? `Devuelto ${formatMoney(-amount)}` : formatMoney(amount));
 
-/** Sends it back to whoever wrote it: its designer, or Ventas when the client brought the design. */
+/** Sends it back to whoever wrote it: its designer, or whoever attends an order that has none. */
 export const getReturnAction = (invoice) => ({
   key: "return",
-  label: `Devolver a ${invoice.order?.designer_id === invoice.owner_id ? "Diseño" : "Ventas"}`,
+  label: invoice.order?.designer_id === invoice.owner_id ? "Devolver a Diseño" : "Devolver a quien la envió",
   icon: "back",
 });
 
@@ -84,35 +88,49 @@ export const getInvoiceStep = (invoice) => ({ key: "invoice", label: STEPS[invoi
 
 export const getWritingNotice = (invoice) => (invoice ? "Su factura está en borrador" : "Falta su factura");
 export const getWritingTitle = (invoice) => (invoice ? "Termina la factura" : "Crea la factura");
-export const getCollectingNotice = (invoice) => (isInvoiceAuthorized(invoice) ? "Factura autorizada" : `Caja cobra la factura ${invoice.code}`);
+export function getCollectingNotice(invoice) {
+  if (isInReview(invoice)) return `Control revisa la factura ${invoice.code}`;
+  return isInvoiceAuthorized(invoice) ? "Factura autorizada" : `Caja cobra la factura ${invoice.code}`;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The card of the invoice in an order
 // ---------------------------------------------------------------------------------------------------------------------
 /** What happened last with it, in a line. */
 export function getInvoiceNote(invoice) {
-  if (invoice.status === RETURNED) return `Caja la devolvió: ${invoice.return_reason || "revísala"}`;
+  // A returned one that was never reviewed did not reach Caja.
+  if (invoice.status === RETURNED) return `${invoice.needs_review ? "Control de facturación" : "Caja"} la devolvió: ${invoice.return_reason || "revísala"}`;
+  if (isInReview(invoice)) return `Enviada a Control de facturación ${formatMoment(invoice.sent_at)}`;
   if (invoice.status === SENT && invoice.sent_at) return `Enviada a Caja ${formatMoment(invoice.sent_at)}`;
   return isInvoiceAuthorized(invoice) && invoice.authorized_at ? `Autorizada ${formatMoment(invoice.authorized_at)}` : "";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The list of Caja and Administración
+// The list of Control, Caja and Administración
 // ---------------------------------------------------------------------------------------------------------------------
 const isToday = (at) => Boolean(at) && getMoment(at).day === "hoy";
 const wasCollectedToday = (invoice) => invoice.status !== VOID && invoice.payments.some((payment) => isToday(payment.received_at));
 
 const CATEGORIES = {
   all: () => true,
-  sent: (invoice) => invoice.status === SENT,
+  review: isInReview,
+  sent: (invoice) => invoice.status === SENT && !isInReview(invoice),
   partial: (invoice) => invoice.status === PARTIAL,
   credit: (invoice) => invoice.status === CREDIT,
   paid: (invoice) => invoice.status === PAID,
   returned: (invoice) => invoice.status === RETURNED,
   void: (invoice) => invoice.status === VOID,
   today: wasCollectedToday,
+  reviewed: (invoice) => invoice.status !== VOID && isToday(invoice.reviewed_at),
 };
 export const INVOICE_LIST = { search: "", category: "all" };
+
+// Who waits in the shop goes first: the express orders, then the others and at last the ones of WhatsApp. Each one by its hour.
+const getTurn = (invoice) => (invoice.order?.express ? 0 : isPaidRemotely(invoice.client_location) ? 2 : 1);
+export const sortReviews = (invoices) => [
+  ...invoices.filter(isInReview).sort((one, other) => getTurn(one) - getTurn(other) || new Date(one.sent_at) - new Date(other.sent_at)),
+  ...invoices.filter((invoice) => !isInReview(invoice)),
+];
 
 export const filterInvoices = (invoices, { search = "", category = "all" }) => invoices.filter((invoice) => (
   CATEGORIES[category](invoice)
@@ -146,8 +164,11 @@ function getHow(invoice) {
   }
 }
 
-function getNotice(invoice) {
+function getNotice(invoice, { collects, reviews }) {
   const who = invoice.owner_name ? `La envió ${invoice.owner_name}` : "";
+  if (isInReview(invoice) && invoice.reviewing_by_name) return `La revisa ${invoice.reviewing_by_name}`;
+  if (isInReview(invoice) && collects) return "Espera en Control de facturación";
+  if (reviews && invoice.status === SENT && !isInReview(invoice)) return [`Código ${invoice.billing_code}`, invoice.reviewed_by_name && `la revisó ${invoice.reviewed_by_name}`].filter(Boolean).join(", ");
   if (invoice.status === RETURNED) return invoice.return_reason || "Espera su corrección";
   if (invoice.status === VOID) return invoice.void_reason || "Anulada";
   if (invoice.status === SENT) {
@@ -159,12 +180,13 @@ function getNotice(invoice) {
 }
 
 /** An express invoice is collected in the list, with its own window. */
-export const isExpressToCollect = (invoice) => invoice.status === SENT && Boolean(invoice.order?.express);
+export const isExpressToCollect = (invoice) => invoice.status === SENT && !isInReview(invoice) && Boolean(invoice.order?.express);
 
-/** One invoice for its card and its row. `order`, what the actions receive, is the invoice. `collects`: it is for Caja. */
-export function presentInvoice(invoice, { collects = false, now = getNow() } = {}) {
+/** One invoice for its card and its row. `order`, what the actions receive, is the invoice. `collects`: it is for Caja; `reviews`: for Control. */
+export function presentInvoice(invoice, { collects = false, reviews = false, now = getNow() } = {}) {
   const { label, tone, stage } = getInvoiceStatus(invoice);
   const canCollect = collects && isInvoiceCollectable(invoice);
+  const canReview = reviews && isInReview(invoice);
   const collectsHere = canCollect && isExpressToCollect(invoice);
   const actions = { [SENT]: collectsHere ? "Cobrar" : isPaymentClaimed(invoice) ? "Confirmar pago" : "Revisar y cobrar", [PARTIAL]: "Cobrar el resto", [CREDIT]: "Registrar pago" };
   const asksCredit = invoice.status === SENT && !getAgreedAmount(invoice);
@@ -180,12 +202,12 @@ export function presentInvoice(invoice, { collects = false, now = getNow() } = {
     status: { label, tone },
     amount: formatMoney(asksCredit || [PAID, RETURNED, VOID].includes(invoice.status) ? invoice.total : getAgreedAmount(invoice)),
     how: getHow(invoice),
-    notice: getNotice(invoice),
-    primary: { key: collectsHere ? "collect" : "view", label: canCollect ? actions[invoice.status] : "Ver factura" },
-    canCollect,
+    notice: getNotice(invoice, { collects, reviews }),
+    primary: { key: collectsHere ? "collect" : "view", label: canReview ? "Revisar" : canCollect ? actions[invoice.status] : "Ver factura" },
+    isNext: canReview || canCollect,
     menu: [
       { key: "view", label: "Ver factura", icon: "eye" },
-      ...(collects && invoice.status === SENT ? [getReturnAction(invoice)] : []),
+      ...((collects || reviews) && invoice.status === SENT ? [getReturnAction(invoice)] : []),
     ],
   };
 }

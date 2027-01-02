@@ -187,13 +187,13 @@ describe("page of Diseño", () => {
     mocks.service.returnOrderToSales.mockResolvedValueOnce({ data: null, error: { message: "ORDER_STALE" } });
     mocks.list.refreshOrder.mockResolvedValue(fresh);
     await open();
-    await fromMenu("Devolver a Ventas");
-    expect(await screen.findByText(/Laura Núñez, de Ventas,/)).toBeInTheDocument();
+    await fromMenu("Devolver a quien la creó");
+    expect(await screen.findByText(/Laura Núñez recibe/)).toBeInTheDocument();
     fireEvent.click(button("Falta la medida"));
-    await press("Devolver a Ventas");
+    await press("Devolver a quien la creó");
     expect(screen.getByText(/Alguien cambió esta orden/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "¿Qué hace falta?" })).toHaveValue("Falta la medida");
-    await press("Devolver a Ventas");
+    await press("Devolver a quien la creó");
     expect(mocks.service.returnOrderToSales).toHaveBeenLastCalledWith(fresh, "Falta la medida");
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "¿Qué hace falta?" })).not.toBeInTheDocument());
   });

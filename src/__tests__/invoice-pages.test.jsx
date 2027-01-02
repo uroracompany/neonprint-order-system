@@ -9,7 +9,7 @@ vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ name }) 
 vi.mock("../services/invoicesService", async (original) => {
   const { getInvoiceError, isInvoiceStale } = await original();
   const call = (name) => (...args) => mocks.service[name](...args);
-  return { getInvoiceError, isInvoiceStale, ...Object.fromEntries(["saveInvoice", "voidInvoice", "readInvoice", "uploadReceipt", "collectInvoice", "correctInvoice", "getCashCount", "changeBillingCode", "findInvoiceWithCode", "returnInvoice", "setInvoiceFlow", "readLastFlowChange"].map((name) => [name, call(name)])) };
+  return { getInvoiceError, isInvoiceStale, ...Object.fromEntries(["saveInvoice", "voidInvoice", "readInvoice", "uploadReceipt", "collectInvoice", "correctInvoice", "getCashCount", "changeBillingCode", "findInvoiceWithCode", "returnInvoice", "setInvoiceFlow", "readLastFlowChange", "isBillingControlOn", "setBillingControl", "readLastControlChange", "reviewInvoice", "correctInvoiceInReview", "takeInvoiceReview"].map((name) => [name, call(name)])) };
 });
 vi.mock("../utils/imageValidation", async (original) => ({ ...await original(), validateImage: async () => ({ isValid: true }) }));
 vi.mock("../hooks/useInvoiceList", () => ({
@@ -50,6 +50,12 @@ beforeEach(() => {
     uploadReceipt: vi.fn(async () => ({ receipt: { fileId: "r1", storedUrl: "r2://files/recibo.png" } })),
     setInvoiceFlow: vi.fn(async () => ({ data: true, error: null })),
     readLastFlowChange: vi.fn(async () => ({ data: null })),
+    isBillingControlOn: vi.fn(async () => ({ data: false, error: null })),
+    setBillingControl: vi.fn(async () => ({ data: true, error: null })),
+    readLastControlChange: vi.fn(async () => ({ data: null })),
+    reviewInvoice: vi.fn(async () => ({ data: invoice, error: null })),
+    correctInvoiceInReview: vi.fn(async () => ({ data: invoice, error: null })),
+    takeInvoiceReview: vi.fn(async () => ({ error: null })),
   };
   mocks.list = { all: [invoice], invoices: [invoice], enabled: false, loaded: true, failed: false, refresh: vi.fn(async () => true) };
 });
@@ -68,7 +74,7 @@ describe("whoever has the order", () => {
     write(screen.getByRole("textbox", { name: /^Precio/ }), "10000");
     await press("Enviar a Caja");
     expect(mocks.service.saveInvoice).toHaveBeenCalledWith(expect.objectContaining({ order, invoice: null, send: true, input: expect.objectContaining({ items: [{ description: "Letrero", quantity: 1, unit_price: 10000 }], payment_plan: "full" }) }));
-    expect(onMessage).toHaveBeenCalledWith("Factura F-1001 enviada a Caja");
+    expect(onMessage).toHaveBeenCalledWith("Factura F-1001 enviada");
     expect(onBack).toHaveBeenCalled();
   });
 
@@ -262,6 +268,22 @@ describe("Administración", () => {
     expect(onMessage).toHaveBeenCalledWith("success", "Desde ahora se trabaja con facturas.");
   });
 
+  it("offers the switch of Control only while there are invoices", async () => {
+    await open();
+    expect(screen.queryByRole("heading", { name: "Control de facturación" })).not.toBeInTheDocument();
+  });
+
+  it("turns Control on, which only stops the invoices from now on", async () => {
+    mocks.list.enabled = true;
+    const onMessage = await open();
+    await press("Encender");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Las que ya están en Caja se cobran como hasta hoy.");
+    await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Encender" })); });
+    expect(mocks.service.setBillingControl).toHaveBeenCalledWith(true);
+    expect(mocks.service.setInvoiceFlow).not.toHaveBeenCalled();
+    expect(onMessage).toHaveBeenCalledWith("success", "Desde ahora las facturas pasan por Control.");
+  });
+
   it("does not collect, but voids one with payments", async () => {
     mocks.list.all = [{ ...invoice, status: "partial", paid: 4000, balance: 6000, payments: [{ id: "p1", amount: 4000, method: "cash", received_at: "2026-12-25T19:00:00Z" }] }];
     const onMessage = await open();
@@ -314,5 +336,58 @@ describe("Administración", () => {
     expect(mocks.service.changeBillingCode).toHaveBeenCalledWith(mocks.list.all[0], "B-77");
     expect(onMessage).toHaveBeenCalledWith("success", "Código de facturación guardado");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Control de facturación", () => {
+  const waiting = { ...invoice, needs_review: true, order: { ...order, status: "in_Quote", designer_id: "monica", description: "Letrero de 4x8 para la puerta" } };
+  const spies = () => ({ onClose: vi.fn(), onSaved: vi.fn(async () => true), onMessage: vi.fn() });
+  const open = async (shown = waiting, props = {}) => {
+    const all = { ...spies(), ...props };
+    await act(async () => { render(<QuoteInvoices reviews list={mocks.list} isShown={false} open={shown} userId="carla" header={{ list: {}, page: {}, bell: null }} onOpen={vi.fn()} {...all} />); });
+    return all;
+  };
+  const code = () => screen.getByRole("textbox", { name: /código/i });
+
+  it("reads the invoice beside its order, and passes it to Caja only with its code", async () => {
+    const { onClose, onMessage } = await open();
+    expect(mocks.service.takeInvoiceReview).toHaveBeenCalledWith("f1", true);
+    expect(screen.getByText("Letrero de 4x8 para la puerta")).toBeInTheDocument();
+    expect(button("Pasar a Caja")).toBeDisabled();
+    write(code(), " B-88 ");
+    await press("Pasar a Caja");
+    expect(mocks.service.reviewInvoice).toHaveBeenCalledWith(waiting, "B-88");
+    expect(mocks.service.collectInvoice).toBeUndefined();
+    expect(onMessage).toHaveBeenCalledWith("Factura F-1001 pasó a Caja");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("stays open and says why when the code could not be saved", async () => {
+    mocks.service.reviewInvoice.mockResolvedValue({ error: { message: "INVOICE_STALE" } });
+    const { onClose } = await open();
+    write(code(), "B-88");
+    await press("Pasar a Caja");
+    expect(screen.getByText(/Alguien cambió esta factura antes que tú/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("says who else has it open", async () => {
+    await open({ ...waiting, reviewing_by: "luisa", reviewing_by_name: "Luisa Mota" });
+    expect(screen.getByText(/Luisa Mota tiene abierta esta factura/)).toBeInTheDocument();
+  });
+
+  it("sends back to Diseño what is wrong, with the reason", async () => {
+    mocks.service.returnInvoice = vi.fn(async () => ({ error: null }));
+    await open();
+    await press(/^Más/);
+    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Devolver a Diseño" })); });
+    await press("El precio no es el correcto");
+    await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Devolver a Diseño" })); });
+    expect(mocks.service.returnInvoice).toHaveBeenCalledWith(waiting, "El precio no es el correcto");
+  });
+
+  it("only reads what already went on to Caja", async () => {
+    await open({ ...waiting, needs_review: false, billing_code: "B-88" });
+    expect(screen.queryByRole("button", { name: /Cobrar|Confirmar|Registrar|Pasar a Caja/ })).not.toBeInTheDocument();
   });
 });

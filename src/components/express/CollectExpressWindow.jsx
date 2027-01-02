@@ -1,4 +1,4 @@
-// Caja collects an express invoice (ADR 0013) without leaving its list: the billing code, how it is paid and one button. It is
+// Caja collects an express invoice (ADR 0013) without leaving its list: the billing code, unless Control wrote it, how it is paid and one button. It is
 // always paid whole; for a part of it, or on credit, the page of the invoice opens.
 // - onCollect(payment) answers { problem }, and the page closes the window. onReturn: back to Diseño. onOpen: the whole page.
 import { useId, useRef, useState } from "react";
@@ -41,7 +41,7 @@ export default function CollectExpressWindow({ invoice, busy = false, onClose, o
       stage="quote"
       busy={busy}
       closeOnBackdrop={!draft.code.trim()}
-      initialFocusRef={codeRef}
+      initialFocusRef={check.needsCode ? codeRef : undefined}
       onClose={onClose}
       footer={(
         <div className="bw-buttons bw-buttons--end">
@@ -58,10 +58,11 @@ export default function CollectExpressWindow({ invoice, busy = false, onClose, o
           <ul>
             {invoice.items.map((item) => <li key={item.position}><span>{item.description}<small>{item.quantity} x {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.amount)}</b></li>)}
           </ul>
+          {invoice.billing_code && <p><span>Código de facturación</span><b>{invoice.billing_code}</b></p>}
           <p><span>{describeExpress(invoice.order.express)}</span><strong>{formatMoney(invoice.total)}</strong></p>
         </div>
         {invoice.receipt_reference && <OrderVoucherPreview order={{ preview_image: invoice.receipt_reference }} title="Comprobante de pago" className="op-voucher iv-receipt ex-receipt" bare />}
-        <BillingCodeField ref={codeRef} invoice={invoice} placeholder="El de la factura que le das al cliente" value={draft.code} disabled={busy} onChange={(code) => change({ code })} />
+        {check.needsCode && <BillingCodeField ref={codeRef} invoice={invoice} placeholder="El de la factura que le das al cliente" value={draft.code} disabled={busy} onChange={(code) => change({ code })} />}
         <ChoiceField label="Forma de pago" value={draft.method} options={METHOD_OPTIONS} disabled={busy} onChange={(method) => change({ method })} />
         <p className="ex-more">¿Paga una parte o a crédito? <button type="button" className="bw-link" disabled={busy} onClick={onOpen}>Abrir la factura completa</button></p>
       </form>

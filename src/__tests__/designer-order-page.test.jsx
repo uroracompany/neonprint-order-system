@@ -58,7 +58,7 @@ describe("page of an order of Diseño", () => {
     expect(document.title).toBe("Café Aurora · #9F3A21B0");
     expect(screen.getByText("911 · Urgente")).toBeInTheDocument();
     expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Diseño");
-    expect(await screen.findByText("Laura Núñez, de Ventas")).toBeInTheDocument();
+    expect(await screen.findAllByText("Laura Núñez")).not.toHaveLength(0);
     expect(screen.getByText("Creó la orden")).toBeInTheDocument();
     expect(screen.queryByText("Referencias")).not.toBeInTheDocument();
     expect(button("Copiar el teléfono 809-555-0112")).toBeInTheDocument();

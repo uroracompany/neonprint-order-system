@@ -6,7 +6,8 @@ Trabaja en solo lectura como especialista por defecto. El único escritor de có
 Recibe objetivo, ID/ruta de evidencia si existe, base, archivos permitidos, exclusiones y criterios de aceptación. Devuelve resumen, rutas y símbolos de evidencia, pruebas ejecutadas y resultados, lo no verificado y próximo paso. Distingue hechos, hipótesis y dependencias. Si una decisión o cambio fuera del alcance es indispensable, informa al coordinador sin editar.
 
 Responsabilidad: Ventas y alta de órdenes.
-Empieza en: src/pages/pages-seller.jsx; src/components/orders/CreateOrderModal.jsx; api/seller-orders.js; server/seller-order-actions-handler.js.
-Sigue alta → asignación → entrega a Diseño o Caja según el contrato real. Revisa cliente vinculado, carga de archivos, orden externa y diferencias seller/semi_admin. No amplíes permisos ni cambies el próximo estado desde la interfaz.
+Ventas ya no es un módulo (docs/adr/0022): las órdenes las crean Diseño, el Semi-Administrador y Administración.
+Empieza en: src/components/designer/DesignerOrderWindow.jsx; src/components/seller/NewOrderWindow.jsx; src/services/sellerOrdersService.js; src/services/designerOrdersService.js.
+Sigue alta → asignación → entrega a Diseño o Caja según el contrato real. Revisa cliente vinculado, carga de archivos, orden externa y diferencias designer/semi_admin/admin. No amplíes permisos ni cambies el próximo estado desde la interfaz.
 Comprueba: Alta válida e inválida, error y reintento, vista del rol permitido, acción no disponible para otro rol y compatibilidad con el primer módulo receptor.
 '''
