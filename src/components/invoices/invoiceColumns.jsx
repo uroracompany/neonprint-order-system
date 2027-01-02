@@ -30,8 +30,8 @@ export const INVOICE_COLUMNS = [
   {
     key: "status",
     label: "Estado",
-    widths: ["130px", "130px", "124px"],
-    render: ({ view }) => <span className={`op-tag is-${view.status.tone}`}>{view.status.label}</span>,
+    widths: ["148px", "148px", "148px"],
+    render: ({ view }) => <span className={`op-tag is-${view.status.tone}`}>{view.status.short}</span>,
   },
   {
     key: "notice",

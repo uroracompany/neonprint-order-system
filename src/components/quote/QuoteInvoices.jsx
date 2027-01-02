@@ -18,7 +18,7 @@ import {
   uploadReceipt,
 } from "../../services/invoicesService";
 import { INVOICE_STATUS, canChangeBillingCode, canCorrectCollected, canCorrectSent, canUndoConfirmation } from "../../utils/invoiceRules";
-import { CORRECT_ACTION, UNDO_ACTION, getCodeAction, getInvoiceName, getReturnAction } from "../../utils/invoiceView";
+import { CORRECT_ACTION, UNDO_ACTION, getCodeAction, getReturnAction } from "../../utils/invoiceView";
 import { isOrderStale } from "../../utils/orderStale";
 import { waitBriefly } from "../../utils/waitBriefly";
 import NewOrderBadge from "../orders/NewOrderBadge";
@@ -130,7 +130,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
       {returning && (
         <ReasonWindow
           order={toOrder(returning)}
-          title={`${getReturnAction(returning).label}: ${getInvoiceName(returning).toLowerCase()}`}
+          title={`${getReturnAction(returning).label}: factura ${returning.code}`}
           question="¿Qué hace falta?"
           reasons={RETURN_REASONS}
           hint={`La orden y su factura regresan a ${returning.owner_name || "quien la envió"} con este motivo. No se cobra nada.${returning.billing_code ? ` Anúlala también en el otro sistema, donde tiene el código ${returning.billing_code}.` : ""}`}
@@ -146,7 +146,7 @@ export default function QuoteInvoices({ list, filters, onFiltersChange, isShown,
       {undoing && (
         <ReasonWindow
           order={toOrder(undoing)}
-          title={`Deshacer la confirmación: ${getInvoiceName(undoing).toLowerCase()}`}
+          title={`Deshacer la confirmación: factura ${undoing.code}`}
           question="¿Por qué se deshace?"
           reasons={UNDO_REASONS}
           hint="La orden sale de Producción y vuelve a estar por confirmar. El pago queda anotado como devuelto, y quien la diseñó y quienes la iban a producir reciben el aviso."

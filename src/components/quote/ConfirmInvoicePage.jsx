@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useOpenInvoice } from "../../hooks/useOpenInvoice";
 import { INVOICE_STATUS, checkPaymentDraft, getPaymentDraft, isChangedAfterCode, isFree, isInvoiceAuthorized, isInvoiceCollectable, isRegistered, isWaitingToPass } from "../../utils/invoiceRules";
-import { getCodeAction, getInvoiceNote, getWaitingNote, isPaymentClaimed } from "../../utils/invoiceView";
+import { getCodeAction, getInvoiceNote, getOrderPlace, getWaitingNote, isPaymentClaimed } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
 import InvoicePage from "../invoices/InvoicePage";
 import InvoiceRecordCard from "../invoices/InvoiceRecordCard";
@@ -41,8 +41,11 @@ function getReason(invoice, { check, uploading, isAdmin }) {
   return isWaitingToPass(invoice) && order.missing?.length ? getWaitingNote(order).replace(/\.$/, "") : "";
 }
 
+// How it was left, and where its order went.
+const getNote = (invoice) => [isInvoiceAuthorized(invoice) && getOrderPlace(invoice), getInvoiceNote(invoice)].filter(Boolean).join(". ");
+
 function getDetail(invoice, isAdmin) {
-  if (invoice.status !== INVOICE_STATUS.SENT) return isWaitingToPass(invoice) ? getWaitingNote(invoice.order) : getInvoiceNote(invoice);
+  if (invoice.status !== INVOICE_STATUS.SENT) return isWaitingToPass(invoice) ? getWaitingNote(invoice.order) : getNote(invoice);
   if (isFree(invoice)) return isAdmin ? "No se cobra nada: al aprobarla pasa sola a Producción." : "";
   return `${isPaymentClaimed(invoice) ? "Comprueba que el dinero llegó. " : ""}Al confirmarlo, la orden pasa sola a Producción.`;
 }
@@ -111,7 +114,7 @@ export default function ConfirmInvoicePage({ invoice, userId, isAdmin = false, m
       summary={{
         eyebrow: isRegistered(invoice) ? `Registrada con el código ${invoice.billing_code}` : "Total de la factura",
         title: formatMoney(invoice.total),
-        detail: canAct ? (reason && `${reason}.`) || getDetail(invoice, isAdmin) : getInvoiceNote(invoice),
+        detail: canAct ? (reason && `${reason}.`) || getDetail(invoice, isAdmin) : getNote(invoice),
         problem,
       }}
       facts={check && !isFree(invoice) ? [
@@ -143,6 +146,7 @@ export default function ConfirmInvoicePage({ invoice, userId, isAdmin = false, m
           <ReceiptField
             label="Le llega a quien atiende al cliente"
             name="Factura oficial"
+            kind="official"
             reference={invoice.official_reference}
             disabled={busy}
             // The photo of the payment goes first.

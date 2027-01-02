@@ -14,6 +14,7 @@ vi.mock("../hooks/useProductionThumbnails", () => ({ useProductionThumbnails: ()
 vi.mock("../hooks/useSecureFileUrl", () => ({ useSecureFileUrl: () => ({ url: "", loading: false, error: null }), prefetchSecureImage: vi.fn() }));
 const people = vi.hoisted(() => ({ or: () => people, is: async () => ({ data: [{ id: "monica", name: "Mónica Pérez" }], error: null }) }));
 vi.mock("../services/profilesService", () => ({ listProfilesByRole: () => people, listActiveProfilesByRoles: vi.fn(async () => ({ data: [{ id: "julia", name: "Julia Mota" }, { id: "eva", name: "Eva Sosa" }], error: null })), getProfileName: vi.fn(async () => ({ data: null })) }));
+vi.mock("../services/invoicesService", async (original) => ({ ...(await original()), findInvoiceWithCode: async () => ({ data: null, error: null }) }));
 vi.mock("../components/NotificationCenter", () => ({ default: () => null }));
 vi.mock("../components/workbench/orderpage/OrderHistoryCard", () => ({ default: () => null }));
 

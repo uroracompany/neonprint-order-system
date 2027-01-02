@@ -31,7 +31,7 @@ const STATUSES = {
   [RETURNED]: { label: "Devuelta", tone: "returned", stage: "returned" },
   [VOID]: { label: "Anulada", tone: "draft", stage: "cancelled" },
 };
-const REGISTERED = { label: "Registrada, falta el pago", tone: "partial", stage: "sales" };
+const REGISTERED = { label: "Registrada, falta el pago", short: "Falta el pago", tone: "partial", stage: "sales" };
 const CHANGED = { label: "Cambió", tone: "returned", stage: "returned" };
 const WAITING = { label: "Pagada, falta algo", tone: "returned", stage: "returned" };
 const FREE = { label: "Sin cobro", tone: "credit", stage: "design" };
@@ -203,6 +203,11 @@ function getHow(invoice) {
   }
 }
 
+/** Where the order of an invoice is. */
+export const getOrderPlace = (invoice) => (
+  invoice.order ? `Orden ${getOrderStage(invoice.order.status).title.toLowerCase()}` : "Su orden ya no está en el sistema"
+);
+
 function getNotice(invoice) {
   const who = invoice.owner_name ? `La envió ${invoice.owner_name}` : "";
   if (invoice.status === SENT && invoice.reviewing_by_name) return `La tiene abierta ${invoice.reviewing_by_name}`;
@@ -216,12 +221,12 @@ function getNotice(invoice) {
     const where = invoice.client_location === "whatsapp" ? `Por WhatsApp${invoice.receipt_reference ? ", con comprobante" : ""}` : "En el local";
     return [invoice.order?.express ? describeExpress(invoice.order.express) : where, who].filter(Boolean).join(". ");
   }
-  return invoice.order ? `Orden ${getOrderStage(invoice.order.status).title.toLowerCase()}` : "Su orden ya no está en el sistema";
+  return getOrderPlace(invoice);
 }
 
 /** One invoice for its card and its row. `order`, what the actions receive, is the invoice. `collects`: it is for whoever confirms payments. */
 export function presentInvoice(invoice, { collects = false, now = getNow() } = {}) {
-  const { label, tone, stage } = getInvoiceStatus(invoice);
+  const { label, short = label, tone, stage } = getInvoiceStatus(invoice);
   const isWaiting = isWaitingToPass(invoice);
   // Without a charge, only Administración confirms it.
   const isNext = collects && (isWaiting || (isInvoiceCollectable(invoice) && !isFree(invoice)));
@@ -238,7 +243,7 @@ export function presentInvoice(invoice, { collects = false, now = getNow() } = {
     client: invoice.client_name || "Sin cliente",
     createdLabel: formatMoment(invoice.sent_at || invoice.created_at, now),
     returned: invoice.status === RETURNED,
-    status: { label, tone },
+    status: { label, short, tone },
     amount: formatMoney(asksCredit || [PAID, RETURNED, VOID].includes(invoice.status) ? invoice.total : getAgreedAmount(invoice)),
     how: getHow(invoice),
     notice: getNotice(invoice),
