@@ -6,12 +6,12 @@ import { getHandover } from "./handover";
 import { getRulingInvoice } from "./invoiceRules";
 import { formatMoney } from "./money";
 import { getDaysStalled } from "./orderAttention";
-import { getLinkReason, isExternalDesign, presentOrder } from "./orderPresentation";
+import { getLinkReason, presentOrder } from "./orderPresentation";
 import { formatMoment, getOrderCode, getReturnReason, getStoppedWork } from "./orderStage";
 import { buildOrderTrackingUrl } from "./orderTrackingUrl";
 import { getFileName } from "./productionWork";
-import { getHolderId, getHolderIds, getSemiAdminStage, getSender } from "./semiAdminOrderRules";
-import { SEMI_ADMIN_STAGES } from "./semiAdminOrderView";
+import { getHolderId, getSemiAdminStage } from "./semiAdminOrderRules";
+import { SEMI_ADMIN_STAGES, SHARED, getHolders } from "./semiAdminOrderView";
 import { getNow } from "./serverTime";
 
 const DAY_MS = 86_400_000;
@@ -23,9 +23,9 @@ const isBlocked = (order) => order.operational_status === "blocked";
 const isPaidOrCredit = (order) => isPaymentPaid(order.payment_status) || isPaymentCredit(order.payment_status);
 
 const ANSWERS = {
-  sales: (order) => `Ya la recibimos. Falta pasarla a ${isExternalDesign(order) ? "Caja" : "Diseño"}.`,
+  sales: () => "Ya la recibimos. Falta pasarla a Diseño.",
   design: () => "Se está diseñando.",
-  quote: (order) => (order.production_authorized_at ? "Ya está aprobada. Falta imprimirla." : "El diseño está listo. Falta el pago."),
+  quote: (order) => (order.production_authorized_at ? "Ya está pagada. Falta un detalle para imprimirla." : "El diseño está listo. Falta confirmar el pago."),
   production: (order) => (isOrderStatus(order.status, ORDER_STATUS.IN_TERMINATION) ? "Ya se imprimió. La están terminando." : "Se está imprimiendo."),
   delivery: (order) => (isPaidOrCredit(order) ? "Está lista. Ya puede buscarla." : "Está lista. Falta completar el pago."),
   done: (order, now) => `Se entregó ${formatMoment(getHandover(order, now)?.at || order.delivered_at, now)}`.trim(),
@@ -53,16 +53,17 @@ export const getOrderWork = (order) => (order.order_production_files || []).map(
 const getMakers = (order, names) => [...new Set((order.order_production_assignments || []).map((item) => names[item.assigned_to]).filter(Boolean))];
 
 /** The name of whoever has it now: a person, or the section while nobody took it. */
-function getHolderName(order, stage, sender, names) {
+function getHolderName(order, stage, names) {
   if (stage === "production") {
     const [first, ...others] = getMakers(order, names);
     return { name: first ? `${first}${others.length ? ` y ${others.length} más` : ""}` : "Producción", isPerson: Boolean(first) };
   }
-  const id = sender ? sender.id : getHolderId(order);
-  return id ? { name: names[id] || STAGE_OF[sender ? sender.stage : stage].area, isPerson: Boolean(names[id]) } : { name: "Por asignar", isPerson: false };
+  const id = getHolderId(order);
+  if (!id) return { name: stage === "quote" ? SHARED : "Por asignar", isPerson: false };
+  return { name: names[id] || STAGE_OF[stage].area, isPerson: Boolean(names[id]) };
 }
 
-function getHolder(order, stage, { names, invoice, now }) {
+function getHolder(order, stage, { names, now }) {
   if (!stage) return { name: "Cancelada", text: String(order.cancellation_reason || "").trim() || "Esta orden se canceló", days: 0 };
   if (stage === "done") {
     const handover = getHandover(order, now);
@@ -72,15 +73,12 @@ function getHolder(order, stage, { names, invoice, now }) {
   }
   const changedAt = Date.parse(order.status_changed_at);
   const days = Number.isFinite(changedAt) ? Math.max(0, Math.floor((now.getTime() - changedAt) / DAY_MS)) : 0;
-  const { area } = STAGE_OF[stage];
-  // Caja already did its part, and the order waits for whoever prepared it.
-  const sender = getSender(order, invoice);
-  const place = sender ? "Sin enviar" : `En ${area}`;
-  const text = isBlocked(order) ? `Bloqueada en ${area}` : getStoppedWork(order)?.notice || `${place}${days ? ` hace ${countDays(days)}` : ""}`;
-  return { ...getHolderName(order, stage, sender, names), text, days, turn: sender ? sender.stage : stage };
+  const place = stage === "sales" ? "Falta pasarla a Diseño" : `En ${STAGE_OF[stage].area}`;
+  const text = isBlocked(order) ? "Está bloqueada" : getStoppedWork(order)?.notice || `${place}${days ? ` hace ${countDays(days)}` : ""}`;
+  return { ...getHolderName(order, stage, names), text, days };
 }
 
-// What is left to collect once Caja has seen it: the amount if it has an invoice, and if not the state of its payment.
+// What is left to collect once its payment was confirmed: the amount if it has an invoice, and if not the state of its payment.
 function getDebt(order, stage, invoice) {
   const ruling = getRulingInvoice(invoice);
   if (ruling) return { owes: Number(ruling.balance) > 0, amount: Number(ruling.balance) };
@@ -102,7 +100,7 @@ export function presentAdminOrder(order, { names = {}, invoice = null, userId = 
     step,
     title: returned ? "Devuelta" : STAGE_OF[step]?.title || base.title,
     delivery: isOver ? { ...base.delivery, late: false } : base.delivery,
-    holder: getHolder(order, step, { names, invoice, now }),
+    holder: getHolder(order, step, { names, now }),
     isMine: Boolean(userId) && [getHolderId(order), order.designer_id || order.seller_id].includes(userId),
     owes,
     debt: amount,
@@ -139,23 +137,14 @@ export function getTellAction(view) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The open order
 // ---------------------------------------------------------------------------------------------------------------------
-const CHANGES = { sales: "assign_seller", design: "set_designer_assignee", quote: "set_quote_assignee", production: "reassign_production", delivery: "set_delivery_assignee" };
+const CHANGES = { design: "set_designer_assignee", production: "reassign_production", delivery: "set_delivery_assignee" };
 
-/** The people of the order, for HoldersCard. `keys`: getPossibleActions. `userId`: who looks. `now`: who has the next step. */
-export function getAdminHolders(view, names, keys, { userId, now = view.holder.turn } = {}) {
+/** The people of the order, for HoldersCard. `keys`: getPossibleActions. `userId`: who looks. */
+export function getAdminHolders(view, names, keys, { userId } = {}) {
   const { order, step, holder } = view;
-  const people = Object.entries(getHolderIds(order))
-    .filter(([key, id]) => key !== "design" || id || !isExternalDesign(order))
-    .map(([key, id]) => {
-      const isMe = Boolean(id) && id === userId;
-      return { key, isMe, name: isMe ? "Tú" : id ? names[id] || STAGE_OF[key].area : "", isNow: key === now };
-    });
-  if (step === "production") people.splice(-1, 0, { key: "production", isMe: false, name: holder.isPerson ? holder.name : "", isNow: true });
-  return people.map((person) => ({
-    ...person,
-    area: STAGE_OF[person.key].area,
-    action: keys.has(CHANGES[person.key]) ? { key: CHANGES[person.key], label: "Cambiar" } : null,
-  }));
+  const people = getHolders(order, { actorId: userId, names });
+  if (step === "production") people.splice(-1, 0, { key: "production", area: STAGE_OF.production.area, isMe: false, name: holder.isPerson ? holder.name : "", isNow: true });
+  return people.map((person) => ({ ...person, action: keys.has(CHANGES[person.key]) ? { key: CHANGES[person.key], label: "Cambiar" } : null }));
 }
 
 /** The words of the dark card. `blockedBy`: who has to solve what stopped it. */
@@ -167,7 +156,7 @@ export function getAdminSummary(view) {
   const eyebrow = delivery.late ? "Atrasada" : view.returned ? "Devuelta" : STAGE_OF[step].title;
   if (step === "done") return { eyebrow, title: answer, detail: "" };
   const since = holder.days ? ` hace ${countDays(holder.days)}` : "";
-  const toSend = `Caja ya autorizó. Falta que ${holder.isPerson ? holder.name : STAGE_OF[holder.turn].area} la envíe a Producción.`;
-  const detail = holder.turn !== step ? toSend : view.returned ? getReturnReason(order) : getStoppedWork(order) ? `${getStoppedWork(order).notice}.` : holder.isPerson ? `La tiene ${holder.name}${since}.` : `Está en ${STAGE_OF[step].area}${since}.`;
+  const place = step === "sales" ? "Falta elegir quién la diseña." : `Está en ${STAGE_OF[step].area}${since}.`;
+  const detail = view.returned ? getReturnReason(order) : getStoppedWork(order) ? `${getStoppedWork(order).notice}.` : holder.isPerson ? `La tiene ${holder.name}${since}.` : place;
   return { eyebrow, title: answer, detail };
 }

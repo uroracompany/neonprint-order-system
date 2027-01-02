@@ -1,4 +1,4 @@
-// The credits of Caja: the list of clients, the page of one of them, its windows and the notices that open by themselves. It is
+// The credits of Control de caja: the list of clients, the page of one of them, its windows and the notices that open by themselves. It is
 // always mounted: with the orders in sight only the notices can show.
 // - credits: useQuoteCredits. address: useCreditsAddress. orders: the ones that can be opened.
 // - balances: { [orderId]: amount } of the invoices with amounts.

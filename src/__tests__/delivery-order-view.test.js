@@ -19,7 +19,7 @@ describe("who can hand an order over", () => {
     ["a Semi-Administrador who created it", "tomas", "semi_admin", true],
     ["another Semi-Administrador", "ines", "semi_admin", false],
     ["Ventas, even its own", "carla", "seller", false],
-    ["Caja", "julia", "quote", false],
+    ["Control de caja", "julia", "quote", false],
   ])("%s", (_name, actorId, role, expected) => {
     expect(isOwnToDeliver(order, { actorId, role })).toBe(expected);
     expect(canDeliver(order, { actorId, role })).toBe(expected);
@@ -88,7 +88,7 @@ describe("an order as Entrega sees it", () => {
   it("says how much is missing and of which invoice, to tell the client", () => {
     const view = present(makeDeliveryOrder({ payment_status: "parcial" }), { debt: { code: "F-1013", balance: "2600.00" } });
     expect(view.notice).toBe("Falta pagar RD$ 2,600");
-    expect(getDeliveryPage(view, {}).summary).toMatchObject({ title: "Falta pagar RD$ 2,600", detail: "De la factura F-1013. Cuando Caja lo registre, aquí se activa el botón." });
+    expect(getDeliveryPage(view, {}).summary).toMatchObject({ title: "Falta pagar RD$ 2,600", detail: "De la factura F-1013. Cuando Control de caja lo registre, aquí se activa el botón." });
   });
 
   it("names the work that is being repeated", () => {

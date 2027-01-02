@@ -2,20 +2,19 @@
 import { plainText } from "./orderListFilters";
 
 const ORDERS = ["orden", "órdenes"];
-/** The departments, in the order of the work. unit: what they finish. */
+/** The departments, in the order of the work. unit: what they finish. Nobody works in Ventas: it is what whoever attends the client sells. */
 export const DEPARTMENTS = [
   { key: "sales", name: "Ventas", stage: "sales", unit: ORDERS },
   { key: "design", name: "Diseño", stage: "design", unit: ORDERS },
-  { key: "quote", name: "Caja", stage: "quote", unit: ORDERS },
+  { key: "quote", name: "Control de caja", stage: "quote", unit: ORDERS },
   { key: "production", name: "Producción", stage: "production", unit: ["archivo", "archivos"] },
   { key: "delivery", name: "Entrega", stage: "delivery", unit: ORDERS },
   { key: "admin", name: "Administración", stage: "cancelled" },
 ];
 const NOTHING = { value: 0, text: "", move: null };
 const ROLES = {
-  seller: { label: "Ventas", department: "sales" },
   designer: { label: "Diseño", department: "design" },
-  quote: { label: "Caja", department: "quote" },
+  quote: { label: "Control de caja", department: "quote" },
   digital_producer: { label: "Producción Digital", department: "production", area: "Digital" },
   dtf_producer: { label: "Producción DTF", department: "production", area: "DTF" },
   ploteo_producer: { label: "Producción Ploteo", department: "production", area: "Ploteo" },
@@ -23,8 +22,10 @@ const ROLES = {
   semi_admin: { label: "Semi-Administrador", department: "admin", access: "Semi-Administrador" },
   admin: { label: "Administración", department: "admin", access: "Ve y cambia todo" },
 };
-// The area of before the three of now: nobody new is given it.
-const OLD_ROLES = { printer: { label: "Producción", department: "production" } };
+// The one of before, without the name of the area. Nobody new is given it.
+const OLD_ROLES = {
+  printer: { label: "Producción", department: "production" },
+};
 
 export const getRole = (role) => ROLES[role] || OLD_ROLES[role] || { label: "Sin área", department: "admin", access: "Sin área" };
 /** Where somebody can work, to choose it: [{ value, label }]. `current`: the role that a person already has. */

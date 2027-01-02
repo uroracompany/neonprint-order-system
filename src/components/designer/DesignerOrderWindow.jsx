@@ -1,5 +1,5 @@
 // "Nueva orden" and "Editar orden" of Diseño: the client and the work on one side, the Voucher filling the other. A new order asks
-// first only for the client, as in Ventas, and then grows to show the rest.
+// first only for the client, and then grows to show the rest.
 // Mount it to open it. Without `order` it creates one. `onSaved` gets the order; the page closes the window.
 import { useEffect, useId, useRef, useState } from "react";
 import {

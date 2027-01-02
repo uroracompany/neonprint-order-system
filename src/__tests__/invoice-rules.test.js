@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  canAdminVoidInvoice, canCompleteInvoicedOrder, canVoidInvoice, canWriteInvoice, checkInvoiceDraft, checkPaymentDraft, getCollectModes,
-  getInvoiceDraft, getPaymentDraft, getRulingInvoice, newInvoiceLine, toInvoiceInput,
+  canAdminVoidInvoice, canChangeBillingCode, canCompleteInvoicedOrder, canCorrectSent, canTakeBack, canUndoConfirmation, canVoidInvoice, canWriteInvoice, checkInvoiceDraft, checkPaymentDraft, getCollectModes,
+  getInvoiceDraft, getPaymentDraft, getRulingInvoice, isChangedAfterCode, isRegistered, newInvoiceLine, toInvoiceInput,
 } from "../utils/invoiceRules";
-import { filterInvoices, getAgreedAmount, getInvoiceMessage, presentInvoice, summarizeInvoices } from "../utils/invoiceView";
+import { filterInvoices, getAgreedAmount, getInvoiceMessage, getQuoteMessage, getWaitingNote, presentInvoice, sortInvoices, summarizeInvoices } from "../utils/invoiceView";
 import { formatMoney, parseMoney } from "../utils/money";
 import { formatPaperDate } from "../utils/orderStage";
 
-const on = { enabled: true, actorId: "monica" };
 const order = { id: "o1", status: "in_Design", payment_status: "Pending_Payment", designer_id: "monica", created_by: "carla", seller_id: "carla", order_design_type: "INTERNAL_DESING", client_id: "c1" };
-const external = { ...order, status: "Pending", designer_id: null, order_design_type: "EXTERNAL_DESING" };
 const invoice = {
   id: "f1", order_id: "9f3a409f-0000", code: "F-1001", status: "sent", owner_id: "monica", owner_name: "Mónica Pérez", client_id: "c1", client_name: "Boutique Lía", client_phone: "8095550111",
   total: 10000, paid: 0, balance: 10000, discount: 0, payment_plan: "full", planned_amount: null, client_location: "shop", items: [], payments: [], order: { ...order, status: "in_Quote" },
@@ -17,20 +15,29 @@ const invoice = {
 };
 
 describe("who writes, completes and voids an invoice", () => {
-  it("is whoever has the order, only with the switch on and before any payment", () => {
-    expect(canWriteInvoice(order, null, on)).toBe(true);
-    expect(canWriteInvoice(external, null, { ...on, actorId: "carla" })).toBe(true);
-    for (const [changed, current, options] of [
-      [order, null, { ...on, enabled: false }],
-      [order, null, { ...on, actorId: "luis" }],
-      [{ ...order, payment_status: "parcial" }, null, on],
-      [{ ...order, operational_status: "blocked" }, null, on],
-      [{ ...order, is_archived_designer: true }, null, on],
-      [{ ...order, status: "in_Quote" }, null, on],
-      [order, invoice, on],
-      [{ ...external, order_design_type: "INTERNAL_DESING" }, null, { ...on, actorId: "carla" }],
-    ]) expect(canWriteInvoice(changed, current, options)).toBe(false);
-    expect(canWriteInvoice(order, { ...invoice, status: "returned" }, on)).toBe(true);
+  it("is the designer of the order, while it is in Diseño and before any payment", () => {
+    expect(canWriteInvoice(order, null, "monica")).toBe(true);
+    expect(canWriteInvoice({ ...order, order_design_type: "EXTERNAL_DESING" }, { ...invoice, status: "returned" }, "monica")).toBe(true);
+    for (const [changed, current, actorId] of [
+      [order, null, "luis"],
+      [order, null, "carla"],
+      [{ ...order, payment_status: "parcial" }, null, "monica"],
+      [{ ...order, operational_status: "blocked" }, null, "monica"],
+      [{ ...order, is_archived_designer: true }, null, "monica"],
+      [{ ...order, status: "in_Quote" }, null, "monica"],
+      [{ ...order, status: "Pending" }, null, "monica"],
+      [order, invoice, "monica"],
+    ]) expect(canWriteInvoice(changed, current, actorId)).toBe(false);
+  });
+
+  it("is taken back by its designer only until it is confirmed", () => {
+    const sent = { ...order, status: "in_Quote" };
+    expect(canTakeBack(sent, invoice, "monica")).toBe(true);
+    expect(canTakeBack(sent, { ...invoice, billing_code: "B-1", reviewed_at: "2026-12-25" }, "monica")).toBe(true);
+    expect(canTakeBack(sent, invoice, "luis")).toBe(false);
+    expect(canTakeBack(sent, { ...invoice, status: "paid" }, "monica")).toBe(false);
+    expect(canTakeBack({ ...sent, operational_status: "blocked" }, invoice, "monica")).toBe(false);
+    expect(canTakeBack(order, null, "monica")).toBe(false);
   });
 
   it("keeps the flow of always for an order with a draft or a returned invoice", () => {
@@ -97,10 +104,10 @@ describe("the invoice while it is written", () => {
     expect(check({ location: "whatsapp", plan: "credit" }, { hasClient: false }).problem).toContain("cliente registrado");
   });
 
-  it("sends numbers, without the empty lines nor what only Caja knows of someone who is in the shop", () => {
+  it("sends numbers, without the empty lines nor what only Control de caja knows of someone who is in the shop", () => {
     const draft = draftOf({ note: " Hoy ", receiptId: "r1", plan: "partial", amount: "1,000" });
     draft.lines.push(newInvoiceLine());
-    expect(toInvoiceInput(draft)).toEqual({ items: [{ description: "Lona", quantity: 2, unit_price: 1250.5 }], discount: 0, payment_plan: "full", planned_amount: null, client_location: "shop", note: "Hoy", receipt_file_id: null });
+    expect(toInvoiceInput(draft)).toEqual({ items: [{ description: "Lona", quantity: 2, unit_price: 1250.5 }], discount: 0, payment_plan: "full", planned_amount: null, client_location: "shop", free_reason: null, note: "Hoy", receipt_file_id: null });
     expect(toInvoiceInput({ ...draft, location: "whatsapp" })).toMatchObject({ payment_plan: "partial", planned_amount: 1000, receipt_file_id: "r1" });
     expect(toInvoiceInput({ ...draft, location: "whatsapp", plan: "credit" })).toMatchObject({ payment_plan: "credit", planned_amount: null, receipt_file_id: null });
   });
@@ -152,6 +159,74 @@ describe("the payment", () => {
   });
 });
 
+describe("while Control de caja has it", () => {
+  const registered = { ...invoice, billing_code: "B-7", reviewed_at: "2026-12-25T19:00:00Z", reviewed_by_name: "Julia Mota" };
+  const changed = { ...registered, reviewed_at: null };
+  const waiting = { ...registered, status: "paid", order: { ...order, status: "in_Quote", missing: ["files", "people"] } };
+
+  it("keeps its code before the payment, and asks for it again when what it charges changed", () => {
+    expect([invoice, registered, changed].map(isRegistered)).toEqual([false, true, false]);
+    expect([invoice, registered, changed].map(isChangedAfterCode)).toEqual([false, false, true]);
+    expect(checkPaymentDraft(registered, { ...getPaymentDraft(registered), mode: "full", method: "cash" }).problem).toBe("");
+    expect(checkPaymentDraft(changed, { ...getPaymentDraft(changed), mode: "full", method: "cash" }).problem).toBe("La factura cambió: guarda primero su código");
+    expect(presentInvoice(registered, { collects: true })).toMatchObject({ status: { label: "Registrada, falta el pago" }, primary: { label: "Confirmar pago" }, notice: "Código B-7, la registró Julia Mota" });
+    expect(presentInvoice(changed, { collects: true })).toMatchObject({ status: { label: "Cambió" }, notice: "Cambió después de registrarla con el código B-7" });
+  });
+
+  it("has its price corrected there unless the client already paid that amount from a distance", () => {
+    expect(canCorrectSent(invoice)).toBe(true);
+    expect(canCorrectSent({ ...invoice, client_location: "whatsapp" })).toBe(false);
+    expect(canCorrectSent({ ...invoice, client_location: "whatsapp", payment_plan: "credit" })).toBe(true);
+    expect(canCorrectSent({ ...invoice, status: "paid" })).toBe(false);
+    expect(canChangeBillingCode(registered)).toBe(false);
+  });
+
+  it("says what keeps a paid order from Producción, and who solves it", () => {
+    expect(presentInvoice(waiting, { collects: true })).toMatchObject({ isNext: true, status: { label: "Pagada, falta algo" }, primary: { label: "Ver qué falta" } });
+    expect(getWaitingNote(waiting.order)).toBe("Falta el archivo final y quién lo produce. Lo completa Diseño, y pasa sola.");
+    expect(getWaitingNote({ ...waiting.order, missing: ["people"] })).toBe("Falta quién lo produce. Lo elige Diseño o Administración, y pasa sola.");
+    expect(getWaitingNote({ ...waiting.order, missing: [] })).toBe("No le falta nada: ya puede pasar a Producción.");
+    expect(getWaitingNote({ ...waiting.order, status: "in_Design" })).toContain("sin cobrarla otra vez");
+  });
+
+  it("is undone only while nobody started it", () => {
+    const inProduction = { ...waiting, order: { ...order, status: "in_Production", is_started: false } };
+    expect(canUndoConfirmation(waiting)).toBe(true);
+    expect(canUndoConfirmation(inProduction)).toBe(true);
+    expect(canUndoConfirmation({ ...inProduction, order: { ...inProduction.order, is_started: true } })).toBe(false);
+    expect(canUndoConfirmation({ ...inProduction, order: { ...order, status: "in_Completed" } })).toBe(false);
+    expect(canUndoConfirmation(registered)).toBe(false);
+  });
+
+  it("goes without a charge only when Administración approves it", () => {
+    const free = { ...invoice, total: 0, balance: 0, free_reason: "Garantía" };
+    expect(presentInvoice(free, { collects: true })).toMatchObject({ isNext: false, status: { label: "Sin cobro" }, how: "No se cobra", primary: { label: "Ver factura" } });
+    expect(checkPaymentDraft(free, getPaymentDraft(free))).toMatchObject({ problem: "", needsCode: false, needsMethod: false });
+    expect(getCollectModes(free)).toEqual(["full"]);
+    const approved = { ...free, status: "paid" };
+    expect(canUndoConfirmation(approved)).toBe(false);
+    expect(canUndoConfirmation(approved, { isAdmin: true })).toBe(true);
+    const draft = { ...getInvoiceDraft(null), lines: [newInvoiceLine({ description: "Lona", price: "500" })], isFree: true };
+    expect(checkInvoiceDraft(draft, { hasClient: true })).toMatchObject({ total: 0, problem: "Falta decir por qué no se cobra" });
+    expect(toInvoiceInput({ ...draft, freeReason: " Garantía ", location: "whatsapp", receiptId: "r1" })).toMatchObject({ free_reason: "Garantía", client_location: "shop", receipt_file_id: null, discount: 0 });
+  });
+
+  it("is counted once in what waits, and goes first the 911, the express, the shop and then WhatsApp", () => {
+    expect(summarizeInvoices([invoice, registered, waiting])).toMatchObject({ all: 3, sent: 1, registered: 1, waiting: 1 });
+    expect(filterInvoices([invoice, registered], { category: "registered" })).toEqual([registered]);
+    const at = (id, hour, change) => ({ ...invoice, id, sent_at: `2026-12-25T${hour}:00:00Z`, ...change });
+    const list = [
+      { ...waiting, id: "pagada" },
+      at("remoto", "10", { client_location: "whatsapp" }),
+      at("tarde", "12"),
+      at("temprano", "11"),
+      at("express", "13", { order: { ...invoice.order, express: [{}] } }),
+      at("urgente", "14", { order: { ...invoice.order, order_type: "orden 911" } }),
+    ];
+    expect(sortInvoices(list).map(({ id }) => id)).toEqual(["urgente", "express", "temprano", "tarde", "remoto", "pagada"]);
+  });
+});
+
 describe("the list of invoices", () => {
   const now = new Date();
   const paidToday = { ...invoice, id: "f2", code: "F-1002", status: "paid", client_name: "Hotel Marea", client_phone: "8095550112", payments: [{ amount: 10000, method: "card", received_at: now.toISOString() }] };
@@ -164,12 +239,12 @@ describe("the list of invoices", () => {
     expect(filterInvoices([invoice, paidToday], { category: "today" })).toEqual([paidToday]);
   });
 
-  it("says what Caja has to receive, and only Caja collects", () => {
+  it("says what Control de caja has to receive, and only Control de caja collects", () => {
     const partial = { ...invoice, payment_plan: "partial", planned_amount: 4000, client_location: "whatsapp" };
     expect(getAgreedAmount(partial)).toBe(4000);
-    expect(presentInvoice(partial, { collects: true })).toMatchObject({ amount: "RD$ 4,000", how: "Pagó una parte de RD$ 10,000", status: { label: "Por confirmar" }, primary: { label: "Confirmar pago" } });
-    expect(presentInvoice(invoice, { collects: true })).toMatchObject({ amount: "RD$ 10,000", how: "Paga en Caja", primary: { label: "Revisar y cobrar" }, notice: "En el local. La envió Mónica Pérez" });
-    expect(presentInvoice(partial)).toMatchObject({ primary: { label: "Ver factura" }, canCollect: false });
+    expect(presentInvoice(partial, { collects: true })).toMatchObject({ amount: "RD$ 4,000", how: "Pagó una parte de RD$ 10,000", status: { label: "Por confirmar" }, primary: { label: "Registrar y confirmar" } });
+    expect(presentInvoice(invoice, { collects: true })).toMatchObject({ amount: "RD$ 10,000", how: "Paga en el local", primary: { label: "Registrar y confirmar" }, notice: "En el local. La envió Mónica Pérez" });
+    expect(presentInvoice(partial)).toMatchObject({ primary: { label: "Ver factura" }, isNext: false });
     expect(presentInvoice(credit, { collects: true })).toMatchObject({ amount: "RD$ 6,000", primary: { label: "Registrar pago" }, notice: "Su orden ya no está en el sistema" });
   });
 
@@ -179,6 +254,13 @@ describe("the list of invoices", () => {
     expect(text).toContain("Queda: RD$ 6,000");
     expect(text).toContain("tu factura F-1001");
     expect(getInvoiceMessage({ ...invoice, billing_code: "B-77" })).toContain("tu factura B-77");
+    // Before it is sent it is only a quote, also while it is being written.
+    expect(getInvoiceMessage({ ...invoice, code: null, status: "draft", items: [] })).toContain("tu cotización");
+    const draft = { ...getInvoiceDraft(null), lines: [newInvoiceLine({ description: "Lona", quantity: "2", price: "500" })], discount: "100" };
+    const quote = getQuoteMessage({ client_name: "Boutique Lía" }, draft, checkInvoiceDraft(draft, { hasClient: true }));
+    expect(quote).toContain("Hola, Boutique Lía. Esta es tu cotización");
+    expect(quote).toContain("- Lona: RD$ 1,000");
+    expect(quote).toContain("Total: RD$ 900");
   });
 });
 

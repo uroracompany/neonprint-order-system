@@ -23,7 +23,7 @@ exception when others then return true; end $$;
 do $$
 declare
   v_admin uuid := pg_temp.person('admin', 'Prueba Dueño');
-  v_seller uuid := pg_temp.person('seller', 'Prueba Ventas');
+  v_seller uuid := pg_temp.person('designer', 'Prueba Ventas');
   v_designer uuid := pg_temp.person('designer', 'Prueba Diseño');
   v_producer uuid := pg_temp.person('digital_producer', 'Prueba Taller');
   v_client uuid;

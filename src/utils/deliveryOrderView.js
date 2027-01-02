@@ -86,10 +86,9 @@ export function presentDeliveryOrder(order, { correction = null, debt = null, no
     tone: step === UNPAID ? "returned" : base.tone,
     primary,
     rowAction: step === READY ? primary : null,
-    quick: [notify || { key: "view", label: "Ver orden", description: "Ver la orden", icon: "eye" }],
+    quick: [notify || (step === OTHER ? { ...primary, description: "Marcar que te enteraste", icon: "check" } : { key: "view", label: "Ver orden", description: "Ver la orden", icon: "eye" })],
     menu: [
       { key: "view", label: "Ver detalle", icon: "eye" },
-      ...(step === OTHER ? [{ key: "acknowledge", label: "Enterado", icon: "check" }] : []),
       ...(getLinkReason(order) ? [] : [{ key: "copy_link", label: "Copiar enlace", icon: "link" }]),
       ...(step === READY || step === UNPAID ? [{ key: "return", label: "Devolver a Producción", icon: "back" }] : []),
     ],
@@ -113,10 +112,10 @@ export function getDeliveryPage(view, names, { isAdmin = false } = {}) {
   const isWaiting = step === READY || step === UNPAID;
   const isOver = step === OTHER || step === DONE;
   const plain = (key, label) => ({ key, label, icon: "back", plain: true });
-  // Administración collects it with the role of Caja, without waiting for anybody.
+  // Administración collects it with the role of Control de caja, without waiting for anybody.
   const isToCollect = isAdmin && step === UNPAID;
   return {
-    summary: { ...getSummary(view), ...(isToCollect ? { detail: "Cóbralo con el rol de Caja y podrás entregarla." } : {}) },
+    summary: { ...getSummary(view), ...(isToCollect ? { detail: "Cóbralo con el rol de Control de caja y podrás entregarla." } : {}) },
     checks: isWaiting ? [
       { key: "work", label: "Producción", done: true, state: "Terminó" },
       { key: "payment", label: isPaymentCredit(order.payment_status) ? "Crédito" : "Pago", done: step === READY, state: step === READY ? "Listo" : "Falta" },

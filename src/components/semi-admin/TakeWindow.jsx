@@ -1,5 +1,5 @@
 // Before taking the stage that somebody else has: they lose it, so they are told why. Mount it to open it; `onConfirm` gets the reason.
-import { SEMI_ADMIN_MIN_REASON_LENGTH } from "../../utils/sellerOrderRules";
+import { SEMI_ADMIN_MIN_REASON_LENGTH } from "../../utils/semiAdminOrderRules";
 import { getOrderStage } from "../../utils/orderStage";
 import BoardNote from "../workbench/BoardNote";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";

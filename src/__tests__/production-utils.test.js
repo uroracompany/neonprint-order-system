@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getProductionAreaForRole, PRODUCTION_FILE_STATUS } from "../utils/constants";
-import { getParticipatingProductionAreaCodes, getProductionFiles, hasUnclassifiedProductionFiles } from "../utils/production";
+import { getProductionFiles } from "../utils/production";
 
 describe("production file helpers", () => {
   it("maps producer roles to production areas", () => {
@@ -8,18 +8,6 @@ describe("production file helpers", () => {
     expect(getProductionAreaForRole("dtf_producer")).toBe("dtf");
     expect(getProductionAreaForRole("ploteo_producer")).toBe("ploteo");
     expect(getProductionAreaForRole("seller")).toBeNull();
-  });
-
-  it("detects participating production areas from classified files only", () => {
-    const files = [
-      { id: "1", url: "https://example.com/digital.pdf", production_area_code: "digital" },
-      { id: "2", url: "https://example.com/digital-2.pdf", production_area_code: "digital" },
-      { id: "3", url: "https://example.com/dtf.pdf", production_area_code: "dtf" },
-      { id: "4", url: "https://example.com/unclassified.pdf", production_area_code: null },
-    ];
-
-    expect(getParticipatingProductionAreaCodes(files)).toEqual(["digital", "dtf"]);
-    expect(hasUnclassifiedProductionFiles(files)).toBe(true);
   });
 
   it("normalizes legacy order files when no production rows exist", () => {

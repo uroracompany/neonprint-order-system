@@ -16,12 +16,12 @@ describe("pago a credito sin monto interno", () => {
     expect(fixMigration).not.toContain("La orden debe tener un monto valido para vender a credito.");
   });
 
-  it("reserves credit operations to Caja without registering internal payment amounts", () => {
+  it("reserves credit operations to Control de caja without registering internal payment amounts", () => {
     const orders = readProjectFile("src/services/quoteOrdersService.js");
     const credits = readProjectFile("src/services/quoteCreditsService.js");
 
     expect(credits).toContain('supabase.rpc("settle_credit_orders_checked"');
-    expect(orders).toContain('supabase.rpc("quote_save_cashier_payment"');
+    expect(orders).toContain('supabase.rpc("quote_resolve_production_partial_payment_cashier"');
     expect(orders + credits).not.toMatch(/amount|balance/);
   });
 

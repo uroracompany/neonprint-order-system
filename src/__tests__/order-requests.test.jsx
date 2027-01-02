@@ -8,7 +8,7 @@ vi.mock("../utils/imageValidation", () => ({ validateImage: async (file) => (fil
 vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ name }) => <img alt={name} /> }));
 
 import OrderRequestsCard from "../components/requests/OrderRequestsCard";
-import NewOrderWindow from "../components/seller/NewOrderWindow";
+import NewOrderWindow from "../components/orders/NewOrderWindow";
 import { useOrderPriority } from "../hooks/useOrderPriority";
 
 const order = { id: "9f3a21b0-1111-4111-8111-111111111111", client_name: "Hotel Marea", status: "in_Design", designer_id: "d1" };
@@ -107,7 +107,7 @@ describe("a new order with what the client asked for", () => {
     expect(onCreated).not.toHaveBeenCalled();
     fireEvent.click(button("Intentar otra vez"));
     await waitFor(() => expect(called("add_order_request")).toHaveLength(2));
-    expect(called("create_seller_order_with_file_specifications")).toHaveLength(1);
+    expect(called("admin_create_order")).toHaveLength(1);
     await waitFor(() => expect(button("Seguir sin eso")).toBeEnabled());
     fireEvent.click(button("Seguir sin eso"));
     expect(onCreated).toHaveBeenCalledWith(order);

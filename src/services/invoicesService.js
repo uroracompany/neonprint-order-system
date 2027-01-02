@@ -5,9 +5,10 @@ import { isOrderStale } from "../utils/orderStale";
 import { toUserMessage } from "../utils/userFacingError";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
-const SUMMARY = "id, order_id, code, status, version, owner_id, client_id, client_name, client_phone, total, paid, balance, billing_code, payment_plan, planned_amount, client_location, return_reason, sent_at, authorized_at, updated_at";
+const SUMMARY = "id, order_id, code, status, version, owner_id, client_id, client_name, client_phone, total, paid, balance, billing_code, payment_plan, planned_amount, client_location, return_reason, free_reason, reviewed_at, sent_at, authorized_at, updated_at";
 const RECEIPT = "receipt:order_files!receipt_file_id(provider, bucket, object_key, deleted_at)";
-const DETAIL = `*, items:order_invoice_items(position, description, quantity, unit_price, amount), payments:order_invoice_payments(id, amount, method, reference, received_at, ${RECEIPT}), ${RECEIPT}`;
+const OFFICIAL = "official:order_files!official_file_id(provider, bucket, object_key, deleted_at)";
+const DETAIL = `*, items:order_invoice_items(position, description, quantity, unit_price, amount), payments:order_invoice_payments(id, amount, method, reference, received_at, ${RECEIPT}), ${RECEIPT}, ${OFFICIAL}`;
 const MOST_RECENT = 1000;
 
 export const isInvoiceStale = (error) => String(error?.message || "").includes("INVOICE_STALE");
@@ -18,16 +19,6 @@ export function getInvoiceError(error, fallback, context) {
   return toUserMessage(error, fallback, { context }).message;
 }
 
-// The switch of Administración.
-export const isInvoiceFlowOn = () => supabase.rpc("invoice_flow_enabled");
-export const setInvoiceFlow = (enabled) => supabase.rpc("set_invoice_flow", { p_enabled: enabled });
-export const readLastFlowChange = () => supabase
-  .from("invoice_flow_changes")
-  .select("enabled, changed_at, person:profiles(name)")
-  .order("id", { ascending: false })
-  .limit(1)
-  .maybeSingle();
-
 /** The invoices of the orders this person can see, without what each one says inside. */
 export const listOwnInvoices = () => supabase
   .from("order_invoices")
@@ -36,16 +27,19 @@ export const listOwnInvoices = () => supabase
   .order("created_at", { ascending: false })
   .limit(MOST_RECENT);
 
-const withReceipt = ({ receipt, ...row }) => ({ ...row, receipt_reference: receipt && !receipt.deleted_at ? `${receipt.provider}://${receipt.bucket}/${receipt.object_key}` : null });
+const toReference = (file) => (file && !file.deleted_at ? `${file.provider}://${file.bucket}/${file.object_key}` : null);
+const withReceipt = ({ receipt, ...row }) => ({ ...row, receipt_reference: toReference(receipt) });
 const inOrder = (rows, field) => [...(rows || [])].sort((a, b) => (a[field] < b[field] ? -1 : 1));
 
-/** One invoice with its lines, its payments and `receipt_reference`, as listInvoices brings them. */
+/** One invoice with its lines, its payments, `receipt_reference` and `official_reference`, as listInvoices brings them. */
 export async function readInvoice(id) {
   const { data, error } = await supabase.from("order_invoices").select(DETAIL).eq("id", id).maybeSingle();
   if (error || !data) return { data: null, error };
+  const { official, ...invoice } = data;
   return {
     data: {
-      ...withReceipt(data),
+      ...withReceipt(invoice),
+      official_reference: toReference(official),
       items: inOrder(data.items, "position"),
       payments: inOrder(data.payments, "received_at").map(withReceipt),
     },
@@ -54,15 +48,15 @@ export async function readInvoice(id) {
 }
 
 /**
- * Caja and Administración: { collected_today, credit_balance, invoices, own_order_ids }. The invoices come with their people,
- * lines and payments. `search` looks in all of them, `id` brings only that one; `own_order_ids` are the orders of this cashier that follow their invoice.
+ * Control de caja and Administración: { collected_today, credit_balance, invoices, own_order_ids }. The invoices come with their people,
+ * lines and payments. `search` looks in all of them, `id` brings only that one; `own_order_ids` are the orders of this person that follow their invoice.
  */
 export const listInvoices = ({ search = "", id = null } = {}) => supabase.rpc("list_order_invoices", { p_search: search || null, p_invoice_id: id });
 
 /** The steps of the invoices of an order, for its history. */
 export const listInvoiceSteps = (orderId) => supabase.rpc("get_order_invoice_timeline", { p_order_id: orderId });
 
-/** `input`: toInvoiceInput. `invoice`: the saved one, if there is. `send`: it goes to Caja. */
+/** `input`: toInvoiceInput. `invoice`: the saved one, if there is. `send`: the order goes to Control de caja. */
 export const saveInvoice = ({ order, invoice, input, send }) => supabase.rpc("save_order_invoice", {
   p_order_id: order.id,
   p_invoice: input,
@@ -72,7 +66,7 @@ export const saveInvoice = ({ order, invoice, input, send }) => supabase.rpc("sa
 
 const withVersion = (invoice, params) => ({ p_invoice_id: invoice.id, p_expected_version: invoice.version, ...params });
 
-/** `payment`: { mode, amount, method, reference, code, receiptId }. Only the first one writes the billing code. */
+/** `payment`: { mode, amount, method, reference, code, receiptId }. The first one writes the billing code and sends the order to Producción. */
 export const collectInvoice = (invoice, { mode, amount, method, reference, code, receiptId }) => supabase.rpc("collect_order_invoice", withVersion(invoice, {
   p_mode: mode,
   p_amount: amount,
@@ -82,6 +76,32 @@ export const collectInvoice = (invoice, { mode, amount, method, reference, code,
   p_receipt_file_id: receiptId || null,
 }));
 
+/** It is already in the other system, with this code; the payment can come later. */
+export const registerInvoice = (invoice, code) => supabase.rpc("register_order_invoice", withVersion(invoice, { p_code: code }));
+
+/** Whoever sent the order takes it back to change it, while nobody confirmed it. */
+export const takeBackInvoice = (invoice) => supabase.rpc("take_back_order_invoice", withVersion(invoice));
+
+/** The payment was not so: the order comes back from Producción, while nobody started it. */
+export const undoConfirmation = (invoice, reason) => supabase.rpc("undo_invoice_confirmation", withVersion(invoice, { p_reason: reason }));
+
+/** A paid order that waited for something goes on, without charging it again. */
+export const passConfirmedOrder = (order) => supabase.rpc("pass_confirmed_order", { p_order_id: order.id, p_expected_updated_at: order.updated_at });
+
+/** The invoice of the other system, for whoever attends the client. `fileId`: of uploadReceipt. */
+export const attachOfficialInvoice = (invoice, fileId) => supabase.rpc("attach_official_invoice", { p_invoice_id: invoice.id, p_file_id: fileId });
+
+/** What a price that was wrong changes, before it is confirmed. `items` and `discount`: as in toInvoiceInput. */
+export const correctSentInvoice = (invoice, { items, discount, reason }) => supabase.rpc("correct_sent_invoice", withVersion(invoice, {
+  p_items: items,
+  p_discount: discount,
+  p_reason: reason,
+}));
+
+/** Tells the others who has it open, or that nobody does. */
+export const takeInvoiceReview = (id, taken) => supabase.rpc("take_invoice_review", { p_invoice_id: id, p_taken: taken });
+
+/** The code of an invoice that was already confirmed. */
 export const changeBillingCode = (invoice, code) => supabase.rpc("change_invoice_billing_code", withVersion(invoice, { p_code: code }));
 
 /** Only Administración: what an invoice that was already collected charges. `items` and `discount`: as in toInvoiceInput. */
@@ -92,7 +112,7 @@ export const correctInvoice = (invoice, { items, discount, reason, refundMethod 
   p_refund_method: refundMethod,
 }));
 
-/** The payments received on a day ("2026-12-27") of Santo Domingo, for Caja and Administración. */
+/** The payments received on a day ("2026-12-27") of Santo Domingo, for Control de caja and Administración. */
 export const getCashCount = (day) => supabase.rpc("get_cash_count", { p_day: day });
 
 /** Another invoice that already has this billing code: { data: { code, client_name } } or null. */
@@ -110,7 +130,7 @@ export const returnInvoice = (invoice, reason) => supabase.rpc("return_order_inv
 // A draft without a number leaves nothing behind; the others stay in the history.
 export const voidInvoice = (invoice, reason = "") => supabase.rpc("void_order_invoice", withVersion(invoice, { p_reason: reason }));
 
-/** Trabajo and Voucher, while Caja has the invoice. `changes`: { description, preview_image }. */
+/** Trabajo and Voucher, once the order was sent. `changes`: { description, preview_image }. */
 export const updateInvoicedOrder = (order, changes) => supabase.rpc("update_invoiced_order_work", {
   p_order_id: order.id,
   p_expected_updated_at: order.updated_at,

@@ -1,13 +1,8 @@
-// The page of an order of Caja: its payment, the Voucher, the work and the client, and beside them what it needs to go to
-// Producción. The files and the history belong to the other sections. Mount it with the order's id as key, inside
-// BoardPage; the page of Caja runs the actions.
-import { useCallback, useRef } from "react";
-import { useBeforeUnload } from "react-router-dom";
-import { usePaymentForm } from "../../hooks/usePaymentForm";
+// The page of an order without an invoice, from before them: its payment, the Voucher, the work and the client. Mount it with the
+// order's id as key, inside BoardPage; the page of Control de caja, or Administración, runs the actions.
 import { getSellerId } from "../../utils/quoteOrderRules";
 import { getQuotePage, presentQuoteOrder } from "../../utils/quoteOrderView";
 import OrderReviewCard from "../orders/OrderReviewCard";
-import BoardNote from "../workbench/BoardNote";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderPage from "../workbench/orderpage/OrderPage";
 import OrderPageCard from "../workbench/orderpage/OrderPageCard";
@@ -23,12 +18,9 @@ export default function QuoteOrderPage({
   names,
   onBack,
   onAction,
-  // Saves the payment: usePaymentForm says what it answers.
+  // onSavePayment(order, status)
   onSavePayment,
   busy = false,
-  // A return that came back corrected: { recipient_name, response_note }, until Caja says it saw it.
-  answered = null,
-  onAcknowledgeReturn,
   review = null,
   onAcknowledgeReview,
   acknowledging = false,
@@ -36,22 +28,8 @@ export default function QuoteOrderPage({
   // For Administración: a card under the summary. It has its own archive.
   people = null,
 }) {
-  const paymentRef = useRef(null);
-  const form = usePaymentForm({ order, onSave: onSavePayment });
-  const { hasDraft } = form;
-  useBeforeUnload(useCallback((event) => { if (hasDraft) event.preventDefault(); }, [hasDraft]));
-
   const view = presentQuoteOrder(order, { actorId });
-  const { summary, checks, primary, actions, menu } = getQuotePage(view, { hasUnsaved: hasDraft });
-  const seller = names[getSellerId(order)];
-  // The code when it can be written, and if not the state of the payment.
-  const goToPayment = (key) => {
-    const card = paymentRef.current;
-    card.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-    const input = card.querySelector("input");
-    (key === "invoice" && input ? input : card.querySelector("button"))?.focus({ preventScroll: true });
-  };
-
+  const { summary, primary, actions, menu } = getQuotePage(view);
   return (
     <OrderPage
       view={view}
@@ -60,27 +38,8 @@ export default function QuoteOrderPage({
       menu={people ? menu.filter((action) => action.key !== "archive") : menu}
       onAction={onAction}
       onBack={onBack}
-      notice={(
-        <>
-          {answered && (
-            <BoardNote tone="quote" role="status" action={{ label: "Entendido", onClick: () => onAcknowledgeReturn(answered), disabled: busy }}>
-              <b>{answered.recipient_name || "Diseño"} la corrigió.</b> {answered.response_note}
-            </BoardNote>
-          )}
-          <OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />
-        </>
-      )}
-      summary={(
-        <OrderSummary
-          summary={summary}
-          checks={checks}
-          onCheck={goToPayment}
-          delivery={view.delivery}
-          primary={primary}
-          onPrimary={(action) => onAction(action, order)}
-          busy={busy}
-        />
-      )}
+      notice={<OrderReviewCard pendingReview={review} onAcknowledge={onAcknowledgeReview} acknowledging={acknowledging} error={reviewError} />}
+      summary={<OrderSummary summary={summary} delivery={view.delivery} primary={primary} onPrimary={(action) => onAction(action, order)} busy={busy} />}
       side={(
         <>
           {people}
@@ -88,23 +47,18 @@ export default function QuoteOrderPage({
             order={order}
             hasReferences={false}
             facts={people ? [] : [
-              [order.seller_id ? "Vendió" : "La creó", seller && order.seller_id ? `${seller}, de Ventas` : seller],
+              [order.seller_id ? "Vendió" : "La creó", names[getSellerId(order)]],
               ["Diseñó", order.designer_id !== order.created_by || order.seller_id ? names[order.designer_id] : ""],
             ]}
           />
         </>
       )}
     >
-      <PaymentCard
-        order={order}
-        form={form}
-        partRef={paymentRef}
-        onChooseClient={() => onAction({ key: "link_client" }, order)}
-      />
+      <PaymentCard key={order.payment_status} order={order} busy={busy} onSave={(status) => onSavePayment(order, status)} onChooseClient={() => onAction({ key: "link_client" }, order)} />
       <OrderPageCard title="Voucher" className="op-vou">
-        <OrderVoucher order={order} empty={{ title: "Sin voucher", hint: "Lo sube quien preparó la orden." }} />
+        <OrderVoucher order={order} empty={{ title: "Sin voucher" }} />
       </OrderPageCard>
-      <OrderWorkCard order={order} readOnly value={order.description || ""} empty={{ title: "Sin descripción", hint: "La escribe quien preparó la orden." }} />
+      <OrderWorkCard order={order} readOnly value={order.description || ""} empty={{ title: "Sin descripción" }} />
     </OrderPage>
   );
 }

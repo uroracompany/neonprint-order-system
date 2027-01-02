@@ -12,7 +12,7 @@ describe("the productivity of the team", () => {
   it("says which part of a department people of other departments did", () => {
     const helper = { id: "jefa", name: "Rosa Gil", role: "admin", waiting: 0, before: {} };
     const people = [...TEAM.people, { ...helper, department: "sales", now: { done: 3, amount: 5000.5, bills: 3 } }, { ...helper, department: "design", now: { done: 1 } }];
-    expect(["sales", "design", "delivery"].map((key) => of(key, view({ people })).guests)).toEqual(["RD$ 5,000.50", "1 orden", ""]);
+    expect(["sales", "design", "delivery"].map((key) => of(key, view({ people })).guests)).toEqual(["", "1 orden", ""]);
   });
 
   it("says the time in minutes, in hours and in days of ten hours of work", () => {
@@ -109,7 +109,7 @@ describe("the productivity of the team", () => {
 
     it("shows no money, no comparison and the days of the week", () => {
       expect(early.range.hasBefore).toBe(false);
-      expect(Object.keys(valuesOf("sales", early))).toEqual(["Órdenes", "Clientes nuevos", "Esperan en Ventas"]);
+      expect(Object.keys(valuesOf("sales", early))).toEqual(["Órdenes", "Clientes nuevos", "Sin enviar"]);
       expect(early.history).toMatchObject({ title: "Día a día", missing: 2 });
       expect(of("sales", early).steps.map(({ value }) => value)).toEqual([0, 1, 0, 2, 0, 0]);
       expect(of("sales", early).split).toBeNull();

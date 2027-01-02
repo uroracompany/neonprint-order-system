@@ -1,4 +1,4 @@
-// What Caja reads and saves of the credits. The functions of the database check the permissions and the version again; these
+// What Control de caja reads and saves of the credits. The functions of the database check the permissions and the version again; these
 // wrappers return { data, error }.
 import { supabase } from "../../supabaseClient";
 import { loadQuoteCreditWorkspace, normalizeCreditRow } from "../utils/quoteCreditWorkspace";
@@ -60,7 +60,7 @@ export async function settleCredits(items, { notes, method }) {
   return { data, error: null };
 }
 
-/** The reminder of a client that all of Caja shares. `reminder`: the one that is changed; without it a new one is made. */
+/** The reminder of a client that all of Control de caja shares. `reminder`: the one that is changed; without it a new one is made. */
 export const saveCreditReminder = ({ clientId, reminder, remindAt, note }) => {
   const values = { p_remind_at: remindAt, p_note: note };
   return reminder

@@ -41,7 +41,7 @@ const NO_DATE = "9999";
 const getHold = (item) => (item.problem ? 2 : Number(Boolean(item.stop)));
 // 911 first, then express, whose client is waiting, then what is delivered first and what arrived first. What is stopped goes after
 // what can be done, and what waits for Diseño goes last.
-const compareWork = (a, b) => getHold(a) - getHold(b)
+export const compareWork = (a, b) => getHold(a) - getHold(b)
   || Number(b.order.urgent) - Number(a.order.urgent)
   || Number(b.isExpress) - Number(a.isExpress)
   || compareText(a.due, b.due)
@@ -141,6 +141,15 @@ export const countOpenWork = (work) => work.filter((item) => LANES.some((lane) =
 
 /** The printers of an area, in the order of its types. */
 export const getAreaPrinters = (printers, areaCode) => getPrintTypes(areaCode).flatMap((type) => printers.filter((printer) => printer.print_type === type.code));
+
+/** An area as getProductionWork needs it. `row`: the one of the database. With a leader it is a room, that chooses the printers. */
+export const toWorkArea = ({ code, label, leader_id: leaderId = null }, printers) => ({
+  code,
+  label,
+  leaderId,
+  isRoom: Boolean(leaderId),
+  printers: getAreaPrinters(printers.filter((printer) => printer.is_active), code),
+});
 
 /** The files of each printer, and in `none` the ones that still have none. Without a leader who chooses it, a file is of the only printer of its type. */
 export function groupPrinterWork(files, printers) {

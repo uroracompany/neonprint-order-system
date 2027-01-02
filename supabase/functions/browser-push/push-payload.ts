@@ -25,7 +25,6 @@ const ROLE_ROUTES: Record<string, string> = {
   dtf_producer: "/production",
   ploteo_producer: "/production",
   delivery: "/delivery",
-  seller: "/page-seller",
 };
 
 const FALLBACK_TITLE = "NeonPrint RD";

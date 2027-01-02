@@ -62,7 +62,7 @@ export default function ClientSearch({ inputRef, takesFocus = false, query, onQu
             {typed && !suggestions.length ? `Agregar «${typed}»` : "Cliente nuevo"}
           </button>
         ) : typed && !suggestions.length && (
-          <p className="bw-muted" role="status">No encontramos a «{typed}». Ventas puede registrarlo.</p>
+          <p className="bw-muted" role="status">No encontramos a «{typed}». Diseño puede registrarlo.</p>
         )}
       </div>
     </>

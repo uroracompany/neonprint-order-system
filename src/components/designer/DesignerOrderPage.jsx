@@ -1,4 +1,4 @@
-// The page of an order of Diseño: what it still needs for Caja and, beside it, where each thing is completed. The files
+// The page of an order of Diseño: what it still needs for Control de caja and, beside it, where each thing is completed. The files
 // and the Voucher are saved by themselves, the work with its button; what is half done waits if the person leaves. Mount it with the order's id as key, inside BoardPage;
 // the page of Diseño runs the actions.
 import { useCallback, useEffect, useRef } from "react";
@@ -26,8 +26,7 @@ import DesignerOrderWork from "./DesignerOrderWork";
 const useCreator = (order, actorId) => {
   const id = order.seller_id || order.created_by;
   const name = useProfileName(id === actorId ? null : id);
-  if (id === actorId) return "Tú";
-  return name && order.seller_id ? `${name}, de Ventas` : name;
+  return id === actorId ? "Tú" : name;
 };
 
 export default function DesignerOrderPage({
@@ -42,32 +41,30 @@ export default function DesignerOrderPage({
   // Shows a short message: onMessage(text, "error").
   onMessage,
   busy = false,
-  // Its invoice, or null, and whether new orders go to Caja with one.
+  // Its invoice, or null.
   invoice = null,
-  invoicesOn = false,
   fileUpload = "",
-  handoff = null,
   returns,
   review = null,
   onAcknowledgeReview,
   acknowledging = false,
   reviewError = "",
-  // For another section that works it: a card under the summary, more buttons at the top, whether it keeps its own archive and
-  // whether this person also collects the invoice.
+  // For another section that works it: a card under the summary, more buttons at the top and whether it keeps its own archive.
   people = null,
   moreActions = [],
   canArchive = true,
-  canCollect = false,
   // Whether this person also attends the client, and so writes what they ask for.
   attendsClient = false,
+  // Whether they work in Diseño: as in presentDesignerOrder.
+  isDesigner = false,
   // For Administración: what it can change at this stage, { work, files, invoice }, and what it changes of the page:
   // { checks, summary, primary, actions, menu }.
   adminRights = null,
   changes = null,
 }) {
-  const view = presentDesignerOrder(order, { actorId, invoice, invoicesOn, fileUpload });
-  const { isCompleting } = view.invoicing;
-  const canEdit = adminRights ? adminRights.work : canEditDesignerFullOrder(order, actorId) || isCompleting;
+  const view = presentDesignerOrder(order, { actorId, invoice, fileUpload, isDesigner });
+  const { isCompleting, isWaiting } = view.invoicing;
+  const canEdit = adminRights ? adminRights.work : canEditDesignerFullOrder(order, actorId) || isCompleting || isWaiting;
   const canChangeFiles = adminRights ? adminRights.files : canChangeDesignerFiles(order, actorId);
   const creator = useCreator(order, actorId);
   const invoiceRef = useRef(null);
@@ -130,7 +127,7 @@ export default function DesignerOrderPage({
       ? { ...view.gaps.files, ready: files.items.filter((item) => !item.missing.length && !(item.isDirty && item.error)).length }
       : view.gaps.files,
   };
-  const { checks, summary, facts, primary, actions, menu } = { ...getDesignerPage(view, { actorId, handoff, gaps }), ...changes };
+  const { checks, summary, facts, primary, actions, menu } = { ...getDesignerPage(view, { actorId, gaps }), ...changes };
   const waits = (files.isBusy || work.saving) && primary && !primary.disabled;
   const mainAction = waits ? { ...primary, disabled: true, reason: `Espera a que ${files.isBusy ? "terminen de guardarse los archivos" : "se guarden los cambios"}` } : primary;
   // An action works on what is saved, so what was written in the work goes first.
@@ -147,6 +144,11 @@ export default function DesignerOrderPage({
 
   // Takes the person to a part and leaves the cursor on what it needs.
   const goTo = (key) => {
+    // The client is chosen with the rest of the order.
+    if (key === "client") {
+      onAction({ key: "edit" }, order);
+      return;
+    }
     const part = { invoice: invoiceRef, description: workRef, voucher: voucherRef, files: filesRef }[key].current;
     part?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     const target = part?.querySelector(".is-missing") || part?.querySelector("textarea, .of-drop__area") || part?.querySelector("button");
@@ -159,7 +161,7 @@ export default function DesignerOrderPage({
   return (
     <OrderPage
       view={view}
-      returned={view.returned || Boolean(handoff)}
+      returned={view.returned}
       actions={[...actions, ...moreActions]}
       menu={canArchive ? menu : menu.filter((action) => action.key !== "archive")}
       onAction={runAction}
@@ -185,7 +187,7 @@ export default function DesignerOrderPage({
             facts={[
               // The card of the people says it.
               ["La creó", !people && creator],
-              // Before Caja there is nothing to collect.
+              // Before Control de caja there is nothing to collect.
               ["Pago", !["sales", "design"].includes(view.stage) && view.payment.longLabel],
             ]}
           />
@@ -193,10 +195,9 @@ export default function DesignerOrderPage({
       )}
       history={<OrderHistoryCard order={order} returns={returns} />}
     >
-      <OrderRequestsCard order={order} canWrite={attendsClient && !getClosedReason(order)} hideEmpty={!attendsClient} />
+      <OrderRequestsCard order={order} canWrite={(attendsClient || isDesigner) && !getClosedReason(order)} hideEmpty={!attendsClient && !isDesigner} />
       {(view.invoicing.invoice || view.invoicing.canWrite) && (
         <OrderInvoiceCard
-          canCollect={canCollect}
           partRef={invoiceRef}
           invoice={view.invoicing.invoice}
           canWrite={view.invoicing.canWrite || Boolean(adminRights?.invoice)}

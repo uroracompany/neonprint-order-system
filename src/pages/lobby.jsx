@@ -14,7 +14,6 @@ import { LoginError, LoginField, LoginSubmit, LoginSuccess } from "../components
 
 const ROLE_ROUTES = {
   admin: "/dashboard",
-  seller: "/page-seller",
   semi_admin: "/page-seller",
   designer: "/designer",
   quote: "/quote",

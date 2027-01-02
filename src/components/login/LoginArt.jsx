@@ -28,7 +28,7 @@ const AREAS = [
 const STOPS = [0, ...AREAS.map((area) => area.stop), 98];
 const DELIVERED = AREAS.length + 1;
 
-const ORDER_STATUS = ["Nueva orden", "En diseño", "En caja", "En producción", "En entrega", "Entregada"];
+const ORDER_STATUS = ["Nueva orden", "En diseño", "Control de caja", "En producción", "En entrega", "Entregada"];
 const TRACKING_STATUS = ["Recibido", "En diseño", "En pago", "En producción", "En entrega", "Entregado"];
 const TRACKING_STEPS = ["Recibido", "Diseño", "Pago", "Producción", "Entrega"];
 
@@ -135,7 +135,7 @@ function LoginArt() {
   const nextStep = () => setStep((current) => (current === DELIVERED ? 0 : current + 1));
 
   return (
-    <div className="login-art" role="img" aria-label="Una orden recorre Ventas, Diseño, Caja, Producción y Entrega, y el seguimiento del cliente se actualiza en un celular">
+    <div className="login-art" role="img" aria-label="Una orden recorre Diseño, Control de caja, Producción y Entrega, y el seguimiento del cliente se actualiza en un celular">
       <Layer>
         {LANES.map(({ color, path }) => <path key={color} className="login-art-lane" d={path} pathLength="1" stroke={color} />)}
       </Layer>

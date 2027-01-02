@@ -57,7 +57,7 @@ function getBacklog(waiting, done, workdays) {
   return days < 1 ? "Menos de un día de trabajo" : `${countOf(days, "día")} de trabajo`;
 }
 
-// What says the most of a person or a department: what Ventas sold, once there are invoices, and how much the others finished.
+// What says the most of a person or a department: what they sold, once there are invoices, and how much the others finished.
 function getMain({ key, unit }, now, before, { hasMoney, note, moneyNote }) {
   const { done = 0, amount = 0 } = now;
   const text = done ? countOf(done, ...unit) : "";
@@ -85,7 +85,7 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
   const moved = note(now.done, before.done, { tail }) || NO_COMPARISON;
   if (key === "sales") {
     const fresh = figure("people", "Clientes nuevos", String(now.fresh), "Su primer pedido en el sistema");
-    if (!hasMoney) return [figure("orders", "Órdenes", done, moved), fresh, figure("alert", "Esperan en Ventas", String(waiting), backlog)];
+    if (!hasMoney) return [figure("orders", "Órdenes", done, moved), fresh, figure("alert", "Sin enviar", String(waiting), backlog)];
     return [
       figure("cash", "Vendido", read("amount")(now).text, moneyNote(now.amount, before.amount, { of: before.bills, tail }) || NO_COMPARISON),
       figure("receipt", "Venta promedio", read("average")(now).text, `De ${countOf(now.bills, "factura")}`),
@@ -104,8 +104,8 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
   }
   if (key === "quote") {
     return [
-      figure("orders", "Autorizadas", done, moved),
-      ...(hasMoney ? [figure("cash", "Cobrado", read("amount")(now).text, "Lo que recibieron")] : []),
+      figure("orders", "Confirmadas", done, moved),
+      ...(hasMoney ? [figure("cash", "Cobrado", read("amount")(now).text, "Lo que confirmaron")] : []),
       figure("clock", "Tardan en cada una", read("time")(now).text, timeNote),
       figure("alert", "Esperan ahora", String(waiting), backlog),
     ];
@@ -226,7 +226,7 @@ export function presentProductivity(data, { kind, step }) {
         ...person,
         key: person.id,
         name: person.name || "Sin nombre",
-        isGuest: role.department !== key,
+        isGuest: key !== "sales" && role.department !== key,
         // Somebody of another department says which one.
         area: role.department === key ? role.area || "" : role.label,
         values: Object.fromEntries(measures.map((measure) => [measure.key, measure.read(person.now)])),
@@ -246,7 +246,7 @@ export function presentProductivity(data, { kind, step }) {
     return {
       ...department,
       main: getMain(department, all, last, context),
-      // The part of it that people of other departments did.
+      // The part of it that people of other departments did. Everybody who attends sells, so in Ventas nobody is of another one.
       guests: getMain(department, addUp(people.filter((person) => person.isGuest), "now"), {}, context).text,
       move: context.note(all.done, last.done),
       facts: [

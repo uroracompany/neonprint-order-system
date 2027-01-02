@@ -34,6 +34,19 @@ create function pg_temp.heard(p_user uuid, p_order uuid, p_words text) returns b
 $$;
 create function pg_temp.lines(p_price numeric) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('description', 'Banner', 'quantity', 1, 'unit_price', p_price)) $$;
+-- What an order needs to leave Diseño: its work order, and a final file with who makes it.
+create function pg_temp.make_ready(p_order uuid, p_person uuid) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.orders set preview_image = 'https://example.invalid/v.png', description = coalesce(nullif(btrim(description), ''), 'Prueba') where id = p_order;
+  insert into public.order_production_files(order_id, url, filename, public_label, production_area_code, print_type, design_asset_role, status)
+  select p_order, 'r2://x/' || gen_random_uuid() || '.pdf', 'a.pdf', 'Prueba', a.code, case a.code when 'dtf' then 'uv' when 'ploteo' then 'roland' end,
+    case o.order_design_type when 'EXTERNAL_DESING' then 'client_source' else 'internal_deliverable' end, 'pending'
+  from public.production_areas a join public.profiles p on p.id = p_person and p.role = a.producer_role join public.orders o on o.id = p_order;
+  insert into public.order_production_assignments(order_id, production_area_code, assigned_to, assigned_by)
+  select p_order, a.code, p_person, p_person from public.production_areas a join public.profiles p on p.id = p_person and p.role = a.producer_role;
+  set local session_replication_role = origin;
+end $$;
 -- An order of Diseño with its invoice of 1,000 collected.
 create function pg_temp.collected(p_designer uuid, p_cashier uuid, p_client uuid, p_mode text, p_amount numeric, p_method text) returns public.order_invoices language plpgsql as $$
 declare k uuid := gen_random_uuid(); i public.order_invoices;
@@ -42,6 +55,7 @@ begin
   insert into public.orders(id, client_id, client_name, client_contact, material, order_type, order_design_type, description, status, payment_status, invoice_assignment_mode, created_by, designer_id, tracking_token)
   values (k, p_client, 'Cliente de prueba', '8095550100', '', 'orden normal', 'INTERNAL_DESING', 'Prueba', 'in_Design', 'Pending_Payment', 'cashier', p_designer, p_designer, gen_random_uuid());
   set local session_replication_role = origin;
+  perform pg_temp.make_ready(k, pg_temp.person('digital_producer'));
   perform pg_temp.be(p_designer);
   i := public.save_order_invoice(k, jsonb_build_object('items', pg_temp.lines(1000), 'payment_plan', 'full'), null, true);
   perform pg_temp.be(p_cashier);
@@ -62,7 +76,6 @@ declare
   v_client uuid; full_one public.order_invoices; part public.order_invoices; credit public.order_invoices; i public.order_invoices; day jsonb; v_day date;
 begin
   perform pg_temp.be(admin);
-  perform public.set_invoice_flow(true);
   set local session_replication_role = replica;
   insert into public.clients(id, name, phone) values (gen_random_uuid(), 'Cliente de prueba', '8095550100') returning id into v_client;
   set local session_replication_role = origin;
@@ -122,7 +135,7 @@ begin
     and (select sum((row ->> 'amount')::numeric) = -200 from jsonb_array_elements(day) row where row ->> 'received_by' = admin::text));
   perform pg_temp.ok('not of another day', not exists (select 1 from jsonb_array_elements(public.get_cash_count(v_day - 1)) row where row ->> 'client_name' = 'Cliente de prueba'));
   perform pg_temp.be(producer);
-  perform pg_temp.refuses('nobody else counts', format('select public.get_cash_count(%L)', v_day), 'Solo Caja');
+  perform pg_temp.refuses('nobody else counts', format('select public.get_cash_count(%L)', v_day), 'Solo Control de caja');
 end $$;
 
 select 'cash count: all checks passed' as result;

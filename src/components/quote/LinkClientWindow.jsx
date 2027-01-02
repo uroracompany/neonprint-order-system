@@ -1,4 +1,4 @@
-// Says which registered client an order belongs to. Caja chooses one of the list; Ventas and Diseño register the new ones.
+// Says which registered client an order belongs to. Control de caja chooses one of the list; Diseño registers the new ones.
 import { useRef, useState } from "react";
 import OrderSummaryRow from "../orders/OrderSummaryRow";
 import BoardWindow from "../workbench/BoardWindow";

@@ -1,10 +1,10 @@
-// The list of invoices of Caja and Administración, on the shared board. The page owns the data and runs the actions.
+// The list of invoices of Control de caja and Administración, on the shared board. The page owns the data and runs the actions.
 // - list: useInvoiceList. filters: { search, category }, kept by the page because the search also asks the database.
-// - collects: Caja. screen: where the view (cards or table) is remembered. onlyTable: there are no cards to choose.
+// - collects: whoever looks confirms the payments. screen: where the view (cards or table) is remembered. onlyTable: there are no cards to choose.
 import { useDeferredValue, useMemo } from "react";
 import { useBoardLayout } from "../../hooks/useBoardLayout";
 import { getPlainPageOptions, getTablePageOptions } from "../../utils/boardPageOptions";
-import { INVOICE_LIST, filterInvoices, presentInvoice, summarizeInvoices } from "../../utils/invoiceView";
+import { INVOICE_LIST, filterInvoices, presentInvoice, sortInvoices, summarizeInvoices } from "../../utils/invoiceView";
 import { formatMoney } from "../../utils/money";
 import { getPageWindow } from "../../utils/pageWindow";
 import BoardNote from "../workbench/BoardNote";
@@ -17,17 +17,18 @@ import { INVOICE_COLUMNS } from "./invoiceColumns";
 import "../workbench/orderpage/OrderPage.css";
 
 const INVOICES = ["factura", "facturas"];
-const CATEGORIES = [["all", "Todas"], ["sent", "Por cobrar"], ["partial", "Pago parcial"], ["credit", "A crédito"], ["paid", "Pagadas"], ["returned", "Devueltas"], ["void", "Anuladas"]];
+const CATEGORIES = [["all", "Todas"], ["sent", "Por confirmar"], ["registered", "Falta el pago"], ["waiting", "Pagadas, falta algo"], ["partial", "Pago parcial"], ["credit", "A crédito"], ["paid", "Pagadas"], ["returned", "Devueltas"], ["void", "Anuladas"]];
 // These ones show only when there is something in them.
-const OCCASIONAL = ["credit", "void"];
-const STATS = ["sent", "partial", "today", "credit"];
+const OCCASIONAL = ["waiting", "credit", "void"];
 
 const EMPTY = {
-  all: { title: "Aquí verás las facturas", text: "Llegan cuando Diseño o Ventas las envía a Caja." },
-  sent: { title: "No hay facturas por cobrar", text: "Aparecen aquí cuando Diseño o Ventas las envía a Caja." },
+  all: { title: "Aquí verás las órdenes por confirmar", text: "Llegan completas, con su factura, cuando Diseño las envía." },
+  sent: { title: "No hay nada por confirmar", text: "Las órdenes aparecen aquí cuando Diseño las envía." },
+  registered: { title: "Ninguna espera su pago", text: "Aquí verás las que ya tienen su código y les falta el pago." },
+  waiting: { title: "Ninguna orden pagada está detenida", text: "Aquí verás las que se pagaron y les falta algo para pasar a Producción." },
   partial: { title: "Ninguna factura debe el resto", text: "Aquí verás las que solo pagaron una parte." },
-  today: { title: "Todavía no hay pagos de hoy", text: "Las facturas que se cobren hoy aparecen aquí." },
-  credit: { title: "No hay facturas a crédito", text: "Aparecen aquí cuando Caja da un crédito." },
+  today: { title: "Todavía no hay pagos de hoy", text: "Los que se confirmen hoy aparecen aquí." },
+  credit: { title: "No hay facturas a crédito", text: "Aparecen aquí cuando se confirma un crédito." },
   paid: { title: "Todavía no hay facturas pagadas", text: "Aquí verás las del último mes. Las anteriores se buscan por su número o su cliente." },
   returned: { title: "No hay facturas devueltas", text: "Aquí verás las que esperan una corrección." },
   void: { title: "No hay facturas anuladas", text: "Aquí verás las del último mes." },
@@ -53,7 +54,7 @@ export default function InvoiceBoard({ list, filters, onFiltersChange, userId, s
 
   // The counters are of what is always here; what a search brings does not move them.
   const summary = useMemo(() => summarizeInvoices(list.invoices), [list.invoices]);
-  const matching = useMemo(() => filterInvoices(all, { search, category }), [all, category, search]);
+  const matching = useMemo(() => sortInvoices(filterInvoices(all, { search, category })), [all, category, search]);
   const shown = getPageWindow({ ...pageOptions, page, total: matching.length });
   const views = matching.slice(shown.offset, shown.offset + shown.limit).map((invoice) => presentInvoice(invoice, { collects }));
 
@@ -64,20 +65,21 @@ export default function InvoiceBoard({ list, filters, onFiltersChange, userId, s
   };
   const known = (value) => (loaded ? value : "—");
   const isBroken = failed && !loaded;
+  const stats = [
+    { id: "sent", label: "Por confirmar", hint: "Órdenes que llegaron", value: known(summary.sent), icon: "receipt", tone: "quote" },
+    { id: "registered", label: "Falta el pago", hint: "Ya tienen su código", value: known(summary.registered), icon: "clock", tone: "sales" },
+    { id: "today", label: "Confirmado hoy", hint: `En ${summary.today} ${summary.today === 1 ? "factura" : "facturas"}`, value: known(formatMoney(collectedToday)), icon: "receipt", tone: "delivery" },
+    { id: "credit", label: "A crédito", hint: `En ${summary.debtors} ${summary.debtors === 1 ? "cliente" : "clientes"}`, value: known(formatMoney(creditBalance)), icon: "user", tone: "production" },
+  ];
 
   return (
     <div className="ob-root">
       <StatFilters
         busy={loading}
-        active={!search && STATS.includes(category) ? category : null}
+        active={!search && stats.some(({ id }) => id === category) ? category : null}
         label="Resumen: toca un número para ver esas facturas"
         onToggle={(id) => change(category === id && !search ? INVOICE_LIST : { search: "", category: id })}
-        stats={[
-          { id: "sent", label: "Por cobrar", hint: "Facturas que llegaron", value: known(summary.sent), icon: "cash", tone: "quote" },
-          { id: "partial", label: "Pago parcial", hint: "Falta cobrar el resto", value: known(summary.partial), icon: "clock", tone: "sales" },
-          { id: "today", label: "Cobrado hoy", hint: `En ${summary.today} ${summary.today === 1 ? "factura" : "facturas"}`, value: known(formatMoney(collectedToday)), icon: "receipt", tone: "delivery" },
-          { id: "credit", label: "A crédito", hint: `En ${summary.debtors} ${summary.debtors === 1 ? "cliente" : "clientes"}`, value: known(formatMoney(creditBalance)), icon: "user", tone: "production" },
-        ]}
+        stats={stats}
       />
       <OrderToolbar
         items={INVOICES}

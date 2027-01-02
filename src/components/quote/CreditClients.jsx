@@ -1,4 +1,4 @@
-// Credits screen of Caja: the clients that owe something, first the ones to call. The page owns the data and runs the actions.
+// Credits screen of Control de caja: the clients that owe something, first the ones to call. The page owns the data and runs the actions.
 // `credits`: useQuoteCredits. `balances`: what is owed of each order that has an invoice with amounts. `list`: { search, category, stat }, kept by the page so that a notice can choose what is seen.
 import { useDeferredValue, useMemo } from "react";
 import { useBoardLayout } from "../../hooks/useBoardLayout";

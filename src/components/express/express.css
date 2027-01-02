@@ -1,4 +1,4 @@
-/* The express invoice: its tag, its window in Diseño, the one of its files and the one that collects it in Caja. */
+/* The express invoice: its tag, its window in Diseño and the one of its files. */
 .ex-tag { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 6px; border-radius: var(--ob-radius-pill); background: var(--ob-ink); color: var(--ob-white); font-size: var(--ob-size-2xs); font-weight: 800; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .bw-head .ex-tag { margin-left: 4px; }
 .ob-card__meta .ex-tag { margin: -3px 0 -3px 6px; }
@@ -39,18 +39,6 @@
 .ex-foot strong { font-size: var(--ob-size-3xl); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
 .ex-foot > span { flex: 1; min-width: 0; color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 600; text-align: right; }
 .ob-root .ex-foot .bw-button { flex: none; width: auto; }
-
-/* What Caja collects */
-.ex-bill { border: 1.5px solid var(--ob-line); border-radius: var(--ob-radius-lg); }
-.ex-bill ul { display: grid; gap: 10px; margin: 0; padding: 14px 18px; list-style: none; }
-.ex-bill :is(li, p) { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.ex-bill li span { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-.ex-bill li small { display: block; color: var(--ob-text-soft); font-size: var(--ob-size-xs); font-weight: 600; }
-.ex-bill li b { white-space: nowrap; }
-.ex-bill p { padding: 12px 18px; border-top: 1.5px solid var(--ob-line); }
-.ex-bill p span { color: var(--ob-text); font-size: var(--ob-size-sm); font-weight: 700; }
-.ex-bill strong { font-size: var(--ob-size-4xl); font-weight: 800; letter-spacing: -0.03em; }
-.op-voucher.iv-receipt.ex-receipt { min-height: 150px; }
 
 @media (max-width: 640px) {
   .ex-foot { flex-wrap: wrap; gap: 4px 14px; }

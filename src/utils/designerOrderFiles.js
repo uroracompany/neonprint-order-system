@@ -1,4 +1,4 @@
-// The files a designer works with, whichever way each order stored them, and how many are ready for Caja.
+// The files a designer works with, whichever way each order stored them, and how many are ready for Control de caja.
 import { supabase } from "../../supabaseClient";
 import { getFileNameFromUrl, getPrintTypes } from "./constants";
 
@@ -130,7 +130,7 @@ export function getDesignerFileRecords(order) {
 }
 
 // Some areas make more than one thing, and then the file says which.
-export const hasPrintType = (row) => Boolean(row.print_type) || !getPrintTypes(row.production_area_code).length;
+const hasPrintType = (row) => Boolean(row.print_type) || !getPrintTypes(row.production_area_code).length;
 
 const isFileReady = (file, order) => {
   const row = (order.order_production_files || []).find((candidate) => candidate.order_id === order.id && candidate.url === file.url);

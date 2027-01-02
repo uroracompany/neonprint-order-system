@@ -17,6 +17,9 @@ export const SEMI_ADMIN_SCOPES = [
   { value: "all", label: "Todas" },
 ];
 
+/** The files that they designed and also make, in the same choice. */
+export const OWN_WORK = { value: "work", label: "Por producir" };
+
 const getDeliveredAt = (order) => new Date(getHandover(order)?.at || order.delivered_at || order.updated_at).getTime();
 const isOver = (order) => ["done", null].includes(getSemiAdminStage(order));
 /** What the list works with: what is still going on and what was delivered today. The rest is only found with the search. */

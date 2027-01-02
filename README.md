@@ -1,6 +1,6 @@
 # NeonPrint Order System
 
-Sistema interno de órdenes de una imprenta: Ventas crea el pedido, Diseño lo completa y lo factura, Caja cobra, Producción lo hace, Entrega lo entrega y el cliente lo sigue con un enlace. React 19 + Vite, Supabase y funciones de Vercel.
+Sistema interno de órdenes de una imprenta: Diseño atiende, crea la orden y su factura, Control de caja confirma el pago, Producción lo hace, Entrega lo entrega y el cliente lo sigue con un enlace. React 19 + Vite, Supabase y funciones de Vercel.
 
 ## Empezar
 
@@ -36,9 +36,9 @@ Se entra con un usuario de prueba por rol; cómo crearlos está en [docs/staging
 |---|---|
 | `/` | Inicio de sesión; lleva a cada quien a su pantalla |
 | `/dashboard` | Administración (`admin`) |
-| `/page-seller` | Ventas (`seller`) y Semi-Administrador (`semi_admin`) |
+| `/page-seller` | Semi-Administrador (`semi_admin`) |
 | `/designer` | Diseño (`designer`) |
-| `/quote` | Caja (`quote`) |
+| `/quote` | Control de caja (`quote`) |
 | `/production` | Producción (`digital_producer`, `dtf_producer`, `ploteo_producer`) |
 | `/delivery` | Entrega (`delivery`) |
 | `/track/:token` | Seguimiento del cliente, público |

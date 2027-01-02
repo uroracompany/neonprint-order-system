@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canChangeDesignerFiles,
-  canDesignerReturnToSales,
-  canDesignerRouteToProduction,
-  canDesignerSendToQuote,
+  canDesignerCancel,
+  canDesignerPass,
   getDesignerGaps,
   hasDesignerGaps,
 } from "../utils/designerOrderRules";
@@ -14,12 +13,13 @@ import { getDesignerPage, presentDesignerOrder } from "../utils/designerOrderVie
 import { ME, makeDesignerOrder, makeFile } from "../test-utils/designer-orders";
 
 const view = (order, files) => presentDesignerOrder(makeDesignerOrder(order, files), { actorId: ME });
-const page = (order, files, options) => getDesignerPage(view(order, files), { actorId: ME, ...options });
+const page = (order, files) => getDesignerPage(view(order, files), { actorId: ME });
 const AUTHORIZED = { status: "in_Quote", payment_status: "pagado", production_authorized_at: "2026-12-24", production_authorized_by: "caja" };
 
 describe("what a designer can do with an order", () => {
   it.each([
-    ["the description", { description: "  " }],
+    ["a registered client", { client_id: null }],
+    ["what the client asked for", { description: "  " }],
     ["the voucher", { preview_image: null }],
     ["the files", {}, []],
     ["the name of a file", {}, [makeFile("a.png", { public_label: "" })]],
@@ -27,39 +27,35 @@ describe("what a designer can do with an order", () => {
     ["who is responsible for the area", { order_production_assignments: [] }],
     ["a file that did not finish entering", {}, [makeFile("a.png"), makeFile("b.png", null)]],
     ["an old file that is not in the catalogue", { order_file_url: '["https://otro.example/viejo.pdf"]' }],
-  ])("does not send it to Caja without %s", (_name, order, files) => {
-    const incomplete = makeDesignerOrder(order, files);
-    expect(hasDesignerGaps(incomplete)).toBe(true);
-    expect(canDesignerSendToQuote(incomplete, ME)).toBe(false);
-    expect(canDesignerSendToQuote(makeDesignerOrder(), ME)).toBe(true);
+  ])("does not leave Diseño without %s", (_name, order, files) => {
+    expect(hasDesignerGaps(makeDesignerOrder(order, files))).toBe(true);
+    expect(hasDesignerGaps(makeDesignerOrder())).toBe(false);
+  });
+
+  it("lets an express order leave without a voucher, never without its file", () => {
+    expect(hasDesignerGaps(makeDesignerOrder({ express: true, preview_image: null }))).toBe(false);
+    expect(hasDesignerGaps(makeDesignerOrder({ express: true, preview_image: null }, []))).toBe(true);
   });
 
   it.each([
     ["belongs to someone else", { designer_id: "otra" }],
     ["is blocked", { operational_status: "blocked" }],
     ["is archived", { is_archived_designer: true }],
-    ["was archived by Ventas", { is_archived: true }],
+    ["was archived by whoever created it", { is_archived: true }],
   ])("does nothing with an order that %s", (_name, order) => {
-    expect(canDesignerSendToQuote(makeDesignerOrder(order), ME)).toBe(false);
-    expect(canDesignerReturnToSales(makeDesignerOrder(order), ME)).toBe(false);
-    expect(canChangeDesignerFiles(makeDesignerOrder(order), ME)).toBe(false);
-    expect(canDesignerRouteToProduction(makeDesignerOrder({ ...AUTHORIZED, ...order }), ME)).toBe(false);
+    for (const can of [canDesignerPass, canDesignerCancel, canChangeDesignerFiles]) expect(can(makeDesignerOrder(order), ME)).toBe(false);
+    expect(view({ ...AUTHORIZED, ...order }).primary.disabled).toBe(true);
   });
 
-  it("sends to Producción only what Caja charged and authorised", () => {
-    expect(canDesignerRouteToProduction(makeDesignerOrder(AUTHORIZED), ME)).toBe(true);
-    expect(canDesignerRouteToProduction(makeDesignerOrder({ ...AUTHORIZED, payment_status: "Pending_Payment" }), ME)).toBe(false);
-    expect(canDesignerRouteToProduction(makeDesignerOrder({ ...AUTHORIZED, production_authorized_at: null }), ME)).toBe(false);
-    expect(canDesignerRouteToProduction(makeDesignerOrder(AUTHORIZED, [makeFile("a.png", { production_area_code: null })]), ME)).toBe(false);
-  });
-
-  it("leaves the client's own design to whoever created the order", () => {
-    const external = (order) => makeDesignerOrder({ order_design_type: "EXTERNAL_DESING", ...order }, [makeFile("a.png", { design_asset_role: "client_source" })]);
-    expect(canDesignerSendToQuote(external(), ME)).toBe(false);
-    expect(canDesignerSendToQuote(external({ created_by: ME }), ME)).toBe(true);
-    expect(canDesignerRouteToProduction(external(AUTHORIZED), ME)).toBe(false);
-    expect(canDesignerRouteToProduction(external({ ...AUTHORIZED, created_by: ME }), ME)).toBe(true);
-    expect(canDesignerReturnToSales(external(), ME)).toBe(false);
+  it("passes its order on until Producción has it, and cancels it only while nothing was paid", () => {
+    for (const status of ["in_Design", "in_Quote"]) {
+      expect(canDesignerPass(makeDesignerOrder({ status }), ME)).toBe(true);
+      expect(canDesignerPass(makeDesignerOrder({ status }), "otro")).toBe(false);
+      expect(canDesignerCancel(makeDesignerOrder({ status }), ME)).toBe(true);
+      expect(canDesignerCancel(makeDesignerOrder({ status, payment_status: "parcial" }), ME)).toBe(false);
+    }
+    expect(canDesignerPass(makeDesignerOrder({ status: "in_Production" }), ME)).toBe(false);
+    expect(canDesignerCancel(makeDesignerOrder({ operational_status: "blocked" }), ME)).toBe(false);
   });
 
   it("still corrects the files after sending the order", () => {
@@ -77,7 +73,7 @@ describe("files of an order", () => {
     expect(getDesignerGaps(order).files).toEqual({ total: 1, ready: 1, unregistered: 0 });
   });
 
-  it("leaves out the receipts of Caja, the deleted files and the ones that did not finish uploading", () => {
+  it("leaves out the receipts of Control de caja, the deleted files and the ones that did not finish uploading", () => {
     const files = [
       makeFile("recibo.png", null, { category: "payment" }),
       makeFile("borrado.png", {}, { deleted_at: "2026-12-24" }),
@@ -96,14 +92,15 @@ describe("files of an order", () => {
 
 describe("what the list says of each order", () => {
   it.each([
-    ["Falta la descripción, el voucher y los archivos", "Completar orden", { description: null, preview_image: null }, []],
+    ["Falta lo que pidió el cliente, el voucher y el archivo final", "Completar orden", { description: null, preview_image: null }, []],
     ["Falta preparar 1 archivo", "Completar orden", {}, [makeFile("a.png"), makeFile("b.png", { public_label: "" })]],
     ["Falta subir otra vez 1 archivo", "Completar orden", { order_file_url: '["https://otro.example/viejo.pdf"]' }],
-    ["Lista para enviar a Caja", "Enviar a Caja", {}],
-    ["La medida no coincide", "Corregir orden", { return_reason: " La medida no coincide ", returned_to_designer_at: "2026-12-24" }],
-    ["Caja registra el pago", "Enviar a Producción", { status: "in_Quote" }],
-    ["Caja ya autorizó Producción", "Enviar a Producción", AUTHORIZED],
-    ["Se está produciendo", "Enviar a Producción", { status: "in_Production" }],
+    ["Falta su factura", "Crear factura", {}],
+    ["La medida no coincide", "Corregir orden", { return_reason: " La medida no coincide ", returned_to_designer_at: "2026-12-24", preview_image: null }],
+    ["Espera en Control de caja", "Sin pendientes", { status: "in_Quote" }],
+    ["Pagada, falta pasarla a Producción", "Terminar de pasar", AUTHORIZED],
+    ["Pagada. Falta el voucher", "Completar orden", { ...AUTHORIZED, preview_image: null }],
+    ["Se está produciendo", "Sin pendientes", { status: "in_Production" }],
   ])("says «%s» and offers «%s»", (notice, label, order, files) => {
     const shown = view(order, files);
     expect(shown.notice).toBe(notice);
@@ -112,47 +109,29 @@ describe("what the list says of each order", () => {
 
   it("explains every button that does not work", () => {
     for (const [order, reason] of [
-      [{ status: "in_Quote" }, "Caja todavía no registra el pago"],
-      [{ ...AUTHORIZED, production_authorized_at: null }, "Caja todavía no autoriza Producción"],
+      [{ status: "in_Quote" }, "Espera en Control de caja"],
       [{ status: "cancelled" }, "Esta orden está cancelada"],
       [{ operational_status: "blocked" }, "Esta orden está bloqueada"],
-      [{ ...AUTHORIZED, order_design_type: "EXTERNAL_DESING" }, "Ventas envía esta orden a Producción"],
     ]) expect(view(order).primary).toMatchObject({ disabled: true, reason });
     const edit = (order) => view(order).quick.find((action) => action.key === "edit");
     expect(edit({})).toMatchObject({ disabled: false });
-    expect(edit({ status: "in_Quote" })).toMatchObject({ disabled: true, reason: "No se puede editar mientras está en Caja" });
+    expect(edit({ status: "in_Quote" })).toMatchObject({ disabled: true, reason: "Está en Control de caja: tráela de vuelta para editarla" });
   });
 
-  it("offers to return to Ventas only the orders that came from there", () => {
-    const keys = (order) => view(order).menu.map((action) => action.key);
-    expect(keys({})).toContain("return_to_sales");
-    expect(keys({ created_by: ME })).not.toContain("return_to_sales");
-    expect(keys({ status: "in_Quote" })).not.toContain("return_to_sales");
+  it("only offers whoever works in Diseño to pass, cancel and mark 911", () => {
+    const keys = (isDesigner) => presentDesignerOrder(makeDesignerOrder(), { actorId: ME, isDesigner }).menu.map((action) => action.key);
+    expect(keys(true)).toEqual(expect.arrayContaining(["priority", "pass", "cancel"]));
+    for (const key of ["priority", "pass", "cancel"]) expect(keys(false)).not.toContain(key);
   });
 });
 
 describe("what the open order says", () => {
-  it("lists what Caja needs and blocks the button with the first thing that is missing", () => {
+  it("lists what the order needs to leave Diseño, while the invoice can go first", () => {
     const { checks, primary, summary } = page({ preview_image: null }, [makeFile("a.png"), makeFile("b.png", { public_label: "" })]);
-    expect(checks.map(({ label, done, state }) => [label, done, state])).toEqual([["Descripción", true, "Listo"], ["Voucher", false, "Falta"], ["Archivos", false, "1 de 2"]]);
-    expect(primary).toMatchObject({ label: "Enviar a Caja", disabled: true, reason: "Falta el voucher" });
-    expect(summary).toEqual({ eyebrow: "Para enviarla a Caja", title: "Faltan 2 cosas", detail: "" });
+    expect(checks.map(({ label, done, state }) => [label, done, state])).toEqual([["Lo que pidió el cliente", true, "Listo"], ["Voucher", false, "Falta"], ["Archivos", false, "1 de 2"], ["Factura", false, "Falta"]]);
+    expect(primary).toMatchObject({ label: "Crear factura" });
+    expect(summary).toEqual({ eyebrow: "Para enviarla a Control de caja", title: "Faltan 2 cosas", detail: "La factura puedes irla haciendo." });
     expect(page({ preview_image: null }).summary.title).toBe("Falta 1 cosa");
-  });
-
-  it("gives the button when everything is ready", () => {
-    expect(page()).toMatchObject({ primary: { key: "send_to_quote" }, summary: { title: "Todo está listo" } });
-    expect(page().primary.disabled).toBeUndefined();
-  });
-
-  it("gives a return back to Caja, with who asked for it and why; what is missing only if something is", () => {
-    const handoff = { cashier_name: "Julia Mota", return_reason: "Cambia el archivo" };
-    expect(page({}, undefined, { handoff })).toMatchObject({
-      checks: [],
-      primary: { key: "return_to_cashier", label: "Regresar a Caja" },
-      summary: { eyebrow: "Julia, de Caja", title: "Devolvió la orden", detail: "Cambia el archivo" },
-    });
-    expect(page({ preview_image: null }, undefined, { handoff }).checks).toHaveLength(3);
   });
 
   it("says first that the order is blocked or archived", () => {
@@ -161,8 +140,9 @@ describe("what the open order says", () => {
   });
 
   it("says where the order is once it left Diseño, with a button only if there is something to do", () => {
-    expect(page({ status: "in_Quote" })).toMatchObject({ checks: [], primary: null, summary: { eyebrow: "Etapa 3 de 7", title: "Está en Caja" } });
-    expect(page(AUTHORIZED)).toMatchObject({ primary: { key: "route_production" }, summary: { eyebrow: "Caja ya autorizó Producción", title: "Envíala a Producción" } });
+    expect(page({ status: "in_Quote" })).toMatchObject({ checks: [], primary: null, summary: { title: "Está en Control de caja" } });
+    expect(page(AUTHORIZED)).toMatchObject({ checks: [], primary: { key: "pass_confirmed" }, summary: { eyebrow: "Pago confirmado", title: "Lista para Producción", detail: "No se cobra otra vez." } });
+    expect(page({ ...AUTHORIZED, preview_image: null })).toMatchObject({ primary: null, summary: { title: "Falta 1 cosa" } });
     expect(page({ status: "in_Production" })).toMatchObject({ primary: null, summary: { eyebrow: "Etapa 4 de 7", title: "Está en Producción" } });
     expect(page({ status: "Cancelled", cancellation_reason: "Duplicada" }).summary).toEqual({ eyebrow: "", title: "Orden cancelada", detail: "Duplicada" });
   });
@@ -189,10 +169,10 @@ describe("counters and filters", () => {
   const find = (filters, search = "") => filterDesignerOrders(orders, { search, filters: { ...DESIGNER_FILTER_DEFAULTS, ...filters }, now }).map((order) => order.id);
 
   it("counts each order in one place, and shows the same ones when its counter is pressed", () => {
-    expect(summarizeDesignerOrders(orders)).toEqual({ total: 7, active: 6, archived: 1, returned: 1, design: 2, quote: 1, toProduce: 1 });
+    expect(summarizeDesignerOrders(orders)).toEqual({ total: 7, active: 6, archived: 1, returned: 1, design: 2, quote: 1, waiting: 1 });
     expect(find(DESIGNER_STAT_FILTERS.design)).toEqual(["lista", "incompleta"]);
     expect(find(DESIGNER_STAT_FILTERS.quote)).toEqual(["caja"]);
-    expect(find(DESIGNER_STAT_FILTERS.toProduce)).toEqual(["autorizada"]);
+    expect(find(DESIGNER_STAT_FILTERS.waiting)).toEqual(["autorizada"]);
     expect(find(DESIGNER_STAT_FILTERS.returned)).toEqual(["devuelta"]);
   });
 

@@ -34,6 +34,17 @@ const KINDS = {
     touchTitle: "Agrega la foto del comprobante",
     touchHint: "Toca para elegirla",
   },
+  official: {
+    mode: "image",
+    icon: "receipt",
+    label: "Subir la factura oficial",
+    title: "Arrastra o pega la foto de la factura",
+    hint: "o haz doble clic para buscarla en tu PC",
+    drop: "Suelta para subir la factura",
+    change: "Suelta para cambiar la factura",
+    touchTitle: "Agrega la foto de la factura",
+    touchHint: "Toca para elegirla",
+  },
   // These two are drawn by their `chosen`: a button beside what there is.
   photos: { mode: "image", icon: "image", label: "Agregar fotos", drop: "Suelta para agregar la foto" },
   evidence: { mode: "attachment", icon: "image", label: "Agregar foto o archivo", drop: "Suelta para agregarlo" },

@@ -6,7 +6,6 @@ const read = (file) => readFileSync(resolve(file), "utf8");
 
 describe("Semi-Admin Caja/audit synchronization contract", () => {
   const migration = read("supabase/migrations/20260907110000_semi_admin_cash_audit_sync.sql");
-  const handler = read("server/seller-order-actions-handler.js");
 
   it("keeps payment, responsibility and return behind the Caja-only RPC boundary", () => {
     expect(migration).toContain("if v_old.status <> 'in_Quote'");
@@ -30,26 +29,5 @@ describe("Semi-Admin Caja/audit synchronization contract", () => {
   it("records and returns bounded internal-only audit data", () => {
     expect(migration).toContain("'semi_admin_payment_updated'");
     expect(migration).toContain("'semi_admin_return_quote_to_design'");
-    expect(handler).toContain("semi_admin_operational_history");
-    expect(handler).toContain(".limit(20)");
-    expect(handler).toContain("from(\"order_events\")");
-  });
-
-  it("returns an order from Caja with its reason, through the audited command", () => {
-    const catalogHandler = handler.match(/async function handleSemiAdminCatalogCommand\([\s\S]*?(?=\nasync function )/);
-    expect(catalogHandler).not.toBeNull();
-    expect(catalogHandler[0]).toContain('"semi_admin_execute_order_command"');
-    expect(catalogHandler[0]).toContain('p_action: action');
-    expect(catalogHandler[0]).toContain('p_payload: commandPayload');
-    expect(handler).toContain('return_quote_to_design: (payload, auth, env) => handleSemiAdminCatalogCommand(payload, auth, env, "return_quote_to_design")');
-
-    const returnAction = migration.match(/if p_action = 'return_quote_to_design' then([\s\S]*?)\n {4}end if;/);
-    expect(returnAction).not.toBeNull();
-    expect(returnAction[1]).toContain("v_old.status <> 'in_Quote'");
-    expect(returnAction[1]).toContain("v_old.payment_status <> 'Pending_Payment'");
-    expect(returnAction[1]).toContain('v_old.designer_id is null');
-    expect(returnAction[1]).toContain('char_length(v_reason) < 10');
-    expect(returnAction[1]).toContain("'semi_admin_return_quote_to_design'");
-    expect(returnAction[1]).toContain("jsonb_build_object('reason', v_reason, 'old_designer_id', v_old.designer_id, 'new_designer_id', v_new.designer_id)");
   });
 });

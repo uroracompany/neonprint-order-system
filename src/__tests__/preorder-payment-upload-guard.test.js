@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   createSignedUploadUrl: vi.fn(),
   fromTables: [],
   reserved: vi.fn(),
-  profileRole: "seller",
+  profileRole: "designer",
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -41,7 +41,7 @@ const makeQuery = (tableName) => {
     single: vi.fn(async () => {
       if (tableName === "profiles") {
         return {
-          data: { id: "seller-1", role: mocks.profileRole, employment_status: true, deleted_at: null },
+          data: { id: "designer-1", role: mocks.profileRole, employment_status: true, deleted_at: null },
           error: null,
         };
       }
@@ -60,8 +60,8 @@ describe("pre-order payment upload guard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.fromTables.length = 0;
-    mocks.profileRole = "seller";
-    mocks.getUser.mockResolvedValue({ data: { user: { id: "seller-1" } }, error: null });
+    mocks.profileRole = "designer";
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "designer-1" } }, error: null });
     mocks.from.mockImplementation((tableName) => {
       mocks.fromTables.push(tableName);
       return makeQuery(tableName);
@@ -82,7 +82,7 @@ describe("pre-order payment upload guard", () => {
     }, baseEnv);
 
     expect(result.status).toBe(403);
-    expect(result.body.error).toMatch(/orden existente y un responsable de Caja asignado/i);
+    expect(result.body.error).toMatch(/requieren una orden existente/i);
     expect(mocks.fromTables).not.toContain("order_asset_preupload_reservations");
     expect(mocks.storageFrom).not.toHaveBeenCalled();
     expect(mocks.createSignedUploadUrl).not.toHaveBeenCalled();

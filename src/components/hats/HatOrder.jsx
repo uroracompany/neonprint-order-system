@@ -1,6 +1,6 @@
 // An order that Administración works with the role of the stage it is in, whoever has it, or with one that it already went
 // through (ADR 0015). Each role is the page of its section, mounted as whoever has the order. Mount it with the order's id as key.
-// - view: presentAdminOrder. hats: getHats. invoice: the one of the order, or null; invoicesOn: new orders go to Caja with one.
+// - view: presentAdminOrder. hats: getHats. invoice: the one of the order, or null.
 // - can: getPossibleActions. header, bell: of BoardPage.
 // - run({ request, done, failure }): runs one step and answers whether it was saved. onManage(action): opens a window of the page.
 // - onRefresh(id): reads the order again; answers with it. onChanged(): the invoices changed.
@@ -8,22 +8,21 @@ import { useState } from "react";
 import { useExpressOrders } from "../../hooks/useExpressOrders";
 import { runOrderCommand } from "../../services/adminOrdersService";
 import { deliverOrder, returnToProduction, undoDelivery } from "../../services/deliveryService";
-import { authorizeProduction, savePayment } from "../../services/quoteOrdersService";
+import { passConfirmedOrder, takeBackInvoice } from "../../services/invoicesService";
+import { completePayment } from "../../services/quoteOrdersService";
 import { canCorrectInvoice, describeHolder, getClientLock, getCorrection, getDesignRights } from "../../utils/adminHats";
 import { AUTOMATIC_REASONS } from "../../utils/adminOrderActions";
 import { getAdminHolders } from "../../utils/adminOrderView";
 import { canWriteInvoice, getRulingInvoice } from "../../utils/invoiceRules";
-import { getOrderActionError } from "../../utils/orderStale";
-import { getHolderIds } from "../../utils/semiAdminOrderRules";
+import { getHolderIds, getSemiAdminStage } from "../../utils/semiAdminOrderRules";
 import DeliveryOrderPage from "../delivery/DeliveryOrderPage";
 import DeliveryWindows from "../delivery/DeliveryWindows";
 import DesignerOrderPage from "../designer/DesignerOrderPage";
 import OrderInvoice from "../invoices/OrderInvoice";
 import QuoteOrderPage from "../quote/QuoteOrderPage";
-import SellerOrderPage from "../seller/SellerOrderPage";
-import CollectOrderInvoice from "../semi-admin/CollectOrderInvoice";
 import HoldersCard from "../semi-admin/HoldersCard";
 import BoardPage from "../workbench/orderboard/BoardPage";
+import ConfirmHat from "./ConfirmHat";
 import HatBar from "./HatBar";
 import HatWindows from "./HatWindows";
 import ProductionHat from "./ProductionHat";
@@ -33,8 +32,10 @@ const LACKS_DESIGNER = {
   checks: [],
   primary: { key: "set_designer_assignee", label: "Elegir diseñador" },
 };
+// One that nobody took to Diseño yet, from before.
+const NOT_SENT = { ...LACKS_DESIGNER, primary: { key: "send_to_designer", label: "Elegir diseñador" }, actions: [] };
 
-export default function HatOrder({ view, hats, names, user, invoice, invoicesOn, can, clientFields, header, bell, busy, run, onManage, onAction, onSaveChanges, onBack, onRefresh, onChanged, onMessage }) {
+export default function HatOrder({ view, hats, names, user, invoice, can, clientFields, header, bell, busy, run, onManage, onAction, onSaveChanges, onBack, onRefresh, onChanged, onMessage }) {
   const { order } = view;
   const { now, roles, isOver } = hats;
   // The role that was chosen, until the order moves.
@@ -43,7 +44,7 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
   const role = chosen.place === place ? chosen.role : now;
   const isBack = role !== now;
   const [windowKey, setWindow] = useState(null);
-  // The invoice is open over the page of its role until the order moves: once sent, Caja collects it.
+  // The invoice is open over the page of its role until the order moves: once sent, Control de caja confirms it.
   const [invoiceAt, setInvoiceAt] = useState(null);
   const isInvoiceOpen = invoiceAt === `${place}/${role}`;
   const closeWindow = () => setWindow(null);
@@ -58,27 +59,18 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
   const step = async (request, words) => {
     if (await run({ order, request, ...words })) closeWindow();
   };
-  const command = (action, payload, words, reason = AUTOMATIC_REASONS.step) => step(() => runOrderCommand(order, action, { payload, reason }), words);
   const saveChanges = async (current, changes) => {
     await onSaveChanges(current, changes);
     closeWindow();
   };
-  // Answers what usePaymentForm asks for.
-  const savePaid = async (current, draft) => {
-    const { error, order: left } = await savePayment(current, draft);
-    const fresh = await onRefresh(current.id) || left || current;
-    if (error) return { ok: false, problem: getOrderActionError(error, "No se pudo guardar el pago.", "hat-order"), order: fresh };
-    onMessage("Pago guardado");
-    return { ok: true, order: fresh };
-  };
-
   // Runs the button pressed in the page of any role: its presenter names the actions.
   const handleAction = (action) => {
     const { key } = action;
     if (key === "hat_now") changeRole(now);
     else if (key === "collect") changeRole("quote");
     else if (key === "invoice") setInvoiceAt(`${place}/${role}`);
-    else if (key === "authorize") void step(() => authorizeProduction(order), { done: "Orden autorizada", failure: "No se pudo autorizar la orden." });
+    else if (key === "take_back") void step(() => takeBackInvoice(invoice), { done: "La orden volvió a Diseño", failure: "No se pudo traer de vuelta la orden." });
+    else if (key === "pass_confirmed") void step(() => passConfirmedOrder(order), { done: "Ya está en Producción", failure: "No se pudo pasar la orden a Producción." });
     else if (key === "link_client") setWindow("edit");
     else if (key === "set_designer_assignee") onManage(action);
     else if (key === "copy_link") onAction(action, order);
@@ -87,7 +79,7 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
 
   const holderId = getHolderIds(order)[role];
   const bar = <HatBar roles={roles} now={now} value={role} holder={isOver ? "Ya se entregó" : describeHolder(order, role, { names, userId: user.id })} isOver={isOver} onChange={changeRole} onManage={() => onManage({ key: "manage" })} />;
-  const people = <HoldersCard holders={getAdminHolders(view, names, can, { userId: user.id, now: isOver ? null : now })} myName={user.name} busy={busy} onAction={onManage} />;
+  const people = <HoldersCard holders={getAdminHolders(view, names, can, { userId: user.id })} myName={user.name} busy={busy} onAction={onManage} />;
   // Another page starts at its top.
   const draw = (content, key = "") => <BoardPage key={`${role}/${key}`} header={{ ...header, notifications: bell }}>{bar}{content}</BoardPage>;
   const changes = isBack ? getCorrection(role, hats, order) : null;
@@ -96,11 +88,8 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
 
   const drawRole = () => {
     if (isInvoiceOpen) {
-      const canWrite = canCorrectInvoice(order, invoice) || canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId: holderId });
+      const canWrite = canCorrectInvoice(order, invoice) || canWriteInvoice(order, invoice, holderId);
       return draw(<OrderInvoice {...invoicePage} canWrite={canWrite} actorId={user.id} share isAdmin onBack={() => setInvoiceAt(null)} />, "invoice");
-    }
-    if (role === "sales") {
-      return draw(<SellerOrderPage {...page} actor={{ actorId: holderId }} invoice={invoice} invoicesOn={invoicesOn} canCorrectInvoice={canCorrectInvoice(order, invoice)} changes={changes || { menu: [] }} onRetry={() => onRefresh(order.id)} />);
     }
     if (role === "design") {
       return draw(
@@ -110,19 +99,18 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
           onRefresh={onRefresh}
           onMessage={onMessage}
           invoice={invoice}
-          invoicesOn={invoicesOn}
           fileUpload={express.uploads[order.id]}
           canArchive={false}
           attendsClient
           adminRights={getDesignRights(order, invoice)}
-          changes={changes || (holderId ? null : LACKS_DESIGNER)}
+          changes={changes || (holderId ? null : getSemiAdminStage(order) === "sales" ? NOT_SENT : LACKS_DESIGNER)}
         />,
       );
     }
     if (role === "quote" && getRulingInvoice(invoice)) {
-      return <CollectOrderInvoice {...invoicePage} names={names} userId={user.id} header={header} bell={bell} canCredit canCorrect backLabel="Regresar a las órdenes" bar={bar} people={people} onReturned={closeWindow} onClose={onBack} />;
+      return <ConfirmHat {...invoicePage} key={invoice.id} userId={user.id} header={header} bell={bell} bar={bar} people={people} onReturned={closeWindow} onClose={onBack} />;
     }
-    if (role === "quote") return draw(<QuoteOrderPage {...page} actorId={holderId} names={names} onSavePayment={savePaid} />);
+    if (role === "quote") return draw(<QuoteOrderPage {...page} actorId={holderId} names={names} onSavePayment={(current, status) => step(() => completePayment(current, status), { done: "Pago guardado", failure: "No se pudo guardar el pago." })} />);
     if (role === "production") {
       return (
         <ProductionHat
@@ -164,7 +152,10 @@ export default function HatOrder({ view, hats, names, user, invoice, invoicesOn,
           clientFields={clientFields}
           clientLock={isOver ? "" : getClientLock(invoice)}
           onClose={closeWindow}
-          command={command}
+          onSend={(personId) => step(() => runOrderCommand(order, "route_design", { payload: { target_user_id: personId }, reason: AUTOMATIC_REASONS.step }), {
+            done: personId === user.id ? "Ahora Diseño la llevas tú" : "Enviada a Diseño",
+            failure: "No se pudo enviar la orden a Diseño.",
+          })}
           onSaveChanges={saveChanges}
           onUploadFiles={(files) => {
             closeWindow();

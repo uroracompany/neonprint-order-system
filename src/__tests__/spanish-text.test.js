@@ -25,7 +25,7 @@ describe("Spanish accents in server texts (F1-18 / F2-03)", () => {
   });
 
   it("is applied to notification texts and to business errors shown to users", () => {
-    expect(formatUiTerms("Enviada a cotizacion · Orden en produccion")).toBe("Enviada a Caja · Orden en producción");
+    expect(formatUiTerms("Enviada a cotizacion · Orden en produccion")).toBe("Enviada a Control de caja · Orden en producción");
     expect(toUserMessage({ message: "La orden no esta disponible para entrega" }).message).toBe("La orden no está disponible para entrega");
   });
   it("fixes the status sentences and order codes the server writes (day 6 regression)", () => {
@@ -39,8 +39,8 @@ describe("Spanish accents in server texts (F1-18 / F2-03)", () => {
     expect(fixSpanishAccents("Color #ffcc00 en el diseño")).toBe("Color #ffcc00 en el diseño");
   });
 
-  it("speaks of Caja, not quoting, in the assignment notice", () => {
-    expect(formatUiTerms("Nueva orden para cotizar")).toBe("Nueva orden en Caja");
-    expect(formatUiTerms("Se te ha asignado una nueva orden para cotizar.")).toBe("Se te ha asignado una nueva orden en Caja.");
+  it("speaks of Control de caja, not quoting, in the assignment notice", () => {
+    expect(formatUiTerms("Nueva orden para cotizar")).toBe("Nueva orden en Control de caja");
+    expect(formatUiTerms("Se te ha asignado una nueva orden para cotizar.")).toBe("Se te ha asignado una nueva orden en Control de caja.");
   });
 });

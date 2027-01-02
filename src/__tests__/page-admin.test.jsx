@@ -14,6 +14,7 @@ vi.mock("../hooks/useProductionThumbnails", () => ({ useProductionThumbnails: ()
 vi.mock("../hooks/useSecureFileUrl", () => ({ useSecureFileUrl: () => ({ url: "", loading: false, error: null }), prefetchSecureImage: vi.fn() }));
 const people = vi.hoisted(() => ({ or: () => people, is: async () => ({ data: [{ id: "monica", name: "Mónica Pérez" }], error: null }) }));
 vi.mock("../services/profilesService", () => ({ listProfilesByRole: () => people, listActiveProfilesByRoles: vi.fn(async () => ({ data: [{ id: "julia", name: "Julia Mota" }, { id: "eva", name: "Eva Sosa" }], error: null })), getProfileName: vi.fn(async () => ({ data: null })) }));
+vi.mock("../services/invoicesService", async (original) => ({ ...(await original()), findInvoiceWithCode: async () => ({ data: null, error: null }) }));
 vi.mock("../components/NotificationCenter", () => ({ default: () => null }));
 vi.mock("../components/workbench/orderpage/OrderHistoryCard", () => ({ default: () => null }));
 
@@ -34,7 +35,7 @@ beforeEach(() => {
   localStorage.clear();
   mocks.summary = makeSummary();
   mocks.catalog = {
-    actions: [available("return_to_design"), available("route_quote", { requirements: { target_required: true } }), available("block_order"), available("cancel_order")],
+    actions: [available("route_design", { requirements: { target_required: true } }), available("block_order"), available("cancel_order")],
     unavailable_actions: [],
     internal_actions: [{ key: "edit_order" }],
   };
@@ -93,22 +94,21 @@ describe("Inicio", () => {
   it("explains itself while there are no invoices", async () => {
     mocks.summary = makeEmptySummary();
     await open();
-    expect(screen.getByText("El dinero empieza a contar con la primera factura que llegue a Caja.")).toBeInTheDocument();
+    expect(screen.getByText("El dinero empieza a contar con la primera factura que llegue a Control de caja.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /meta/ })).not.toBeInTheDocument();
   });
 });
 
 describe("Órdenes", () => {
-  it("shows them in cards or in a table, and opens again as it was left", async () => {
+  it("shows them in a table or in cards, and opens again as it was left", async () => {
     const path = "/dashboard?tab=orders";
     await open(path);
-    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en tabla" })[0]); });
     const table = within(screen.getByRole("table", { name: "Tabla de órdenes" }));
     expect(table.getByRole("row", { name: /Café Aurora/ })).toHaveTextContent("Mónica Pérez");
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ver en cartas" })[0]); });
     cleanup();
     await open(path);
-    expect(screen.getByRole("table", { name: "Tabla de órdenes" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Cartas de órdenes")).toBeInTheDocument();
   });
 });
 
@@ -143,13 +143,13 @@ describe("the open order", () => {
   };
 
   it("moves it with who receives it and the reason", async () => {
+    mocks.list.orders = [makeQuoteOrder({ status: "Pending", designer_id: null })];
     await manage(/^Mover a otra etapa/);
-    await press("Caja", dialog());
     await press("Ya puede avanzar", dialog());
     expect(button("Mover orden", dialog())).toBeDisabled();
     await press(/Julia Mota/, dialog());
     await press("Mover orden", dialog());
-    expect(mocks.rpc).toHaveBeenCalledWith(...command("route_quote", expect.objectContaining({ target_user_id: "julia" }), "workflow_correction", "Ya puede avanzar"));
+    expect(mocks.rpc).toHaveBeenCalledWith(...command("route_design", expect.objectContaining({ target_user_id: "julia" }), "workflow_correction", "Ya puede avanzar"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -191,24 +191,23 @@ describe("an order worked with the role of its stage", () => {
 
   it("opens in the role that has the next step, and only goes back to the ones before", async () => {
     await openOrder({ status: "in_Quote" });
-    expect(role()).toHaveTextContent("Rol de CajaLa tienes tú");
-    expect(roles()).toEqual(["Ventas", "Diseño", "Cajaahora"]);
-    expect(button("Autorizar Producción")).toBeInTheDocument();
+    expect(role()).toHaveTextContent("Rol de Control de cajaLa tienes tú");
+    expect(roles()).toEqual(["Diseño", "Control de cajaahora"]);
   });
 
   it("corrects what another role did without moving the order, and comes back", async () => {
     await openOrder({ status: "in_Quote" });
-    await press("Ventas");
-    expect(role()).toHaveTextContent("Rol de VentasLa orden sigue en Caja");
-    expect(screen.getByText("Corriges lo de Ventas")).toBeInTheDocument();
+    await press("Diseño");
+    expect(role()).toHaveTextContent("Rol de DiseñoLa orden sigue en Control de caja");
+    expect(screen.getByText("Corriges lo de Diseño")).toBeInTheDocument();
     expect(mocks.rpc).not.toHaveBeenCalledWith("admin_execute_order_command", expect.anything());
-    await press("Volver a Caja");
-    expect(role()).toHaveTextContent("Rol de Caja");
+    await press("Volver a Control de caja");
+    expect(role()).toHaveTextContent("Rol de Control de caja");
   });
 
-  it("changes the client and the priority with the role of Ventas", async () => {
+  it("changes the client and the priority with the role of Diseño", async () => {
     await openOrder({ status: "in_Quote" });
-    await press("Ventas");
+    await press("Diseño");
     await press("Editar");
     await press(/^911/, dialog());
     await press("Guardar cambios", dialog());
@@ -218,27 +217,38 @@ describe("an order worked with the role of its stage", () => {
 
   it("sends it to Diseño, also to oneself", async () => {
     await openOrder({ status: "Pending", designer_id: null, quote_id: null });
-    expect(role()).toHaveTextContent("Rol de Ventas");
-    await press("Enviar a Diseño");
+    expect(role()).toHaveTextContent("Rol de Diseño");
+    await press("Elegir diseñador");
     await press(/^Yo/, dialog());
     await press(/Enviar/, dialog());
     expect(mocks.rpc).toHaveBeenCalledWith(...command("route_design", { target_user_id: "yo" }, "workflow_correction", expect.any(String)));
     expect(screen.getByText("Ahora Diseño la llevas tú")).toBeInTheDocument();
   });
 
-  it("goes back to whoever prepared it once Caja collected the invoice", async () => {
-    mocks.invoicesOn = true;
-    await openOrder({ status: "in_Quote", ...AUTHORIZED }, { status: "paid", balance: 0 });
-    expect(role()).toHaveTextContent("Rol de Diseño");
-    expect(roles()).toEqual(["Ventas", "Diseñoahora", "Caja"]);
-    expect(button("Enviar a Producción")).toBeInTheDocument();
+  it("finishes passing a paid order, without charging it again", async () => {
+    await openOrder({ status: "in_Quote", payment_status: "pagado" });
+    await press("Terminar de pasar");
+    expect(mocks.rpc).toHaveBeenCalledWith("pass_confirmed_order", expect.objectContaining({ p_order_id: ORDER_ID }));
+    expect(screen.getByText("Ya está en Producción")).toBeInTheDocument();
+  });
+
+  it("confirms the payment in the same page as Control de caja, with its own bar", async () => {
+    const invoice = { id: "f1", order_id: ORDER_ID, code: "F-1001", status: "sent", client_id: "c1", client_name: "Café Aurora", total: 5000, paid: 0, balance: 5000, discount: 0, payment_plan: "full", client_location: "shop", payments: [], version: 1, owner_id: "monica", owner_name: "Mónica Pérez", items: [{ position: 1, description: "Letrero", quantity: 1, unit_price: 5000, amount: 5000 }], order: { ...makeQuoteOrder(), files: [], missing: [] } };
+    mocks.answers.list_order_invoices = [{ data: { invoices: [invoice] }, error: null }];
+    await openOrder({ status: "in_Quote" }, invoice);
+    expect(role()).toHaveTextContent("Rol de Control de caja");
+    fireEvent.change(screen.getByRole("textbox", { name: /Código/ }), { target: { value: "B-9" } });
+    await press(/^Todo/);
+    await press("Efectivo");
+    await press("Confirmar y pasar a Producción");
+    expect(mocks.rpc).toHaveBeenCalledWith("collect_order_invoice", expect.objectContaining({ p_invoice_id: "f1", p_billing_code: "B-9" }));
   });
 
   it("only reads what was done in a delivered order", async () => {
     await openOrder({ status: "in_Delivered", payment_status: "pagado" });
     expect(role()).toHaveTextContent("Ya se entregó");
-    await press("Ventas");
-    expect(screen.getByText("Lo que hizo Ventas")).toBeInTheDocument();
+    await press("Diseño");
+    expect(screen.getByText("Lo que hizo Diseño")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
   });
 });

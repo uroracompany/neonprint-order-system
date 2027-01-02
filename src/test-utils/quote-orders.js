@@ -1,11 +1,11 @@
-// Orders and credits of an invented cashier ("yo") for the tests of Caja.
+// Orders and credits of an invented cashier ("yo") for the tests of Control de caja.
 export const ME = "yo";
 export const ORDER_ID = "9f3a21b0-1111-4111-8111-111111111111";
 
 const file = (id, extra) => ({ id, url: `r2://order-docs/${id}.png`, filename: `${id}.png`, production_area_code: "digital", design_asset_role: "internal_deliverable", ...extra });
 export const WITHOUT_AREA = file("f2", { production_area_code: null });
 
-// An order that waits in Caja for its payment, with its files ready, unless `order` says otherwise.
+// An order that waits in Control de caja for its payment, with its files ready, unless `order` says otherwise.
 export const makeQuoteOrder = (order = {}) => ({
   id: ORDER_ID,
   client_id: "c1",

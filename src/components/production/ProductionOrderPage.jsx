@@ -42,7 +42,7 @@ function getPrimary(item, { isLeader, busy }) {
   if (item.problem) return { key: "withdraw", label: busy ? "Guardando…" : "Ya se resolvió" };
   if (item.stop) return { key: "resume", label: busy ? "Guardando…" : "Seguir" };
   if (busy) return { key: "next", label: "Guardando…" };
-  if (item.step === STEP.SHARE) return isLeader ? { key: "back", label: "Volver a repartir" } : null;
+  if (item.step === STEP.SHARE) return isLeader ? { key: "back", label: "Elegir impresora" } : null;
   return item.step === STEP.DONE ? null : { key: "next", label: getStepAction(item.step) };
 }
 

@@ -8,9 +8,6 @@ const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 describe("separación de Caja y Producción", () => {
   const migration = read("supabase/migrations/20260925120000_separate_caja_production_routing.sql");
   const metadataMigration = read("supabase/migrations/20261210181337_production_file_metadata_optional.sql");
-  const seller = read("src/pages/pages-seller.jsx");
-  const sellerView = read("src/utils/sellerOrderView.js");
-  const handler = read("server/seller-order-actions-handler.js");
 
   it("mantiene centralizada la autorización sin gatear por metadata histórica", () => {
     const canSend = metadataMigration.slice(
@@ -27,18 +24,7 @@ describe("separación de Caja y Producción", () => {
     expect(migration).toContain("Este rol no puede enviar ordenes a produccion.");
   });
 
-  it("expone Producción para Ventas con diseño externo", () => {
-    expect(seller).toContain("handleOpenSellerProductionAssignment");
-    expect(seller).toContain("route_production: handleOpenSellerProductionAssignment,");
-    expect(seller).toContain('runSellerOrderAction("seller_route_production"');
-    expect(handler).toContain("handleSellerRouteProduction");
-    expect(handler).toContain("SELLER_PRODUCTION_ROLE_FORBIDDEN");
-    expect(handler).toContain('order.order_design_type !== "EXTERNAL_DESING"');
-  });
-
   it("mantiene el envío SemiAdmin detrás de su responsabilidad existente", () => {
-    expect(handler).toContain('semi_admin_route_order_to_production: "route_production"');
-    expect(handler).toContain('requireSemiAdminAction(auth)');
     expect(migration).toContain("public.semi_admin_can_operate_stage(p_order_id, 'quote', null)");
   });
 
@@ -47,11 +33,4 @@ describe("separación de Caja y Producción", () => {
     expect(migration).toContain("'designer_recipients || quote_recipients || array[new.seller_id, new.created_by, actor_id] || admins || production_users'");
     expect(migration).toContain("'designer_recipients || array[new.seller_id, new.created_by, actor_id] || admins || production_users'");
   });
-
-  it("expone el envio directo en los registros solo para ordenes elegibles", () => {
-    expect(sellerView).toContain("canSellerRouteExternalOrderToProduction");
-    // Which orders show the button is tested in seller-order-view.test.js.
-    expect(sellerView).toContain('{ key: "route_production", label: "Enviar a Producción" }');
-  });
-
 });

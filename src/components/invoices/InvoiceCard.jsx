@@ -1,10 +1,11 @@
 // One invoice as a card; invoiceColumns.jsx has the ones of the table. `view`: presentInvoice.
 import { useState } from "react";
 import { OrderMenu, PrimaryAction } from "../workbench/orderboard/OrderActions";
+import OrderMarks from "../workbench/orderboard/OrderMarks";
 import "./invoices.css";
 
-/** The button of an invoice: dark when there is something to collect. */
-export const InvoiceAction = ({ view, onAction, busy }) => (view.canCollect
+/** The button of an invoice: dark when there is something to do with it. */
+export const InvoiceAction = ({ view, onAction, busy }) => (view.isNext
   ? <PrimaryAction action={view.primary} order={view.order} onAction={onAction} busy={busy} />
   : <button type="button" className="iv-see" disabled={busy} onClick={() => onAction(view.primary, view.order)}>{view.primary.label}</button>);
 
@@ -17,6 +18,7 @@ export default function InvoiceCard({ view, onAction, badge = null, busy = false
           <span className="ob-card__meta">
             <span className="ob-sr-only">Ver factura</span>{" "}
             <span className="ob-code">{view.code}</span> · {view.createdLabel}
+            <OrderMarks view={view.marks} />
             {badge}
           </span>
           <span className="ob-card__client">{view.client}</span>

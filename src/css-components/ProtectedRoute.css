@@ -103,6 +103,7 @@
      flex-direction: column;
      align-items: center;
      gap: 10px;
+     color: rgba(255, 255, 255, .72);
  }
 
  /* barra progreso animada */

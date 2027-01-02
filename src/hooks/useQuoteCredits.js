@@ -19,7 +19,7 @@ const NOTHING = [];
 const NOBODY = {};
 const EMPTY = { data: NOTHING, loaded: false, error: "" };
 const MAX_TIMEOUT_MS = 2_147_483_000;
-// Caja tells its other computers about invoices and reminders as changes of orders.
+// Control de caja tells its other computers about invoices and reminders as changes of orders.
 
 const say = (error, message) => toUserMessage(error, message, { context: "quote-credits" }).message;
 

@@ -1,49 +1,37 @@
-// One order as a Semi-Administrador sees it: who has it, what comes next and which button does it. The steps of Diseño, Caja and
-// Entrega are the ones of those sections; here is only whose they are. The components only draw this, and the page runs the
-// action whose key it returns.
+// One order as a Semi-Administrador sees it: who has it, what comes next and which button does it. The steps of Diseño, Producción
+// and Entrega are the ones of those sections; here is only whose they are. Control de caja is never theirs (ADR 0023). The
+// components only draw this, and the page runs the action whose key it returns.
 import { presentDesignerOrder } from "./designerOrderView";
 import { canDeliver, describeHandover, getDeliverAction, getDeliverSummary, getHandover, getHandoverFacts, isOwnToDeliver } from "./handover";
-import { getInvoiceStep, getWritingNotice } from "./invoiceView";
-import { canCompleteInvoicedOrder, canWriteInvoice, getRulingInvoice } from "./invoiceRules";
-import { getClosedReason, getFirstName, getLinkButton, getPriorityAction, getStoppedSummary, isExternalDesign, presentOrder } from "./orderPresentation";
+import { getRulingInvoice } from "./invoiceRules";
+import { getCollectingNotice } from "./invoiceView";
+import { STAGE_PLACES, getClosedReason, getFirstName, getLinkButton, getPriorityAction, getQuoteNotice, getStoppedSummary, isExternalDesign, presentOrder } from "./orderPresentation";
+import { ORDER_STATUS } from "./constants";
 import { formatMoment, getReturnReason, getReturnedFiles, getStoppedWork } from "./orderStage";
-import { getQuotePage, presentQuoteOrder } from "./quoteOrderView";
-import {
-  canChangeHolder,
-  canCollectInvoice,
-  canCollectOrder,
-  canSendToProduction,
-  getHolderId,
-  getHolderIds,
-  getSemiAdminStage,
-  getSender,
-  isAuthorizedInQuote,
-  isOwnOfSemiAdmin,
-} from "./semiAdminOrderRules";
-import { canCancelOrder, canSellerEditOrder, isOwnOrder } from "./sellerOrderRules";
+import { isPaidWaiting } from "./quoteOrderRules";
+import { canCancelOrder, canChangeHolder, canPrepare, getHolderId, getHolderIds, getOwnFiles, getOwnFilesToDo, getSemiAdminStage, isOwnOfSemiAdmin } from "./semiAdminOrderRules";
 import { getNow } from "./serverTime";
 
+// `area`: as its people are called. What nobody took to Diseño yet only exists in old orders.
 export const SEMI_ADMIN_STAGES = [
-  { id: "sales", label: "Pendientes", title: "Pendiente", area: "Ventas", color: "sales" },
+  { id: "sales", label: "Pendientes", title: "Pendiente", area: "La creó", color: "sales" },
   { id: "design", label: "Diseño", title: "Diseño", area: "Diseño", color: "design" },
-  { id: "quote", label: "Caja", title: "Caja", area: "Caja", color: "quote" },
+  { id: "quote", label: "Control de caja", title: "Control de caja", area: "Control de caja", color: "quote" },
   { id: "production", label: "Producción", title: "Producción", area: "Producción", color: "production" },
   { id: "delivery", label: "Entrega", title: "Lista para entregar", area: "Entrega", color: "delivery" },
   { id: "done", label: "Entregadas", title: "Entregada", area: "Entrega", color: "delivery" },
 ];
+/** Who has an order that nobody takes for themselves. */
+export const SHARED = "Todo el equipo";
 const STAGE_OF = Object.fromEntries(SEMI_ADMIN_STAGES.map((stage) => [stage.id, stage]));
 export const getAreaName = (order) => STAGE_OF[getSemiAdminStage(order)]?.area || "";
 
 const off = (label, reason = "", words = {}) => ({ action: { key: null, label, disabled: true, reason }, ...words });
 const mine = (action, words = {}) => ({ isMine: true, action, ...words });
 
-const canCompleteFiles = (order, { actorId, invoice }) => canCompleteInvoicedOrder(order, invoice, actorId);
-
-/** Whether the open order is worked with the screen of Diseño: it is theirs there, its files are completed while Caja collects, or Producción returned one. */
-export const isDesignedBy = (order, { actorId, invoice }) => (
-  order.designer_id === actorId
-  && (getSemiAdminStage(order) === "design" || canCompleteFiles(order, { actorId, invoice }) || getReturnedFiles(order).length > 0)
-);
+/** Whether the open order is worked with the screen of Diseño: they have it there until it goes to Producción, or Producción returned a file. */
+export const isDesignedBy = (order, actorId) => Boolean(actorId) && order.designer_id === actorId
+  && (["design", "quote"].includes(getSemiAdminStage(order)) || getReturnedFiles(order).length > 0);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // What comes next: { isMine, action, title, detail, short }. `short` goes beside whoever has it.
@@ -64,21 +52,13 @@ const getSectionStep = (view, words = {}) => (
 );
 
 const STEPS = {
-  sales(order, { actorId, invoice, invoicesOn, handoff }) {
-    if (!isOwnOrder(order, actorId)) return off("En Ventas", "", { title: "Ventas la está preparando" });
-    const returned = getReturnReason(order);
-    if (!isExternalDesign(order)) {
-      return mine({ key: "send_to_designer", label: "Enviar a Diseño" }, {
-        title: "Enviarla a Diseño",
-        short: returned || "Falta decir quién la diseña",
-        detail: "Puedes enviarla a otra persona o quedarte tú con ella.",
-      });
-    }
-    if (handoff) return mine({ key: "return_to_cashier", label: "Regresar a Caja" }, { title: "Regresarla a Caja", short: returned || "Caja la devolvió", detail: handoff.return_reason });
-    if (canWriteInvoice(order, invoice, { enabled: invoicesOn, actorId })) {
-      return mine(getInvoiceStep(invoice), { title: getInvoiceStep(invoice).label, short: returned || getWritingNotice(invoice), detail: "Va a Caja con su factura." });
-    }
-    return mine({ key: "send_to_quote", label: "Enviar a Caja" }, { title: "Enviarla a Caja", short: returned || "El cliente trajo el diseño", detail: "El cliente trajo el diseño, así que no pasa por Diseño." });
+  sales(order, { actorId }) {
+    if (!canPrepare(order, actorId)) return off("Pendiente", "", { title: "Quien la creó la está preparando" });
+    return mine({ key: "send_to_designer", label: "Enviar a Diseño" }, {
+      title: "Enviarla a Diseño",
+      short: getReturnReason(order) || "Falta decir quién la diseña",
+      detail: "Puedes enviarla a otra persona o quedarte tú con ella.",
+    });
   },
   design(order, context) {
     if (order.designer_id === context.actorId) return getSectionStep(presentDesignerOrder(order, context));
@@ -86,28 +66,24 @@ const STEPS = {
     return off("En Diseño", "Ya tiene archivos, así que Diseño no se puede cambiar", { detail: "Ya tiene archivos, así que Diseño no se puede cambiar." });
   },
   quote(order, context) {
-    const { actorId, invoice, names } = context;
-    if (isAuthorizedInQuote(order, invoice)) {
-      if (order.designer_id === actorId) return getSectionStep(presentDesignerOrder(order, context), { title: "Enviarla a Producción" });
-      if (canSendToProduction(order, actorId)) {
-        return mine({ key: "route_production", label: "Enviar a Producción" }, { title: "Envíala a Producción", short: "Caja ya autorizó", detail: "Caja ya autorizó. Cada área recibe sus archivos." });
-      }
-      const designer = names[order.designer_id];
-      return off("En Caja", "", { title: "Caja ya autorizó", short: "Falta enviarla a Producción", detail: `Falta que ${designer || "Diseño"} la envíe a Producción.` });
-    }
-    if (canCollectInvoice(order, invoice, actorId)) {
-      return mine({ key: "collect", label: "Cobrar factura" }, { title: `Cobra la factura ${invoice.code}`, short: "Falta cobrar la factura", detail: "Al registrar el pago, la orden queda autorizada." });
-    }
-    // Its files are completed while Caja collects.
-    const design = canCompleteFiles(order, context) ? presentDesignerOrder(order, context) : null;
+    const design = order.designer_id === context.actorId ? presentDesignerOrder(order, context) : null;
     if (design && !design.primary.disabled) return mine(design.primary, { short: design.notice });
-    if (order.quote_id === actorId) return getSectionStep(presentQuoteOrder(order, { actorId }));
-    if (canChangeHolder(order)) return getTakeStep(order, context);
-    return off("En Caja", "Ya tiene un pago, así que Caja no se puede cambiar", { detail: "Ya tiene un pago, así que Caja no se puede cambiar." });
+    const title = STAGE_PLACES[ORDER_STATUS.IN_QUOTE];
+    if (isPaidWaiting(order)) return off("Pagada", "", { title, short: "Pagada, falta pasarla a Producción", detail: "Ya está pagada. Falta pasarla a Producción." });
+    const ruling = getRulingInvoice(context.invoice);
+    return off("En Control de caja", "", { title, short: ruling ? getCollectingNotice(ruling) : getQuoteNotice(order), detail: "Al confirmar el pago pasa sola a Producción." });
   },
   production(order, context) {
+    const { actorId } = context;
     const reason = getReturnReason(order);
-    if (reason && order.designer_id === context.actorId) return getSectionStep(presentDesignerOrder(order, context));
+    if (reason && order.designer_id === actorId) return getSectionStep(presentDesignerOrder(order, context));
+    const own = getOwnFilesToDo(order, actorId);
+    if (own.length) {
+      return mine({ key: "produce", label: "Producir lo tuyo" }, {
+        title: own.length === 1 ? "Te toca producir un archivo" : `Te toca producir ${own.length} archivos`,
+        short: own.length === 1 ? "Te toca producir un archivo" : `Te toca producir ${own.length} archivos`,
+      });
+    }
     if (reason) return off("En Producción", "", { title: "Un archivo espera a Diseño", detail: reason });
     const work = getStoppedWork(order);
     if (work) return off("En Producción", "", { title: work.title, detail: work.reason });
@@ -125,16 +101,14 @@ const STEPS = {
         detail: isHolder ? "" : `${holder ? `La tiene ${holder}, de Entrega.` : "Está en Entrega."} Si la entregas tú, recibe el aviso.`,
       });
     }
+    if (!isTheirs) return getTakeStep(order, context);
     const { title, detail } = getDeliverSummary(order, { debt: invoice });
-    const collect = canCollectInvoice(order, invoice, actorId) ? { key: "collect", label: "Cobrar el resto" }
-      : canCollectOrder(order, invoice, actorId) ? { key: "pay", label: "Completar pago" } : null;
-    if (collect) return mine(collect, { title, short: "Falta completar el pago", detail: isTheirs ? "Cobra lo que queda y ya puedes entregarla." : "Cobra lo que queda para que se pueda entregar." });
-    return isTheirs ? off("Falta el pago", "Falta completar el pago", { title, detail, short: "Falta completar el pago" }) : getTakeStep(order, context);
+    return off("Falta el pago", "Falta completar el pago", { title, detail, short: "Falta completar el pago" });
   },
   done: (order) => off("Entregada", "", { title: "Orden entregada", detail: getHandover(order) ? "" : describeHandover(order) }),
 };
 
-const OFF_LABELS = { sales: "En Ventas", design: "En Diseño", quote: "En Caja", production: "En Producción", delivery: "En Entrega" };
+const OFF_LABELS = { sales: "Pendiente", design: "En Diseño", quote: "En Control de caja", production: "En Producción", delivery: "En Entrega" };
 function getStep(order, context) {
   const stage = getSemiAdminStage(order);
   if (!stage) return off("Cancelada", String(order.cancellation_reason || "").trim());
@@ -147,7 +121,7 @@ function getStep(order, context) {
 // Who has it
 // ---------------------------------------------------------------------------------------------------------------------
 // The box of the card: { name, text, isMe, isPerson }. `isPerson`: the name is of somebody, not of a section.
-function getHolder(order, step, { actorId, names, invoice }) {
+function getHolder(order, step, { actorId, names }) {
   const stage = getSemiAdminStage(order);
   if (!stage) return { name: "Cancelada", text: step.action.reason || "Esta orden se canceló" };
   if (stage === "done") {
@@ -160,34 +134,36 @@ function getHolder(order, step, { actorId, names, invoice }) {
     const isMe = order.designer_id === actorId;
     return { name: isMe ? "La tienes tú" : names[order.designer_id] || "Producción", text: "Producción devolvió un archivo", isMe, isPerson: isMe || Boolean(names[order.designer_id]) };
   }
-  if (stage === "production") return { name: "Producción", text: getStoppedWork(order)?.notice || (isOwnOfSemiAdmin(order, actorId) ? "Te avisamos cuando termine" : "La está trabajando") };
-  // Caja already did its part, and the order waits for whoever prepared it.
-  const sender = getSender(order, invoice);
-  const { area } = STAGE_OF[sender ? sender.stage : stage];
-  const holderId = sender ? sender.id : getHolderId(order);
+  if (stage === "production") {
+    if (getOwnFiles(order, actorId).length && step.isMine) return { name: "La tienes tú", text: step.short, isMe: true, isPerson: true };
+    return { name: "Producción", text: getStoppedWork(order)?.notice || (isOwnOfSemiAdmin(order, actorId) ? "Te avisamos cuando termine" : "La está trabajando") };
+  }
+  // Everybody in Control de caja shares one list.
+  if (stage === "quote" && !step.isMine) return { name: "Control de caja", text: step.short || "La está confirmando" };
+  const { area } = STAGE_OF[stage];
+  const holderId = step.isMine && stage === "quote" ? order.designer_id : getHolderId(order);
   if (holderId === actorId) return { name: "La tienes tú", text: step.short || area, isMe: true, isPerson: true };
   const text = step.action.quiet ? "" : step.short;
   return holderId ? { name: names[holderId] || area, text: text || `${area} la tiene`, isPerson: true } : { name: "Por asignar", text: text || `Nadie de ${area} la ha tomado` };
 }
 
 /** The people of the order, for its card "Quién la tiene": [{ key, area, name, isMe, isNow, action }]. */
-export function getHolders(order, { actorId, names, invoice }) {
-  const now = getSender(order, invoice)?.stage || getSemiAdminStage(order);
-  const canChange = now === getSemiAdminStage(order) && canChangeHolder(order);
+export function getHolders(order, { actorId, names }) {
+  const now = getSemiAdminStage(order);
+  const canChange = canChangeHolder(order);
   return Object.entries(getHolderIds(order))
-    // An order whose client brought the design does not go through Diseño.
-    .filter(([key, id]) => key !== "design" || id || !isExternalDesign(order))
+    // An old order whose client brought the design did not go through Diseño. Control de caja is of all its people until one confirms it.
+    .filter(([key, id]) => id || key === now || !((key === "design" && isExternalDesign(order)) || key === "quote"))
     .map(([key, id]) => {
       const isNow = key === now;
       const isMe = Boolean(id) && id === actorId;
       const change = isMe ? { key: "pass", label: "Pasarla" } : { key: "take", label: "Tomarla" };
-      return { key, area: STAGE_OF[key].area, name: isMe ? "Tú" : (id && (names[id] || STAGE_OF[key].area)) || "", isMe, isNow, action: isNow && canChange ? change : null };
+      return { key, area: STAGE_OF[key].area, name: isMe ? "Tú" : id ? names[id] || STAGE_OF[key].area : key === "quote" ? SHARED : "", isMe, isNow, action: isNow && canChange ? change : null };
     });
 }
 
 /**
- * One order for its card. `context`: { actorId, names, invoice, invoicesOn, handoff }: who looks, { [id]: name }, the invoice of
- * the order or null, whether new orders go with one, and the return of Caja that waits for this person.
+ * One order for its card. `context`: { actorId, names, invoice }: who looks, { [id]: name } and the invoice of the order, or null.
  */
 export function presentSemiAdminOrder(order, context) {
   const { now = getNow() } = context;
@@ -211,15 +187,19 @@ export function presentSemiAdminOrder(order, context) {
 // The open order
 // ---------------------------------------------------------------------------------------------------------------------
 /** What the top of any open order offers here besides its own buttons. */
-export const getSemiAdminActions = (order, actorId) => (
-  canCancelOrder(order, { isSemiAdmin: true, actorId }) ? [{ key: "cancel", label: "Cancelar orden", icon: "cancel" }] : []
-);
+export const getSemiAdminActions = (order) => {
+  const priority = getPriorityAction(order);
+  return [
+    ...(priority ? [priority] : []),
+    ...(canCancelOrder(order) ? [{ key: "cancel", label: "Cancelar orden", icon: "cancel" }] : []),
+  ];
+};
 
 function getSummary(view, context) {
   const { order, next, isMine, step } = view;
   const stopped = getStoppedSummary({ ...view, notice: next.action.reason }, {
     archived: order.is_archived || order.is_archived_admin,
-    returnedBy: view.returned && isMine ? { name: context.handoff?.cashier_name, section: context.handoff ? "Caja" : "Diseño" } : null,
+    returnedBy: view.returned && isMine ? { section: step === "production" ? "Producción" : "Control de caja" } : null,
     reason: getReturnReason(order),
   });
   if (stopped) return stopped;
@@ -229,38 +209,23 @@ function getSummary(view, context) {
   return { eyebrow, title: next.title || (holderId ? `La tiene ${holder || STAGE_OF[step].area}` : `${STAGE_OF[step].area} no la ha tomado`), detail: next.detail || "" };
 }
 
-const canUse = (action) => !action.disabled;
-
 /**
- * What the page of an order shows around its content: the dark card, its checks, its facts and the buttons. `hasUnsaved`: something
- * was written in the payment and it is not saved. The orders they have in Diseño use the page of that section.
+ * What the page of an order shows around its content: the dark card, its facts and the buttons. The orders they have in Diseño use
+ * the page of that section.
  */
-export function getSemiAdminPage(view, context, { hasUnsaved = false } = {}) {
+export function getSemiAdminPage(view, context) {
   const { order, step, next } = view;
-  const { actorId, invoice } = context;
-  const link = getLinkButton(order);
-  const priority = getPriorityAction(order);
-  const canEdit = isOwnOrder(order, actorId) && canSellerEditOrder(order, true) && order.operational_status !== "blocked";
-  const actions = [
-    link,
-    { key: "edit", label: "Editar", description: "Editar", icon: "edit", disabled: !canEdit },
-    ...(priority ? [priority] : []),
-    ...getSemiAdminActions(order, actorId),
-  ].filter(canUse);
-
-  // Caja without an invoice is worked here, as in its section.
-  if (step === "quote" && order.quote_id === actorId && !getRulingInvoice(invoice) && !isAuthorizedInQuote(order, invoice)) {
-    const quote = getQuotePage(presentQuoteOrder(order, { actorId }), { hasUnsaved });
-    return { ...quote, actions, menu: quote.menu.filter((action) => action.key === "return") };
-  }
+  const { actorId } = context;
   // What only waits has no button: the card already says where it is.
   const isWaiting = next.action.disabled && step !== "delivery";
   return {
     summary: getSummary(view, context),
-    checks: [],
     facts: step === "done" ? getHandoverFacts(order, { names: context.names }) : undefined,
     primary: isWaiting ? null : next.action,
-    actions,
-    menu: [],
+    actions: [
+      getLinkButton(order),
+      { key: "edit", label: "Editar", description: "Editar", icon: "edit", disabled: !canPrepare(order, actorId) },
+      ...getSemiAdminActions(order),
+    ].filter((action) => !action.disabled),
   };
 }

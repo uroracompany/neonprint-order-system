@@ -6,7 +6,6 @@ import { assertSafeStagingTarget } from "./bootstrap-staging-schema.mjs";
 export const STAGING_USER_ROLES = [
   "admin",
   "semi_admin",
-  "seller",
   "designer",
   "quote",
   "digital_producer",

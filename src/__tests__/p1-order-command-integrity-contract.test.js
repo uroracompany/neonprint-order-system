@@ -9,14 +9,9 @@ describe("P1 critical order integrity contract", () => {
   const migration = read("supabase/migrations/20260826193000_p1_order_command_integrity.sql");
   const retentionRemediation = read("supabase/migrations/20260827003000_p2_purge_claim_and_order_guard_remediation.sql");
   const deliveryNoteSchema = read("supabase/migrations/20260827023000_add_missing_orders_delivery_note.sql");
-  const sellerHandler = read("server/seller-order-actions-handler.js");
   const purgeFunction = read("supabase/functions/purge-old-orders/index.ts");
 
   it("routes seller mutations through authenticated versioned commands", () => {
-    expect(sellerHandler).toContain("buildAuthenticatedSupabase(auth, env)");
-    expect(sellerHandler).toContain("seller_update_order_with_files");
-    expect(sellerHandler).toContain("seller_send_order_to_quote");
-    expect(sellerHandler).not.toContain("updateOwnedOrder(");
     expect(migration).toContain("revoke update on public.orders from authenticated, anon");
     expect(migration).toContain("p_expected_updated_at timestamptz");
     expect(migration).toContain("grant execute on function public.seller_update_order(uuid,timestamptz,jsonb)");

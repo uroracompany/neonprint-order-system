@@ -39,7 +39,7 @@ $$;
 
 do $$
 declare
-  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('seller'); stranger uuid := pg_temp.person('seller');
+  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('designer'); stranger uuid := pg_temp.person('designer');
   designer uuid := pg_temp.person('designer'); producer uuid := pg_temp.person('dtf_producer'); cashier uuid := pg_temp.person('quote');
   o uuid := gen_random_uuid(); foreign_order uuid := gen_random_uuid(); photo uuid; wrong uuid; first uuid; second uuid; k uuid; n bigint; list jsonb;
 begin
@@ -64,7 +64,7 @@ begin
 
   list := public.list_order_requests(o);
   perform pg_temp.ok('the last one first, with its author', jsonb_array_length(list) = 2 and list -> 0 ->> 'body' = 'Ahora de 4 x 6 pies'
-    and list -> 1 ->> 'body' = 'Banner de 3 x 5 pies' and list -> 1 ->> 'author_name' = 'seller de prueba');
+    and list -> 1 ->> 'body' = 'Banner de 3 x 5 pies' and list -> 1 ->> 'author_name' = 'designer de prueba');
   perform pg_temp.ok('and its photo', list -> 1 -> 'files' -> 0 ->> 'name' = 'whatsapp.jpg' and list -> 1 -> 'files' -> 0 ->> 'reference' like 'supabase://payment-invoice/orders/%');
   perform pg_temp.ok('its author can take it away', (list -> 0 ->> 'can_remove')::boolean);
   foreach k in array array[designer, admin] loop
@@ -80,7 +80,9 @@ begin
     perform pg_temp.refuses('nor marks it 911', format('select public.set_order_priority(%L, true)', o), 'Solo quien atiende');
   end loop;
   perform pg_temp.be(designer);
-  perform pg_temp.refuses('Diseño does not write for the client', format('select public.add_order_request(%L, %L)', o, 'x'), 'Solo quien atiende');
+  -- The designer who has the order attends the client too (ADR 0022).
+  k := public.add_order_request(o, 'Lo quiere mate');
+  perform public.remove_order_request(k);
   set local role authenticated;
   begin select count(*) into n from public.order_requests; n := -1; exception when insufficient_privilege then n := 0; end;
   reset role;

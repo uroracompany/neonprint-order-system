@@ -57,31 +57,24 @@ create function pg_temp.reviews(p_user uuid, p_order uuid) returns bigint langua
 
 do $$
 declare
-  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer'); other uuid := pg_temp.person('designer');
+  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('designer'); designer uuid := pg_temp.person('designer'); other uuid := pg_temp.person('designer');
   caja uuid := pg_temp.person('quote'); dtf uuid := pg_temp.person('dtf_producer'); delivery uuid := pg_temp.person('delivery'); delivery2 uuid := pg_temp.person('delivery');
   client uuid; client2 uuid; k uuid := gen_random_uuid(); o public.orders; i public.order_invoices; f public.order_production_files; f2 public.order_production_files;
   data jsonb; today text := (now() at time zone 'America/Santo_Domingo')::date;
 begin
   perform pg_temp.be(admin);
-  perform public.set_invoice_flow(true);
   insert into public.clients(name, phone, created_by) values ('Cliente Uno', '8095559911', admin) returning id into client;
   insert into public.clients(name, phone, created_by) values ('Cliente Dos', '8095559922', admin) returning id into client2;
   data := jsonb_build_object('id', k, 'client_id', client, 'client_name', 'Cliente Uno', 'client_contact', '8095559911', 'invoice_number', '',
     'invoice_assignment_mode', 'cashier', 'order_type', 'orden normal', 'order_design_type', 'INTERNAL_DESING', 'material', '');
 
   -- A new order: where it starts and who carries it
-  perform pg_temp.refuses('a designer cannot carry it in Ventas', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'sales', designer), 'Elige quién');
-  perform pg_temp.refuses('it does not start in Caja', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'quote', caja), 'Elige dónde');
-  perform pg_temp.be(seller);
-  perform pg_temp.refuses('only Administración chooses', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'sales', seller), 'administrador');
+  perform pg_temp.refuses('it does not start in Ventas', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'sales', seller), 'Elige dónde');
+  perform pg_temp.refuses('nor in Control de caja', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'quote', caja), 'Elige dónde');
+  perform pg_temp.refuses('Control does not design it', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'design', caja), 'Elige quién');
+  perform pg_temp.be(designer);
+  perform pg_temp.refuses('only Administración chooses', format('select public.admin_create_order(%L, %L, %L, %L)', k, data, 'design', designer), 'administrador');
   perform pg_temp.be(admin);
-  o := public.admin_create_order(k, data, 'sales', seller);
-  perform pg_temp.ok('it starts in Ventas with the seller', o.status = 'Pending' and o.seller_id = seller and o.designer_id is null);
-  perform pg_temp.ok('the seller sees it is new', exists (select 1 from public.order_assignment_receipts r where r.order_id = k and r.user_id = seller and r.assignment_module = 'sales' and r.seen_at is null));
-  perform pg_temp.ok('and hears of it', exists (select 1 from public.notifications n where n.order_id = k and n.user_id = seller and n.deleted_at is null and n.title = 'Nueva orden para Ventas'));
-  perform pg_temp.be(admin);
-  o := public.admin_create_order(k, data, 'sales', seller);
-  perform pg_temp.ok('a retry makes nothing else', o.id = k and (select count(*) from public.order_assignment_receipts r where r.order_id = k) = 1);
   k := gen_random_uuid();
   o := public.admin_create_order(k, data || jsonb_build_object('id', k), 'design', admin);
   perform pg_temp.ok('it can be the own order of an admin', o.status = 'in_Design' and o.designer_id = admin);
@@ -89,23 +82,20 @@ begin
   k := gen_random_uuid();
   o := public.admin_create_order(k, data || jsonb_build_object('id', k), 'design', designer);
   perform pg_temp.ok('Diseño receives it as new', o.status = 'in_Design' and exists (select 1 from public.order_assignment_receipts r where r.order_id = k and r.user_id = designer and r.assignment_module = 'design'));
+  o := public.admin_create_order(k, data || jsonb_build_object('id', k), 'design', designer);
+  perform pg_temp.ok('a retry makes nothing else', o.id = k and (select count(*) from public.order_assignment_receipts r where r.order_id = k) = 1);
 
-  -- Ventas, of an order of somebody else
-  select id into k from public.orders where seller_id = seller;
+  -- An order of somebody else
   perform pg_temp.edit(admin, k, jsonb_build_object('order_type', 'orden 911', 'delivery_date', today));
-  perform pg_temp.ok('the seller sees what was there and what is now', pg_temp.told(seller, k, 'order_type') = 'Normal > 911' and pg_temp.told(seller, k, 'delivery_date') = ' > ' || today);
-  perform pg_temp.ok('one review for each save', pg_temp.reviews(seller, k) = 1);
+  perform pg_temp.ok('the designer sees what was there and what is now', pg_temp.told(designer, k, 'order_type') = 'Normal > 911' and pg_temp.told(designer, k, 'delivery_date') = ' > ' || today);
+  perform pg_temp.ok('one review for each save', pg_temp.reviews(designer, k) = 1);
   perform pg_temp.refuses('a past date', format('select pg_temp.edit(%L, %L, %L)', admin, k, '{"delivery_date":"2020-01-01"}'), 'anterior a hoy');
   perform pg_temp.refuses('a priority that does not exist', format('select pg_temp.edit(%L, %L, %L)', admin, k, '{"order_type":"ya"}'), 'prioridad');
-  perform pg_temp.refuses('no invoice in Ventas', format('select public.save_order_invoice(%L, %L, null, true)', k, pg_temp.invoice(100)), 'no está disponible');
-  perform pg_temp.run(admin, k, 'route_design', jsonb_build_object('target_user_id', designer));
-  perform pg_temp.ok('whoever receives it is not told that it changed', pg_temp.reviews(designer, k) = 0 and pg_temp.told(seller, k, 'status') = 'Pendiente > Diseño');
 
   -- Diseño: description, Voucher, files and the invoice
   perform pg_temp.upload(k, admin, 'preview', 'voucher.png');
   perform pg_temp.edit(admin, k, jsonb_build_object('description', 'Banner de la entrada', 'preview_image', 'r2://files/orders/' || k || '/voucher.png'));
   perform pg_temp.ok('the designer sees both', pg_temp.told(designer, k, 'description') = ' > Banner de la entrada' and pg_temp.told(designer, k, 'preview_image') = ' > Se agregó la imagen');
-  perform pg_temp.ok('and the seller, of nothing that is not theirs', pg_temp.told(seller, k, 'description') is null);
   perform pg_temp.be(admin);
   perform public.designer_mutate_order_file(k, 'add', null, pg_temp.upload(k, admin, 'design', 'uno.png'), null, null, null, null);
   select * into f from public.order_production_files where order_id = k;
@@ -115,13 +105,11 @@ begin
   perform pg_temp.be(other);
   perform pg_temp.refuses('another designer cannot', format('select public.designer_mutate_order_file(%L, %L, %L, null, %L, null, null, null)', k, 'remove', f.id, f.url), 'no está disponible');
   perform pg_temp.be(admin);
-  perform pg_temp.refuses('it does not go to Caja without its invoice', format('select public.admin_route_quote_to_actor_command(%L, %L, %L, %L, %L)',
-    k, 'workflow_correction', 'Prueba de la base de datos', pg_temp.version(k), gen_random_uuid()), 'Haz primero su factura');
-  perform pg_temp.ok('nor is it offered', (select jsonb_path_exists(public.admin_order_action_policy(k), '$.unavailable_actions[*] ? (@.key == "route_quote")')));
+  perform pg_temp.ok('it does not leave Diseño by hand', not jsonb_path_exists(public.admin_order_action_policy(k), '$.*[*] ? (@.key like_regex "^route_|assign_seller|return_to_quote")'));
   i := public.save_order_invoice(k, pg_temp.invoice(1000), null, true);
   select * into o from public.orders where id = k;
   perform pg_temp.ok('the invoice is of the designer', o.status = 'in_Quote' and i.status = 'sent' and i.owner_id = designer and i.created_by = admin and i.sent_by = admin);
-  perform pg_temp.ok('and they see that it went to Caja', pg_temp.told(designer, k, 'status') = 'Diseño > Caja');
+  perform pg_temp.ok('and they see that it went to Control de caja', pg_temp.told(designer, k, 'status') = 'Diseño > Control de caja');
 
   -- Correcting what is in Caja without returning it
   perform pg_temp.be(designer);
@@ -130,7 +118,7 @@ begin
   i := public.save_order_invoice(k, pg_temp.invoice(1200.5), i.version, true);
   perform pg_temp.ok('Administración can', i.status = 'sent' and i.total = 1200.5 and (select status from public.orders where id = k) = 'in_Quote');
   perform pg_temp.ok('the designer sees the two amounts', pg_temp.told(designer, k, 'invoice') = 'RD$ 1,000.00 > RD$ 1,200.50');
-  perform pg_temp.ok('and Caja hears of it', exists (select 1 from public.notifications n where n.user_id = caja and n.order_id = k and n.title = 'Factura corregida'));
+  perform pg_temp.ok('and Caja hears of it', exists (select 1 from public.notifications n where n.user_id = caja and n.order_id = k and n.title = 'Orden corregida'));
   perform pg_temp.edit(admin, k, jsonb_build_object('client_id', client2, 'client_name', 'Cliente Dos', 'client_contact', '8095559922'));
   perform pg_temp.be(caja);
   perform pg_temp.refuses('Caja reads it again before it collects', format('select public.collect_order_invoice(%L, %s, %L, null, %L, null, %L)', i.id, i.version, 'full', 'cash', 'B-1'), 'INVOICE_STALE');
@@ -143,17 +131,17 @@ begin
   i := public.collect_order_invoice(i.id, i.version, 'partial', 700, 'cash', null, 'B-0001');
   select * into o from public.orders where id = k;
   perform pg_temp.ok('it is collected by Administración', i.status = 'partial' and o.quote_id = admin and o.payment_status = 'parcial');
+  perform pg_temp.ok('and it goes by itself', o.status = 'in_Production');
   perform pg_temp.ok('the designer already has the notice of Caja', pg_temp.told(designer, k, 'payment') is null);
-  perform pg_temp.refuses('a collected invoice is not corrected', format('select public.save_order_invoice(%L, %L, %s, true)', k, pg_temp.invoice(5), i.version), 'pago registrado');
+  perform pg_temp.refuses('a collected invoice is not corrected', format('select public.save_order_invoice(%L, %L, %s, true)', k, pg_temp.invoice(5), i.version), 'no está disponible');
   perform pg_temp.refuses('nor its client', format('select pg_temp.edit(%L, %L, %L)', admin, k, jsonb_build_object('client_id', client, 'client_name', 'Cliente Uno', 'client_contact', '8095559911')), 'está cobrada');
   perform pg_temp.edit(admin, k, jsonb_build_object('delivery_date', today));
 
   -- Producción
-  perform pg_temp.run(admin, k, 'route_production', jsonb_build_object('area_assignments', jsonb_build_object('dtf', dtf)));
   perform pg_temp.edit(admin, k, jsonb_build_object('description', 'Banner de la puerta', 'delivery_date', (today::date + 2)::text));
   perform pg_temp.ok('an order in Producción can be edited', (select description from public.orders where id = k) = 'Banner de la puerta');
   perform pg_temp.ok('whoever makes it sees all of it', pg_temp.told(dtf, k, 'description') = 'Banner de la entrada > Banner de la puerta' and pg_temp.told(dtf, k, 'delivery_date') is not null);
-  perform pg_temp.ok('the designer, their description only', pg_temp.told(designer, k, 'description') like '%Banner de la puerta' and pg_temp.told(designer, k, 'delivery_date') is null);
+  perform pg_temp.ok('the designer, their description only', pg_temp.told(designer, k, 'description') like '%Banner de la puerta' and pg_temp.told(designer, k, 'delivery_date') not like '%' || (today::date + 2));
   perform pg_temp.be(admin);
   perform public.start_production_file(f.id);
   select * into f from public.order_production_files where id = f.id;
@@ -203,20 +191,14 @@ begin
   o := public.deliver_order(k, pg_temp.version(k), null, null, 'Mensajero Prueba');
   perform pg_temp.ok('or says who took it', (select executor_type || executor_name from public.delivery_confirmations where order_id = k) = 'other_personMensajero Prueba');
 
-  -- A cancelled order does not come back to Caja without its invoice
-  select id into k from public.orders where designer_id = designer and id <> k;
-  perform pg_temp.be(admin);
-  i := public.save_order_invoice(k, pg_temp.invoice(300), null, true);
+  -- A cancelled order comes back to Diseño, and whoever moves it can keep it
+  select id into k from public.orders where designer_id = admin and id <> k;
   perform pg_temp.run(admin, k, 'cancel_order');
   perform pg_temp.run(admin, k, 'reopen_cancelled');
   perform pg_temp.ok('it comes back to Diseño', (select status from public.orders where id = k) = 'in_Design');
-  -- Whoever moves an order can keep it
-  perform pg_temp.run(admin, k, 'route_sales', jsonb_build_object('target_user_id', admin));
-  perform pg_temp.run(admin, k, 'route_design', jsonb_build_object('target_user_id', admin));
-  perform pg_temp.ok('Administración keeps it', (select status = 'in_Design' and seller_id = admin and designer_id = admin from public.orders where id = k));
-  perform pg_temp.be(admin);
-  perform pg_temp.ok('the history says it once, in words', (select count(*) from jsonb_array_elements(public.get_order_participation_timeline(k)) step
-    where step->'metadata'->>'admin_action' = 'route_design' and step->'metadata'->'fields' = '[]') = 1);
+  perform pg_temp.run(admin, k, 'set_designer_assignee', jsonb_build_object('target_user_id', designer));
+  perform pg_temp.run(admin, k, 'set_designer_assignee', jsonb_build_object('target_user_id', admin));
+  perform pg_temp.ok('Administración keeps it', (select status = 'in_Design' and designer_id = admin from public.orders where id = k));
   -- Blocked is blocked for everybody
   perform pg_temp.run(admin, k, 'block_order', jsonb_build_object('owner_id', admin, 'expected_resolution_at', today::date + 3));
   perform pg_temp.be(admin);
@@ -236,7 +218,7 @@ begin
   -- An admin that no longer works here
   update public.profiles set employment_status = false where id = admin;
   perform pg_temp.be(admin);
-  perform pg_temp.refuses('without a job, without permission', format('select public.save_order_invoice(%L, %L, null, true)', k, pg_temp.invoice(100)), 'Solo Diseño o Ventas');
+  perform pg_temp.refuses('without a job, without permission', format('select public.save_order_invoice(%L, %L, null, true)', k, pg_temp.invoice(100)), 'puede crear facturas');
 end $$;
 
 select 'admin any order: all checks passed' as result;

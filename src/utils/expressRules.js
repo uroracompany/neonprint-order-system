@@ -1,6 +1,6 @@
 // The express invoice (ADR 0013): one or two simple products, each one of its own department, that Diseño charges at once. The
-// order goes to Producción by itself when it is paid and has its files.
-import { ORDER_STATUS, getPrintTypes, isOrderStatus } from "./constants";
+// order goes to Control de caja with its files and, when its payment is confirmed, to Producción by itself.
+import { ORDER_STATUS, getPrintTypes, isOrderStatusIn } from "./constants";
 import { getAreaProducers } from "./designerFileSettings";
 import { checkInvoiceDraft, isPaidRemotely, newInvoiceLine } from "./invoiceRules";
 import { parseMoney } from "./money";
@@ -42,6 +42,8 @@ export function checkExpressDraft(draft, team) {
   const problems = products.map((product) => getProductProblem(product, products, team));
   const index = problems.findIndex(Boolean);
   if (index >= 0) return { total, problem: products.length > 1 ? `Producto ${index + 1}: ${problems[index].toLowerCase()}` : problems[index] };
+  const withoutFile = products.findIndex((product) => !product.file);
+  if (withoutFile >= 0) return { total, problem: products.length > 1 ? `Falta el archivo del producto ${withoutFile + 1}` : "Falta el archivo para imprimir" };
   return { total, problem: isPaidRemotely(draft.location) && !draft.receipt ? "Falta la foto del comprobante de pago" : "" };
 }
 
@@ -69,11 +71,11 @@ const getPlace = ({ area, type }) => describeWorkPlace({ production_area_code: a
 export const describeExpress = (express) => listFormat.format([...new Set(express.map(getPlace))]);
 
 /**
- * The products of an express order, in Caja, that still have no file: [{ position, name, place }]. None once there are as many files
- * as products, even if they were added in the page of the order.
+ * The products of an express order that still have no file, before Producción: [{ position, name, place }]. None once there are as many
+ * files as products, even if they were added in the page of the order.
  */
 export function getMissingExpressFiles(order) {
-  if (!order.express || !isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)) return [];
+  if (!order.express || !isOrderStatusIn(order.status, [ORDER_STATUS.IN_DESIGN, ORDER_STATUS.IN_QUOTE])) return [];
   const files = order.order_production_files || [];
   if (files.length >= order.express.length) return [];
   return order.express

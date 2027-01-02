@@ -1,9 +1,6 @@
-// What a Semi-Administrador can do with each order: any stage can be theirs. The database checks it again; this only decides what
-// the screens offer.
-import { ORDER_STATUS, PAYMENT_STATUS, isOrderStatus, normalizeOrderStatus, normalizePaymentStatus } from "./constants";
-import { getRulingInvoice, isInvoiceAuthorized, isInvoiceCollectable } from "./invoiceRules";
-import { isExternalDesign } from "./orderPresentation";
-import { getPaymentMode } from "./quoteOrderRules";
+// What a Semi-Administrador can do with each order: Diseño and Entrega can be theirs, and they make what they designed. Control de
+// caja never is (ADR 0023). The database checks it again; this only decides what the screens offer.
+import { ORDER_STATUS, PAYMENT_STATUS, PRODUCTION_FILE_STATUS, normalizeOrderStatus } from "./constants";
 
 const STAGES = {
   [ORDER_STATUS.PENDING]: "sales",
@@ -29,6 +26,9 @@ export const getHolderId = (order) => getHolderIds(order)[getSemiAdminStage(orde
 /** The ones they created, sold or designed. */
 export const isOwnOfSemiAdmin = (order, actorId) => Boolean(actorId) && [order.created_by, order.seller_id, order.designer_id].includes(actorId);
 
+/** The least that a reason of theirs has to say, in the database. */
+export const SEMI_ADMIN_MIN_REASON_LENGTH = 10;
+
 const isStopped = (order) => Boolean(order.is_archived || order.is_archived_admin || order.operational_status === "blocked");
 const FILES_OF_DESIGN = ["design", "preview", "reference"];
 const hasDesignFiles = (order) => (
@@ -38,39 +38,29 @@ const hasDesignFiles = (order) => (
   || (order.order_files || []).some((file) => FILES_OF_DESIGN.includes(file.category) && file.status === "uploaded" && !file.deleted_at)
 );
 
-/** Whether another person can have the stage it is in: Diseño, until it has files; Caja, until something is paid. */
+/** Whether another person can have the stage it is in: Diseño, until it has files, and Entrega. */
 export function canChangeHolder(order) {
   if (isStopped(order)) return false;
   const stage = getSemiAdminStage(order);
-  if (stage === "design") return !hasDesignFiles(order);
-  if (stage === "quote") return normalizePaymentStatus(order.payment_status) === PAYMENT_STATUS.PENDING;
-  return stage === "delivery";
+  return stage === "delivery" || (stage === "design" && !hasDesignFiles(order));
 }
 
-/** They have its Caja and there is an invoice to collect. The rest of one whose order was delivered belongs to Créditos. */
-export const canCollectInvoice = (order, invoice, actorId) => (
-  Boolean(actorId) && order.quote_id === actorId && !isStopped(order) && isInvoiceCollectable(getRulingInvoice(invoice))
+/** Whether they still prepare it: the ones they created, until Diseño has it. */
+export const canPrepare = (order, actorId) => (
+  Boolean(actorId) && [order.created_by, order.seller_id].includes(actorId) && getSemiAdminStage(order) === "sales" && !isStopped(order)
+);
+/** Any order that nobody paid, before Producción (owner decision D3, 2026-12-17). */
+export const canCancelOrder = (order) => (
+  ["sales", "design", "quote"].includes(getSemiAdminStage(order)) && !order.is_archived && order.payment_status === PAYMENT_STATUS.PENDING
 );
 
-/** They have its Caja and there is a payment to write, in an order without an invoice. */
-export const canCollectOrder = (order, invoice, actorId) => (
-  Boolean(actorId) && order.quote_id === actorId && !getRulingInvoice(invoice) && ["register", "complete"].includes(getPaymentMode(order))
+/** The files of an order that they designed and also make, while it is in Producción. */
+export const getOwnFiles = (order, actorId) => (
+  Boolean(actorId) && order.designer_id === actorId && getSemiAdminStage(order) === "production"
+    ? (order.order_production_files || []).filter((file) => file.assigned_to === actorId && file.design_asset_role !== "reference")
+    : []
 );
-
-/** Caja said yes and it still waits for somebody to send it to Producción. */
-export const isAuthorizedInQuote = (order, invoice) => (
-  isOrderStatus(order.status, ORDER_STATUS.IN_QUOTE)
-  && Boolean(order.production_authorized_at && order.production_authorized_by)
-  && (!getRulingInvoice(invoice) || isInvoiceAuthorized(invoice))
-);
-
-/** Whose turn it is once Caja said yes, { stage, id }: whoever prepared the order sends it to Producción. Null before. */
-export const getSender = (order, invoice) => {
-  if (!isAuthorizedInQuote(order, invoice)) return null;
-  return isExternalDesign(order) ? { stage: "sales", id: order.seller_id || order.created_by || null } : { stage: "design", id: order.designer_id || null };
-};
-
-/** Whoever designed it, brought it with its design or has its Caja sends it to Producción. */
-export const canSendToProduction = (order, actorId) => Boolean(actorId) && !isStopped(order) && (
-  order.quote_id === actorId || (isExternalDesign(order) ? [order.seller_id, order.created_by] : [order.designer_id]).includes(actorId)
+/** The ones that are still to do, unless the order is stopped. */
+export const getOwnFilesToDo = (order, actorId) => (
+  isStopped(order) ? [] : getOwnFiles(order, actorId).filter((file) => file.status !== PRODUCTION_FILE_STATUS.COMPLETED && !file.problem)
 );

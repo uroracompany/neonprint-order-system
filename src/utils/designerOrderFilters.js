@@ -3,17 +3,17 @@
 import { ORDER_STATUS, normalizeOrderStatus } from "./constants";
 import { getActiveStat, getBoardPageOptions, hasBoardFilters } from "./boardPageOptions";
 import { hasDesignerGaps } from "./designerOrderRules";
-import { isReturnedDesignerOrder } from "./designerOrderEdits";
 import { getOrderDeadlineState } from "./orderDeadline";
 import { matchesDelivery, matchesOrderText, matchesPriority } from "./orderListFilters";
-import { getReturnedFiles } from "./orderStage";
+import { getReturnedFiles, isOrderReturned } from "./orderStage";
+import { isPaidWaiting } from "./quoteOrderRules";
 import { getNow } from "./serverTime";
 
-// Where the order is for the designer. "Por producir" is an order in Caja that Caja already authorised.
+// Where the order is for the designer. "waiting": it was paid, and something keeps it from Producción.
 export const DESIGNER_STAGES = {
   DESIGN: "design",
   QUOTE: "quote",
-  TO_PRODUCE: "to_produce",
+  WAITING: "waiting",
 };
 
 export const DESIGNER_FILTER_DEFAULTS = { archive: "all", stage: "all", work: "all", priority: "all", delivery: "all", client: "all" };
@@ -22,7 +22,7 @@ export const DESIGNER_FILTER_DEFAULTS = { archive: "all", stage: "all", work: "a
 export const DESIGNER_STAT_FILTERS = {
   design: { archive: "active", stage: DESIGNER_STAGES.DESIGN },
   quote: { archive: "active", stage: DESIGNER_STAGES.QUOTE },
-  toProduce: { archive: "active", stage: DESIGNER_STAGES.TO_PRODUCE },
+  waiting: { archive: "active", stage: DESIGNER_STAGES.WAITING },
   returned: { archive: "returned" },
 };
 
@@ -30,14 +30,15 @@ export const getDesignerActiveStat = (filters) => getActiveStat(filters, DESIGNE
 export const hasDesignerFilters = (filters) => hasBoardFilters(filters, DESIGNER_FILTER_DEFAULTS);
 export const getDesignerPageOptions = (options) => getBoardPageOptions({ ...options, defaults: DESIGNER_FILTER_DEFAULTS });
 
-// Each designer keeps their own archive; what Ventas archives stays in this list.
+// Each designer keeps their own archive; what somebody else archives stays in this list.
 const isDesignerOrderArchived = (order) => Boolean(order.is_archived_designer);
-const isReturned = (order) => isReturnedDesignerOrder(order) && !isDesignerOrderArchived(order);
+const isReturned = (order) => isOrderReturned(order) && !isDesignerOrderArchived(order);
 
 function getDesignerStage(order) {
   const status = normalizeOrderStatus(order.status);
-  if (status === ORDER_STATUS.IN_DESIGN) return isReturnedDesignerOrder(order) ? "returned" : DESIGNER_STAGES.DESIGN;
-  if (status === ORDER_STATUS.IN_QUOTE) return order.production_authorized_at ? DESIGNER_STAGES.TO_PRODUCE : DESIGNER_STAGES.QUOTE;
+  if (isPaidWaiting(order)) return DESIGNER_STAGES.WAITING;
+  if (status === ORDER_STATUS.IN_DESIGN) return isOrderReturned(order) ? "returned" : DESIGNER_STAGES.DESIGN;
+  if (status === ORDER_STATUS.IN_QUOTE) return DESIGNER_STAGES.QUOTE;
   return status;
 }
 
@@ -66,7 +67,7 @@ export function filterDesignerOrders(orders, { search = "", filters = DESIGNER_F
 }
 
 export function summarizeDesignerOrders(orders) {
-  const summary = { total: orders.length, active: 0, archived: 0, returned: 0, design: 0, quote: 0, toProduce: 0 };
+  const summary = { total: orders.length, active: 0, archived: 0, returned: 0, design: 0, quote: 0, waiting: 0 };
   orders.forEach((order) => {
     if (isDesignerOrderArchived(order)) {
       summary.archived += 1;
@@ -77,7 +78,7 @@ export function summarizeDesignerOrders(orders) {
     if (isReturned(order)) summary.returned += 1;
     if (stage === DESIGNER_STAGES.DESIGN) summary.design += 1;
     if (stage === DESIGNER_STAGES.QUOTE) summary.quote += 1;
-    if (stage === DESIGNER_STAGES.TO_PRODUCE) summary.toProduce += 1;
+    if (stage === DESIGNER_STAGES.WAITING) summary.waiting += 1;
   });
   return summary;
 }

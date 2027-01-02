@@ -16,7 +16,6 @@ describe("P0 workflow and R2 catalog contracts", () => {
     expect(migration).toContain("delivery_mark_order_delivered");
     expect(migration).toContain("idx_order_files_r2_active_lookup");
     expect(migration).toContain("seller_send_order_to_quote");
-    expect(read("server/seller-order-actions-handler.js")).toContain("send_to_quote: handleSendToQuote");
   });
 
   it("requires an exact active catalog record for signed R2 reads", () => {

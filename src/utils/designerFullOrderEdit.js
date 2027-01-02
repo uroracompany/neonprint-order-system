@@ -22,12 +22,3 @@ export const canEditDesignerFullOrder = (order, actorId) => Boolean(
   && !order?.is_archived_designer
   && order?.operational_status !== "blocked"
 );
-
-export const getActiveDesignerFiles = (order) => {
-  const files = Array.isArray(order?.order_production_files) ? order.order_production_files : [];
-  const activeRole = getActiveDesignerAssetRole(order?.order_design_type);
-
-  return files.filter((file) => (
-    file?.design_asset_role === activeRole
-  ));
-};

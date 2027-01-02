@@ -37,11 +37,7 @@ const PRODUCER_AREA_BY_ROLE = {
   ploteo_producer: "ploteo",
 };
 
-const PREORDER_R2_ROLES = new Set(["admin", "seller", "semi_admin", "designer"]);
-// Preserve the established explicit Sales safeguard while the more precise
-// category/stage policy below is rolled out.  It gives callers the same clear
-// response instead of silently broadening the historical quote restriction.
-const SELLER_FILE_WRITE_BLOCKED_STATUSES = new Set(["in_Quote"]);
+const PREORDER_R2_ROLES = new Set(["admin", "semi_admin", "designer"]);
 const ORDER_ASSET_BUCKETS = new Set(["order-docs", "order-previews", "payment-invoice"]);
 const TERMINAL_ORDER_STATUSES = new Set(["in_Completed", "in_Delivered", "cancelled"]);
 const SEMI_ADMIN_ASSET_MANAGE_STATUSES = new Set([
@@ -658,7 +654,7 @@ const requireAuthenticated = async (authHeader = "", env = process.env, { supaba
 };
 
 // Orders with an invoice (ADR 0009). Without its tables, as before the migration, no order has one.
-const hasInvoiceInCaja = async (supabaseAdmin, orderId) => {
+const hasSentInvoice = async (supabaseAdmin, orderId) => {
   const { data, error } = await supabaseAdmin
     .from("order_invoices")
     .select("id")
@@ -668,19 +664,14 @@ const hasInvoiceInCaja = async (supabaseAdmin, orderId) => {
   return !error && Array.isArray(data) && data.length > 0;
 };
 
-const isInvoiceFlowOn = async (supabaseAdmin) => {
-  const { data, error } = await supabaseAdmin.rpc("invoice_flow_enabled");
-  return !error && data === true;
-};
-
 const userCanAccessOrder = async ({ supabaseAdmin, order, userId, role }) => {
   if (!order?.id || !userId) return false;
   if (role === "admin") return true;
   if (role === "semi_admin") return true;
   if (ORDER_ASSIGNMENT_FIELDS.some((field) => order[field] === userId)) return true;
   if (role === "delivery" && ["in_Completed", "in_Delivered"].includes(order.status)) return true;
-  // An invoice waits for the whole Caja, not for one cashier.
-  if (role === "quote") return hasInvoiceInCaja(supabaseAdmin, order.id);
+  // An invoice waits for all of Control de caja, not for one person.
+  if (role === "quote") return hasSentInvoice(supabaseAdmin, order.id);
 
   const areaCode = PRODUCER_AREA_BY_ROLE[role];
   if (!areaCode) return false;
@@ -720,10 +711,7 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
   if (!order || !role) return jsonResponse(403, { error: "No se pudo validar el acceso al archivo." });
   if (action === "read") return null;
   if (category === "payment") {
-    return role === "quote" && order.status === "in_Quote" && order.quote_id === userId
-      && !order.is_archived && !order.is_archived_admin && order.operational_status !== "blocked"
-      ? null
-      : jsonResponse(403, { error: "Solo el responsable asignado de Caja puede cargar o reemplazar comprobantes." });
+    return jsonResponse(403, { error: "No puedes cargar el comprobante de esta orden." });
   }
   const isSemiAdminAssetParticipant = role === "semi_admin"
     && category !== "payment"
@@ -750,30 +738,16 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
       || order.is_archived) {
     return jsonResponse(409, { error: "No se pueden modificar archivos de una orden cerrada o archivada." });
   }
-  if (role === "seller" && SELLER_FILE_WRITE_BLOCKED_STATUSES.has(order?.status)) {
-    return jsonResponse(409, { error: "No se pueden modificar archivos de una orden en cotizacion." });
-  }
   if (order.operational_status === "blocked") {
     return jsonResponse(409, { error: "La orden esta bloqueada. Resuelve el bloqueo antes de modificar archivos." });
   }
   if (role === "admin") return null;
-  if (role === "quote") {
-    return category === "payment" && order.status === "in_Quote"
-      ? null
-      : jsonResponse(403, { error: "Caja solo puede administrar comprobantes durante la cotizacion." });
-  }
   if (role === "designer") {
     if (assignedDesignerCanManageDesignFile) return null;
 
     return category !== "payment" && order.status === "in_Design" && order.order_design_type === "INTERNAL_DESING"
       ? null
       : jsonResponse(403, { error: "Diseño solo puede modificar archivos de diseño interno en su etapa." });
-  }
-  if (role === "seller") {
-    const sellerStage = order.status === "Pending" && order.order_design_type === "EXTERNAL_DESING";
-    return category !== "payment" && sellerStage
-      ? null
-      : jsonResponse(403, { error: "Ventas solo puede modificar archivos de diseño externo mientras la orden esta en Ventas." });
   }
   if (role === "semi_admin") {
     if (canManageSemiAdminAssets) return null;
@@ -783,25 +757,22 @@ export const validateOrderAssetAction = ({ order, role, userId, category, action
 };
 
 // The photos of what the client sent, which can be a receipt: whoever attends the client brings them until the order is delivered
-// (ADR 0018); Producción, the ones of a file with a problem. And what an order with an invoice adds: its designer brings the photo of the payment, Caja the one of the next
-// payments, and its designer the voucher while Caja collects. Never replaces validateOrderAssetAction: it is asked only after that
+// (ADR 0018, 0022); Producción, the ones of a file with a problem. And what an order with an invoice adds: Control de caja brings the
+// photo of the payments and the official invoice, and its designer the voucher until the payment is confirmed. Never replaces validateOrderAssetAction: it is asked only after that
 // one said no.
 const canWriteInvoicedOrderAsset = async ({ supabaseAdmin, order, role, userId, category }) => {
   if (order.operational_status === "blocked") return false;
   // A credit can be paid long after its order was closed and archived.
-  if (role === "quote") return category === "payment" && order.status !== "cancelled" && hasInvoiceInCaja(supabaseAdmin, order.id);
+  if (role === "quote") return category === "payment" && order.status !== "cancelled" && hasSentInvoice(supabaseAdmin, order.id);
   if (role === "admin") return category === "payment" && order.status !== "cancelled";
   if (order.is_archived || order.is_archived_admin) return false;
   // What shows Diseño what is wrong with a file. That this person works in its area was already checked.
   if (PRODUCER_AREA_BY_ROLE[role]) return category === "reference" && ["in_Production", "in_Termination"].includes(order.status);
   const isItsDesigner = ["designer", "semi_admin"].includes(role) && order.designer_id === userId && !order.is_archived_designer;
   if (category === "payment") {
-    const isAttended = role === "semi_admin" || (role === "seller" && [order.seller_id, order.created_by].includes(userId));
-    if (isAttended && !["in_Delivered", "cancelled"].includes(order.status)) return true;
-    const carries = isItsDesigner && order.status === "in_Design";
-    return carries && order.payment_status === "Pending_Payment" && isInvoiceFlowOn(supabaseAdmin);
+    return (role === "semi_admin" || isItsDesigner) && !["in_Delivered", "cancelled"].includes(order.status);
   }
-  return category === "preview" && isItsDesigner && order.status === "in_Quote" && hasInvoiceInCaja(supabaseAdmin, order.id);
+  return category === "preview" && isItsDesigner && order.status === "in_Quote" && hasSentInvoice(supabaseAdmin, order.id);
 };
 
 export const authorizeOrderAssetWrite = async ({ supabaseAdmin, order, role, userId, category, action }) => {
@@ -1190,11 +1161,11 @@ export async function handleInitiateFileUpload(payload = {}, env = process.env) 
   const access = await loadOrderForAccess({ supabaseAdmin, orderId, userId: user.id, role: profile.role });
   if (access.error) {
     if (access.error.status === 404) {
-      // Payment evidence belongs to a persisted order with an assigned Caja
-      // owner; unlike design assets, it must never use the pre-order upload
+      // Payment evidence belongs to a persisted order with its people;
+      // unlike design assets, it must never use the pre-order upload
       // reservation flow.
       if (category === "payment") {
-        return jsonResponse(403, { error: "Los comprobantes de pago requieren una orden existente y un responsable de Caja asignado." });
+        return jsonResponse(403, { error: "Los comprobantes de pago requieren una orden existente." });
       }
       if (
         PREORDER_R2_ROLES.has(profile.role) &&

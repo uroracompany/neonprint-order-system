@@ -13,7 +13,6 @@ vi.mock("../utils/fileThumbnail", () => ({ createFileThumbnail: async () => "dat
 vi.mock("../utils/orderFileThumbnails", () => ({ saveOrderThumbnail: mocks.saveOrderThumbnail }));
 vi.mock("../hooks/useProductionTeam", () => ({ useProductionTeam: () => ({ team: mocks.team, reload: vi.fn() }) }));
 
-import CollectExpressWindow from "../components/express/CollectExpressWindow";
 import ExpressFilesWindow from "../components/express/ExpressFilesWindow";
 import ExpressWindow from "../components/express/ExpressWindow";
 import { useExpressOrders } from "../hooks/useExpressOrders";
@@ -31,9 +30,9 @@ const TEAM = {
     { id: "ramiro", name: "Ramiro Peña", role: "ploteo_producer" }, { id: "milka", name: "Milka Díaz", role: "ploteo_producer" },
   ],
 };
-const product = (more) => ({ ...newExpressProduct(), description: "Logo", price: "350", area: "digital", ...more });
-const draftOf = (products, more) => ({ ...newExpressDraft({ id: "c1", name: "Boutique Lía" }), products, ...more });
 const picture = (name) => new File(["x"], name, { type: "image/png" });
+const product = (more) => ({ ...newExpressProduct(), description: "Logo", price: "350", area: "digital", file: picture("logo.png"), ...more });
+const draftOf = (products, more) => ({ ...newExpressDraft({ id: "c1", name: "Boutique Lía" }), products, ...more });
 
 const EXPRESS = [{ name: "Logo", area: "dtf", type: "uv", person: "ana", file: null }, { name: "Banner", area: "ploteo", type: "estandar", person: "ramiro", file: null }];
 const orderOf = (more, files = []) => makeDesignerOrder({ status: "in_Quote", preview_image: null, express: EXPRESS, ...more }, files);
@@ -62,6 +61,8 @@ describe("what an express invoice asks for", () => {
     expect(problemOf([product({ area: "dtf", type: "uv" })])).toBe("Elige quién lo hace");
     expect(problemOf([product({ price: "" })])).toBe("Falta el precio");
     expect(problemOf([product(), product({ area: "" })])).toBe("Producto 2: elige el departamento");
+    expect(problemOf([product({ file: null })])).toBe("Falta el archivo para imprimir");
+    expect(problemOf([product(), product({ file: null })])).toBe("Falta el archivo del producto 2");
     expect(problemOf([product()], { location: "whatsapp" })).toBe("Falta la foto del comprobante de pago");
     expect(checkExpressDraft(draftOf([product(), product({ price: "1,200", quantity: "2" })]), TEAM)).toEqual({ total: 2750, problem: "" });
   });
@@ -100,25 +101,23 @@ describe("the order of an express invoice", () => {
     expect(positions(makeDesignerOrder({ status: "in_Quote" }))).toEqual([]);
   });
 
-  it("asks Diseño for the file while Caja has it, and waits while it uploads", () => {
-    const view = presentDesignerOrder(orderOf(), { actorId: ME, invoice });
-    expect(view.notice).toBe("En Caja. Falta el archivo");
+  it("asks Diseño for the file that could not be uploaded, and waits while it uploads", () => {
+    const view = presentDesignerOrder(orderOf(), { actorId: ME, invoice, fileUpload: "failed" });
+    expect(view.notice).toBe("Su archivo no se pudo subir. Súbelo otra vez");
     expect(view.primary).toMatchObject({ key: "express_file", label: "Subir archivo" });
-    expect(presentDesignerOrder(orderOf(), { actorId: ME, invoice: { ...invoice, status: "paid" } }).notice).toBe("Ya pagó. Sube el archivo y pasa a Producción");
     expect(presentDesignerOrder(orderOf(), { actorId: ME, invoice, fileUpload: "uploading" })).toMatchObject({ notice: "Subiendo su archivo…", primary: { disabled: true } });
   });
 
   it("only waits for the payment once it has its files, without asking for the voucher", () => {
     const order = orderOf({}, [makeFile("a.png"), makeFile("b.png")]);
     const view = presentDesignerOrder(order, { actorId: ME, invoice });
-    expect(view.notice).toBe("Espera su pago en Caja");
-    expect(view.primary).toMatchObject({ disabled: true, reason: "Pasa sola a Producción cuando Caja la cobre" });
+    expect(view.notice).toBe("Espera en Control de caja, factura F-1001");
+    expect(view.primary).toMatchObject({ disabled: true, reason: "Espera en Control de caja" });
     expect(getDesignerPage(view, { actorId: ME }).checks.map(({ key }) => key)).not.toContain("voucher");
   });
 
-  it("is collected in the list by Caja, which reads what it is", () => {
-    expect(presentInvoice(invoice, { collects: true })).toMatchObject({ primary: { key: "collect", label: "Cobrar" }, notice: "DTF UV y Ploteo Estándar. La envió Mónica Pérez" });
-    expect(presentInvoice({ ...invoice, status: "partial", paid: 100, balance: 2650 }, { collects: true }).primary.key).toBe("view");
+  it("is collected in the list by Control de caja, which reads what it is", () => {
+    expect(presentInvoice(invoice, { collects: true })).toMatchObject({ primary: { key: "view", label: "Registrar y confirmar" }, notice: "DTF UV y Ploteo Estándar. La envió Mónica Pérez" });
   });
 });
 
@@ -138,9 +137,11 @@ describe("window of the express invoice", () => {
     write("Precio", "350");
   };
 
+  const choose = (index = 0) => act(async () => { fireEvent.change(screen.getByRole("dialog").querySelectorAll("input[type=file]")[index], { target: { files: [picture(`logo-${index}.png`)] } }); });
+
   it("makes two products of two departments, and no more than two", async () => {
     const { onCreate } = open();
-    expect(button("Enviar a Caja")).toBeDisabled();
+    expect(button("Enviar a Control de caja")).toBeDisabled();
     writeFirst();
     await press("Agregar otro producto");
     expect(screen.queryByRole("button", { name: "Agregar otro producto" })).not.toBeInTheDocument();
@@ -149,7 +150,11 @@ describe("window of the express invoice", () => {
     fireEvent.click(button("Estándar"));
     write("Precio", "1200");
     expect(button("Editar el producto 1")).toHaveTextContent("DTF UV");
-    await press("Enviar a Caja");
+    await choose(0);
+    expect(screen.getByText("Falta el archivo del producto 2")).toBeInTheDocument();
+    expect(button("Enviar a Control de caja")).toBeDisabled();
+    await choose(1);
+    await press("Enviar a Control de caja");
     const [orderId, draft] = onCreate.mock.calls[0];
     expect(orderId).toMatch(/^[0-9a-f-]{36}$/);
     expect(draft.products.map(({ area, type, personId }) => [area, type, personId])).toEqual([["dtf", "uv", "ana"], ["ploteo", "estandar", ""]]);
@@ -158,11 +163,12 @@ describe("window of the express invoice", () => {
   it("tries again with the same order, and with another one if something changed", async () => {
     const { onCreate } = open({ onCreate: vi.fn(async () => ({ problem: "No hay conexión." })) });
     writeFirst();
-    await press("Enviar a Caja");
+    await choose();
+    await press("Enviar a Control de caja");
     expect(screen.getByText("No hay conexión.")).toBeInTheDocument();
-    await press("Enviar a Caja");
+    await press("Enviar a Control de caja");
     write("Precio", "400");
-    await press("Enviar a Caja");
+    await press("Enviar a Control de caja");
     const [first, second, third] = onCreate.mock.calls.map(([orderId]) => orderId);
     expect(second).toBe(first);
     expect(third).not.toBe(first);
@@ -179,19 +185,7 @@ describe("window of the express invoice", () => {
   });
 });
 
-describe("collecting it and uploading its files", () => {
-  it("is always collected whole, with its code and how it was paid", async () => {
-    const onCollect = vi.fn(async () => ({ problem: "La factura cambió." }));
-    render(<CollectExpressWindow invoice={invoice} onClose={vi.fn()} onCollect={onCollect} onReturn={vi.fn()} onOpen={vi.fn()} />);
-    const collect = button("Cobrar RD$ 2,750");
-    write("Código de facturación", " B-9001 ");
-    expect(collect).toBeDisabled();
-    fireEvent.click(button("Efectivo"));
-    await act(async () => { fireEvent.submit(collect.form); });
-    expect(onCollect).toHaveBeenCalledExactlyOnceWith({ mode: "full", amount: 2750, method: "cash", code: "B-9001" });
-    expect(screen.getByText("La factura cambió.")).toBeInTheDocument();
-  });
-
+describe("uploading its files", () => {
   it("saves only the files that were chosen", async () => {
     const onSave = vi.fn();
     render(<ExpressFilesWindow order={orderOf()} missing={getMissingExpressFiles(orderOf())} onClose={vi.fn()} onSave={onSave} />);
@@ -216,14 +210,26 @@ describe("making it", () => {
     mocks.rpc.mockImplementation(async (name) => ({ data: name === "create_express_order" ? { ...invoice, status: "sent" } : false, error: null }));
   });
 
-  it("makes the order in one call and uploads its file afterwards, the picture after the file", async () => {
+  it("makes the order in one call, uploads its files and only then sends it", async () => {
     start();
-    expect(await create(draftOf([product({ file: picture("logo.png") }), product()]))).toEqual({});
-    expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["create_express_order", "attach_express_file"]);
+    mocks.saveInvoice.mockResolvedValueOnce({ data: invoice, error: null });
+    expect(await create(draftOf([product(), product()]))).toEqual({});
+    expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["create_express_order", "attach_express_file", "attach_express_file"]);
     expect(mocks.rpc.mock.calls[1][1]).toEqual({ p_order_id: ORDER_ID, p_position: 0, p_order_file_id: "of-1" });
     expect(mocks.saveOrderThumbnail.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.rpc.mock.invocationCallOrder[1]);
-    expect(onMessage).toHaveBeenCalledExactlyOnceWith("Factura F-1001 enviada a Caja");
+    expect(mocks.saveInvoice).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ send: true }));
+    expect(mocks.saveInvoice.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.rpc.mock.invocationCallOrder[2]);
+    expect(onMessage.mock.calls.map(([text]) => text)).toEqual(["Orden creada. Subiendo su archivo…", "Factura F-1001 enviada a Control de caja"]);
     expect(express.current.uploads).toEqual({});
+  });
+
+  it("does not send the order when a file could not be uploaded", async () => {
+    start();
+    mocks.uploadDesignFile.mockRejectedValueOnce(new Error("Failed to fetch"));
+    expect(await create(draftOf([product()]))).toEqual({});
+    expect(mocks.saveInvoice).not.toHaveBeenCalled();
+    expect(onMessage).toHaveBeenLastCalledWith(expect.stringMatching(/^La orden quedó guardada en Diseño, sin enviar: /), "error");
+    expect(express.current.uploads).toEqual({ [ORDER_ID]: "failed" });
   });
 
   it("sends the one paid by WhatsApp with its photo, and says where the order is if it could not", async () => {
@@ -236,7 +242,7 @@ describe("making it", () => {
 
     mocks.uploadReceipt.mockResolvedValueOnce({ problem: "La foto no se pudo subir." });
     expect(await create(draft)).toEqual({});
-    expect(onMessage).toHaveBeenLastCalledWith("La orden quedó guardada en Diseño, pero su factura no se envió: La foto no se pudo subir.", "error");
+    expect(onMessage).toHaveBeenLastCalledWith("La orden quedó guardada en Diseño, sin enviar: La foto no se pudo subir.", "error");
   });
 
   it("makes nothing if the database says no", async () => {

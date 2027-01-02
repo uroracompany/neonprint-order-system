@@ -70,10 +70,7 @@ describe("flujo de produccion en caja", () => {
   it("muestra solo areas participantes en el modal de asignacion de produccion", () => {
     const modal = readProjectFile("src/components/orders/ProductionAssignmentModal.jsx");
 
-    expect(modal).toContain("getParticipatingProductionAreaCodes");
-    expect(modal).toContain("source.filter((item) => participating.includes(item.code))");
-    expect(modal).toContain("hasUnclassifiedProductionFiles");
-    expect(modal).toContain("Clasifica todos los archivos antes de continuar.");
+    expect(modal).toContain("files.some((file) => file.production_area_code === area.code)");
     expect(modal).toContain("<BoardWindow");
   });
 

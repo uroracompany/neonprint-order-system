@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
+import { describe, expect, it } from "vitest";
 import { groupOrderReturnHandoffs } from "../hooks/useOrderReturnHandoffs";
-import PageSeller from "../pages/pages-seller";
 import PageDesigner from "../pages/page-designer";
 import PageQuote from "../pages/page-quote";
 
@@ -13,27 +10,8 @@ const read = (...segments) => fs.readFileSync(path.join(root, ...segments), "utf
 
 describe("order return handoffs", () => {
   it("loads every affected workflow page", () => {
-    expect(PageSeller).toBeTypeOf("function");
     expect(PageDesigner).toBeTypeOf("function");
     expect(PageQuote).toBeTypeOf("function");
-  });
-
-  it("requires a correction note before returning an order to Caja", () => {
-    const onConfirm = vi.fn();
-    render(
-      <ReturnToCashierWindow
-        order={{ id: "order-123", client_name: "Cliente" }}
-        handoff={{ id: "handoff-1", cashier_name: "Caja Uno", return_reason: "Falta el sangrado" }}
-        onClose={vi.fn()}
-        onConfirm={onConfirm}
-      />
-    );
-
-    expect(screen.getByRole("note")).toHaveTextContent("Caja pidió: Falta el sangrado");
-    expect(screen.getByRole("button", { name: "Regresar a Caja" })).toBeDisabled();
-    fireEvent.change(screen.getByRole("textbox", { name: "¿Qué corregiste?" }), { target: { value: "Se corrigió el arte final." } });
-    fireEvent.click(screen.getByRole("button", { name: "Regresar a Caja" }));
-    expect(onConfirm).toHaveBeenCalledWith("Se corrigió el arte final.");
   });
 
   it("keeps pending return labels independent for each order and recipient", () => {

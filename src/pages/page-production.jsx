@@ -1,12 +1,10 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import LastFileWindow from "../components/production/LastFileWindow";
-import ProblemWindow from "../components/production/ProblemWindow";
 import ProductionOrderPage from "../components/production/ProductionOrderPage";
-import StopWindow from "../components/production/StopWindow";
 import ShareBoard from "../components/production/ShareBoard";
 import TransferWindow from "../components/production/TransferWindow";
 import WorkBoard from "../components/production/WorkBoard";
+import WorkWindows from "../components/production/WorkWindows";
 import BoardToast from "../components/workbench/BoardToast";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
@@ -175,9 +173,7 @@ export default function ProductionPage() {
           ) : <OrderPageLoading />}
         </BoardPage>
       )}
-      {steps.delivering && <LastFileWindow item={steps.delivering} returned={returns?.[steps.delivering.file.order_id]} busy={steps.saving.has(steps.delivering.id)} onClose={steps.stopDelivering} onConfirm={steps.deliver} />}
-      {steps.reporting && <ProblemWindow item={steps.reporting} designer={names[steps.reporting.order.order.designer_id]} busy={steps.saving.has(steps.reporting.id)} onConfirm={steps.report} onClose={steps.stopReporting} />}
-      {steps.stopping && <StopWindow item={steps.stopping} others={getMachineWork(work, steps.stopping).filter(canStopWork)} busy={steps.saving.has(steps.stopping.id)} onConfirm={steps.stop} onClose={steps.cancelStop} />}
+      <WorkWindows steps={steps} names={names} returns={returns} getOthers={(item) => getMachineWork(work, item).filter(canStopWork)} />
       {transferring && <TransferWindow item={transferring} busy={steps.saving.has(transferring.id)} onConfirm={transfer} onClose={() => setTransferring(null)} />}
       {/* A window hides the confirmation of the step before, not what went wrong in it. */}
       <BoardToast toast={(transferring || steps.delivering || steps.reporting || steps.stopping) && toast?.type !== "error" ? null : toast} aside={isPageOpen} />

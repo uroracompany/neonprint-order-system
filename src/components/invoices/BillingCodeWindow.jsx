@@ -1,4 +1,4 @@
-// Corrects the billing code of an invoice that Caja already collected, or adds the one it does not have.
+// Corrects the billing code of an invoice that was already confirmed, or adds the one it does not have.
 // Mount it to open it. onSaved(): the invoice changed, read it again. onMessage(text).
 import { useId, useState } from "react";
 import { changeBillingCode, getInvoiceError, isInvoiceStale } from "../../services/invoicesService";

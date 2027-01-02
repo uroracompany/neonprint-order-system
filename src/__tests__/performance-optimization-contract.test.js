@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 const read = (file) => readFileSync(resolve(process.cwd(), file), "utf8");
 
 const notifications = read("src/hooks/useNotifications.js");
-const seller = read("src/pages/pages-seller.jsx");
 const quote = read("src/hooks/useQuoteOrders.js");
 const production = read("src/services/productionService.js");
 const delivery = read("src/hooks/useDeliveryOrders.js");
@@ -17,14 +16,6 @@ describe("performance optimization contracts", () => {
   it("keeps notification and admin list payloads explicit", () => {
     expect(notifications).toContain("NOTIFICATION_SELECT_COLUMNS");
     expect(notifications).toContain(".select(NOTIFICATION_SELECT_COLUMNS)");
-  });
-
-  it("does not load the recent orders that the seller page no longer shows", () => {
-    // Sales never showed the recent orders after its redesign, so it does not ask for them.
-    expect(seller).toContain("includeDashboard: false,");
-    expect(seller).not.toContain("includeDashboard: true");
-    expect(seller).toContain("hasOwnProperty.call(result || {}, \"summary\")");
-    expect(seller).toContain('const isReturnedFilter = filters.archive === "returned";');
   });
 
   it("uses shared projections and avoids the unbounded quote fallback", () => {

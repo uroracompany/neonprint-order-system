@@ -95,10 +95,7 @@ describe("registered client order enforcement", () => {
   });
 
   it("sales and admin forms require a selected registered client and keep visible fields read-only", () => {
-    const seller = readProjectFile("src/pages/pages-seller.jsx");
-
-    expect(seller).toContain("<NewOrderWindow");
-    expect(readProjectFile("src/services/sellerOrdersService.js")).toContain("client_id: client.id,");
+    expect(readProjectFile("src/services/newOrderService.js")).toContain("client_id: client.id,");
   });
 
   it("shared create order flow keeps sales upload, production, and audit defaults for admin", () => {
@@ -143,10 +140,7 @@ describe("registered client order enforcement", () => {
   });
 
   it("order forms no longer use manual client edit helpers", () => {
-    const seller = readProjectFile("src/pages/pages-seller.jsx");
     const clients = readProjectFile("src/utils/clients.js");
-
-    expect(seller).not.toContain("getManualClientEditFields");
     expect(clients).not.toContain("getManualClientEditFields");
   });
 });

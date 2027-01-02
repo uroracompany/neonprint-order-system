@@ -25,7 +25,7 @@ export default function StopWindow({ item, others, busy = false, onConfirm, onCl
           </div>
         </div>
       )}
-      hint="Se queda en su paso, marcado, hasta que pulses Seguir. Ventas y Administración ven el motivo."
+      hint="Se queda en su paso, marcado, hasta que pulses Seguir. Diseño y Administración ven el motivo."
       confirmLabel="Parar"
       busyLabel="Guardando…"
       stage="production"

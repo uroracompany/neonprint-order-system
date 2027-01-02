@@ -38,7 +38,7 @@ const makeAdminUpdateClient = ({
     id: "user-1",
     name: "Maria",
     email: "maria@example.com",
-    role: "seller",
+    role: "quote",
     employment_status: true,
   },
 } = {}) => {
@@ -198,10 +198,10 @@ const makeAdminListClient = ({
   tokenError = null,
   currentRole = "admin",
   currentProfileError = null,
-  users = [{ id: "user-1", name: "Ana", email: "ana@example.com", role: "seller", employment_status: true }],
+  users = [{ id: "user-1", name: "Ana", email: "ana@example.com", role: "quote", employment_status: true }],
   usersError = null,
   firstUsersError = null,
-  fallbackUsers = [{ id: "user-1", name: "Ana", role: "seller", employment_status: true }],
+  fallbackUsers = [{ id: "user-1", name: "Ana", role: "quote", employment_status: true }],
 } = {}) => {
   const getUserById = vi.fn(async () => ({
     data: tokenUserId ? { user: { id: tokenUserId } } : { user: null },
@@ -281,7 +281,7 @@ const makeAdminSetStatusClient = ({
     id: "user-1",
     name: "Ana",
     email: "ana@example.com",
-    role: "seller",
+    role: "quote",
     employment_status: false,
   },
   statusError = null,
@@ -360,7 +360,7 @@ describe("requireAdmin", () => {
   });
 
   it("rejects a valid token when the profile is not admin", async () => {
-    currentClient = makeAdminListClient({ currentRole: "seller" });
+    currentClient = makeAdminListClient({ currentRole: "quote" });
 
     const result = await requireAdmin(makeAdminToken(), env);
 
@@ -423,7 +423,7 @@ describe("handleAdminUpdateUser", () => {
     userId: "user-1",
     name: "Maria",
     email: "Maria@Example.com",
-    role: "seller",
+    role: "quote",
   };
 
   it("updates auth and profile without changing password when password is empty", async () => {
@@ -443,7 +443,7 @@ describe("handleAdminUpdateUser", () => {
     expect(currentClient.profileUpdate).toHaveBeenCalledWith({
       name: "Maria",
       email: "maria@example.com",
-      role: "seller",
+      role: "quote",
     });
   });
 
@@ -483,7 +483,7 @@ describe("handleAdminUpdateUser", () => {
   });
 
   it("rejects non-admin users before updating anything", async () => {
-    currentClient = makeAdminUpdateClient({ currentRole: "seller" });
+    currentClient = makeAdminUpdateClient({ currentRole: "quote" });
 
     const result = await handleAdminUpdateUser(validPayload, env);
 
@@ -542,7 +542,7 @@ describe("handleAdminUpdateUser", () => {
     expect(currentClient.profileUpdate).toHaveBeenCalledWith({
       name: "Maria",
       email: "maria@example.com",
-      role: "seller",
+      role: "quote",
     });
     expect(currentClient.authUpdate).not.toHaveBeenCalled();
   });
@@ -671,7 +671,7 @@ describe("handleAdminCreateUser", () => {
       name: "Carlos",
       email: "carlos@example.com",
       password: "abcdefghijklm",
-      role: "seller",
+      role: "quote",
     }, env);
 
     expect(result.status).toBe(200);
@@ -687,7 +687,7 @@ describe("handleAdminCreateUser", () => {
       name: "Carlos",
       email: "correo-invalido",
       password: "SecurePass123",
-      role: "seller",
+      role: "quote",
     }, env);
 
     expect(result.status).toBe(400);
@@ -702,7 +702,7 @@ describe("handleAdminCreateUser", () => {
       name: "Carlos",
       email: "carlos@example.com",
       password: "SecurePass123",
-      role: "seller",
+      role: "quote",
     }, env);
 
     expect(result.status).toBe(409);
@@ -719,7 +719,7 @@ describe("handleAdminCreateUser", () => {
       name: "Carlos",
       email: "carlos@example.com",
       password: "abcdefghijklm",
-      role: "seller",
+      role: "quote",
     }, env);
 
     expect(result.status).toBe(409);
@@ -743,12 +743,12 @@ describe("handleAdminListUsers", () => {
 
     expect(result.status).toBe(200);
     expect(result.body.users).toEqual([
-      { id: "user-1", name: "Ana", email: "ana@example.com", role: "seller", employment_status: true, created_at: null },
+      { id: "user-1", name: "Ana", email: "ana@example.com", role: "quote", employment_status: true, created_at: null },
     ]);
   });
 
   it("rejects non-admin users", async () => {
-    currentClient = makeAdminListClient({ currentRole: "seller" });
+    currentClient = makeAdminListClient({ currentRole: "quote" });
 
     const result = await handleAdminListUsers({}, { ...env, authHeader: makeAdminToken() });
 
@@ -766,7 +766,7 @@ describe("handleAdminListUsers", () => {
 
     expect(result.status).toBe(200);
     expect(result.body.users).toEqual([
-      { id: "user-1", name: "Ana", email: "", role: "seller", employment_status: true, created_at: null },
+      { id: "user-1", name: "Ana", email: "", role: "quote", employment_status: true, created_at: null },
     ]);
     expect(currentClient.orderFallbackUsers).toHaveBeenCalled();
   });
@@ -794,14 +794,14 @@ describe("handleAdminSetUserStatus", () => {
       id: "user-1",
       name: "Ana",
       email: "ana@example.com",
-      role: "seller",
+      role: "quote",
       employment_status: false,
       created_at: null,
     });
   });
 
   it("rejects status updates from non-admin users", async () => {
-    currentClient = makeAdminSetStatusClient({ currentRole: "seller" });
+    currentClient = makeAdminSetStatusClient({ currentRole: "quote" });
 
     const result = await handleAdminSetUserStatus({
       userId: "user-1",

@@ -43,7 +43,7 @@ const getMessage = (error, fallback) => getOrderActionError(error, fallback, "de
 export function useDesignerFiles({ order, editable, refresh, onUploadFailed }) {
   const orderId = order.id;
   const assignments = order.order_production_assignments;
-  const { team, reload: reloadTeam } = useProductionTeam();
+  const { team, reload: reloadTeam } = useProductionTeam(order.designer_id);
   const { getThumbnail, addThumbnail } = useOrderThumbnails(orderId, { canSave: editable });
   const [drafts, setDrafts] = useKeptState(`${orderId}/file-drafts`, NONE);
   const [saving, setSaving] = useKeptState(`${orderId}/file-saving`, NONE);

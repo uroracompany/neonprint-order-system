@@ -1,5 +1,5 @@
-// Facturas of the admin: the switch that decides how the orders reach Caja, every invoice and, in the page of one, the way to
-// void it, correct it or change its billing code. Collecting belongs to Caja. `onMessage(type, text)`: the notice of Administración.
+// Facturas of the admin: every invoice and, in the page of one, the way to void it, correct it or change its billing code. Confirming a
+// payment is done in the page of its order, with the hat of Control de caja. `onMessage(type, text)`: the notice of Administración.
 // `choice`: what goes over the list, to see something else.
 import { useState } from "react";
 import { useInvoiceAddress } from "../../hooks/useInvoiceAddress";
@@ -15,7 +15,6 @@ import InvoicePage from "../invoices/InvoicePage";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import ReasonWindow from "../workbench/orderforms/ReasonWindow";
 import OrderPageLoading from "../workbench/orderpage/OrderPageLoading";
-import InvoiceFlowCard from "./InvoiceFlowCard";
 
 const VOID_REASONS = ["El cliente canceló el pedido", "Hay un monto equivocado", "Se cobró en otra factura"];
 
@@ -58,7 +57,8 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
           onAction={(action) => setDialog(action.key)}
           backLabel="Regresar a las facturas"
           onBack={close}
-          clientFacts={[["La hizo", invoice.owner_name], ["La autorizó", invoice.authorized_by_name]]}
+          hasOfficial
+          clientFacts={[["La hizo", invoice.owner_name], ["La confirmó", invoice.authorized_by_name]]}
         />
         {dialog === "code" && <BillingCodeWindow invoice={invoice} onSaved={list.refresh} onMessage={(text, tone = "success") => onMessage(tone, text)} onClose={() => setDialog(null)} />}
         {dialog === "correct" && <CorrectInvoiceWindow invoice={invoice} onSaved={list.refresh} onMessage={(text, tone) => onMessage(tone, text)} onClose={() => setDialog(null)} />}
@@ -90,7 +90,6 @@ export default function AdminInvoicesModule({ userId, choice, onMessage }) {
         <button type="button" className="ob-pill" onClick={() => setDialog("count")}><BoardIcon name="cash" />Cuadre del día</button>
       </div>
       {dialog === "count" && <CashCountWindow onClose={() => setDialog(null)} />}
-      {list.loaded && <div className="ob-root op iv-flow-place"><InvoiceFlowCard enabled={list.enabled} onChanged={list.refresh} onMessage={(text) => onMessage("success", text)} /></div>}
       <InvoiceBoard list={list} filters={filters} onFiltersChange={setFilters} userId={userId} screen="admin-invoices" onlyTable onAction={(_action, chosen) => openInvoice(chosen.id)} />
     </>
   );

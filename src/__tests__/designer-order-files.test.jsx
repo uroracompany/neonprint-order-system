@@ -5,7 +5,7 @@ const service = vi.hoisted(() => ({ uploadDesignFile: vi.fn(), attachDesignFile:
 const team = vi.hoisted(() => ({ areas: vi.fn(), producers: vi.fn() }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
 vi.mock("../services/designerFilesService", () => service);
-vi.mock("../utils/productionAssignmentOptions", () => ({ loadProductionAreaOptions: team.areas, loadActiveProducers: team.producers }));
+vi.mock("../utils/productionAssignmentOptions", () => ({ loadProductionTeam: async () => ({ areas: await team.areas(), producers: await team.producers() }) }));
 vi.mock("../utils/fileThumbnail", async (original) => ({ ...await original(), createFileThumbnail: vi.fn(async () => null), createThumbnailFromUrl: vi.fn(async () => null) }));
 vi.mock("../utils/orderFileThumbnails", async (original) => ({ ...await original(), loadOrderThumbnails: vi.fn(async () => []), saveOrderThumbnail: vi.fn() }));
 vi.mock("../components/designer/DesignerAssetReviewDrawer", () => ({ default: ({ asset, centered }) => <p>{`Viendo ${asset.name}${centered ? " en el centro" : ""}`}</p> }));

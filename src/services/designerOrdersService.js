@@ -7,28 +7,19 @@ import { editOrder } from "./adminOrdersService";
 import { updateInvoicedOrder } from "./invoicesService";
 import { buildStorageSafeFileName, uploadOrderAsset } from "../utils/uploadOrderAsset";
 
-export const sendOrderToQuote = (order, quoteUserId) => supabase.rpc("designer_send_order_to_quote_with_files", {
-  p_order_id: order.id,
-  p_quote_id: quoteUserId,
-});
-
-// `assignments`: who gets the files of each area.
-export const sendOrderToProduction = (order, assignments) => supabase.rpc("send_order_to_production", {
-  p_order_id: order.id,
-  p_area_assignments: assignments,
-});
-
-// The database refuses it if someone changed the order after it was read.
-export const returnOrderToSales = (order, reason) => supabase.rpc("designer_return_order_to_sales", {
+// Only while nothing was paid. With a payment, Administración cancels it.
+export const cancelDesignerOrder = (order, reason) => supabase.rpc("designer_cancel_order", {
   p_order_id: order.id,
   p_reason: reason,
   p_expected_updated_at: order.updated_at,
 });
 
-// Answers Caja's return: `handoff` is the open one.
-export const returnOrderToCashier = (handoff, note) => supabase.rpc("return_order_to_cashier", {
-  p_handoff_id: handoff.id,
-  p_correction_note: note,
+/** Another designer goes on with it, with its files and its invoice. `note`: what they have to know, or "". */
+export const passOrder = (order, designerId, note) => supabase.rpc("designer_pass_order", {
+  p_order_id: order.id,
+  p_designer_id: designerId,
+  p_note: note || null,
+  p_expected_updated_at: order.updated_at,
 });
 
 const saveOrder = (order, changes) => supabase.rpc("designer_update_full_order", {
@@ -44,8 +35,8 @@ const SAVE_ATTEMPTS = 5;
 
 // Saves some fields of an order in Diseño. The database refuses it if the order changed after it was read; when what
 // changed was something else (a file that finished uploading, for example) it saves over the version that `reload` brings.
-// While Caja has it with its invoice, only the work and the Voucher can change. Each version says where it is: the order may have
-// gone to Caja since it was read. `isAdmin`: Administración saves it, at any stage.
+// While Control de caja has it, only the work and the Voucher can change. Each version says where it is: the order may have
+// gone there since it was read. `isAdmin`: Administración saves it, at any stage.
 export async function updateDesignerOrder(order, changes, reload, { isAdmin = false } = {}) {
   const save = (version) => {
     if (isAdmin) return editOrder(version, changes);
@@ -53,7 +44,7 @@ export async function updateDesignerOrder(order, changes, reload, { isAdmin = fa
   };
   const isSame = (fresh) => fresh && Object.keys(changes).every((field) => JSON.stringify(fresh[field] ?? null) === JSON.stringify(order[field] ?? null));
   let answer = await save(order);
-  // Several times: files that upload together, or Caja while it collects, change the order again before the next save arrives.
+  // Several times: files that upload together, or Control de caja while it has the order, change the order again before the next save arrives.
   for (let attempt = 1; attempt < SAVE_ATTEMPTS && isOrderStale(answer.error); attempt += 1) {
     const fresh = await reload(order.id);
     if (!isSame(fresh)) return answer;
