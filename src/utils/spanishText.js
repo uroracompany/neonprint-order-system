@@ -24,9 +24,9 @@ const ACCENT_FIXES = [
   [/\bdiseno\b/g, "diseño"],
   // Day 6: past-tense verbs that are nouns without the accent; fixed only in the status sentences the server writes.
   [/\bcambio de ([Ee]n [A-Za-zÁÉÍÓÚáéíóúñ]+|[A-ZÁÉÍÓÚ][a-záéíóúñ]+) a\b/g, "cambió de $1 a"],
-  [/\bpaso a (Producción|Caja|Entrega|Diseño|Terminación|Completada|Entregada)\b/g, "pasó a $1"],
+  [/\bpaso a (Producción|Control de caja|Caja|Entrega|Diseño|Terminación|Completada|Entregada)\b/g, "pasó a $1"],
   [/\besta (lista|listo) para\b/g, "está $1 para"],
-  [/\bregreso de (Producción|Caja|Entrega|Diseño)\b/g, "regresó de $1"],
+  [/\bregreso de (Producción|Control de caja|Caja|Entrega|Diseño)\b/g, "regresó de $1"],
 ];
 
 // Order codes are shown upper case everywhere (#A4236F4B); several server messages write them in lower case.

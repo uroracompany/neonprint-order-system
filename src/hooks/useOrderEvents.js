@@ -34,7 +34,7 @@ const getEvents = (timeline, returns) => [
   ...listOnce(timeline).map(getTimelineEvent),
   ...returns.flatMap((item) => [
     { title: `Devuelta a ${item.recipient_name}`, who: item.cashier_name, at: item.returned_at, note: item.return_reason, icon: "back", returned: true },
-    ...(item.responded_at ? [{ title: "Regresada a Caja", who: item.responded_by_name, at: item.responded_at, note: item.response_note, icon: "next" }] : []),
+    ...(item.responded_at ? [{ title: "Regresada a Control de caja", who: item.responded_by_name, at: item.responded_at, note: item.response_note, icon: "next" }] : []),
   ]),
 ].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
 
@@ -53,11 +53,11 @@ function useInvoiceSteps(orderId, history) {
   return state.orderId === orderId ? state.steps : NOTHING;
 }
 
-// Everything that happened to an order, latest first: who took part in each step and Caja's returns.
+// Everything that happened to an order, latest first: who took part in each step and the returns of Control de caja.
 export function useOrderEvents(orderId, returns = []) {
   const { timeline, loading, error } = useOrderParticipation(orderId);
   const steps = useInvoiceSteps(orderId, loading ? null : timeline);
-  // Who authorises an invoice becomes the responsible of Caja in the same instant: it is told once.
+  // Who authorises an invoice becomes the responsible of Control de caja in the same instant: it is told once.
   const told = new Set(steps.map((step) => step.timestamp));
   const history = timeline.filter((step) => step.role !== "quote" || !told.has(step.timestamp));
   return { events: getEvents([...history, ...steps], returns), loading, error };

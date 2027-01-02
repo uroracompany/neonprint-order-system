@@ -43,8 +43,8 @@ async function findOpenResponsibilities(supabaseAdmin, userId) {
   const [ordersResult, filesResult, assignmentsResult] = await Promise.all([
     supabaseAdmin
       .from("orders")
-      .select("id,status,seller_id,designer_id,quote_id,production_id,delivery_id")
-      .or(`seller_id.eq.${userId},designer_id.eq.${userId},quote_id.eq.${userId},production_id.eq.${userId},delivery_id.eq.${userId}`),
+      .select("id,status,seller_id,designer_id,production_id,delivery_id")
+      .or(`seller_id.eq.${userId},designer_id.eq.${userId},production_id.eq.${userId},delivery_id.eq.${userId}`),
     supabaseAdmin
       .from("order_production_files")
       .select("id,order_id,status,assigned_to")
@@ -66,7 +66,6 @@ async function findOpenResponsibilities(supabaseAdmin, userId) {
     [
       ["seller", order.seller_id],
       ["designer", order.designer_id],
-      ["quote", order.quote_id],
       ["production", order.production_id],
       ["delivery", order.delivery_id],
     ].forEach(([role, profileId]) => {

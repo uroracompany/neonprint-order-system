@@ -16,7 +16,6 @@ const ROLE_ROUTES = {
   admin: "/dashboard",
   semi_admin: "/page-seller",
   designer: "/designer",
-  billing: "/billing",
   quote: "/quote",
   digital_producer: "/production",
   dtf_producer: "/production",

@@ -23,7 +23,7 @@ export function makeFile(name, row = {}, record = {}) {
   };
 }
 
-// An order that is ready for Caja, unless `order` or `files` say otherwise.
+// An order that is ready for Control de caja, unless `order` or `files` say otherwise.
 export const makeDesignerOrder = (order = {}, files = [makeFile("banner.png")]) => ({
   id: ORDER_ID,
   client_id: "c1",

@@ -1,4 +1,4 @@
-// The clients that owe something, as Caja sees them: grouped, filtered and in words. The components only draw this.
+// The clients that owe something, as Control de caja sees them: grouped, filtered and in words. The components only draw this.
 import { formatPhoneForDisplay } from "./clients";
 import { buildClientWhatsAppUrl } from "./clientWhatsApp";
 import { compareCreditClientUrgency, formatCreditAge, getCreditAgeDays, getCreditAgingTone, getOldestOpenIssuedAt } from "./creditAging";
@@ -19,7 +19,7 @@ export const isReminderDue = (reminder, now) => Boolean(reminder)
 /**
  * The invoices of each client: { id, client, invoices, open, settleable, closed, oldestOpenIssuedAt, reminder, isDue }, first the
  * ones that must be called today and then the oldest debts.
- * - reminders: the ones not attended yet; the client has the one that all of Caja shares. now: the time, in milliseconds.
+ * - reminders: the ones not attended yet; the client has the one that all of Control de caja shares. now: the time, in milliseconds.
  */
 export function groupCreditClients(rows, reminders, now = getNow().getTime()) {
   const shared = new Map(reminders.filter((item) => item.visibility_scope === "cashier_shared").map((item) => [item.client_id, item]));
@@ -156,7 +156,7 @@ function getClosing(item, names) {
     ? ["Anulada", item.voided_at, item.voided_by, item.order?.voided_by_name, item.void_reason]
     : ["Saldada", item.resolved_at, item.resolved_by, item.order?.resolved_by_name, item.resolution_note];
   const { day } = getMoment(at);
-  return { text: `${[verb, day].filter(Boolean).join(" ")} por ${savedName || names[id] || "Caja"}`, note: note || "" };
+  return { text: `${[verb, day].filter(Boolean).join(" ")} por ${savedName || names[id] || "Control de caja"}`, note: note || "" };
 }
 
 // One invoice in the page of its client.

@@ -1,9 +1,9 @@
 /* Asset review viewer (side drawer and centered modal). It owns its styles so any screen that opens it
-   (Diseño, Caja) gets the same look without loading page-designer.css. The --pd-* tokens carry fallbacks for
+   (Diseño, Control de caja) gets the same look without loading page-designer.css. The --pd-* tokens carry fallbacks for
    the same reason. The side-drawer slide animation (designer-drawer-in) is defined in page-designer.css. */
 
 /* Two classes on purpose: the base .ps-modal-overlay (z-index 1000) comes from page-seller.css, which some screens
-   load AFTER this file. With one class the base rule would win by source order and, in Caja, hide the viewer behind
+   load AFTER this file. With one class the base rule would win by source order and, in Control de caja, hide the viewer behind
    the detail drawer (.pq-overlay, 1200). */
 /* The shared <Modal> only gets its base look (.ps-modal-overlay, .ps-modal, header, close, body) from
    page-seller.css. Production never loads that file, so the viewer must carry the base rules it relies on:
@@ -11,7 +11,7 @@
 .ps-modal-overlay.designer-asset-review-drawer-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1300; /* above the Caja detail drawer (1200), the Production detail (1000) and the Designer drawers */
+  z-index: 1300; /* above the Control de caja detail drawer (1200), the Production detail (1000) and the Designer drawers */
   display: flex;
   align-items: stretch;
   justify-content: flex-end;

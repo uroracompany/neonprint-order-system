@@ -51,7 +51,7 @@
 .iv-payments span { flex: 1; overflow-wrap: anywhere; }
 .iv-payments small { color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 600; }
 
-/* The day of Caja (CashCountWindow.jsx): the table of above with one column for each way of paying */
+/* The day of Control de caja (CashCountWindow.jsx): the table of above with one column for each way of paying */
 .iv-count :is(th, td) { white-space: nowrap; }
 .iv-count tbody th { font-weight: 700; }
 .iv-count td:first-of-type { width: auto; }
@@ -147,5 +147,3 @@
   .iv-sheet__left { padding-top: 6px; border-top: 1px solid var(--ob-line); font-size: var(--ob-size-lg); font-weight: 800; }
   .iv-sheet > footer small { margin-top: 12px; }
 }
-
-/* The switch of Administración, over the list */

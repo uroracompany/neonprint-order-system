@@ -1,5 +1,5 @@
 // The page of a client that owes something: its invoices, when to call it and, on the right, what to settle. Mount it with the
-// client's id as key, inside BoardPage; the page of Caja runs the actions.
+// client's id as key, inside BoardPage; the page of Control de caja runs the actions.
 // - onSettle(group, items), onRemind(group), onAttend(reminder), onViewInvoice(invoice): `invoice` is presentCreditInvoice.
 import { useMemo, useState } from "react";
 import { getMoment } from "../../utils/orderStage";

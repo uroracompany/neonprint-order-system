@@ -13,7 +13,7 @@
   border: 0;
 }
 
-/* Cards: Designer/Sales/Caja workbench cards and Production/Delivery cards. The doubled class only raises
+/* Cards: Designer/Sales/Control de caja workbench cards and Production/Delivery cards. The doubled class only raises
    specificity above the page card rules, so the glow wins without !important. */
 :is(.ps-order-card.ps-order-card, .pp-order-card.pp-order-card):has(.np-new-order-marker) {
   border-color: #22c55e;

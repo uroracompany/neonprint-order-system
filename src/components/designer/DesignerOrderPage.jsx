@@ -49,12 +49,10 @@ export default function DesignerOrderPage({
   onAcknowledgeReview,
   acknowledging = false,
   reviewError = "",
-  // For another section that works it: a card under the summary, more buttons at the top, whether it keeps its own archive and
-  // whether this person also collects the invoice.
+  // For another section that works it: a card under the summary, more buttons at the top and whether it keeps its own archive.
   people = null,
   moreActions = [],
   canArchive = true,
-  canCollect = false,
   // Whether this person also attends the client, and so writes what they ask for.
   attendsClient = false,
   // Whether they work in Diseño: as in presentDesignerOrder.
@@ -200,7 +198,6 @@ export default function DesignerOrderPage({
       <OrderRequestsCard order={order} canWrite={(attendsClient || isDesigner) && !getClosedReason(order)} hideEmpty={!attendsClient && !isDesigner} />
       {(view.invoicing.invoice || view.invoicing.canWrite) && (
         <OrderInvoiceCard
-          canCollect={canCollect}
           partRef={invoiceRef}
           invoice={view.invoicing.invoice}
           canWrite={view.invoicing.canWrite || Boolean(adminRights?.invoice)}

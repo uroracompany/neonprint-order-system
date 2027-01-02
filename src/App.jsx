@@ -56,7 +56,7 @@ function App() {
               <Route path="/designer" element={<ProtectedRoute allowed={["designer"]}><PageDesigner /></ProtectedRoute>} />
               {/* The address of when Ventas existed: the notifications already sent use it. */}
               <Route path="/page-seller" element={<ProtectedRoute allowed={["semi_admin"]}><PageSemiAdmin /></ProtectedRoute>} />
-              {/* The address of when Control and Caja were two sections: the notifications already sent use it. */}
+              {/* The address of when Control and Control de caja were two sections: the notifications already sent use it. */}
               <Route path="/billing" element={<MovedTo path="/quote" />} />
               <Route path="/quote" element={<ProtectedRoute allowed={["quote"]}><PageQuote /></ProtectedRoute>} />
               <Route path="/production" element={<ProtectedRoute allowed={["digital_producer", "dtf_producer", "ploteo_producer"]}><PageProduction /></ProtectedRoute>} />

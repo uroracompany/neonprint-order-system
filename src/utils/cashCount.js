@@ -1,4 +1,4 @@
-// The day of Caja (ADR 0018): what was received, by person and by way of paying. The payments of a voided invoice do not count, as
+// The day of Control de caja (ADR 0018): what was received, by person and by way of paying. The payments of a voided invoice do not count, as
 // in "Cobrado hoy"; a refund is a payment below zero.
 import { METHOD_OPTIONS } from "./invoiceView";
 import { roundMoney } from "./money";

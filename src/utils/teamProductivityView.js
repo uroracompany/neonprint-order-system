@@ -41,7 +41,6 @@ const MEASURES = {
     { key: "paid", label: "Ya cobrado", isRate: true, needsMoney: true, read: ({ paid = 0, amount }) => (amount ? { value: paid / amount, text: formatPercent(paid / amount) } : NOTHING) },
   ],
   design: [count, time("Tarda en cada una"), share("good", "Bien a la primera")],
-  billing: [{ ...count, label: "Facturas" }, time("Tarda en cada una")],
   quote: [count, money("amount", "Cobrado", ({ amount }) => amount), time("Tarda en cada una")],
   production: [{ ...count, label: "Archivos" }, time("Tarda en cada uno"), share("good", "Bien a la primera")],
   delivery: [count, share("good", "A tiempo"), time("Espera en Entrega")],
@@ -71,7 +70,6 @@ const PACE = [["Tardan", "time"], ["Bien hechos", "good"]];
 const FACTS = {
   sales: [["Vendido", "amount"], ["Ya cobrado", "paid"]],
   design: PACE,
-  billing: [["Tardan", "time"], ["Por persona"]],
   quote: [["Tardan", "time"], ["Por persona"]],
   production: PACE,
   delivery: [["Esperan", "time"], ["A tiempo", "good"]],
@@ -104,17 +102,10 @@ function getFigures({ key, now, before, waiting, backlog: pace }, { note, moneyN
       figure("alert", "Esperan ahora", String(waiting), backlog),
     ];
   }
-  if (key === "billing") {
-    return [
-      figure("receipt", "Revisadas", done, moved),
-      figure("clock", "Tardan en cada una", read("time")(now).text, timeNote),
-      figure("alert", "Esperan ahora", String(waiting), backlog),
-    ];
-  }
   if (key === "quote") {
     return [
-      figure("orders", "Autorizadas", done, moved),
-      ...(hasMoney ? [figure("cash", "Cobrado", read("amount")(now).text, "Lo que recibieron")] : []),
+      figure("orders", "Confirmadas", done, moved),
+      ...(hasMoney ? [figure("cash", "Cobrado", read("amount")(now).text, "Lo que confirmaron")] : []),
       figure("clock", "Tardan en cada una", read("time")(now).text, timeNote),
       figure("alert", "Esperan ahora", String(waiting), backlog),
     ];

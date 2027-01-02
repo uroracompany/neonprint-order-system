@@ -1,4 +1,4 @@
-// What Caja can know of an invoice whose order belongs to another cashier.
+// What Control de caja can know of a credit whose order is in the name of somebody else.
 import { getPaymentLabel, getPaymentTone } from "../../utils/orderPresentation";
 import BoardWindow from "../workbench/BoardWindow";
 import { PaymentPill } from "../workbench/orderboard/OrderStatusParts";
@@ -25,7 +25,7 @@ export default function CreditInvoiceWindow({ invoice, client, onClose }) {
           {rows.map(([label, value]) => <div key={label} className="bw-row"><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
         {invoice.problem && <p className="bw-hint">{invoice.problem}</p>}
-        <p className="bw-muted">La orden está a nombre de otra persona de Caja.</p>
+        <p className="bw-muted">La orden está a nombre de otra persona de Control de caja.</p>
       </div>
     </BoardWindow>
   );
