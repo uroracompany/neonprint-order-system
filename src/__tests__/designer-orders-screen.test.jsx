@@ -33,18 +33,18 @@ describe("orders of Diseño", () => {
   it("says what each one lacks and runs its next step", () => {
     localStorage.setItem(`neonprint:list-view:designer-orders:${ME}`, "cards");
     const { onAction } = setup();
-    expect(screen.getByText("Lista para enviar a Caja")).toBeInTheDocument();
+    expect(screen.getByText("Falta su factura")).toBeInTheDocument();
     expect(screen.getByText("Falta el voucher")).toBeInTheDocument();
     expect(screen.getByText("La medida no coincide")).toBeInTheDocument();
-    fireEvent.click(button("Enviar a Caja"));
-    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "send_to_quote" }), ready);
+    fireEvent.click(screen.getAllByRole("button", { name: "Crear factura" })[0]);
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "invoice" }), expect.anything());
     fireEvent.click(button("Completar orden"));
     expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "view" }), incomplete);
     fireEvent.click(button("Abrir los archivos, orden #AAAAAAAA"));
     expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "files" }), ready);
     fireEvent.click(button("Más acciones de la orden #AAAAAAAA"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Devolver a quien la creó" }));
-    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "return_to_sales" }), ready);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ver detalle" }));
+    expect(onAction).toHaveBeenLastCalledWith(expect.objectContaining({ key: "view" }), ready);
   });
 
   it("filters with a counter, and shows all of them again when it is pressed twice", () => {
@@ -59,9 +59,9 @@ describe("orders of Diseño", () => {
 
   it("tells a counter with nothing apart from a search without results", async () => {
     setup();
-    fireEvent.click(button(/Por producir.*Ya puedes/));
-    expect(screen.getByText("No tienes órdenes por producir")).toBeInTheDocument();
-    fireEvent.click(button(/Por producir.*Ya puedes/));
+    fireEvent.click(button(/Pagadas.*Les falta/));
+    expect(screen.getByText("Ninguna orden pagada te espera")).toBeInTheDocument();
+    fireEvent.click(button(/Pagadas.*Les falta/));
     await act(async () => { fireEvent.change(screen.getByPlaceholderText(/Buscar cliente/), { target: { value: "nadie" } }); });
     expect(shown()).toBe(0);
     expect(screen.getByText(/«nadie»/)).toBeInTheDocument();

@@ -21,7 +21,7 @@ describe("order stage", () => {
   it.each([
     ["Pending", "sales", "Nueva"],
     ["in_Design", "design", "En diseño"],
-    ["in_Quote", "quote", "En caja"],
+    ["in_Quote", "quote", "En Control de caja"],
     ["in_Production", "production", "En producción"],
     ["in_Termination", "production", "En terminación"],
     ["in_Completed", "delivery", "Completada"],
@@ -34,10 +34,10 @@ describe("order stage", () => {
 
   it.each([
     ["an internal order Diseño sent back to Sales", { status: "Pending", order_design_type: "INTERNAL_DESING" }, true],
-    ["an external order Caja sent back", { status: "Pending", order_design_type: "EXTERNAL_DESING" }, true],
-    ["an internal order Caja sent back to Diseño", { status: "in_Design", order_design_type: "INTERNAL_DESING" }, true],
+    ["an external order Control de caja sent back", { status: "Pending", order_design_type: "EXTERNAL_DESING" }, true],
+    ["an internal order Control de caja sent back to Diseño", { status: "in_Design", order_design_type: "INTERNAL_DESING" }, true],
     ["an old order without design type", { status: "in_Design", order_design_type: null }, true],
-    ["an external order in Design", { status: "in_Design", order_design_type: "EXTERNAL_DESING" }, false],
+    ["an external order Control de caja sent back to Diseño", { status: "in_Design", order_design_type: "EXTERNAL_DESING" }, true],
     ["an order that already moved on", { status: "in_Quote", order_design_type: "INTERNAL_DESING" }, false],
   ])("says whether it was returned: %s", (_name, order, expected) => {
     expect(isOrderReturned({ ...order, return_reason: "Falta la medida" })).toBe(expected);

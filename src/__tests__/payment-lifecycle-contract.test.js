@@ -36,9 +36,9 @@ describe("global payment lifecycle contract", () => {
     expect(reconciliation).toContain("current_setting('app.neonprint_order_command', true) = 'on'");
   });
 
-  it("restricts payment-invoice uploads to the assigned Cashier and exact order path", () => {
+  it("restricts payment-invoice uploads to an order with an invoice and to its exact path", () => {
     const storageGateway = projectFile("server/storage-gateway.js");
-    expect(storageGateway).toContain('return role === "quote" && order.status === "in_Quote" && order.quote_id === userId');
+    expect(storageGateway).toContain("hasSentInvoice");
     expect(storageGateway).not.toContain("canCompletePartialPayment");
     expect(cashierOwnershipMigration).toContain("(storage.foldername(object_name))[2]");
     expect(cashierOwnershipMigration).toContain("^orders/' || o.id::text || '/payment-[^/]+$");

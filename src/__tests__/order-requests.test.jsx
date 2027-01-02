@@ -107,7 +107,7 @@ describe("a new order with what the client asked for", () => {
     expect(onCreated).not.toHaveBeenCalled();
     fireEvent.click(button("Intentar otra vez"));
     await waitFor(() => expect(called("add_order_request")).toHaveLength(2));
-    expect(called("create_seller_order_with_file_specifications")).toHaveLength(1);
+    expect(called("admin_create_order")).toHaveLength(1);
     await waitFor(() => expect(button("Seguir sin eso")).toBeEnabled());
     fireEvent.click(button("Seguir sin eso"));
     expect(onCreated).toHaveBeenCalledWith(order);

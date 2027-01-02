@@ -17,19 +17,6 @@ const extractFunction = (source, name) => {
 
 describe("Semi-Admin Cotización solo acepta perfiles Caja", () => {
   const migration = read(migrationPath);
-  const assignModal = read("src/components/ui/AssignModal.jsx");
-  const semiAdminPage = read("src/pages/page-semi-admin.jsx");
-
-  it("filtra el selector de Caja de Semi-Admin por rol, vigencia y baja, y acepta Semi-Administración (D1)", () => {
-    expect(assignModal).toContain('.or("employment_status.eq.true,employment_status.is.null")');
-    expect(assignModal).toContain('.is("deleted_at", null)');
-    expect(assignModal).toContain("const semiAdminQuery = allowSelfAssignment\n");
-
-    // The Semi-Administrador may keep it; an order whose client brought the design goes to somebody of Caja.
-    const quoteMount = semiAdminPage.split("<AssignModal").find((component) => component.includes('role="quote"'));
-    expect(quoteMount).toContain("filterActive");
-    expect(quoteMount).toContain("allowSelfAssignment={!(dialog?.order && isExternalDesign(dialog.order))}");
-  });
 
   it("enforce quote-only active/non-deleted assignees in every Semi-Admin SQL path", () => {
     const transition = extractFunction(migration, "semi_admin_transition_order");

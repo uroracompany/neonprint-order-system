@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getProductionFiles } from "../utils/production";
-import { canEditDesignerFullOrder, getActiveDesignerFiles, DESIGN_ASSET_ROLE } from "../utils/designerFullOrderEdit";
+import { canEditDesignerFullOrder, DESIGN_ASSET_ROLE } from "../utils/designerFullOrderEdit";
 
 const migration = readFileSync(resolve("supabase/migrations/20261205052358_designer_full_order_edit_and_asset_roles.sql"), "utf8");
 const internalEditGuardMigration = readFileSync(resolve("supabase/migrations/20261205132917_designer_internal_edit_asset_guard.sql"), "utf8");
@@ -60,21 +60,6 @@ describe("Designer full order editing", () => {
     expect(canEditDesignerFullOrder({ ...order, designer_id: "designer-2" }, "designer-1")).toBe(false);
     expect(canEditDesignerFullOrder({ ...order, status: "in_Quote" }, "designer-1")).toBe(false);
     expect(canEditDesignerFullOrder({ ...order, operational_status: "blocked" }, "designer-1")).toBe(false);
-  });
-
-  it("uses only the deliverables matching the order's current design modality", () => {
-    const order = {
-      order_design_type: "INTERNAL_DESING",
-      order_production_files: [
-        { id: "internal", url: "r2://order-docs/internal.pdf", design_asset_role: DESIGN_ASSET_ROLE.INTERNAL_DELIVERABLE },
-        { id: "external", url: "r2://order-docs/external.pdf", design_asset_role: DESIGN_ASSET_ROLE.CLIENT_SOURCE },
-        { id: "reference", url: "r2://order-docs/old.pdf", design_asset_role: DESIGN_ASSET_ROLE.REFERENCE },
-      ],
-    };
-
-    expect(getActiveDesignerFiles(order).map((file) => file.id)).toEqual(["internal"]);
-    expect(getActiveDesignerFiles({ ...order, order_design_type: "EXTERNAL_DESING" }).map((file) => file.id)).toEqual(["external"]);
-    expect(getActiveDesignerFiles({ ...order, order_production_files: [...order.order_production_files, { id: "unknown", design_asset_role: null }] }).map((file) => file.id)).toEqual(["internal"]);
   });
 
   it("classifies every production-file insert and validates appended URLs against owned uploaded design assets", () => {

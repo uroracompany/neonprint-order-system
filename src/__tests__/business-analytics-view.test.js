@@ -105,7 +105,7 @@ describe("the money", () => {
 describe("the work and the clients", () => {
   it("finds the stage that is slower than always", () => {
     const { work, health, findings } = view();
-    expect(work.stages.map(({ name }) => name)).toEqual(["Diseño", "Caja", "Producción", "Terminación", "Entrega"]);
+    expect(work.stages.map(({ name }) => name)).toEqual(["Diseño", "Control de caja", "Producción", "Terminación", "Entrega"]);
     expect(work.stuck.name).toBe("Producción");
     expect(findings[0]).toMatchObject({ title: "Producción es el cuello de botella", text: "Pasó de 1 día a 1.5 días. Si vuelve a lo de siempre, una orden sale en 2.5 días en vez de 3 días." });
     expect(sign({ health }, "flow")).toMatchObject({ value: "Producción", state: "care" });

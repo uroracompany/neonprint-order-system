@@ -150,12 +150,12 @@ export function presentCreditClient(group, { ready = true, remindersReady = true
 }
 
 // Who closed an invoice, when and why. `names`: { [profileId]: name }.
-function getClosing(item, names) {
+function getClosing(item, names, now) {
   const isVoid = item.status === "void";
   const [verb, at, id, savedName, note] = isVoid
     ? ["Anulada", item.voided_at, item.voided_by, item.order?.voided_by_name, item.void_reason]
     : ["Saldada", item.resolved_at, item.resolved_by, item.order?.resolved_by_name, item.resolution_note];
-  const { day } = getMoment(at);
+  const { day } = getMoment(at, now);
   return { text: `${[verb, day].filter(Boolean).join(" ")} por ${savedName || names[id] || "Control de caja"}`, note: note || "" };
 }
 
@@ -163,7 +163,7 @@ function getClosing(item, names) {
 export function presentCreditInvoice(item, { names = {}, now = getNow().getTime(), balances = NO_BALANCES } = {}) {
   const isOpen = isOpenCreditReceivable(item);
   const canSettle = canSettleCredit(item);
-  const closing = isOpen ? null : getClosing(item, names);
+  const closing = isOpen ? null : getClosing(item, names, new Date(now));
   const age = formatCreditAge(getCreditAgeDays(item.creditIssuedAt, now));
   return {
     id: item.order_id || item.id,

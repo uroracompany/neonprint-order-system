@@ -90,7 +90,7 @@ describe("Quién debe", () => {
 });
 
 describe("Equipo", () => {
-  const person = (extra) => ({ id: "carla", name: "Carla Ruiz", email: "carla@food.test", role: "seller", employment_status: true, deleted_at: null, ...extra });
+  const person = (extra) => ({ id: "carla", name: "Carla Ruiz", email: "carla@food.test", role: "designer", employment_status: true, deleted_at: null, ...extra });
   const openTeam = () => open(<AdminTeam userId="yo" tab="users" onTab={onTab} onMessage={onMessage} />);
   beforeEach(() => {
     people.listEmployees.mockResolvedValue(answer([person(), person({ id: "yo", name: "Rosa Gil", email: "rosa@food.test", role: "admin" }), person({ id: "ana", name: "Ana Paz", deleted_at: daysAgo(30) })]));
@@ -141,7 +141,7 @@ describe("Equipo", () => {
     expect(button("Guardar cambios")).toBeDisabled();
     write("Nombre", "Carla Ruiz Mota");
     await press("Guardar cambios");
-    expect(people.saveEmployee).toHaveBeenCalledWith("carla", { name: "Carla Ruiz Mota", email: "carla@food.test", role: "seller", password: "" });
+    expect(people.saveEmployee).toHaveBeenCalledWith("carla", { name: "Carla Ruiz Mota", email: "carla@food.test", role: "designer", password: "" });
     expect(onMessage).toHaveBeenCalledWith("Cambios guardados");
   });
 
@@ -171,14 +171,15 @@ describe("Equipo", () => {
 
   it("leads from a department to its productivity", async () => {
     await openTeam();
-    await press("Ver la productividad de Ventas");
+    await press("Ver la productividad de Diseño");
     expect(onTab).toHaveBeenCalledWith("productivity");
   });
 
   it("puts each person in the table with what they did this month", async () => {
+    people.listEmployees.mockResolvedValue(answer([person({ id: "ivonne", name: "Ivonne Batista" })]));
     await openTeam();
-    const sales = within(screen.getByRole("rowgroup", { name: "Ventas" }));
-    expect(sales.getByRole("row", { name: /Carla Ruiz/ })).toHaveTextContent("RD$ 300,000");
+    const design = within(screen.getByRole("rowgroup", { name: "Diseño" }));
+    expect(design.getByRole("row", { name: /Ivonne Batista/ })).toHaveTextContent("50 órdenes");
     expect(screen.getByRole("columnheader", { name: "Contra el mes anterior" })).toBeInTheDocument();
   });
 

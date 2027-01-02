@@ -16,7 +16,7 @@ const answer = (data, error = null) => {
   query.then = (resolve) => Promise.resolve({ data, error }).then(resolve);
   return query;
 };
-// `invoices`: the ones of the order in Caja; an error stands for a database without them.
+// `invoices`: the ones of the order in Control de caja; an error stands for a database without them.
 const makeDatabase = ({ invoices = [{ id: "f1" }], missing = false, tables = {} } = {}) => {
   const error = missing ? { message: "relation does not exist" } : null;
   return {
@@ -32,7 +32,6 @@ describe("files of an order with an invoice", () => {
     const refused = [
       [inDesign, "designer", "otro"],
       [inDesign, "seller", "luis"],
-      [inCaja, "billing", "luis"],
       [{ ...inDesign, is_archived: true }, "designer", "ana"],
       [{ ...inDesign, operational_status: "blocked" }, "designer", "ana"],
     ];
@@ -73,7 +72,7 @@ describe("files of an order with an invoice", () => {
     expect((await write(inCaja, "quote", "julia", "preview"))?.status).toBe(403);
   });
 
-  it("lets its designer bring the voucher while Caja collects, only if there is an invoice", async () => {
+  it("lets its designer bring the voucher while Control de caja collects, only if there is an invoice", async () => {
     expect(await write(inCaja, "designer", "ana", "preview")).toBeNull();
     expect((await write(inCaja, "designer", "otro", "preview"))?.status).toBe(403);
     expect((await write(inCaja, "designer", "ana", "preview", makeDatabase({ invoices: [] })))?.status).toBe(403);
@@ -87,7 +86,7 @@ describe("files of an order with an invoice", () => {
     expect(database.from).not.toHaveBeenCalled();
   });
 
-  describe("read by Control and Caja", () => {
+  describe("read by Control de caja", () => {
     beforeEach(() => createClient.mockReset());
     const read = async ({ role = "quote", ...options } = {}) => {
       const file = { id: "33333333-3333-4333-8333-333333333333", order_id: ORDER.id, provider: "supabase", bucket: "payment-invoice", object_key: `orders/${ORDER.id}/payment-1-recibo.png`, original_filename: "recibo.png", content_type: "image/png", category: "payment", status: "uploaded", deleted_at: null };
@@ -100,8 +99,8 @@ describe("files of an order with an invoice", () => {
 
     it("anyone of them opens the files of an order with an invoice, and of no other", async () => {
       expect((await read()).status).toBe(200);
-      expect((await read({ role: "billing" })).status).toBe(200);
-      expect((await read({ role: "billing", invoices: [] })).status).toBe(403);
+      // The post that existed before this one opens nothing.
+      expect((await read({ role: "billing" })).status).toBe(403);
       expect((await read({ invoices: [] })).status).toBe(403);
       expect((await read({ missing: true })).status).toBe(403);
     });

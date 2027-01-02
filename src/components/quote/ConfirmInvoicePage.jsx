@@ -145,6 +145,8 @@ export default function ConfirmInvoicePage({ invoice, userId, isAdmin = false, m
             name="Factura oficial"
             reference={invoice.official_reference}
             disabled={busy}
+            // The photo of the payment goes first.
+            takesPaste={!check?.needsReceipt}
             onUpload={onUploadReceipt}
             onChange={({ fileId }) => void run(() => onAttach(fileId))}
             onBusyChange={setUploading}

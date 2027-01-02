@@ -1,6 +1,6 @@
 // The invoices of Control de caja: the list, the page of the one that is open and the windows that send one back, correct it or undo
 // its confirmation. It is always mounted, because an invoice also opens from Créditos and from the bell.
-// - list: useInvoiceList, or nothing when only one is opened (CollectOrderInvoice). open: the invoice that is open, or null. isShown: its list is the one in sight.
+// - list: useInvoiceList, or nothing when only one is opened (ConfirmHat). open: the invoice that is open, or null. isShown: its list is the one in sight.
 // - header: { list, page, bell }, props of BoardHeader for the list and for the page, and its bell.
 // - isAdmin: Administración, who also corrects one that was collected and approves what is not charged. people, backLabel: as in
 //   ConfirmInvoicePage. bar: goes over the open invoice. onReturned(): it was sent back.

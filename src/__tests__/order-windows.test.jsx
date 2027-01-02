@@ -3,22 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
-  insert: vi.fn(),
   searchClients: vi.fn(),
-  designers: [],
-  semiAdmins: [],
+  people: [],
 }));
 
-vi.mock("../../supabaseClient", () => ({
-  supabase: {
-    rpc: mocks.rpc,
-    from: () => ({ insert: (payload) => ({ select: () => ({ single: () => mocks.insert(payload) }) }) }),
-  },
-}));
+vi.mock("../../supabaseClient", () => ({ supabase: { rpc: mocks.rpc } }));
 vi.mock("../utils/clients", async (importOriginal) => ({ ...(await importOriginal()), searchClients: mocks.searchClients }));
 vi.mock("../services/profilesService", () => ({
-  listActiveDesigners: async () => ({ data: mocks.designers, error: null }),
-  listActiveSemiAdmins: async () => ({ data: mocks.semiAdmins, error: null }),
+  listActiveProfilesByRoles: async () => ({ data: mocks.people, error: null }),
   getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }),
 }));
 
@@ -27,8 +19,7 @@ import ClientWindow from "../components/workbench/orderforms/ClientWindow";
 import EditOrderWindow from "../components/orders/EditOrderWindow";
 import NewOrderWindow from "../components/orders/NewOrderWindow";
 
-const seller = { actorId: "seller-1", isSemiAdmin: false };
-const semiAdmin = { actorId: "semi-1", isSemiAdmin: true };
+const ME = "semi-1";
 const clients = [
   { id: "c1", name: "Café Aurora", phone: "809-555-0112" },
   { id: "c2", name: "Hotel Marea", phone: "809-555-0199" },
@@ -37,8 +28,8 @@ const order = {
   id: "9f3a21b0-1111-4111-8111-111111111111",
   client_name: "Hotel Marea",
   client_contact: "809-555-0199",
-  seller_id: "seller-1",
-  created_by: "seller-1",
+  seller_id: ME,
+  created_by: ME,
   status: "Pending",
   payment_status: "Pending_Payment",
   order_design_type: "INTERNAL_DESING",
@@ -53,19 +44,18 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.searchClients.mockResolvedValue([]);
   mocks.rpc.mockResolvedValue({ data: order, error: null });
-  mocks.designers = [{ id: "d1", name: "Mónica Pérez" }, { id: "d2", name: "Laura Núñez" }];
-  mocks.semiAdmins = [];
+  mocks.people = [{ id: "d1", name: "Mónica Pérez" }, { id: "d2", name: "Laura Núñez" }];
 });
 
-describe("new order of Sales", () => {
+describe("new order", () => {
   const setup = (props = {}) => {
     const spies = { onClose: vi.fn(), onCreated: vi.fn(), onClientSaved: vi.fn(), onClientSearch: vi.fn().mockResolvedValue([]) };
-    render(<NewOrderWindow userId="seller-1" isSemiAdmin={false} clients={clients} recentClientIds={[]} {...spies} {...props} />);
+    render(<NewOrderWindow userId={ME} isSemiAdmin clients={clients} recentClientIds={[]} {...spies} {...props} />);
     return spies;
   };
   const sentOrder = (call = 0) => mocks.rpc.mock.calls[call][1];
 
-  it("asks only for the client first, then creates with the priority and the day chosen", async () => {
+  it("asks only for the client first, then creates it in Diseño, for oneself, with the priority and the day chosen", async () => {
     const { onCreated } = setup();
     expect(screen.queryByText("Prioridad")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Crear orden" })).not.toBeInTheDocument();
@@ -80,7 +70,8 @@ describe("new order of Sales", () => {
     fireEvent.click(button("Crear orden"));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(order));
-    expect(mocks.rpc.mock.calls[0][0]).toBe("create_seller_order_with_file_specifications");
+    expect(mocks.rpc.mock.calls[0][0]).toBe("semi_admin_create_order");
+    expect(sentOrder().p_designer).toBe(ME);
     expect(sentOrder().p_order).toMatchObject({
       id: sentOrder().p_idempotency_key,
       client_id: "c1",
@@ -92,14 +83,17 @@ describe("new order of Sales", () => {
       description: null,
       delivery_date: date.min,
       status: "Pending",
-      seller_id: "seller-1",
+      seller_id: ME,
     });
   });
 
-  it("sends the Semi-Administrador's order through their own command", async () => {
-    setup({ isSemiAdmin: true, initialClient: clients[1] });
+  it("is given to a designer, and Administración makes it through its own command", async () => {
+    setup({ isSemiAdmin: false, initialClient: clients[1] });
+    fireEvent.click(button("Otra persona"));
+    expect(button("Crear orden")).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: /Mónica Pérez/ }));
     fireEvent.click(button("Crear orden"));
-    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("semi_admin_create_order_with_client", expect.objectContaining({ p_client: null })));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("admin_create_order", expect.objectContaining({ p_stage: "design", p_person: "d1" })));
     expect(sentOrder().p_order.delivery_date).toBeNull();
   });
 
@@ -145,7 +139,7 @@ describe("new order of Sales", () => {
 
   it("registers a new client without leaving the window", async () => {
     const saved = { id: "c9", name: "Zapatería Sol", phone: "829-555-0101" };
-    mocks.insert.mockResolvedValue({ data: saved, error: null });
+    mocks.rpc.mockResolvedValue({ data: saved, error: null });
     const { onClientSaved } = setup();
     fireEvent.change(screen.getByLabelText("Buscar cliente"), { target: { value: "Zapatería Sol" } });
     fireEvent.click(button("Agregar «Zapatería Sol»"));
@@ -160,11 +154,11 @@ describe("new order of Sales", () => {
   });
 });
 
-describe("edit an order of Sales", () => {
-  const editable = { ...order, client_id: "c2", delivery_date: "2020-01-15", invoice_assignment_mode: "cashier", invoice_number: "B-1042" };
+describe("edit an order that Diseño does not have yet", () => {
+  const editable = { ...order, client_id: "c2", delivery_date: "2020-01-15" };
   const setup = (props = {}) => {
     const spies = { onClose: vi.fn(), onSave: vi.fn().mockResolvedValue(), onClientSaved: vi.fn(), onClientSearch: vi.fn().mockResolvedValue([]) };
-    render(<EditOrderWindow order={editable} actor={seller} clients={clients} recentClientIds={[]} {...spies} {...props} />);
+    render(<EditOrderWindow order={editable} userId={ME} clients={clients} recentClientIds={[]} {...spies} {...props} />);
     return spies;
   };
   const save = () => button("Guardar cambios");
@@ -206,22 +200,6 @@ describe("edit an order of Sales", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("shows the invoice only to who may write it", async () => {
-    setup();
-    expect(screen.queryByLabelText("Factura")).not.toBeInTheDocument();
-    const own = { ...editable, invoice_assignment_mode: "seller" };
-    const { onSave } = setup({ order: own });
-    fireEvent.change(screen.getByLabelText("Factura"), { target: { value: " B-2000 " } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Guardar cambios" })[1]);
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(own, { invoice_number: "B-2000" }));
-  });
-
-  it("does not let a Semi-Administrador change the client of someone else's order", () => {
-    setup({ actor: semiAdmin });
-    expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
-    expect(screen.getByText("Solo quien creó la orden puede cambiar el cliente.")).toBeInTheDocument();
-  });
-
   it("stays open with the reason when it cannot save, and asks before losing the changes", async () => {
     const { onClose } = setup({ onSave: vi.fn().mockRejectedValue(new Error("La orden cambió mientras la editabas.")) });
     fireEvent.click(button("Mañana"));
@@ -237,11 +215,11 @@ describe("edit an order of Sales", () => {
   });
 });
 
-describe("new client of Sales", () => {
+describe("new client", () => {
   it("offers the order of the client who already has that phone instead of saving them twice", async () => {
     mocks.searchClients.mockResolvedValue([clients[1]]);
     const onCreateOrder = vi.fn();
-    render(<ClientWindow userId="seller-1" isSemiAdmin={false} onClose={vi.fn()} onDone={vi.fn()} onCreateOrder={onCreateOrder} />);
+    render(<ClientWindow userId={ME} isSemiAdmin onClose={vi.fn()} onDone={vi.fn()} onCreateOrder={onCreateOrder} />);
     fireEvent.change(screen.getByLabelText("Nombre del cliente o negocio"), { target: { value: "Otra persona" } });
     fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "8095550199" } });
     fireEvent.click(await screen.findByRole("button", { name: "Crear su orden" }));
@@ -253,7 +231,7 @@ describe("new client of Sales", () => {
 describe("leaving Agregar cliente", () => {
   const open = () => {
     const onClose = vi.fn();
-    render(<ClientWindow userId="seller-1" isSemiAdmin={false} onClose={onClose} onDone={vi.fn()} onCreateOrder={vi.fn()} />);
+    render(<ClientWindow userId={ME} isSemiAdmin onClose={onClose} onDone={vi.fn()} onCreateOrder={vi.fn()} />);
     return onClose;
   };
 

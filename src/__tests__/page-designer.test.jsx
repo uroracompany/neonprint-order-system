@@ -3,7 +3,8 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  service: Object.fromEntries(["sendOrderToQuote", "sendOrderToProduction", "returnOrderToSales", "returnOrderToCashier"].map((name) => [name, vi.fn()])),
+  service: Object.fromEntries(["cancelDesignerOrder", "passOrder"].map((name) => [name, vi.fn()])),
+  invoiceService: Object.fromEntries(["takeBackInvoice", "passConfirmedOrder"].map((name) => [name, vi.fn()])),
   list: {},
   user: {},
   acknowledge: vi.fn(),
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../supabaseClient", () => ({ supabase: { supabaseUrl: "https://proyecto.example" } }));
 vi.mock("../services/designerOrdersService", () => mocks.service);
+vi.mock("../services/invoicesService", async (original) => ({ ...await original(), ...mocks.invoiceService }));
 vi.mock("../services/deliveryService", () => ({ deliverOrder: mocks.deliverOrder }));
 vi.mock("../services/profilesService", () => ({ getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }) }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user, signOut: mocks.signOut }) }));
@@ -32,7 +34,7 @@ vi.mock("../components/designer/DesignerOrderPage", () => ({
   default: ({ order, startAt, onAction, onBack }) => (
     <section aria-label="detalle">
       {order.client_name} {startAt}
-      <button type="button" onClick={() => onAction({ key: "return_to_cashier" }, order)}>Regresar desde el detalle</button>
+      <button type="button" onClick={() => onAction({ key: "pass" }, order)}>Pasar desde el detalle</button>
       <button type="button" onClick={onBack}>Órdenes</button>
     </section>
   ),
@@ -40,8 +42,7 @@ vi.mock("../components/designer/DesignerOrderPage", () => ({
 vi.mock("../components/designer/DesignerOrderWindow", () => ({
   default: ({ order, initialWork, onSaved }) => <button type="button" title={initialWork} onClick={() => onSaved(order || mocks.list.orders[0])}>{order ? "guardar edición" : "guardar nueva"}</button>,
 }));
-vi.mock("../components/ui/AssignModal", () => ({ AssignModal: ({ open, onConfirm }) => open && <button type="button" onClick={() => onConfirm("caja")}>confirmar Caja</button> }));
-vi.mock("../components/orders/ProductionAssignmentModal", () => ({ default: () => null }));
+vi.mock("../components/designer/PassOrderWindow", () => ({ default: ({ onConfirm }) => <button type="button" onClick={() => onConfirm({ id: "luis", name: "Luis Mota" }, "Urge")}>confirmar a Luis</button> }));
 vi.mock("../hooks/useExpressOrders", () => ({ useExpressOrders: () => mocks.express }));
 vi.mock("../components/express/ExpressWindow", () => ({
   default: ({ onCreate, onFull }) => (
@@ -71,12 +72,12 @@ const open = (path = "/designer") => act(async () => { render(<MemoryRouter init
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
-  Object.values(mocks.service).forEach((step) => step.mockResolvedValue({ data: {}, error: null }));
+  [...Object.values(mocks.service), ...Object.values(mocks.invoiceService)].forEach((step) => step.mockResolvedValue({ data: {}, error: null }));
   mocks.user = { id: ME, email: "sofia@example.com" };
   mocks.newOrderId = ORDER_ID;
   mocks.handoffs = {};
   mocks.express = { uploads: {}, create: vi.fn(async () => ({})), upload: vi.fn() };
-  mocks.invoices = { enabled: false, loaded: true, byOrder: {}, refresh: vi.fn() };
+  mocks.invoices = { loaded: true, byOrder: {}, refresh: vi.fn() };
   mocks.list = {
     orders: [order], isReady: true, loading: false, error: null, edited: {},
     refresh: vi.fn(async () => true), refreshOrder: vi.fn(async () => null), patchOrder: vi.fn(), markSeen: vi.fn(),
@@ -172,40 +173,49 @@ describe("page of Diseño", () => {
     expect(within(screen.getByRole("banner")).getByText(new RegExp(name))).toBeInTheDocument();
   });
 
-  it("sends to Caja and shows it at once", async () => {
+  it("brings back what Control de caja has not confirmed, with the invoice that was read", async () => {
+    const invoice = { id: "f1", order_id: ORDER_ID, code: "F-1", status: "sent", owner_id: ME, client_location: "shop", payments: [], items: [] };
+    mocks.list.orders = [makeDesignerOrder({ status: "in_Quote" })];
+    mocks.invoices.byOrder = { [ORDER_ID]: invoice };
     await open();
-    await press("Enviar a Caja");
-    await press("confirmar Caja");
-    expect(mocks.service.sendOrderToQuote).toHaveBeenCalledExactlyOnceWith(order, "caja");
-    expect(mocks.list.patchOrder).toHaveBeenCalledWith(ORDER_ID, expect.objectContaining({ status: "in_Quote" }));
-    expect(screen.getByText("Enviada a Caja")).toBeInTheDocument();
-    expect(mocks.list.refresh).toHaveBeenCalled();
+    await fromMenu("Traer de vuelta");
+    expect(mocks.invoiceService.takeBackInvoice).toHaveBeenCalledExactlyOnceWith(invoice);
+    expect(mocks.list.patchOrder).toHaveBeenCalledWith(ORDER_ID, { status: "in_Design" });
+    expect(screen.getByText("La orden volvió a Diseño")).toBeInTheDocument();
+    expect(mocks.invoices.refresh).toHaveBeenCalled();
+  });
+
+  it("finishes passing to Producción what was already paid", async () => {
+    const paid = makeDesignerOrder({ status: "in_Quote", payment_status: "pagado", production_authorized_at: "2026-12-24", production_authorized_by: "caja" });
+    mocks.list.orders = [paid];
+    await open();
+    await press("Terminar de pasar");
+    expect(mocks.invoiceService.passConfirmedOrder).toHaveBeenCalledExactlyOnceWith(paid);
+    expect(screen.getByText("Ya está en Producción")).toBeInTheDocument();
   });
 
   it("keeps the window, over the new version, when the step fails", async () => {
     const fresh = { ...order, updated_at: "nueva" };
-    mocks.service.returnOrderToSales.mockResolvedValueOnce({ data: null, error: { message: "ORDER_STALE" } });
+    mocks.service.cancelDesignerOrder.mockResolvedValueOnce({ data: null, error: { message: "ORDER_STALE" } });
     mocks.list.refreshOrder.mockResolvedValue(fresh);
     await open();
-    await fromMenu("Devolver a quien la creó");
-    expect(await screen.findByText(/Laura Núñez recibe/)).toBeInTheDocument();
-    fireEvent.click(button("Falta la medida"));
-    await press("Devolver a quien la creó");
+    await fromMenu("Cancelar orden");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "El cliente ya no la quiere" } });
+    await press("Sí, cancelar");
     expect(screen.getByText(/Alguien cambió esta orden/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "¿Qué hace falta?" })).toHaveValue("Falta la medida");
-    await press("Devolver a quien la creó");
-    expect(mocks.service.returnOrderToSales).toHaveBeenLastCalledWith(fresh, "Falta la medida");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "¿Qué hace falta?" })).not.toBeInTheDocument());
+    expect(screen.getByRole("textbox")).toHaveValue("El cliente ya no la quiere");
+    await press("Sí, cancelar");
+    expect(mocks.service.cancelDesignerOrder).toHaveBeenLastCalledWith(fresh, "El cliente ya no la quiere");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("answers the return of Caja with its note", async () => {
-    mocks.handoffs = { [ORDER_ID]: { id: "h1", cashier_name: "Julia", return_reason: "Cambia el archivo" } };
+  it("gives the order to another designer and goes back to the list", async () => {
     await open(`/designer?orderId=${ORDER_ID}`);
-    await press("Regresar desde el detalle");
-    fireEvent.click(button("Cambié el archivo"));
-    await press("Regresar a Caja");
-    expect(mocks.service.returnOrderToCashier).toHaveBeenCalledWith(mocks.handoffs[ORDER_ID], "Cambié el archivo");
-    expect(screen.getByText("Regresó a Caja")).toBeInTheDocument();
+    await press("Pasar desde el detalle");
+    await press("confirmar a Luis");
+    expect(mocks.service.passOrder).toHaveBeenCalledExactlyOnceWith(order, "luis", "Urge");
+    expect(screen.getByText("Ahora la lleva Luis Mota")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "detalle" })).not.toBeInTheDocument();
   });
 
   it("hands over the order it designed, in its own name, once it is in Entrega", async () => {
@@ -228,11 +238,7 @@ describe("page of Diseño", () => {
     expect(screen.getByRole("region", { name: "detalle" })).toHaveTextContent("files");
   });
 
-  it("makes an express invoice only where the invoices are in use, and closes its window once it is made", async () => {
-    await open();
-    expect(screen.queryByRole("button", { name: "Factura express" })).not.toBeInTheDocument();
-    cleanup();
-    mocks.invoices = { ...mocks.invoices, enabled: true };
+  it("makes an express invoice, and closes its window once it is made", async () => {
     mocks.express.create.mockResolvedValueOnce({ problem: "Sin conexión" });
     await open();
     await press("Factura express");
@@ -249,7 +255,7 @@ describe("page of Diseño", () => {
   it("uploads the file that an express order waits for", async () => {
     const express = [{ name: "Logo", area: "digital", type: null, person: "ana", file: null }];
     mocks.list = { ...mocks.list, orders: [makeDesignerOrder({ status: "in_Quote", express }, [])] };
-    mocks.invoices = { ...mocks.invoices, enabled: true, byOrder: { [ORDER_ID]: { id: "f1", order_id: ORDER_ID, code: "F-1", status: "sent", owner_id: ME, client_location: "shop", payments: [], items: [] } } };
+    mocks.invoices = { ...mocks.invoices, byOrder: { [ORDER_ID]: { id: "f1", order_id: ORDER_ID, code: "F-1", status: "sent", owner_id: ME, client_location: "shop", payments: [], items: [] } } };
     await open();
     await press("Subir archivo");
     await press("guardar archivos");
@@ -273,7 +279,6 @@ describe("page of Diseño", () => {
   });
 
   it("opens the invoice from the list and from its address, and forgets an address that leads nowhere", async () => {
-    mocks.invoices.enabled = true;
     await open();
     await press("Crear factura");
     expect(screen.getByText(`?invoice=${ORDER_ID}`)).toBeInTheDocument();
@@ -281,8 +286,7 @@ describe("page of Diseño", () => {
     expect(button("Crear factura")).toBeEnabled();
     cleanup();
 
-    mocks.invoices.enabled = false;
-    await open(`/designer?invoice=${ORDER_ID}&vista=1`);
+    await open("/designer?invoice=de-otra-persona&vista=1");
     expect(screen.queryByRole("button", { name: /factura de/ })).not.toBeInTheDocument();
     expect(screen.getByText("?vista=1")).toBeInTheDocument();
   });

@@ -1,6 +1,6 @@
 # ADR 0022: los diseñadores atienden y venden, y Control de facturación revisa antes de Caja
 
-Fecha: 2026-12-31. Estado: aceptado.
+Fecha: 2026-12-31. Estado: reemplazado por el [0023](0023-control-de-caja.md), salvo que Diseño atiende y vende.
 
 ## Contexto
 

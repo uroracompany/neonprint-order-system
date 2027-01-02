@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ calls: [], list: null, realtime: null, names: vi.fn(), paid: vi.fn() }));
+const db = vi.hoisted(() => ({ calls: [], list: null, realtime: null, names: vi.fn() }));
 vi.mock("../../supabaseClient", () => ({
   supabase: {
     from: (table) => {
@@ -20,7 +20,6 @@ vi.mock("../../supabaseClient", () => ({
   },
 }));
 vi.mock("../services/profilesService", () => ({ listProfileNames: db.names }));
-vi.mock("../services/quoteOrdersService", () => ({ listPaidOrders: db.paid }));
 vi.mock("../utils/realtimeCoordinator", () => ({ registerRealtimeListener: (listener) => { db.realtime = listener; return () => {}; } }));
 
 import { useQuoteOrders } from "../hooks/useQuoteOrders";
@@ -40,7 +39,6 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   Object.assign(db, { calls: [], list: async () => ({ data: rows, error: null }) });
   db.names.mockReset().mockResolvedValue({ data: [{ id: "carla", name: "Carla Ruiz" }], error: null });
-  db.paid.mockReset().mockResolvedValue({ data: [{ order_id: "a" }], error: null });
 });
 
 describe("orders of a cashier", () => {
@@ -61,22 +59,7 @@ describe("orders of a cashier", () => {
     expect(db.names).toHaveBeenCalledExactlyOnceWith(["carla", "monica"]);
   });
 
-  it("reads which ones were paid today, among the ones that changed today", async () => {
-    db.list = async () => ({ data: [...rows, { id: "vieja", payment_status: "pagado", updated_at: "2026-01-05T12:00:00Z" }], error: null });
-    const result = await setup();
-    const [ids, from, to] = db.paid.mock.calls[0];
-    expect(ids).toEqual(["a"]);
-    // Midnight in Santo Domingo.
-    expect([from.toISOString().slice(11), to - from]).toEqual(["04:00:00.000Z", 86_400_000]);
-    expect([...result.current.paidToday]).toEqual(["a"]);
-  });
-
-  it("says that it does not know the paid ones when it cannot read them", async () => {
-    db.paid.mockResolvedValue({ data: null, error: { message: "sin red" } });
-    expect((await setup()).current.paidToday).toBeNull();
-  });
-
-  it("reads again only the order that changed, and which ones were paid", async () => {
+  it("reads again only the order that changed", async () => {
     const result = await setup();
     const { length } = db.calls;
     db.list = async () => ({ data: [{ ...rows[1], payment_status: "pagado" }], error: null });
@@ -84,7 +67,6 @@ describe("orders of a cashier", () => {
     expect(db.calls).toHaveLength(length + 1);
     expect(db.calls.at(-1)).toMatchObject({ eq: { quote_id: "yo" }, in: { id: ["b"] } });
     expect(result.current.orders.map((order) => order.payment_status)).toEqual(["pagado", "pagado"]);
-    expect(db.paid.mock.calls.length).toBeGreaterThan(1);
   });
 
   it("keeps the orders on screen when they cannot be read again", async () => {

@@ -7,7 +7,7 @@ const migration = readProjectFile(
 );
 
 describe("Semi-Admin authorization boundaries", () => {
-  it("requires persisted Caja/Admin authorization before routing to Production", () => {
+  it("requires persisted Control de caja/Admin authorization before routing to Production", () => {
     const start = migration.indexOf("create or replace function public.semi_admin_route_order_to_production_v2(");
     const end = migration.indexOf("create or replace function public.semi_admin_assign_stage_responsibility(", start);
     const routeFunction = migration.slice(start, end);
@@ -99,43 +99,10 @@ describe("Semi-Admin authorization boundaries", () => {
     expect(validateOrderAssetAction({ order: { ...order, created_by: "seller-1" }, role: "seller", userId: "seller-1", category: "design", action: "initiate" })?.status).toBe(403);
   });
 
-  it("restricts payment-invoice writes to the assigned Caja user and exact order path", () => {
-    const paymentOrder = {
-      id: "order-1",
-      status: "in_Quote",
-      quote_id: "cashier-1",
-      created_by: "semi-1",
-    };
-    expect(validateOrderAssetAction({
-      order: paymentOrder,
-      role: "quote",
-      userId: "cashier-1",
-      category: "payment",
-      action: "initiate",
-    })).toBeNull();
-
-    for (const role of ["semi_admin", "admin", "seller", "designer", "printer", "delivery"]) {
-      expect(validateOrderAssetAction({
-        order: paymentOrder,
-        role,
-        userId: "semi-1",
-        category: "payment",
-        action: "initiate",
-      })?.status).toBe(403);
+  it("never lets a payment photo in by the role alone: it asks for the invoice of the order", () => {
+    const order = { id: "order-1", status: "in_Quote", quote_id: "cashier-1", created_by: "semi-1" };
+    for (const role of ["quote", "semi_admin", "admin", "seller", "designer", "printer", "delivery"]) {
+      expect(validateOrderAssetAction({ order, role, userId: "cashier-1", category: "payment", action: "initiate" })?.status).toBe(403);
     }
-    expect(validateOrderAssetAction({
-      order: { ...paymentOrder, quote_id: "cashier-2" },
-      role: "quote",
-      userId: "cashier-1",
-      category: "payment",
-      action: "complete",
-    })?.status).toBe(403);
-    expect(validateOrderAssetAction({
-      order: { ...paymentOrder, status: "in_Completed" },
-      role: "quote",
-      userId: "cashier-1",
-      category: "payment",
-      action: "complete",
-    })?.status).toBe(403);
   });
 });

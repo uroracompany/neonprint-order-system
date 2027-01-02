@@ -26,7 +26,7 @@ describe("clients that owe something", () => {
     expect(groups[0].closed).toHaveLength(1);
   });
 
-  it("takes only the reminder that all of Caja shares", () => {
+  it("takes only the reminder that all of Control de caja shares", () => {
     expect(groups[0].reminder.id).toBe("m1");
     expect(groups[1].reminder).toBeNull();
   });
@@ -63,7 +63,7 @@ describe("clients that owe something", () => {
     const show = (item) => presentCreditInvoice(item, { names: { julia: "Julia Mota" }, now: NOW });
     expect(show(rows[1])).toMatchObject({ canSettle: false, problem: "La orden está bloqueada.", isOld: true });
     expect(show(rows[2]).closing).toEqual({ text: "Saldada 20 dic por Julia Mota", note: "Transferencia" });
-    expect(show(rows[4]).closing.text).toBe("Anulada 20 dic por Caja");
+    expect(show(rows[4]).closing.text).toBe("Anulada 20 dic por Control de caja");
   });
 });
 

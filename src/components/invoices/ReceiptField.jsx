@@ -1,6 +1,7 @@
 // The photo of what the client paid by WhatsApp. It uploads as soon as it is chosen, dropped or pasted.
 // The same field takes the invoice of the other system, with its own `label` and `name`.
 // - reference: the image it has. onUpload(file, onProgress) answers { receipt } or { problem }; onChange(receipt) gets it.
+// - takesPaste: what is pasted in the page is for it, while it has no image.
 // - sent: the photos of the client that the order already has, [{ id, name, reference }], to choose the receipt without uploading it again.
 import { useRef, useState } from "react";
 import { validateImage } from "../../utils/imageValidation";
@@ -13,7 +14,7 @@ import UploadProgress from "../workbench/orderforms/UploadProgress";
 
 const NONE = [];
 
-export default function ReceiptField({ reference, onUpload, onChange, onBusyChange, sent = NONE, disabled = false, label = "Foto del comprobante de pago", name = "Comprobante de pago" }) {
+export default function ReceiptField({ reference, onUpload, onChange, onBusyChange, sent = NONE, disabled = false, takesPaste = true, label = "Foto del comprobante de pago", name = "Comprobante de pago" }) {
   const pickerRef = useRef(null);
   const [sending, setSending] = useState(null);
   const [error, setError] = useState("");
@@ -38,7 +39,7 @@ export default function ReceiptField({ reference, onUpload, onChange, onBusyChan
       <span className="bw-label">{label}</span>
       {sending
         ? <UploadProgress name={sending.file.name} size={sending.file.size} progress={sending.progress} />
-        : <DropField kind="receipt" low disabled={disabled} takesPaste={!reference} chosen={reference ? () => saved : null} pickerRef={pickerRef} onFiles={choose} />}
+        : <DropField kind="receipt" low disabled={disabled} takesPaste={takesPaste && !reference} chosen={reference ? () => saved : null} pickerRef={pickerRef} onFiles={choose} />}
       {error && <BoardNote>{error}</BoardNote>}
       {!sending && !reference && sent.length > 0 && (
         <div className="iv-sent">

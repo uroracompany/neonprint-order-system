@@ -226,7 +226,7 @@ export function presentProductivity(data, { kind, step }) {
         ...person,
         key: person.id,
         name: person.name || "Sin nombre",
-        isGuest: role.department !== key,
+        isGuest: key !== "sales" && role.department !== key,
         // Somebody of another department says which one.
         area: role.department === key ? role.area || "" : role.label,
         values: Object.fromEntries(measures.map((measure) => [measure.key, measure.read(person.now)])),
@@ -246,7 +246,7 @@ export function presentProductivity(data, { kind, step }) {
     return {
       ...department,
       main: getMain(department, all, last, context),
-      // The part of it that people of other departments did.
+      // The part of it that people of other departments did. Everybody who attends sells, so in Ventas nobody is of another one.
       guests: getMain(department, addUp(people.filter((person) => person.isGuest), "now"), {}, context).text,
       move: context.note(all.done, last.done),
       facts: [

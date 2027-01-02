@@ -33,7 +33,8 @@ describe("invoice assignment mode contract", () => {
     expect(strictPaymentMigration).toContain("public.order_has_confirmable_payment");
     expect(strictPaymentMigration).toContain("public.quote_has_uploaded_payment_receipt");
     expect(strictPaymentMigration).toContain("código de facturación y adjuntar un comprobante de imagen verificado");
-    expect(quoteService).toContain("quote_assign_invoice_code");
-    expect(quoteService).toContain("quote_set_order_payment");
+    // Payments are of the invoice since the post "Control de caja"; only the rest of the older orders stays here.
+    expect(quoteService).toContain("quote_resolve_production_partial_payment_cashier");
+    expect(quoteService).not.toMatch(/quote_assign_invoice_code|quote_set_order_payment/);
   });
 });
