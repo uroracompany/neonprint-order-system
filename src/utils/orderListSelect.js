@@ -80,11 +80,11 @@ export const QUOTE_ORDER_SELECT = [
 export const SEMI_ADMIN_ORDER_SELECT = [
   OPERATIONAL_ORDER_COLUMNS,
   "updated_by",
-  "order_production_files(id,order_id,url,filename,public_label,production_area_code,print_type,status,problem,problem_at,problem_file_ids,problem_answer,stop_reason,stopped_at,order_file_id,material_names,termination_name,design_asset_role,created_at,updated_at,order_files(id,size_bytes))",
+  "order_production_files(id,order_id,url,filename,public_label,production_area_code,print_type,printer_id,machine_started_at,assigned_to,completed_at,status,problem,problem_at,problem_file_ids,problem_answer,stop_reason,stopped_at,order_file_id,material_names,termination_name,design_asset_role,created_at,updated_at,order_files(id,size_bytes))",
   "order_production_assignments(production_area_code,assigned_to)",
   "order_files(id,order_id,provider,bucket,object_key,original_filename,content_type,size_bytes,category,status,deleted_at,uploaded_by,payment_image_verified_at)",
   HANDOVER_COLUMNS,
 ].join(",");
 
-// Administración also says for how long an order has not moved, and works its files as Producción does.
-export const ADMIN_ORDER_SELECT = `${SEMI_ADMIN_ORDER_SELECT.replace("print_type,status,", "print_type,printer_id,machine_started_at,assigned_to,completed_at,status,")},status_changed_at`;
+// Administración also says for how long an order has not moved.
+export const ADMIN_ORDER_SELECT = `${SEMI_ADMIN_ORDER_SELECT},status_changed_at`;

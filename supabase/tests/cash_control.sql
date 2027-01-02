@@ -90,7 +90,7 @@ begin
   -- It does not leave Diseño incomplete
   o := pg_temp.new_order(designer);
   perform pg_temp.be(designer);
-  perform pg_temp.refuses('no work order and no file', format('select public.save_order_invoice(%L, %L, null, true)', o, pg_temp.lines(500)), 'Para enviar la orden falta la orden de trabajo, el archivo final.');
+  perform pg_temp.refuses('no work order and no file', format('select public.save_order_invoice(%L, %L, null, true)', o, pg_temp.lines(500)), 'Para enviar la orden falta el voucher, el archivo final.');
   i := public.save_order_invoice(o, pg_temp.lines(500));
   perform pg_temp.ok('a draft is saved with whatever there is', i.status = 'draft' and pg_temp.stage(o) = 'in_Design');
   perform pg_temp.describe(o, ' ');
@@ -263,6 +263,10 @@ begin
   perform pg_temp.ok('it is in their list', pg_temp.stage(o) = 'in_Production' and (select assigned_to = semi from public.order_production_files where id = f));
   perform pg_temp.be(semi);
   perform pg_temp.ok('they read it as Producción', exists (select 1 from public.my_production_orders() x where x = o));
+  perform pg_temp.be(admin);
+  perform public.admin_execute_order_command(o, 'reassign_production', jsonb_build_object('area_assignments', jsonb_build_object('ploteo', rafa)), 'assignment_correction', 'Cambio de responsable', pg_temp.stamp(o), gen_random_uuid()::text);
+  perform public.admin_execute_order_command(o, 'reassign_production', jsonb_build_object('area_assignments', jsonb_build_object('ploteo', semi)), 'assignment_correction', 'Cambio de responsable', pg_temp.stamp(o), gen_random_uuid()::text);
+  perform pg_temp.ok('Administración gives it to somebody else and back', (select assigned_to = semi from public.order_production_files where id = f));
   o := pg_temp.new_order(designer, jsonb_build_object('digital', semi));
   perform pg_temp.be(designer);
   perform pg_temp.refuses('not the one of another designer', format('select public.save_order_invoice(%L, %L, null, true)', o, pg_temp.lines(500)), 'falta quién lo produce');

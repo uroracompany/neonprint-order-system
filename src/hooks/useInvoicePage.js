@@ -11,7 +11,7 @@ export function useInvoicePage({ findOrder, ready, invoices, actorId }) {
   const { id, open, close, leave } = useInvoiceAddress();
   const found = (id && findOrder(id)) || null;
   const invoice = (found && invoices.byOrder[found.id]) || null;
-  const canWrite = Boolean(found) && canWriteInvoice(found, invoice, { enabled: invoices.enabled, actorId });
+  const canWrite = Boolean(found) && canWriteInvoice(found, invoice, actorId);
   const isReady = ready && invoices.loaded;
   const order = isReady && (invoice || canWrite) ? found : null;
 

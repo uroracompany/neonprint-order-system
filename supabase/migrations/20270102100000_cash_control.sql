@@ -91,7 +91,7 @@ $$;
 create function private.missing_words(p_missing text[]) returns text
 language sql immutable set search_path = '' as $$
   select string_agg(case key when 'client' then 'el cliente registrado' when 'description' then 'lo que pidió el cliente'
-    when 'voucher' then 'la orden de trabajo' when 'files' then 'el archivo final'
+    when 'voucher' then 'el voucher' when 'files' then 'el archivo final'
     when 'file_details' then 'el nombre, el área o el tipo de un archivo' when 'people' then 'quién lo produce' end, ', ' order by position)
   from unnest(p_missing) with ordinality t(key, position);
 $$;
@@ -238,6 +238,13 @@ select pg_temp.patch('public.designer_mutate_order_file(uuid,text,uuid,uuid,text
             and coalesce(p.employment_status, true) and p.deleted_at is null
         )$s$,
   $s$private.can_produce(order_production_assignments.assigned_to, v_area_target, v_order.designer_id)$s$, 2);
+select pg_temp.patch('public.admin_intervene_order_legacy(uuid,text,text,text,timestamptz,uuid,jsonb)',
+  $s$if assigned_user_id is null or not exists (
+        select 1 from public.profiles p
+        where p.id = assigned_user_id and p.role = area_row.producer_role
+          and coalesce(p.employment_status, true) = true
+      ) then$s$,
+  $s$if not private.can_produce(assigned_user_id, area_row.code, old_order.designer_id) then$s$);
 
 -- Once it has a file, it goes on with it whatever happens to the order.
 select pg_temp.patch('public.reconcile_active_production_file_owner()', $s$      on area.producer_role = profile.role

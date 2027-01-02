@@ -10,7 +10,7 @@ export const ORDER_STAGES = ["sales", "design", "quote", "production", "delivery
 const STAGE_BY_STATUS = {
   [ORDER_STATUS.PENDING]: { stage: "sales", title: "Nueva" },
   [ORDER_STATUS.IN_DESIGN]: { stage: "design", title: "En diseño" },
-  [ORDER_STATUS.IN_QUOTE]: { stage: "quote", title: "En caja" },
+  [ORDER_STATUS.IN_QUOTE]: { stage: "quote", title: "En Control de caja" },
   [ORDER_STATUS.IN_PRODUCTION]: { stage: "production", title: "En producción" },
   [ORDER_STATUS.IN_TERMINATION]: { stage: "production", title: "En terminación" },
   [ORDER_STATUS.IN_COMPLETED]: { stage: "delivery", title: "Completada" },
@@ -57,11 +57,11 @@ export function getStoppedWork(order) {
     : { notice: `${files.length} trabajos parados: ${reason}`, title: `${files.length} trabajos están parados`, reason };
 }
 
-// Returned to Sales (Pending), returned by Caja to Design, or with files that Producción returned. Sending the order again clears
+// Returned to whoever created it (Pending, in old orders), returned by Control de caja to Design, or with files that Producción returned. Sending the order again clears
 // the reason. Empty when it was not returned.
 export function getReturnReason(order) {
   const status = normalizeOrderStatus(order?.status);
-  if (status === ORDER_STATUS.PENDING || (status === ORDER_STATUS.IN_DESIGN && order.order_design_type !== "EXTERNAL_DESING")) {
+  if (status === ORDER_STATUS.PENDING || status === ORDER_STATUS.IN_DESIGN) {
     return String(order.return_reason || "").trim();
   }
   return order ? getReturnedFiles(order).map((file) => `${file.public_label || file.filename}: ${file.problem}`).join(" · ") : "";

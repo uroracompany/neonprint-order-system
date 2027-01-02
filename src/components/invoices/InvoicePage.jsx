@@ -1,8 +1,8 @@
 // One invoice, to read, for every section: what it charges, its payments and the client, and beside them the dark card. Goes
 // inside BoardPage. The section brings its actions:
 // - actions, menu, onAction, primary: as in OrderPage. summary, facts: what the dark card says, when it is not the usual.
-// - children: between the lines and the payments, where Caja collects. clientFacts: as in OrderClientCard. people: a card under
-//   the dark one.
+// - children: between the lines and the payments, where Control de caja confirms it. clientFacts: as in OrderClientCard. people: a card under
+//   the dark one. hasOfficial: shows the invoice of the other system, for whoever does not attach it.
 import { formatPhoneForDisplay } from "../../utils/clients";
 import { PRINT_ACTION, formatPayment, getInvoiceName, getInvoiceNote, getInvoiceTags, getMethodLabel } from "../../utils/invoiceView";
 import { INVOICE_STATUS } from "../../utils/invoiceRules";
@@ -28,7 +28,7 @@ const ReceiptCard = ({ title, reference }) => (
   </OrderPageCard>
 );
 
-export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = [], onAction, onBack, backLabel, summary, facts, primary = null, onPrimary, busy = false, clientFacts = [], people = null, notice, children }) {
+export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = [], onAction, onBack, backLabel, summary, facts, primary = null, onPrimary, busy = false, clientFacts = [], people = null, notice, hasOfficial = false, children }) {
   const isVoid = invoice.status === INVOICE_STATUS.VOID;
   const name = getInvoiceName(invoice);
   const run = (action) => {
@@ -57,6 +57,7 @@ export default function InvoicePage({ invoice, actions = [PRINT_ACTION], menu = 
           </OrderPageCard>
           {invoice.receipt_reference && <ReceiptCard title="Comprobante de pago" reference={invoice.receipt_reference} />}
           {children}
+          {hasOfficial && invoice.official_reference && <ReceiptCard title="Factura oficial" reference={invoice.official_reference} />}
           {invoice.payments.length > 0 && (
             <OrderPageCard title={invoice.payments.some((payment) => Number(payment.amount) < 0) ? "Pagos y devoluciones" : "Pagos recibidos"} className="op-wide">
               <ul className="iv-payments">

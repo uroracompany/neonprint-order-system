@@ -138,7 +138,7 @@ begin
   perform pg_temp.ok('returned, it is still express', (select status = 'in_Design' and express is not null from public.orders where id = k));
   perform pg_temp.be(designer);
   three := jsonb_build_object('items', jsonb_build_array(pg_temp.product('digital', null), pg_temp.product('digital', null), pg_temp.product('digital', null)));
-  perform pg_temp.refuses('with three it needs its work order', format('select public.save_order_invoice(%L, %L, %s, true)', k, three, i.version), 'falta la orden de trabajo');
+  perform pg_temp.refuses('with three it needs its work order', format('select public.save_order_invoice(%L, %L, %s, true)', k, three, i.version), 'falta el voucher');
   perform set_config('app.neonprint_order_command', 'on', true);
   update public.orders set preview_image = 'https://example.invalid/v.png' where id = k;
   i := public.save_order_invoice(k, three, i.version, true);

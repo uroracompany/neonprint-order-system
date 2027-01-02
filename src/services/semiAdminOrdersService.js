@@ -14,11 +14,6 @@ const runCommand = (order, action, payload) => supabase.rpc("semi_admin_execute_
 
 export const sendToDesign = (order, designerId) => runCommand(order, "send_to_designer", { target_user_id: designerId });
 
-/** From Diseño, or from Pendientes when the client brought the design. */
-export const sendToQuote = (order, quoteId) => (getSemiAdminStage(order) === "design"
-  ? runCommand(order, "send_design_to_quote", { quote_id: quoteId })
-  : runCommand(order, "send_to_quote", { target_user_id: quoteId }));
-
 /** Gives the stage it is in to a person. `reason`: needed when somebody else loses it. */
 export const changeHolder = (order, personId, reason = "") => runCommand(order, "stage_responsibility", {
   stage: getSemiAdminStage(order),
@@ -26,9 +21,7 @@ export const changeHolder = (order, personId, reason = "") => runCommand(order, 
   ...(reason ? { reason } : {}),
 });
 
-export const returnDesignToSales = (order, reason) => runCommand(order, "return_design_to_sales", { reason });
-
-/** The client, the day or the invoice number of an order that is not in Caja yet. */
+/** The client or the day of an order that is not in Diseño yet. */
 export const updateOrder = (order, changes) => runCommand(order, "update_order", { changes });
 
 export const cancelOrder = (order, reason) => supabase.rpc("semi_admin_cancel_owned_unpaid_order", {

@@ -1,8 +1,8 @@
 import { useLocation, useNavigate } from "react-router-dom";
 
 /**
- * The part of Caja in sight: its first list without anything in the address, or ?view=credits, with &client= for one client open,
- * and ?view=orders while the first list is the invoices. So a reload stays where it was and the browser's back button closes the
+ * The part of Control de caja in sight: its first list without anything in the address, or ?view=credits, with &client= for one client open,
+ * and ?view=orders for the orders without an invoice. So a reload stays where it was and the browser's back button closes the
  * client. The rest of the address is kept.
  */
 export function useCreditsAddress() {

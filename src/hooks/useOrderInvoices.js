@@ -1,27 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isInvoiceFlowOn, listOwnInvoices, readInvoice } from "../services/invoicesService";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { listOwnInvoices, readInvoice } from "../services/invoicesService";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
-import { mayBeAnything } from "../utils/orderChanges";
 import { useReadings } from "./useReadings";
 
 const NOTHING = [];
-const OFF = { enabled: false, invoices: NOTHING, loaded: false };
+const EMPTY = { invoices: NOTHING, loaded: false };
 
-/**
- * The invoices of the orders of one person, by order, and whether new ones are made (the switch of Administración). While they
- * cannot be read, or if this database has no invoices, the orders follow the flow of always.
- */
+/** The invoices of the orders of one person, by order. */
 export function useOrderInvoices(userId) {
-  const [state, setState] = useState(OFF);
+  const [state, setState] = useState(EMPTY);
   const { begin, reset } = useReadings();
-  // The switch, which a change of an order never moves.
-  const enabledRef = useRef(false);
 
   const refresh = useCallback(async ({ changes } = {}) => {
     if (!userId) return false;
     const { accept, fail } = begin(changes);
-    const [flow, list] = await Promise.all([mayBeAnything(changes) ? isInvoiceFlowOn() : { data: enabledRef.current }, listOwnInvoices()]);
-    const error = flow.error || list.error;
+    const { data, error } = await listOwnInvoices();
     if (error) {
       if (!fail(error)) return true;
       console.warn("No se pudieron leer las facturas:", error.message || error);
@@ -29,8 +22,7 @@ export function useOrderInvoices(userId) {
       return false;
     }
     if (!accept()) return true;
-    enabledRef.current = flow.data;
-    setState({ enabled: flow.data === true, invoices: list.data, loaded: true });
+    setState({ invoices: data, loaded: true });
     return true;
   }, [begin, userId]);
 
@@ -38,13 +30,13 @@ export function useOrderInvoices(userId) {
     void refresh();
     return () => {
       reset();
-      setState(OFF);
+      setState(EMPTY);
     };
   }, [refresh, reset]);
   useOrdersRealtimeSync({ userId, scope: "order-invoices", refreshOrders: refresh });
 
   const byOrder = useMemo(() => Object.fromEntries(state.invoices.map((invoice) => [invoice.order_id, invoice])), [state.invoices]);
-  return { enabled: state.enabled, loaded: state.loaded, byOrder, refresh };
+  return { loaded: state.loaded, byOrder, refresh };
 }
 
 /** All that one invoice says: its lines and payments. `summary`: the one of the list; null when there is none. */

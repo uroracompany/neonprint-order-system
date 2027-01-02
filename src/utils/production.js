@@ -29,6 +29,8 @@ export const normalizeProductionFile = (file, index = 0) => {
     public_label: file.public_label || null,
     design_asset_role: file.design_asset_role || null,
     production_area_code: file.production_area_code || null,
+    print_type: file.print_type || null,
+    person_name: file.person_name || "",
     material_names: Array.isArray(file.material_names) ? file.material_names.filter(Boolean) : [],
     termination_name: file.termination_name || null,
     status: file.status || PRODUCTION_FILE_STATUS.PENDING,
@@ -52,18 +54,6 @@ export const getProductionFiles = (order) => {
     file.design_asset_role !== "reference"
     && !(isDesignerOrigin && !file.design_asset_role)
   ));
-};
-
-export const getParticipatingProductionAreaCodes = (orderOrFiles) => {
-  const files = Array.isArray(orderOrFiles) ? orderOrFiles : getProductionFiles(orderOrFiles);
-  return [...new Set(files
-    .map((file) => file.production_area_code)
-    .filter(Boolean))];
-};
-
-export const hasUnclassifiedProductionFiles = (orderOrFiles) => {
-  const files = Array.isArray(orderOrFiles) ? orderOrFiles : getProductionFiles(orderOrFiles);
-  return files.some((file) => !file.production_area_code);
 };
 
 export const getProductionFileStatusLabel = (status) => (

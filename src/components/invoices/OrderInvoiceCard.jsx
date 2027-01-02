@@ -1,8 +1,8 @@
 // The invoice inside the page of its order: its number, its amounts and the button that opens it. `invoice`: the one of the
 // list, or null while there is none; `canWrite`: this person can make it or correct it; `canCollect`:
-// they collect it.
+// they confirm its payment.
 import { getInvoiceNote } from "../../utils/invoiceView";
-import { INVOICE_STATUS, isInReview } from "../../utils/invoiceRules";
+import { INVOICE_STATUS } from "../../utils/invoiceRules";
 import { formatMoney } from "../../utils/money";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderEmpty from "../workbench/orderpage/OrderEmpty";
@@ -14,7 +14,7 @@ export default function OrderInvoiceCard({ invoice, canWrite = false, canCollect
   if (!invoice) {
     return (
       <OrderPageCard ref={partRef} title="Factura" className="iv-card">
-        <OrderEmpty icon="receipt" title="Sin factura todavía" hint={canWrite ? "Caja la cobra y así autoriza la orden." : "La hace quien lleva la orden."} />
+        <OrderEmpty icon="receipt" title="Sin factura todavía" hint={canWrite ? "Con ella la orden va a Control de caja." : "La hace quien lleva la orden."} />
         {canWrite && <button type="button" className="op-button op-foot is-main" onClick={onOpen}><BoardIcon name="plus" size={16} />Crear factura</button>}
       </OrderPageCard>
     );
@@ -29,7 +29,7 @@ export default function OrderInvoiceCard({ invoice, canWrite = false, canCollect
   ];
   let button = { icon: "eye", label: "Ver factura" };
   if (canWrite) button = { icon: "edit", label: isDraft ? "Completar" : "Corregir" };
-  else if (canCollect) button = { icon: "receipt", label: isInReview(invoice) ? "Revisar" : "Cobrar" };
+  else if (canCollect) button = { icon: "receipt", label: invoice.status === INVOICE_STATUS.SENT ? "Confirmar" : "Cobrar" };
   const note = isDraft ? "Todavía no la envías" : getInvoiceNote(invoice);
   return (
     <OrderPageCard ref={partRef} title="Factura" className="iv-card" aside={<InvoiceTag invoice={invoice} />}>

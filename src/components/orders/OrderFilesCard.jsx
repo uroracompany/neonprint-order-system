@@ -1,13 +1,14 @@
-// The files of an order for who does not change them: how each one goes and its download. Sales sees the production files;
+// The files of an order for who does not change them: where each one goes and its download. Control de caja sees the production files;
 // a Semi-Administrador (`withAllFiles`) also sees the other attachments and the references.
 import { useState } from "react";
-import { getFileNameFromUrl, getProductionAreaLabel } from "../../utils/constants";
+import { getFileNameFromUrl } from "../../utils/constants";
 import { getOrderFiles, getReferenceImages } from "../../utils/orderAssets";
 import { openOrderAssetUrl } from "../../utils/fileAccess";
 import { getProductionFileStatusLabel, getProductionFiles } from "../../utils/production";
+import { describeWorkPlace } from "../../utils/productionWork";
 import { toUserMessage } from "../../utils/userFacingError";
 import DesignerAssetReviewDrawer from "../designer/DesignerAssetReviewDrawer";
-import OrderFileThumbnail from "../orders/OrderFileThumbnail";
+import OrderFileThumbnail from "./OrderFileThumbnail";
 import BoardNote from "../workbench/BoardNote";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderEmpty from "../workbench/orderpage/OrderEmpty";
@@ -18,12 +19,12 @@ function listFiles(order, withAllFiles) {
   const files = getProductionFiles(order).map((file) => {
     const url = file.url || file.file_url || "";
     const fileName = String(file.filename || getFileNameFromUrl(url) || "").trim();
-    const area = file.production_area_code ? getProductionAreaLabel(file.production_area_code) : "";
+    const area = file.production_area_code ? describeWorkPlace(file) : "";
     return {
       url,
       fileName,
       name: String(file.public_label ?? "").trim() || fileName || "Archivo",
-      detail: [area, file.status ? getProductionFileStatusLabel(file.status) : ""].filter(Boolean).join(" · "),
+      detail: [area, file.person_name, file.status ? getProductionFileStatusLabel(file.status) : ""].filter(Boolean).join(" · "),
     };
   });
   if (!withAllFiles) return files;
@@ -50,7 +51,7 @@ function FileCard({ file, onView }) {
     try {
       await openOrderAssetUrl({ url: file.url, fileName: file.fileName, download: true });
     } catch (openError) {
-      setError(toUserMessage(openError, "No se pudo descargar el archivo. Inténtalo de nuevo.", { context: "SellerOrderFiles" }).message);
+      setError(toUserMessage(openError, "No se pudo descargar el archivo. Inténtalo de nuevo.", { context: "OrderFilesCard" }).message);
     } finally {
       setOpening(false);
     }
@@ -74,7 +75,7 @@ function FileCard({ file, onView }) {
 }
 
 // `loading`: they are still on their way. `empty`: { title, hint }, what to say when there are none. `onRetry` asks for the order again.
-export default function SellerOrderFiles({ order, loading, withAllFiles = false, empty, onRetry }) {
+export default function OrderFilesCard({ order, loading, withAllFiles = false, empty, onRetry }) {
   const [viewed, setViewed] = useState(null);
   const isKnown = Array.isArray(order.order_production_files);
   const files = isKnown ? listFiles(order, withAllFiles) : [];

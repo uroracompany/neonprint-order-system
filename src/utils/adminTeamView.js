@@ -4,10 +4,8 @@ import { plainText } from "./orderListFilters";
 const ORDERS = ["orden", "órdenes"];
 /** The departments, in the order of the work. unit: what they finish. */
 export const DEPARTMENTS = [
-  { key: "sales", name: "Ventas", stage: "sales", unit: ORDERS },
   { key: "design", name: "Diseño", stage: "design", unit: ORDERS },
-  { key: "billing", name: "Control de facturación", stage: "sales", unit: ["factura", "facturas"] },
-  { key: "quote", name: "Caja", stage: "quote", unit: ORDERS },
+  { key: "quote", name: "Control de caja", stage: "quote", unit: ORDERS },
   { key: "production", name: "Producción", stage: "production", unit: ["archivo", "archivos"] },
   { key: "delivery", name: "Entrega", stage: "delivery", unit: ORDERS },
   { key: "admin", name: "Administración", stage: "cancelled" },
@@ -15,8 +13,7 @@ export const DEPARTMENTS = [
 const NOTHING = { value: 0, text: "", move: null };
 const ROLES = {
   designer: { label: "Diseño", department: "design" },
-  billing: { label: "Control de facturación", department: "billing" },
-  quote: { label: "Caja", department: "quote" },
+  quote: { label: "Control de caja", department: "quote" },
   digital_producer: { label: "Producción Digital", department: "production", area: "Digital" },
   dtf_producer: { label: "Producción DTF", department: "production", area: "DTF" },
   ploteo_producer: { label: "Producción Ploteo", department: "production", area: "Ploteo" },

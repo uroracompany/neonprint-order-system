@@ -22,10 +22,10 @@ vi.mock("../services/profilesService", () => ({
   getProfileName: async () => ({ data: { name: "Laura Núñez" }, error: null }),
 }));
 
-import CancelOrderWindow from "../components/seller/CancelOrderWindow";
+import CancelOrderWindow from "../components/orders/CancelOrderWindow";
 import ClientWindow from "../components/workbench/orderforms/ClientWindow";
-import EditOrderWindow from "../components/seller/EditOrderWindow";
-import NewOrderWindow from "../components/seller/NewOrderWindow";
+import EditOrderWindow from "../components/orders/EditOrderWindow";
+import NewOrderWindow from "../components/orders/NewOrderWindow";
 
 const seller = { actorId: "seller-1", isSemiAdmin: false };
 const semiAdmin = { actorId: "semi-1", isSemiAdmin: true };

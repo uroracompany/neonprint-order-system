@@ -29,8 +29,8 @@ import StatFilters from "../workbench/orderboard/StatFilters";
 const STAGE_OPTIONS = [
   ALL_ORDERS,
   { value: DESIGNER_STAGES.DESIGN, label: "En diseño" },
-  { value: DESIGNER_STAGES.QUOTE, label: "En caja" },
-  { value: DESIGNER_STAGES.TO_PRODUCE, label: "Por producir" },
+  { value: DESIGNER_STAGES.QUOTE, label: "En Control de caja" },
+  { value: DESIGNER_STAGES.WAITING, label: "Pagadas, falta algo" },
   ...[
     ORDER_STATUS.IN_PRODUCTION,
     ORDER_STATUS.IN_TERMINATION,
@@ -39,22 +39,22 @@ const STAGE_OPTIONS = [
     ORDER_STATUS.CANCELLED,
   ].map((status) => ({ value: status, label: getOrderStage(status).title })),
 ];
-const WORK_OPTIONS = [ALL_ORDERS, { value: "incomplete", label: "Por completar" }, { value: "ready", label: "Listas para Caja" }];
+const WORK_OPTIONS = [ALL_ORDERS, { value: "incomplete", label: "Por completar" }, { value: "ready", label: "Listas para enviar" }];
 const NONE = {};
 const TABLE_COLUMNS = ["client", "stage", "next", "files", "delivery", "actions"];
 
 // A counter with nothing in it is good news, not a filter that failed.
 const SETTLED = {
   design: { title: "No tienes órdenes por diseñar", text: "Las nuevas aparecen aquí cuando te las envían." },
-  quote: { title: "Ninguna orden espera a Caja", text: "Aquí verás las que envíes mientras Caja las cobra." },
-  toProduce: { title: "No tienes órdenes por producir", text: "Aparecen aquí cuando Caja autoriza Producción." },
+  quote: { title: "Ninguna orden espera en Control de caja", text: "Aquí verás las que envíes, hasta que confirmen su pago." },
+  waiting: { title: "Ninguna orden pagada te espera", text: "Las que están completas pasan solas a Producción." },
   returned: { title: "No tienes órdenes devueltas", text: "Todo lo que enviaste sigue su camino." },
 };
 const FIRST_ORDER = { title: "Aquí verás tus órdenes de Diseño", text: "Aparecen cuando creas una o cuando otra persona te la pasa." };
 
 /** `search`: the page has it, because it also asks the server. `invoices`: useOrderInvoices. `uploads`: the ones of useExpressOrders. */
 export default function DesignerOrders({ orders, invoices, uploads = NONE, userId, loading, error, search, onSearchChange, isSearching, reviews, newOrders, edited, onRetry, onCreate, onAction, busy }) {
-  const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
+  const { byOrder: invoiceByOrder } = invoices;
   const [filters, setFilters] = useState(DESIGNER_FILTER_DEFAULTS);
   const appliedSearch = useDeferredValue(search).trim();
   const { page, setPage, viewMode, changeViewMode, changeCardColumns, pageOptions } = useBoardLayout(
@@ -70,8 +70,8 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
   const { offset, limit } = shown;
   // Only the visible page is prepared.
   const views = useMemo(
-    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], invoicesOn, fileUpload: uploads[order.id], isDesigner: true })),
-    [invoiceByOrder, invoicesOn, limit, matching, offset, uploads, userId]
+    () => matching.slice(offset, offset + limit).map((order) => presentDesignerOrder(order, { actorId: userId, invoice: invoiceByOrder[order.id], fileUpload: uploads[order.id], isDesigner: true })),
+    [invoiceByOrder, limit, matching, offset, uploads, userId]
   );
 
   // Searching or filtering always starts again from page 1.
@@ -102,8 +102,8 @@ export default function DesignerOrders({ orders, invoices, uploads = NONE, userI
         }}
         stats={[
           { id: "design", label: "En diseño", hint: "En tus manos", value: count(summary.design), icon: "pencil", tone: "design" },
-          { id: "quote", label: "En caja", hint: "Esperan a Caja", value: count(summary.quote), icon: "cash", tone: "quote" },
-          { id: "toProduce", label: "Por producir", hint: "Ya puedes enviarlas", value: count(summary.toProduce), icon: "box", tone: "production" },
+          { id: "quote", label: "Control de caja", hint: "Esperan su pago", value: count(summary.quote), icon: "cash", tone: "quote" },
+          { id: "waiting", label: "Pagadas", hint: "Les falta algo", value: count(summary.waiting), icon: "box", tone: "production" },
           { id: "returned", label: "Devueltas", hint: "Requieren corrección", value: count(summary.returned), icon: "back", tone: "returned" },
         ]}
       />

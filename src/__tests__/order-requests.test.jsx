@@ -8,7 +8,7 @@ vi.mock("../utils/imageValidation", () => ({ validateImage: async (file) => (fil
 vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ name }) => <img alt={name} /> }));
 
 import OrderRequestsCard from "../components/requests/OrderRequestsCard";
-import NewOrderWindow from "../components/seller/NewOrderWindow";
+import NewOrderWindow from "../components/orders/NewOrderWindow";
 import { useOrderPriority } from "../hooks/useOrderPriority";
 
 const order = { id: "9f3a21b0-1111-4111-8111-111111111111", client_name: "Hotel Marea", status: "in_Design", designer_id: "d1" };

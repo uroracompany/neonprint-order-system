@@ -1,8 +1,6 @@
 // What Administración can do with the open order. The database says what is possible (admin_order_action_policy); this gives it
 // its words and its place in the page.
 import { ARCHIVE_MODULES, canArchiveOrder, canRestoreOrder } from "./archive";
-import { PAYMENT_STATUS, normalizePaymentStatus } from "./constants";
-import { getRulingInvoice } from "./invoiceRules";
 import { getNow } from "./serverTime";
 
 /** The least that a reason has to say, in the database. */
@@ -12,7 +10,6 @@ export const ADMIN_MIN_REASON_LENGTH = 10;
 export const AUTOMATIC_REASONS = {
   person: { category: "assignment_correction", detail: "Cambio de responsable" },
   step: { category: "workflow_correction", detail: "Enviada por Administración" },
-  payment: { category: "other", detail: "Registrado por Administración" },
   resume: { category: "operational_priority", detail: "Liberada por Administración" },
 };
 
@@ -28,12 +25,12 @@ const getReasons = (key) => REASONS[key].map(([text]) => text);
 /** What was written, with the category that the database asks for. */
 export const toReason = (detail) => ({ category: CATEGORY_OF[detail] || "other", detail });
 
-// Where an order can go. `role`: who receives it there.
+// Where an order can go. `role`: who receives it there. The history still names the ones of before Control de caja.
 const DESTINATIONS = {
-  route_sales: { label: "Atención", isBack: true },
+  route_sales: { label: "Ventas", isBack: true },
   route_design: { label: "Diseño", role: "designer" },
   return_to_design: { label: "Diseño", isBack: true },
-  route_quote: { label: "Caja", role: "quote" },
+  route_quote: { label: "Caja" },
   return_to_quote: { label: "Caja", isBack: true },
   route_production: { label: "Producción" },
   return_to_production: { label: "Producción", isBack: true },
@@ -114,11 +111,8 @@ export const getCatalogItems = (catalog) => [...(catalog?.actions || []), ...(ca
 /** What can be done now: a Set of keys. */
 export const getPossibleActions = (catalog) => new Set(getCatalogItems(catalog).filter((item) => item.available).map((item) => item.key));
 
-/**
- * The list "Administrar", what is not the work of any role: [{ key, icon, label, hint, danger, disabled }]. `catalog`: readOrderCatalog, or null while it loads;
- * `invoice`: the one of the order, that Caja collects.
- */
-export function getAdminActions({ order, isBlocked }, { catalog, invoice }) {
+/** The list "Administrar", what is not the work of any role: [{ key, icon, label, hint, danger, disabled }]. `catalog`: readOrderCatalog, or null while it loads. */
+export function getAdminActions({ order, isBlocked }, catalog) {
   if (!catalog) return [];
   const items = getCatalogItems(catalog);
   const find = (key) => items.find((item) => item.key === key);
@@ -129,12 +123,10 @@ export function getAdminActions({ order, isBlocked }, { catalog, invoice }) {
   const free = "Libérala primero";
   return [
     isBlocked && { key: "resume_order", icon: "check", label: "Liberar la orden", hint: "Vuelve a quien la tenía" },
-    find("approve_commercial_review") && { key: "approve_commercial_review", icon: "check", label: "Aprobar la revisión", hint: "Caja la espera para seguir" },
+    find("approve_commercial_review") && { key: "approve_commercial_review", icon: "check", label: "Aprobar la revisión", hint: "Control de caja la espera para seguir" },
     find("reopen_cancelled") && { key: "reopen_cancelled", icon: "back", label: "Reabrir la orden", hint: "Regresa a donde estaba" },
     canMove && !isBlocked && { key: "move", icon: "send", label: "Mover a otra etapa", hint: "Adelante o atrás, con el motivo" },
     isBlocked && { key: "move", icon: "send", label: "Mover a otra etapa", hint: free, disabled: true },
-    // The first one is the work of Caja.
-    find("register_payment") && !getRulingInvoice(invoice) && normalizePaymentStatus(order.payment_status) !== PAYMENT_STATUS.PENDING && { key: "pay", icon: "receipt", label: "Corregir el pago", hint: "Si se registró mal" },
     block && !isBlocked && { key: "block_order", icon: "lock", label: "Bloquear", hint: "Nadie la trabaja hasta que la liberes" },
     canArchiveOrder(order, ARCHIVE_MODULES.ADMIN) && { key: "archive", icon: "archive", label: "Archivar", hint: "Sale de tu lista" },
     canRestoreOrder(order, ARCHIVE_MODULES.ADMIN) && { key: "restore", icon: "back", label: "Sacar del archivo", hint: "Vuelve a tu lista" },
@@ -142,10 +134,3 @@ export function getAdminActions({ order, isBlocked }, { catalog, invoice }) {
     isBlocked && { key: "cancel_order", icon: "cancel", label: "Cancelar la orden", hint: free, danger: true, disabled: true },
   ].filter(Boolean);
 }
-
-const PAYMENT_OPTIONS = { pagado: "Pagada", parcial: "Una parte", Pending_Payment: "Sin pagar" };
-/** What the payment can become: [{ value, label }]. */
-export const getPaymentOptions = (catalog) => (
-  (getCatalogItems(catalog).find((item) => item.key === "register_payment")?.requirements?.payment_statuses || [])
-    .map((value) => ({ value, label: PAYMENT_OPTIONS[value] }))
-);

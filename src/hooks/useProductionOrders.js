@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listPrinters, listProductionOrders, listReturnedWork, readProductionArea } from "../services/productionService";
-import { getAreaPrinters } from "../utils/productionWork";
+import { toWorkArea } from "../utils/productionWork";
 import useOrdersRealtimeSync from "./useOrdersRealtimeSync";
 import { usePeopleNames } from "./usePeopleNames";
 import { mayBeAnything } from "../utils/orderChanges";
@@ -41,11 +41,10 @@ export function useProductionOrders(userId, areaCode) {
     if (!accept()) return true;
     if (returned.error) console.warn("No se pudieron leer las devoluciones de Entrega:", returned.error.message || returned.error);
     shopRef.current = [area, printers];
-    const leaderId = area.data.leader_id || null;
     setState({
       orders: orders.data.filter((order) => !order.is_archived && !order.is_archived_admin),
       returns: returned.error ? null : Object.fromEntries((returned.data || []).map((item) => [item.order_id, item])),
-      area: { code: areaCode, label: area.data.label, leaderId, isRoom: Boolean(leaderId), printers: getAreaPrinters(printers.data.filter((printer) => printer.is_active), areaCode) },
+      area: toWorkArea(area.data, printers.data),
       loaded: true,
       error: null,
     });

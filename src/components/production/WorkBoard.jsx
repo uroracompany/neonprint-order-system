@@ -2,6 +2,7 @@
 // Ploteo; `filter` is what each one adds before the search.
 // - work: utils/productionWork.js, only what the filter lets through. movedId: the file that has just changed of step.
 // - saving, downloading: Sets of the files that wait (useFileSteps).
+// - drawShare(item): how the printer of one is chosen, for whoever does not share the work in another screen.
 import { useState } from "react";
 import { LANES, STEP, countStopped, getDoneWork, matchesWork } from "../../utils/productionWork";
 import EmptyArt from "../workbench/EmptyArt";
@@ -57,7 +58,7 @@ const Skeleton = () => (
   <div className="ob-card ob-card--skeleton pw-card" aria-hidden="true">{[0, 1, 2].map((line) => <span key={line} className="ob-skeleton" />)}</div>
 );
 
-export default function WorkBoard({ work, filter = null, showPrinter = false, thumbnails, movedId, saving, downloading, loading = false, error = null, onRetry, onAction }) {
+export default function WorkBoard({ work, filter = null, showPrinter = false, thumbnails, movedId, saving, downloading, loading = false, error = null, onRetry, onAction, drawShare }) {
   const [search, setSearch] = useState("");
   const [showsDone, setShowsDone] = useState(false);
   // A phone shows one step at a time.
@@ -66,7 +67,7 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
   const found = work.filter((item) => matchesWork(item, search));
   const done = getDoneWork(found, search);
   const lanes = LANES.map((step) => {
-    const items = found.filter((item) => item.step === step.key);
+    const items = found.filter((item) => item.step === step.key || (item.step === STEP.SHARE && step.key === STEP.TODO));
     return { ...step, items, stopped: items.filter((item) => item.stop).length };
   });
   const isEmpty = lanes.every((step) => !step.items.length);
@@ -102,7 +103,9 @@ export default function WorkBoard({ work, filter = null, showPrinter = false, th
               {step.items.length > 0 && (
                 <div className="pw-list">
                   {step.items.map((item) => (
-                    <WorkCard key={item.id} item={item} thumbnails={thumbnails} showPrinter={showPrinter} isMoved={movedId === item.id} busy={saving.has(item.id)} downloading={downloading.has(item.id)} onAction={onAction} />
+                    <WorkCard key={item.id} item={item} thumbnails={thumbnails} showPrinter={showPrinter} isMoved={movedId === item.id} busy={saving.has(item.id)} downloading={downloading.has(item.id)} onAction={onAction}>
+                      {item.step === STEP.SHARE && drawShare?.(item)}
+                    </WorkCard>
                   ))}
                 </div>
               )}

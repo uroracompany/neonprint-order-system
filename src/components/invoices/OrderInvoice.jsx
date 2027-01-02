@@ -1,13 +1,14 @@
 // The invoice of an order for whoever has the order (its designer, or whoever attends one without a designer): writes it while it
 // can, and then only shows it. Mount it with the order's id as key, inside BoardPage.
 // - invoice: the one of useOrderInvoices, or null. canWrite: canWriteInvoice. onSaved(): the order and its invoice changed.
-// - share: whoever attends the client sends it to its client by WhatsApp. isAdmin: Administración also corrects the one that Caja has not collected, and
+// - share: whoever attends the client sends it to its client by WhatsApp. isAdmin: Administración also corrects the one that nobody confirmed, and
 //   voids or corrects one with payments.
 import { useState } from "react";
 import { useInvoiceDetail } from "../../hooks/useOrderInvoices";
-import { getInvoiceError, isInvoiceStale, saveInvoice, uploadReceipt, voidInvoice } from "../../services/invoicesService";
+import { getInvoiceError, isInvoiceStale, saveInvoice, takeBackInvoice, uploadReceipt, voidInvoice } from "../../services/invoicesService";
 import { buildClientWhatsAppUrl } from "../../utils/clientWhatsApp";
-import { INVOICE_STATUS, canAdminVoidInvoice, canCorrectCollected, canVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
+import { TAKE_BACK_ACTION } from "../../utils/designerOrderView";
+import { INVOICE_STATUS, canAdminVoidInvoice, canCorrectCollected, canTakeBack, canVoidInvoice, isInvoiceAuthorized } from "../../utils/invoiceRules";
 import { CORRECT_ACTION, PRINT_ACTION, getInvoiceMessage } from "../../utils/invoiceView";
 import { waitBriefly } from "../../utils/waitBriefly";
 import BoardNote from "../workbench/BoardNote";
@@ -40,11 +41,16 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
     return { data, problem };
   };
   const save = async (input, send) => {
-    const { data, problem } = await run(() => saveInvoice({ order, invoice, input, send }), send ? "No se pudo enviar la factura." : "No se pudo guardar la factura.");
+    const { data, problem } = await run(() => saveInvoice({ order, invoice, input, send }), send ? "No se pudo enviar la orden." : "No se pudo guardar la factura.");
     if (problem) return { problem };
-    onMessage(send ? `Factura ${data.code} ${invoice?.status === INVOICE_STATUS.SENT ? "corregida" : "enviada"}` : "Factura guardada");
+    const sent = invoice?.status === INVOICE_STATUS.SENT ? "corregida" : "enviada a Control de caja";
+    onMessage(send ? `Factura ${data.code} ${sent}` : "Factura guardada");
     if (send) onBack();
     return {};
+  };
+  const takeBack = async () => {
+    const { problem } = await run(() => takeBackInvoice(invoice), "No se pudo traer de vuelta la orden.");
+    onMessage(problem || "La orden volvió a Diseño", problem ? "error" : undefined);
   };
   const leave = async (reason) => {
     const { problem } = await run(() => voidInvoice(invoice, reason), "No se pudo anular la factura.");
@@ -84,16 +90,18 @@ export default function OrderInvoice({ order, invoice, actorId, canWrite, share 
       ) : (
         <InvoicePage
           invoice={detail}
-          actions={[PRINT_ACTION, ...(whatsApp ? [SHARE_ACTION] : [])]}
+          actions={[PRINT_ACTION, ...(whatsApp ? [SHARE_ACTION] : []), ...(canTakeBack(order, invoice, actorId) ? [{ ...TAKE_BACK_ACTION, disabled: busy }] : [])]}
           menu={[...(canCorrect ? [CORRECT_ACTION] : []), ...(canVoid ? [{ key: "void", label: "Anular factura", icon: "cancel", danger: true }] : [])]}
           onAction={(action) => {
             if (action.key === "share") window.open(`${whatsApp}?text=${encodeURIComponent(getInvoiceMessage(detail))}`, "_blank", "noopener,noreferrer");
             else if (action.key === "correct") setIsCorrecting(true);
+            else if (action.key === TAKE_BACK_ACTION.key) void takeBack();
             else setIsLeaving(true);
           }}
           backLabel="Regresar a la orden"
           onBack={onBack}
           busy={busy}
+          hasOfficial
         />
       )}
       {isCorrecting && <CorrectInvoiceWindow invoice={collected} onSaved={onSaved} onMessage={onMessage} onClose={() => setIsCorrecting(false)} />}
