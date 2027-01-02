@@ -357,18 +357,19 @@ describe("NotificationCenter", () => {
     expect(screen.getByText("La orden de JP MORGAN fue marcada como pagada.")).toBeInTheDocument();
   });
 
-  it("shows production authorization as Orden Autorizada with a green check in Control de caja", () => {
+  it("shows in green that an order went to Producción, and not the one that waits for something", () => {
     const authorized = {
       id: "production-authorized",
       type: "order_assigned",
-      title: "Orden autorizada para Producción",
-      message: "La orden #09160E68 fue autorizada y está lista para Producción.",
+      title: "Pago confirmado: ya está en Producción",
+      message: "Orden de Café Aurora.",
       metadata: { event_kind: "production_authorized" },
       created_at: new Date("2026-09-27T12:00:00Z").toISOString(),
       is_archived: false,
       deleted_at: null,
       is_read: false,
     };
+    const waiting = { ...authorized, id: "waiting", title: "Pago confirmado: falta algo", message: "Falta el voucher.", metadata: { event_kind: "production_authorized", missing: ["voucher"] } };
     const ordinaryAssignment = {
       id: "ordinary-assignment",
       type: "order_assigned",
@@ -382,7 +383,7 @@ describe("NotificationCenter", () => {
         {...baseProps}
         notifications={[authorized]}
         unreadCount={1}
-        toasts={[authorized, ordinaryAssignment]}
+        toasts={[authorized, waiting, ordinaryAssignment]}
         onDismissToast={vi.fn()}
       />
     );
@@ -391,14 +392,15 @@ describe("NotificationCenter", () => {
     const authorizationToast = authorizationMessage.closest(".nc-toast");
     expect(authorizationToast).toHaveClass("completed");
     expect(authorizationToast.querySelector(".nc-toast-icon polyline")).toBeInTheDocument();
-    expect(authorizationToast).toHaveTextContent("Orden Autorizada");
+    expect(authorizationToast).toHaveTextContent(authorized.title);
+    expect(screen.getByText(waiting.message).closest(".nc-toast")).toHaveClass("returned");
 
     const ordinaryToast = screen.getByText(ordinaryAssignment.message).closest(".nc-toast");
     expect(ordinaryToast).toHaveClass("assigned");
     expect(ordinaryToast.querySelector(".nc-toast-icon polyline")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Notificaciones, 1 sin leer" }));
-    expect(document.querySelector(".nc-panel")).toHaveTextContent("Orden Autorizada");
+    expect(document.querySelector(".nc-panel")).toHaveTextContent(authorized.title);
     expect(document.querySelector(".nc-panel")).toHaveTextContent(authorized.message);
   });
 

@@ -36,13 +36,8 @@ function isPaidPaymentNotification(notification) {
   return isCanonicalConfirmation || isLegacyPaidUpdate;
 }
 
-function isProductionAuthorizedNotification(notification) {
-  return notification?.metadata?.event_kind === "production_authorized";
-}
-
 function getNotificationTitle(notification) {
   if (isPaidPaymentNotification(notification)) return "Pago confirmado";
-  if (isProductionAuthorizedNotification(notification)) return "Orden Autorizada";
   return notification?.title;
 }
 
@@ -78,8 +73,9 @@ function getToastPresentation(notification) {
     return { typeClass: "payment", icon: <Icons.Money /> };
   }
 
-  if (isProductionAuthorizedNotification(notification)) {
-    return { typeClass: "completed", icon: <Icons.Check /> };
+  // The payment was confirmed: the order is in Producción or, with `missing`, it waits for something.
+  if (eventKind === "production_authorized") {
+    return metadata.missing?.length ? { typeClass: "returned", icon: <Icons.Clipboard /> } : { typeClass: "completed", icon: <Icons.Check /> };
   }
 
   if (
