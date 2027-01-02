@@ -81,7 +81,7 @@ const OWED = new Set(["sent", "partial", "credit"]);
 
 /**
  * Who owes, first the oldest debt: [{ id, client, phone, owed, unpriced, count, days, invoices }].
- * - invoices: the ones of Caja. credits: listOpenCredits, where the ones from before the invoices have no amount.
+ * - invoices: the ones of Control de caja. credits: listOpenCredits, where the ones from before the invoices have no amount.
  * - clients: listDebtors, with the name and phone they have now; an invoice keeps the ones of its day.
  */
 export function getDebtors(invoices, credits, clients = [], now = getNow()) {

@@ -6,15 +6,12 @@ import DesignerOrderPage from "../components/designer/DesignerOrderPage";
 import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
 import OrderInvoice from "../components/invoices/OrderInvoice";
 import MaterialWindow from "../components/materials/MaterialWindow";
-import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
-import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
-import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
-import CancelOrderWindow from "../components/seller/CancelOrderWindow";
-import EditOrderWindow from "../components/seller/EditOrderWindow";
-import NewOrderWindow from "../components/seller/NewOrderWindow";
+import CancelOrderWindow from "../components/orders/CancelOrderWindow";
+import EditOrderWindow from "../components/orders/EditOrderWindow";
+import NewOrderWindow from "../components/orders/NewOrderWindow";
 import ReturnedFilesBar from "../components/orders/ReturnedFilesBar";
-import CollectOrderInvoice from "../components/semi-admin/CollectOrderInvoice";
 import HoldersCard from "../components/semi-admin/HoldersCard";
+import OwnWork from "../components/semi-admin/OwnWork";
 import SemiAdminOrderPage from "../components/semi-admin/SemiAdminOrderPage";
 import SemiAdminOrders from "../components/semi-admin/SemiAdminOrders";
 import TakeWindow from "../components/semi-admin/TakeWindow";
@@ -40,27 +37,25 @@ import { useSemiAdminOrders } from "../hooks/useSemiAdminOrders";
 import { useReturnedFiles } from "../hooks/useReturnedFiles";
 import { useToast } from "../hooks/useToast";
 import { deliverOrder } from "../services/deliveryService";
-import { returnOrderToCashier, sendOrderToProduction } from "../services/designerOrdersService";
-import { authorizeProduction, returnOrderFromQuote, savePayment } from "../services/quoteOrdersService";
-import { cancelOrder, changeHolder, returnDesignToSales, sendToDesign, sendToQuote, updateOrder } from "../services/semiAdminOrdersService";
+import { passConfirmedOrder, takeBackInvoice } from "../services/invoicesService";
+import { cancelOrder, changeHolder, sendToDesign, updateOrder } from "../services/semiAdminOrdersService";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { copyText } from "../utils/copyText";
 import { getHandoverFiles } from "../utils/deliveryOrderView";
-import { getFirstName, isExternalDesign } from "../utils/orderPresentation";
-import { getReturnTarget } from "../utils/orderReturn";
-import { getOrderCode, isOrderReturned } from "../utils/orderStage";
+import { getFirstName } from "../utils/orderPresentation";
+import { getOrderCode } from "../utils/orderStage";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
-import { canCollectInvoice, getHolderId, getSemiAdminStage } from "../utils/semiAdminOrderRules";
+import { SEMI_ADMIN_MIN_REASON_LENGTH, getHolderId, getOwnFiles, getSemiAdminStage } from "../utils/semiAdminOrderRules";
+import { OWN_WORK } from "../utils/semiAdminOrderFilters";
 import { getAreaName, getHolders, getSemiAdminActions, isDesignedBy } from "../utils/semiAdminOrderView";
-import { SEMI_ADMIN_MIN_REASON_LENGTH } from "../utils/sellerOrderRules";
 import { formatToday } from "../utils/serverTime";
 import { waitBriefly } from "../utils/waitBriefly";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
 
 const LOST_ORDER = "No se pudo abrir la orden. Puede que ya no exista.";
-const ROLE_OF_STAGE = { design: "designer", quote: "quote", delivery: "delivery" };
+const ROLE_OF_STAGE = { design: "designer", delivery: "delivery" };
 // How long the order just created stays green.
 const CREATED_MARK_MS = 8000;
 
@@ -68,8 +63,9 @@ export default function PageSemiAdmin() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const userId = user?.id;
-  const actor = useMemo(() => ({ actorId: userId, isSemiAdmin: true }), [userId]);
   const [search, setSearch] = useState("");
+  // What the list shows: semiAdminOrderFilters.js.
+  const [scope, setScope] = useState("mine");
   const { id: addressId, open: openAddress } = useOrderAddress();
   const { orders, isReady, loading, isSearching, error, names, refresh, refreshOrder } = useSemiAdminOrders(userId, { search: search.trim(), openId: addressId });
   // The window over the page: { key, order }. `key` is the action that opened it.
@@ -108,7 +104,6 @@ export default function PageSemiAdmin() {
   });
   const invoicePage = useInvoicePage({ findOrder: (id) => orders.find((order) => order.id === id), ready: isReady, invoices, actorId: userId });
   const isInvoiceOpen = Boolean(invoicePage.order) || invoicePage.isOpening;
-  const isCollecting = Boolean(invoicePage.order) && canCollectInvoice(invoicePage.order, invoicePage.invoice, userId);
   const isOrderOpening = Boolean(openId) && !openOrder && !isReady && !error;
   const isOverList = isInvoiceOpen || Boolean(openOrder) || isOrderOpening;
 
@@ -116,15 +111,8 @@ export default function PageSemiAdmin() {
   const returnedFiles = useReturnedFiles({ orders: designed, userId, openId, isSoundOn: !notif.notificationSoundLoading && notif.notificationSoundEnabled });
 
   // What presentSemiAdminOrder needs to know of each order.
-  const { byOrder: invoiceByOrder, enabled: invoicesOn } = invoices;
-  const { incomingByOrder } = returns;
-  const getContext = useCallback((order) => ({
-    actorId: userId,
-    names,
-    invoice: invoiceByOrder[order.id] || null,
-    invoicesOn,
-    handoff: incomingByOrder[order.id] || null,
-  }), [incomingByOrder, invoiceByOrder, invoicesOn, names, userId]);
+  const { byOrder: invoiceByOrder } = invoices;
+  const getContext = useCallback((order) => ({ actorId: userId, names, invoice: invoiceByOrder[order.id] || null }), [invoiceByOrder, names, userId]);
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, done, failure }) => {
@@ -142,15 +130,15 @@ export default function PageSemiAdmin() {
     }
     closeDialog();
     showToast(done);
-    void Promise.all([refresh(), returns.refresh(), invoices.refresh()]);
+    void Promise.all([refresh(), invoices.refresh()]);
     return true;
   };
 
-  const send = (request, area) => (personId) => run({
+  const send = (personId) => run({
     order: dialog.order,
-    request: () => request(dialog.order, personId),
-    done: personId === userId ? `Ahora ${area} la llevas tú.` : `Enviada a ${area}`,
-    failure: `No se pudo enviar la orden a ${area}.`,
+    request: () => sendToDesign(dialog.order, personId),
+    done: personId === userId ? "Ahora Diseño la llevas tú." : "Enviada a Diseño",
+    failure: "No se pudo enviar la orden a Diseño.",
   });
   const take = (order, reason) => {
     const holder = names[getHolderId(order)];
@@ -167,34 +155,17 @@ export default function PageSemiAdmin() {
     done: `Pasaste ${getAreaName(dialog.order)}. Quien la recibe ya tiene el aviso.`,
     failure: "No se pudo pasar la orden.",
   });
-  const sendToProduction = (assignments) => run({
-    order: dialog.order,
-    request: () => sendOrderToProduction(dialog.order, assignments),
-    done: "Enviada a Producción",
-    failure: "No se pudo enviar la orden a Producción.",
-  });
-  const returnToCashier = (note) => run({
-    order: dialog.order,
-    request: () => returnOrderToCashier(incomingByOrder[dialog.order.id], note),
-    done: "Regresó a Caja",
-    failure: "No se pudo regresar la orden a Caja.",
-  });
-  // From Diseño to whoever created it, or from Caja to whoever sent it.
-  const sendBack = (reason) => {
-    const { key, order } = dialog;
-    const isFromDesign = key === "return_to_sales";
-    return run({
-      order,
-      request: () => (isFromDesign ? returnDesignToSales(order, reason) : returnOrderFromQuote(order, reason)),
-      done: isFromDesign || getReturnTarget(order) === "sales" ? "Orden devuelta" : "Devuelta a Diseño",
-      failure: "No se pudo devolver la orden.",
-    });
-  };
-  const authorize = (order) => run({
+  const takeBack = (order) => run({
     order,
-    request: () => authorizeProduction(order),
-    done: "Orden autorizada",
-    failure: "No se pudo autorizar la orden.",
+    request: () => takeBackInvoice(invoiceByOrder[order.id]),
+    done: "La orden volvió a Diseño",
+    failure: "No se pudo traer de vuelta la orden.",
+  });
+  const passToProduction = (order) => run({
+    order,
+    request: () => passConfirmedOrder(order),
+    done: "Ya está en Producción",
+    failure: "No se pudo pasar la orden a Producción.",
   });
   const deliver = (draft) => run({
     order: dialog.order,
@@ -213,15 +184,6 @@ export default function PageSemiAdmin() {
     const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
     showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Inténtalo de nuevo.", copied ? "success" : "error");
   };
-  // Answers what usePaymentForm asks for.
-  const saveOrderPayment = async (order, draft) => {
-    const { error: paymentError, order: left } = await savePayment(order, draft);
-    const fresh = await refreshOrder(order.id) || left || order;
-    if (paymentError) return { ok: false, problem: getOrderActionError(paymentError, "No se pudo guardar el pago.", "page-semi-admin"), order: fresh };
-    showToast("Pago guardado");
-    void refresh();
-    return { ok: true, order: fresh };
-  };
   // EditOrderWindow shows what this throws.
   const saveChanges = async (order, changes) => {
     const { error: saveError } = await updateOrder(order, changes);
@@ -237,14 +199,22 @@ export default function PageSemiAdmin() {
     void refreshOrder(order.id);
   };
 
+  const showOwnWork = () => {
+    setSearch("");
+    setScope(OWN_WORK.value);
+    if (openOrder) closeOrder();
+  };
+
   // Runs the button pressed on a card or in the open order (utils/semiAdminOrderView.js names the actions).
   const handleAction = (action, order) => {
-    if (["view", "pay"].includes(action.key)) viewOrder(order);
+    if (action.key === "view") viewOrder(order);
     else if (action.key === "files") viewOrder(order, "files");
-    else if (["invoice", "collect"].includes(action.key)) invoicePage.open(order);
+    else if (action.key === "invoice") invoicePage.open(order);
+    else if (action.key === "produce") showOwnWork();
     else if (action.key === "copy_link") void copyLink(order);
     else if (action.key === "priority") void changePriority(order);
-    else if (action.key === "authorize") void authorize(order);
+    else if (action.key === "take_back") void takeBack(order);
+    else if (action.key === "pass_confirmed") void passToProduction(order);
     // With nobody in the stage there is nobody to tell.
     else if (action.key === "take" && !getHolderId(order)) void take(order, "");
     else setDialog({ key: action.key, order });
@@ -257,7 +227,8 @@ export default function PageSemiAdmin() {
     setCreated({ id: order.id, isNew: true });
     void notif.refresh({ showNewToasts: true });
     const saved = await refreshOrder(order.id) || order;
-    showToast(`Orden ${getOrderCode(order)} creada`, "success", { label: "Enviar a Diseño", onClick: () => setDialog({ key: "send_to_designer", order: saved }) });
+    if (getHolderId(saved) === userId) viewOrder(saved);
+    else showToast(`Orden ${getOrderCode(order)} creada`, "success", { label: "Abrir la orden", onClick: () => viewOrder(saved) });
   };
   const handleClientSaved = (client, { reusedExisting = false } = {}) => {
     addClient(client);
@@ -275,26 +246,32 @@ export default function PageSemiAdmin() {
   const reload = async () => {
     if (!await refresh()) showToast("No se pudieron actualizar las órdenes. Revisa tu conexión.", "error");
   };
-  const refreshInvoice = () => Promise.all([invoices.refresh(), refreshOrder(invoicePage.order.id), returns.refresh()]);
+  const refreshInvoice = () => Promise.all([invoices.refresh(), refreshOrder(invoicePage.order.id)]);
 
   const windowOf = (key) => (dialog?.key === key ? dialog.order : null);
   const passing = windowOf("pass");
   const passingStage = passing && getSemiAdminStage(passing);
   const editing = windowOf("edit");
-  const goesBack = windowOf("return") || windowOf("return_to_sales");
   const context = openOrder && getContext(openOrder);
   const person = user?.user_metadata?.display_name || user?.displayName || user?.email?.split("@")[0] || "Semi-Administrador";
   const clientFields = { userId, clients, clientsLoading, recentClientIds, onClientSearch: searchClients, onClientSaved: addClient };
+  // The page of one file, while it is theirs to make.
+  const isOwnFile = Boolean(openOrder) && getOwnFiles(openOrder, userId).some((file) => file.id === part);
+  const isDesign = Boolean(openOrder) && !isOwnFile && isDesignedBy(openOrder, userId);
+  const review = openOrder && {
+    review: reviews.pendingByOrder[openId] || null,
+    onAcknowledgeReview: () => reviews.acknowledgeOrder(openId),
+    acknowledging: reviews.acknowledgingOrderId === openId,
+    reviewError: reviews.acknowledgeError,
+  };
+  const workProps = { userId, names, newOrders: newOrders.pendingByOrder, loading, onOpen: viewOrder, onRefresh: refresh, onMessage: showToast };
   const pageProps = openOrder && {
     order: openOrder,
     onBack: closeOrder,
     onAction: handleAction,
     busy: saving,
     returns: returns.historyByOrder[openId],
-    review: reviews.pendingByOrder[openId] || null,
-    onAcknowledgeReview: () => reviews.acknowledgeOrder(openId),
-    acknowledging: reviews.acknowledgingOrderId === openId,
-    reviewError: reviews.acknowledgeError,
+    ...review,
   };
 
   const header = {
@@ -347,6 +324,9 @@ export default function PageSemiAdmin() {
           newOrders={newOrders.pendingByOrder}
           created={created}
           reviews={reviews.pendingByOrder}
+          scope={scope}
+          onScopeChange={setScope}
+          drawWork={(work) => <OwnWork {...workProps} {...work} />}
           onRetry={refresh}
           onAction={handleAction}
           busy={saving}
@@ -355,7 +335,8 @@ export default function PageSemiAdmin() {
       {(openOrder || isOrderOpening) && (
         <BoardPage key={openId} notice={notice} covered={isInvoiceOpen} header={{ ...header, notifications: !isInvoiceOpen && bell }}>
           {!openOrder && <OrderPageLoading />}
-          {openOrder && isDesignedBy(openOrder, context) && (
+          {isOwnFile && <OwnWork {...workProps} key={part} orders={[openOrder]} fileId={part} review={review} onBack={showOwnWork} />}
+          {isDesign && (
             <DesignerOrderPage
               {...pageProps}
               actorId={userId}
@@ -363,34 +344,18 @@ export default function PageSemiAdmin() {
               onRefresh={refreshOrder}
               onMessage={showToast}
               invoice={context.invoice}
-              invoicesOn={invoicesOn}
-              handoff={context.handoff}
               people={<HoldersCard holders={getHolders(openOrder, context)} myName={person} busy={saving} onAction={(action) => handleAction(action, openOrder)} />}
-              moreActions={getSemiAdminActions(openOrder, userId)}
+              moreActions={getSemiAdminActions(openOrder)}
               canArchive={false}
               attendsClient
-              canCollect={canCollectInvoice(openOrder, context.invoice, userId)}
             />
           )}
-          {openOrder && !isDesignedBy(openOrder, context) && (
-            <SemiAdminOrderPage {...pageProps} context={context} myName={person} onRetry={() => refreshOrder(openId)} onSavePayment={saveOrderPayment} />
+          {openOrder && !isOwnFile && !isDesign && (
+            <SemiAdminOrderPage {...pageProps} context={context} myName={person} onRetry={() => refreshOrder(openId)} />
           )}
         </BoardPage>
       )}
-      {isCollecting && (
-        <CollectOrderInvoice
-          order={invoicePage.order}
-          invoice={invoicePage.invoice}
-          names={names}
-          userId={userId}
-          header={header}
-          bell={bell}
-          onClose={invoicePage.close}
-          onSaved={refreshInvoice}
-          onMessage={showToast}
-        />
-      )}
-      {isInvoiceOpen && !isCollecting && (
+      {isInvoiceOpen && (
         <BoardPage key={`invoice-${invoicePage.order?.id}`} notice={notice} header={{ ...header, notifications: bell }}>
           {invoicePage.order ? (
             <OrderInvoice
@@ -409,10 +374,10 @@ export default function PageSemiAdmin() {
       {dialog?.key === "create" && <NewOrderWindow {...clientFields} isSemiAdmin initialClient={dialog.client} onClose={closeDialog} onCreated={handleOrderCreated} />}
       {dialog?.key === "client" && <ClientWindow userId={userId} isSemiAdmin onClose={closeDialog} onDone={handleClientSaved} onCreateOrder={createOrder} />}
       {dialog?.key === "material" && <MaterialWindow onClose={closeDialog} onDone={handleMaterialSaved} />}
-      {editing && (isDesignedBy(editing, getContext(editing)) ? (
+      {editing && (isDesignedBy(editing, userId) ? (
         <DesignerOrderWindow {...clientFields} order={editing} isSemiAdmin onReload={refreshOrder} onClose={closeDialog} onSaved={handleOrderSaved} />
       ) : (
-        <EditOrderWindow {...clientFields} order={editing} hasInvoice={Boolean(invoiceByOrder[editing.id]?.code)} actor={actor} onClose={closeDialog} onSave={saveChanges} />
+        <EditOrderWindow {...clientFields} order={editing} onClose={closeDialog} onSave={saveChanges} />
       ))}
       <AssignModal
         open={Boolean(windowOf("send_to_designer"))}
@@ -424,20 +389,7 @@ export default function PageSemiAdmin() {
         defaultUserId={dialog?.order?.designer_id || ""}
         loading={saving}
         onClose={closeDialog}
-        onConfirm={send(sendToDesign, "Diseño")}
-      />
-      <AssignModal
-        open={Boolean(windowOf("send_to_quote"))}
-        order={windowOf("send_to_quote")}
-        role="quote"
-        filterActive
-        // An order whose client brought the design goes to somebody of Caja.
-        allowSelfAssignment={!(dialog?.order && isExternalDesign(dialog.order))}
-        currentUserId={userId}
-        defaultUserId={dialog?.order && isOrderReturned(dialog.order) ? dialog.order.quote_id || "" : ""}
-        loading={saving}
-        onClose={closeDialog}
-        onConfirm={send(sendToQuote, "Caja")}
+        onConfirm={send}
       />
       {passing && (
         <AssignModal
@@ -460,26 +412,6 @@ export default function PageSemiAdmin() {
           busy={saving}
           onClose={closeDialog}
           onConfirm={(reason) => take(dialog.order, reason)}
-        />
-      )}
-      <ProductionAssignmentModal
-        open={Boolean(windowOf("route_production"))}
-        order={windowOf("route_production")}
-        loading={saving}
-        onClose={closeDialog}
-        onConfirm={sendToProduction}
-      />
-      {windowOf("return_to_cashier") && incomingByOrder[dialog.order.id] && (
-        <ReturnToCashierWindow order={dialog.order} handoff={incomingByOrder[dialog.order.id]} busy={saving} onClose={closeDialog} onConfirm={returnToCashier} />
-      )}
-      {goesBack && (
-        <ReturnOrderWindow
-          order={goesBack}
-          to={dialog.key === "return_to_sales" ? "sales" : undefined}
-          minLength={SEMI_ADMIN_MIN_REASON_LENGTH}
-          busy={saving}
-          onClose={closeDialog}
-          onConfirm={sendBack}
         />
       )}
       {windowOf("deliver") && (

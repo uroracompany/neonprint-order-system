@@ -19,6 +19,11 @@
 .iv-two .bw-field { gap: 6px; }
 .ob-root .iv-two .bw-input { min-height: 44px; font-size: var(--ob-size-md); }
 .iv-wide { grid-column: 1 / -1; }
+/* The code of the other system, with its own button */
+.iv-code { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.iv-code > .bw-field { flex: 1 1 240px; gap: 6px; }
+.iv-code > .bw-note { order: 1; flex-basis: 100%; }
+.ob-root .iv-code .bw-input { min-height: 44px; font-size: var(--ob-size-md); }
 .iv-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .op-voucher.iv-receipt { min-height: 260px; }
 .iv-sent { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -46,7 +51,7 @@
 .iv-payments span { flex: 1; overflow-wrap: anywhere; }
 .iv-payments small { color: var(--ob-blue); font-size: var(--ob-size-xs); font-weight: 600; }
 
-/* The day of Caja (CashCountWindow.jsx): the table of above with one column for each way of paying */
+/* The day of Control de caja (CashCountWindow.jsx): the table of above with one column for each way of paying */
 .iv-count :is(th, td) { white-space: nowrap; }
 .iv-count tbody th { font-weight: 700; }
 .iv-count td:first-of-type { width: auto; }
@@ -142,9 +147,3 @@
   .iv-sheet__left { padding-top: 6px; border-top: 1px solid var(--ob-line); font-size: var(--ob-size-lg); font-weight: 800; }
   .iv-sheet > footer small { margin-top: 12px; }
 }
-
-/* The switch of Administración, over the list */
-.op.iv-flow-place { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; min-height: 0; margin-bottom: 20px; padding-bottom: 0; }
-.iv-flow { row-gap: 10px; }
-.iv-flow .op-foot-row p { display: grid; gap: 3px; font-size: var(--ob-size-md); }
-.iv-flow small { color: var(--ob-blue); font-size: var(--ob-size-xs); }

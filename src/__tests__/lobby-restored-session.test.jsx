@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("restauración de sesión en el acceso", () => {
-  it.each(["designer", "billing", "quote", "delivery", "digital_producer"])("abre el módulo de %s con una sesión restaurada", async (role) => {
+  it.each(["designer", "quote", "delivery", "digital_producer"])("abre el módulo de %s con una sesión restaurada", async (role) => {
     auth.profile.role = role;
     show();
     expect(await screen.findByText("Destino protegido")).toBeInTheDocument();

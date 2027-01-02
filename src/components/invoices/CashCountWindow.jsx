@@ -1,5 +1,5 @@
-// The day of Caja: how much was received by each person in each way, to count it against the drawer, and every payment of that day
-// below. For Caja and Administración. Mount it to open it.
+// The day of Control de caja: how much was received by each person in each way, to count it against the drawer, and every payment of that day
+// below. For Control de caja and Administración. Mount it to open it.
 import { useCallback, useState } from "react";
 import { useLatestRead } from "../../hooks/useLatestRead";
 import { getCashCount } from "../../services/invoicesService";

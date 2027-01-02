@@ -2,9 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CashCountWindow from "../components/invoices/CashCountWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
-import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
 import LinkClientWindow from "../components/quote/LinkClientWindow";
-import PaymentWindow from "../components/quote/PaymentWindow";
 import QuoteInvoices from "../components/quote/QuoteInvoices";
 import QuoteCredits from "../components/quote/QuoteCredits";
 import QuoteOrderPage from "../components/quote/QuoteOrderPage";
@@ -23,11 +21,11 @@ import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderAddress, useOrderPage } from "../hooks/useOrderPage";
-import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useQuoteCredits } from "../hooks/useQuoteCredits";
 import { useQuoteOrders } from "../hooks/useQuoteOrders";
 import { useToast } from "../hooks/useToast";
-import { acknowledgeReturn, authorizeProduction, linkOrderClient, returnOrderFromQuote, savePayment } from "../services/quoteOrdersService";
+import { passConfirmedOrder } from "../services/invoicesService";
+import { completePayment, linkOrderClient } from "../services/quoteOrdersService";
 import { archiveOrder } from "../utils/archive";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { ARCHIVE_MODULES } from "../utils/constants";
@@ -36,7 +34,6 @@ import { INVOICE_STATUS, getRulingInvoice } from "../utils/invoiceRules";
 import { INVOICE_LIST } from "../utils/invoiceView";
 import { getOrderActionError, isOrderStale } from "../utils/orderStale";
 import { buildOrderTrackingUrl } from "../utils/orderTrackingUrl";
-import { canAuthorizeProduction } from "../utils/quoteOrderRules";
 import { formatToday } from "../utils/serverTime";
 import "../css-components/page-seller.css";
 import "../css-components/page-designer.css";
@@ -51,7 +48,7 @@ export default function PageQuote() {
   const { id: addressId } = useOrderAddress();
   // What is written in the search of the list.
   const [search, setSearch] = useState("");
-  const { orders, loaded, isReady, isSearching, loading, error, names, paidToday, refresh, refreshOrder, patchOrder } = useQuoteOrders(userId, { search: search.trim(), openId: addressId });
+  const { orders, loaded, isReady, isSearching, loading, error, names, refresh, refreshOrder, patchOrder } = useQuoteOrders(userId, { search: search.trim(), openId: addressId });
   const credits = useQuoteCredits(userId);
   const address = useCreditsAddress();
   const [invoiceFilters, setInvoiceFilters] = useState(INVOICE_LIST);
@@ -60,19 +57,18 @@ export default function PageQuote() {
   // The window over the list: { key, order }. `key` is the action that opened it.
   const [dialog, setDialog] = useState(null);
   const [isCounting, setIsCounting] = useState(false);
-  // The order whose client is being chosen; the payment behind it keeps what was written.
+  // The order whose client is being chosen.
   const [linkingId, setLinkingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [toast, showToast] = useToast();
   const clients = useClients(linkingId ? userId : null);
   const notif = useNotifications(userId);
   const reviews = useOrderEventReviews(userId);
-  const returns = useOrderReturnHandoffs(userId);
   const newOrders = useNewOrderAssignments(userId, "quote");
 
   const closeDialog = () => setDialog(null);
 
-  // An order with an invoice is followed by its invoice, not by itself (ADR 0009). It may not be of any cashier yet.
+  // An order is followed by its invoice (ADR 0023). Without one there are only the ones of before the invoices.
   const { all: allInvoices, ownOrderIds } = invoices;
   const invoiceByOrder = useMemo(() => Object.fromEntries(allInvoices.filter(getRulingInvoice).map((invoice) => [invoice.order_id, invoice])), [allInvoices]);
   const plainOrders = useMemo(() => {
@@ -107,8 +103,7 @@ export default function PageQuote() {
   const isInvoiceOpening = Boolean(invoiceAddress.id) && !listedInvoice && !invoices.failed;
   const isOrderOpen = !openInvoice && !isInvoiceOpening && (Boolean(openOrder) || (Boolean(openId) && !error && (!isReady || invoices.loading)));
   const isOverList = Boolean(openInvoice) || isInvoiceOpening || isOrderOpen;
-  // The first list is the one of the invoices as soon as there is one.
-  const showsInvoices = invoices.isInUse && !address.isOpen && !address.isOrders;
+  const showsInvoices = !address.isOpen && !address.isOrders;
 
   // Runs one step of the order. The window that asked for it closes only if the step was saved.
   const run = async ({ order, request, patch, done, failure, close = closeDialog }) => {
@@ -124,47 +119,22 @@ export default function PageQuote() {
     if (patch) patchOrder(order.id, patch);
     close();
     showToast(done);
-    void Promise.all([refresh(), returns.refresh()]);
+    void Promise.all([refresh(), credits.refresh()]);
     return true;
   };
 
-  // Answers what usePaymentForm asks for.
-  const saveOrderPayment = async (order, draft) => {
-    const { error: paymentError, order: left } = await savePayment(order, draft);
-    const fresh = await refreshOrder(order.id);
-    // Only the code was saved, and the order could not be read again.
-    if (!fresh && left) patchOrder(order.id, left);
-    if (paymentError) {
-      return { ok: false, problem: getOrderActionError(paymentError, "No se pudo guardar el pago.", "page-quote"), order: fresh || left || order };
-    }
-    void Promise.all([refresh(), credits.refresh()]);
-    return { ok: true, order: fresh || order };
-  };
-  const authorize = (order) => run({
+  const savePayment = (order, status) => run({
     order,
-    request: () => authorizeProduction(order),
-    done: "Producción autorizada",
-    failure: "No se pudo autorizar Producción. Revisa el pago y los archivos.",
+    request: () => completePayment(order, status),
+    done: "Pago guardado",
+    failure: "No se pudo guardar el pago.",
   });
-  // From the list, the next step is offered right there.
-  const saveAndClose = async (order, draft) => {
-    const answer = await saveOrderPayment(order, draft);
-    if (!answer.ok) return answer;
-    closeDialog();
-    const next = canAuthorizeProduction(answer.order) ? { label: "Autorizar Producción", onClick: () => authorize(answer.order) } : null;
-    showToast(draft.status ? "Pago guardado" : "Código guardado", "success", next);
-    return answer;
-  };
-  const returnOrder = async (reason) => {
-    const { order } = dialog;
-    const saved = await run({
-      order,
-      request: () => returnOrderFromQuote(order, reason),
-      done: "Orden devuelta",
-      failure: "No se pudo devolver la orden.",
-    });
-    if (saved && openOrder) closeOrder();
-  };
+  const pass = (order) => run({
+    order,
+    request: () => passConfirmedOrder(order),
+    done: "La orden pasó a Producción",
+    failure: "No se pudo pasar a Producción.",
+  });
   const archive = async () => {
     const saved = await run({
       order: dialog.order,
@@ -184,16 +154,6 @@ export default function PageQuote() {
     failure: "No se pudo guardar el cliente de la orden.",
     close: () => setLinkingId(null),
   });
-  const seeReturn = async (handoff) => {
-    setSaving(true);
-    const { error: seenError } = await acknowledgeReturn(handoff);
-    setSaving(false);
-    if (seenError) {
-      showToast(getOrderActionError(seenError, "No se pudo guardar que la viste. Inténtalo de nuevo.", "page-quote"), "error");
-      return;
-    }
-    void Promise.all([returns.refresh(), notif.refresh()]);
-  };
   const copyLink = async (order) => {
     const copied = await copyText(buildOrderTrackingUrl(order.tracking_token));
     showToast(copied ? "Enlace de seguimiento copiado" : "No se pudo copiar el enlace. Inténtalo de nuevo.", copied ? "success" : "error");
@@ -201,30 +161,22 @@ export default function PageQuote() {
 
   // Runs the button pressed on a card, a row or the open order (utils/quoteOrderView.js names the actions).
   const handleAction = (action, order) => {
-    if (action.key === "view") viewOrder(order);
-    else if (action.key === "authorize") void authorize(order);
+    if (action.key === "view" || action.key === "pay") viewOrder(order);
+    else if (action.key === "pass_confirmed") void pass(order);
     else if (action.key === "copy_link") void copyLink(order);
     else if (action.key === "link_client") setLinkingId(order.id);
-    else {
-      setDialog({ key: action.key, order });
-      if (action.key === "pay") void refreshOrder(order.id);
-    }
+    else setDialog({ key: action.key, order });
   };
 
   const refreshInvoices = () => Promise.all([invoices.refresh(), refresh(), credits.refresh()]);
   const reload = async () => {
-    const answers = await Promise.all([refresh(), credits.refresh(), ...(invoices.loaded ? [invoices.refresh()] : [])]);
+    const answers = await refreshInvoices();
     if (answers.some((answer) => !answer)) showToast("No se pudo actualizar todo. Revisa tu conexión.", "error");
   };
 
-  // The windows always show the newest version of their order.
-  const windowOf = (key) => (dialog?.key === key ? orders.find((order) => order.id === dialog.order.id) || dialog.order : null);
-  const payingOrder = windowOf("pay");
-  const returningOrder = windowOf("return");
-
   const header = {
-    title: "Caja",
-    person: profile?.name || "Caja",
+    title: "Control de caja",
+    person: profile?.name || "Control de caja",
     dateLabel: formatToday(),
     onLogout: async () => {
       await signOut();
@@ -235,13 +187,10 @@ export default function PageQuote() {
   const listHeader = {
     ...header,
     actions: [
-      ...(invoices.isInUse ? [{ label: "Facturas", icon: "receipt", active: showsInvoices, onClick: address.openFirst }] : []),
-      // With invoices, only the orders that arrived before them.
-      ...(!invoices.isInUse || plainOrders.length || address.isOrders
-        ? [{ label: "Órdenes", icon: invoices.isInUse ? "box" : "receipt", active: !address.isOpen && !showsInvoices, onClick: invoices.isInUse ? address.openOrders : address.openFirst }]
-        : []),
+      { label: "Órdenes", icon: "receipt", active: showsInvoices, onClick: address.openFirst },
+      ...(plainOrders.length || address.isOrders ? [{ label: "Sin factura", icon: "box", active: address.isOrders, onClick: address.openOrders }] : []),
       { label: "Créditos", icon: "clock", active: address.isOpen, onClick: address.openList },
-      ...(invoices.isInUse ? [{ label: "Cuadre", icon: "cash", onClick: () => setIsCounting(true) }] : []),
+      { label: "Cuadre", icon: "cash", onClick: () => setIsCounting(true) },
     ],
     onRefresh: reload,
   };
@@ -289,7 +238,7 @@ export default function PageQuote() {
         onSaved={refreshInvoices}
         onMessage={showToast}
       />
-      {!address.isOpen && !showsInvoices && (
+      {address.isOrders && (
         <BoardPage covered={isOverList} header={{ ...listHeader, notifications: !isOverList && bell }}>
           <QuoteOrders
             orders={plainOrders}
@@ -300,10 +249,7 @@ export default function PageQuote() {
             onSearchChange={setSearch}
             isSearching={isSearching}
             names={names}
-            paidToday={paidToday}
             reviews={reviews.pendingByOrder}
-            newOrders={newOrders.pendingByOrder}
-            answered={returns.acknowledgementByOrder}
             onRetry={refresh}
             onAction={handleAction}
             busy={saving}
@@ -319,10 +265,8 @@ export default function PageQuote() {
               names={names}
               onBack={closeOrder}
               onAction={handleAction}
-              onSavePayment={saveOrderPayment}
+              onSavePayment={savePayment}
               busy={saving}
-              answered={returns.acknowledgementByOrder[openId] || null}
-              onAcknowledgeReturn={seeReturn}
               review={reviews.pendingByOrder[openId] || null}
               onAcknowledgeReview={() => reviews.acknowledgeOrder(openId)}
               acknowledging={reviews.acknowledgingOrderId === openId}
@@ -332,15 +276,6 @@ export default function PageQuote() {
         </BoardPage>
       )}
       {isCounting && <CashCountWindow onClose={() => setIsCounting(false)} />}
-      {payingOrder && (
-        <PaymentWindow
-          key={payingOrder.id}
-          order={payingOrder}
-          onSave={saveAndClose}
-          onClose={closeDialog}
-          onChooseClient={() => setLinkingId(payingOrder.id)}
-        />
-      )}
       {linkingOrder && (
         <LinkClientWindow
           order={linkingOrder}
@@ -352,8 +287,7 @@ export default function PageQuote() {
           onConfirm={linkClient}
         />
       )}
-      {returningOrder && <ReturnOrderWindow order={returningOrder} busy={saving} onClose={closeDialog} onConfirm={returnOrder} />}
-      <ArchiveOrderWindow order={windowOf("archive")} loading={saving} onClose={closeDialog} onConfirm={archive} />
+      <ArchiveOrderWindow order={dialog?.order || null} loading={saving} onClose={closeDialog} onConfirm={archive} />
       <BoardToast toast={toast} aside={Boolean(openOrder || openInvoice)} />
     </div>
   );

@@ -15,7 +15,7 @@ import LookWindow from "../components/admin/LookWindow";
 import ManageWindow from "../components/admin/ManageWindow";
 import MonthPicker from "../components/admin/MonthPicker";
 import OrderFinder from "../components/admin/OrderFinder";
-import NewOrderWindow from "../components/seller/NewOrderWindow";
+import NewOrderWindow from "../components/orders/NewOrderWindow";
 import Analytics from "../components/analytics/Analytics";
 import BoardToast from "../components/workbench/BoardToast";
 import Segments from "../components/workbench/Segments";
@@ -205,9 +205,9 @@ export default function PageAdmin() {
     />
   );
   const shared = { userId, onMessage: showToast };
-  // The open order: worked with the role of its stage or, when nobody works it, to read and to free it. The invoice says which.
+  // The open order: worked with the role of its stage or, when nobody works it, to read and to free it.
   const openPage = openOrder && invoices.loaded ? { view: present(openOrder), names, invoice: invoiceByOrder[openId] || null, can: getPossibleActions(catalog.data), busy: saving } : null;
-  const hats = openPage && getHats(openOrder, openPage.invoice);
+  const hats = openPage && getHats(openOrder);
   const retryOrder = () => { void refreshOrder(openId); void catalog.refresh(); };
   // The search may not find it any more, as it is cleared when one is chosen.
   const looked = dialog?.key === "look" ? orders.find((order) => order.id === dialog.order.id) || dialog.order : null;
@@ -248,7 +248,6 @@ export default function PageAdmin() {
           {...openPage}
           hats={hats}
           user={{ id: userId, name: person }}
-          invoicesOn={invoices.enabled}
           clientFields={pickerFields}
           header={header}
           bell={bell}
@@ -271,7 +270,7 @@ export default function PageAdmin() {
       {dialog?.key === "manage" && openPage && (
         <ManageWindow
           view={openPage.view}
-          actions={getAdminActions(openPage.view, { catalog: catalog.data, invoice: openPage.invoice })}
+          actions={getAdminActions(openPage.view, catalog.data)}
           failed={catalog.failed}
           busy={saving}
           onRetry={retryOrder}
@@ -281,7 +280,7 @@ export default function PageAdmin() {
       )}
       {looked && <LookWindow view={present(looked)} invoice={invoiceByOrder[looked.id] || null} onOpen={(order) => { closeDialog(); viewOrder(order); }} onClose={closeDialog} />}
       {dialog?.key === "goal" && <GoalWindow summary={summary.data} business={business} onSaved={handleGoalSaved} onClose={closeDialog} />}
-      {dialog?.key === "create" && <NewOrderWindow {...clientFields} isAdmin initialClient={dialog.client} onClose={closeDialog} onCreated={handleOrderCreated} />}
+      {dialog?.key === "create" && <NewOrderWindow {...clientFields} initialClient={dialog.client} onClose={closeDialog} onCreated={handleOrderCreated} />}
       {dialog?.order && !["look", "manage"].includes(dialog.key) && (
         <AdminOrderWindows
           dialog={dialog}
@@ -289,7 +288,6 @@ export default function PageAdmin() {
           busy={saving}
           userId={userId}
           onCommand={(action, options) => runCommand(dialog.order, action, options)}
-          onDialog={setDialog}
           onClose={closeDialog}
           onArchive={archive}
         />

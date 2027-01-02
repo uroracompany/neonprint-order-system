@@ -11,10 +11,11 @@ vi.mock("../utils/imageValidation", async (original) => ({
 vi.mock("../services/materialsService", () => ({ createMaterial: mocks.createMaterial, listMaterialAreas: mocks.listMaterialAreas }));
 vi.mock("../components/orders/OrderFileThumbnail", () => ({ default: ({ url }) => <i>{url}</i> }));
 
+vi.mock("../hooks/useRolePeople", () => ({ useRolePeople: () => mocks.people }));
+
 import DesignerOrderWindow from "../components/designer/DesignerOrderWindow";
 import MaterialWindow from "../components/materials/MaterialWindow";
-import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
-import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
+import PassOrderWindow from "../components/designer/PassOrderWindow";
 import { ME, makeDesignerOrder } from "../test-utils/designer-orders";
 
 const clients = [{ id: "c1", name: "Café Aurora", phone: "809-555-0112" }, { id: "c2", name: "Hotel Marea", phone: "809-555-0199" }];
@@ -179,34 +180,31 @@ describe("editing an order in Diseño", () => {
   });
 });
 
-describe("sending an order back", () => {
-  const spies = () => ({ onClose: vi.fn(), onConfirm: vi.fn() });
+describe("giving an order to another designer", () => {
+  const people = [{ id: ME, name: "Sofía Lara" }, { id: "luis", name: "Luis Mota" }];
+  const open = (props = {}) => {
+    const spies = { onClose: vi.fn(), onConfirm: vi.fn() };
+    render(<PassOrderWindow order={makeDesignerOrder()} userId={ME} {...spies} {...props} />);
+    return spies;
+  };
 
-  it("names who receives it: its designer or, without one, whoever created it", () => {
-    const props = spies();
-    const { rerender } = render(<ReturnOrderWindow order={makeDesignerOrder()} {...props} />);
-    expect(button("Devolver a Diseño")).toBeDisabled();
-    rerender(<ReturnOrderWindow order={makeDesignerOrder({ order_design_type: "EXTERNAL_DESING", designer_id: null })} {...props} />);
-    expect(button("Devolver a quien la creó")).toBeDisabled();
-    fireEvent.click(button("Falta la medida"));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: " Falta la medida del fondo " } });
-    fireEvent.click(button("Devolver a quien la creó"));
-    expect(props.onConfirm).toHaveBeenCalledWith("Falta la medida del fondo");
-  });
-
-  it("asks for a longer reason where it is required", () => {
-    render(<ReturnOrderWindow order={makeDesignerOrder()} minLength={10} {...spies()} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "corto" } });
-    expect(button("Devolver a Diseño")).toBeDisabled();
-    expect(screen.getByText("Escribe al menos 10 caracteres.")).toBeInTheDocument();
+  it("asks who goes on with it, never whoever gives it, and takes a note", () => {
+    mocks.people = { list: people, failed: false, retry: vi.fn() };
+    const { onConfirm } = open();
+    expect(screen.queryByText("Sofía Lara")).not.toBeInTheDocument();
+    expect(button("Pasar orden")).toBeDisabled();
+    fireEvent.click(screen.getByText("Luis Mota"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: " El cliente viene a las 3 " } });
+    fireEvent.click(button("Pasar orden"));
+    expect(onConfirm).toHaveBeenCalledWith(people[1], "El cliente viene a las 3");
   });
 
   it("cannot be closed or sent twice while it is being saved", () => {
-    const props = spies();
-    render(<ReturnToCashierWindow order={makeDesignerOrder()} handoff={{ id: "h1", cashier_name: "Julia", return_reason: "Cambia el archivo" }} busy {...props} />);
-    expect(button("Regresando…")).toBeDisabled();
+    mocks.people = { list: people, failed: false, retry: vi.fn() };
+    const { onClose } = open({ busy: true });
+    expect(button("Guardando…")).toBeDisabled();
     fireEvent.keyDown(document.activeElement, { key: "Escape" });
-    expect(props.onClose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

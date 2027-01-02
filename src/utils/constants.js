@@ -162,23 +162,22 @@ export const isPaymentProductionEligible = (value) => (
 export const isPaymentDeliveryEligible = (value) => (
   isPaymentPaid(value) || isPaymentCredit(value)
 );
-export const PAYMENT_OPTIONS = [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.PARTIAL, PAYMENT_STATUS.CREDIT, PAYMENT_STATUS.PAID];
 
 export const UI_TERMS = {
-  cotizacion: "Caja",
+  cotizacion: "Control de caja",
   delivery: "Entrega",
 };
 
 const UI_TERM_REPLACEMENTS = [
-  // Caja registers payments; it does not quote. The server still writes "para cotizar" in the assignment notice.
-  [/\bNueva orden para cotizar\b/g, "Nueva orden en Caja"],
-  [/\buna nueva orden para cotizar\b/g, "una nueva orden en Caja"],
+  // Control de caja confirms payments; it does not quote. The server still writes "para cotizar" in the assignment notice.
+  [/\bNueva orden para cotizar\b/g, "Nueva orden en Control de caja"],
+  [/\buna nueva orden para cotizar\b/g, "una nueva orden en Control de caja"],
   [/\bCotización\b/g, UI_TERMS.cotizacion],
   [/\bCotizacion\b/g, UI_TERMS.cotizacion],
   [/\bcotización\b/g, UI_TERMS.cotizacion],
   [/\bcotizacion\b/g, UI_TERMS.cotizacion],
-  [/\bCotizador(?:a|es|as)?\b/g, "Responsable de caja"],
-  [/\bcotizador(?:a|es|as)?\b/g, "responsable de caja"],
+  [/\bCotizador(?:a|es|as)?\b/g, "Responsable de Control de caja"],
+  [/\bcotizador(?:a|es|as)?\b/g, "responsable de Control de caja"],
   [/\bQuote\b/g, UI_TERMS.cotizacion],
   [/\bquote\b/g, UI_TERMS.cotizacion],
   [/\bDelivery\b/g, UI_TERMS.delivery],
@@ -199,7 +198,7 @@ export const formatUiTerms = (value) => {
   ));
 };
 
-// Etiquetas legibles para estados de pago, mapeados a los valores de PAYMENT_OPTIONS
+// Etiquetas legibles para estados de pago
 export const PAYMENT_LABELS = {
   [PAYMENT_STATUS.PENDING]: "Pendiente",
   [PAYMENT_STATUS.PARTIAL]: "Pago parcial",

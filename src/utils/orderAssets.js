@@ -21,5 +21,4 @@ export const normalizeAssetUrls = (value) => {
 
 export const getOrderFiles = (order) => normalizeAssetUrls(order?.order_file_url);
 export const getReferenceImages = (order) => normalizeAssetUrls(order?.reference_images);
-export const getPreviewImage = (order) => normalizeAssetItem(order?.preview_image);
 

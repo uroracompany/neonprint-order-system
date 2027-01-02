@@ -22,7 +22,7 @@ const AREAS = { dtf: "DTF", digital: "Digital", ploteo: "Ploteo" };
 const STAGES = {
   Pending: { name: "Pendientes", stage: "sales" },
   in_Design: { name: "Diseño", stage: "design" },
-  in_Quote: { name: "Caja", stage: "quote" },
+  in_Quote: { name: "Control de caja", stage: "quote" },
   in_Production: { name: "Producción", stage: "production" },
   in_Termination: { name: "Terminación", stage: "production" },
   in_Completed: { name: "Entrega", stage: "delivery" },

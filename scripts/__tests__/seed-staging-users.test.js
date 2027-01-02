@@ -23,10 +23,10 @@ describe("generatePassword", () => {
 describe("staging users", () => {
   it("covers every application role with a reserved .test email", () => {
     expect(STAGING_USER_ROLES).toEqual(expect.arrayContaining([
-      "admin", "semi_admin", "seller", "designer", "quote",
+      "admin", "semi_admin", "designer", "quote",
       "digital_producer", "dtf_producer", "ploteo_producer", "delivery",
     ]));
-    expect(stagingEmailFor("seller")).toBe(`seller@${STAGING_EMAIL_DOMAIN}`);
+    expect(stagingEmailFor("quote")).toBe(`quote@${STAGING_EMAIL_DOMAIN}`);
     expect(STAGING_EMAIL_DOMAIN.endsWith(".test")).toBe(true);
   });
 

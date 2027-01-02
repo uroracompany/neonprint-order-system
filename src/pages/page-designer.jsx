@@ -10,12 +10,8 @@ import OrderInvoice from "../components/invoices/OrderInvoice";
 import PassOrderWindow from "../components/designer/PassOrderWindow";
 import MaterialWindow from "../components/materials/MaterialWindow";
 import ArchiveOrderWindow from "../components/orders/ArchiveOrderWindow";
-import ProductionAssignmentModal from "../components/orders/ProductionAssignmentModal";
 import ReturnedFilesBar from "../components/orders/ReturnedFilesBar";
-import ReturnOrderWindow from "../components/orders/ReturnOrderWindow";
-import ReturnToCashierWindow from "../components/orders/ReturnToCashierWindow";
-import CancelOrderWindow from "../components/seller/CancelOrderWindow";
-import { AssignModal } from "../components/ui/AssignModal";
+import CancelOrderWindow from "../components/orders/CancelOrderWindow";
 import BoardToast from "../components/workbench/BoardToast";
 import BoardBell from "../components/workbench/orderboard/BoardBell";
 import BoardPage from "../components/workbench/orderboard/BoardPage";
@@ -29,7 +25,6 @@ import { forgetKeptState } from "../hooks/useKeptState";
 import { useInvoicePage } from "../hooks/useInvoicePage";
 import useNewOrderAssignments from "../hooks/useNewOrderAssignments";
 import useNotifications from "../hooks/useNotifications";
-import { useProfileName } from "../hooks/useProfileName";
 import useOrderEventReviews from "../hooks/useOrderEventReviews";
 import { useOrderInvoices } from "../hooks/useOrderInvoices";
 import { useOrderPriority } from "../hooks/useOrderPriority";
@@ -38,14 +33,8 @@ import useOrderReturnHandoffs from "../hooks/useOrderReturnHandoffs";
 import { useReturnedFiles } from "../hooks/useReturnedFiles";
 import { useToast } from "../hooks/useToast";
 import { deliverOrder } from "../services/deliveryService";
-import {
-  cancelDesignerOrder,
-  passOrder,
-  returnOrderToCashier,
-  returnOrderToSales,
-  sendOrderToProduction,
-  sendOrderToQuote,
-} from "../services/designerOrdersService";
+import { cancelDesignerOrder, passOrder } from "../services/designerOrdersService";
+import { passConfirmedOrder, takeBackInvoice } from "../services/invoicesService";
 import { archiveOrder } from "../utils/archive";
 import { isConfirmedOnPage } from "../utils/confirmedNotifications";
 import { ARCHIVE_MODULES, ORDER_STATUS } from "../utils/constants";
@@ -73,7 +62,6 @@ export default function PageDesigner() {
   const [toast, showToast] = useToast();
   const { clients, clientsLoading, addClient, search: searchClients } = useClients(userId);
   const recentClientIds = useMemo(() => orders.map((order) => order.client_id), [orders]);
-  const sellerName = useProfileName(dialog?.key === "return_to_sales" ? dialog.order.seller_id : null);
   const notif = useNotifications(userId);
   const reviews = useOrderEventReviews(userId);
   const returns = useOrderReturnHandoffs(userId);
@@ -117,34 +105,24 @@ export default function PageDesigner() {
     if (patch) patchOrder(order.id, patch);
     closeDialog();
     showToast(done);
-    void Promise.all([refresh(), returns.refresh(), invoices.refresh()]);
+    void Promise.all([refresh(), invoices.refresh()]);
     return true;
   };
 
-  const sendToQuote = (quoteUserId) => run({
-    order: dialog.order,
-    request: () => sendOrderToQuote(dialog.order, quoteUserId),
-    patch: { status: ORDER_STATUS.IN_QUOTE, return_reason: null, returned_to_designer_at: null },
-    done: "Enviada a Caja",
-    failure: "No se pudo enviar a Caja. Revisa que tenga su voucher y sus archivos con área.",
+  const takeBack = (order) => run({
+    order,
+    request: () => takeBackInvoice(invoices.byOrder[order.id]),
+    patch: { status: ORDER_STATUS.IN_DESIGN },
+    done: "La orden volvió a Diseño",
+    failure: "No se pudo traer de vuelta la orden.",
   });
-  const sendToProduction = (assignments) => run({
-    order: dialog.order,
-    request: () => sendOrderToProduction(dialog.order, assignments),
+  const passToProduction = (order) => run({
+    order,
+    request: () => passConfirmedOrder(order),
     patch: { status: ORDER_STATUS.IN_PRODUCTION },
-    done: "Enviada a Producción",
-    failure: "No se pudo enviar la orden a Producción.",
+    done: "Ya está en Producción",
+    failure: "No se pudo pasar la orden a Producción.",
   });
-  const returnToSales = async (reason) => {
-    const { order } = dialog;
-    const saved = await run({
-      order,
-      request: () => returnOrderToSales(order, reason),
-      done: "Orden devuelta",
-      failure: "No se pudo devolver la orden.",
-    });
-    if (saved) closeOrder();
-  };
   const cancel = (reason) => run({
     order: dialog.order,
     request: () => cancelDesignerOrder(dialog.order, reason),
@@ -162,13 +140,6 @@ export default function PageDesigner() {
     if (saved && openOrder) closeOrder();
   };
   const changePriority = useOrderPriority({ onSaved: (order) => refreshOrder(order.id), onMessage: showToast });
-  const returnToCashier = (note) => run({
-    order: dialog.order,
-    request: () => returnOrderToCashier(returns.incomingByOrder[dialog.order.id], note),
-    patch: { status: ORDER_STATUS.IN_QUOTE, return_reason: null, returned_to_designer_at: null },
-    done: "Regresó a Caja",
-    failure: "No se pudo regresar la orden a Caja.",
-  });
   const deliver = (draft) => run({
     order: dialog.order,
     request: () => deliverOrder(dialog.order, draft),
@@ -194,6 +165,8 @@ export default function PageDesigner() {
     else if (action.key === "invoice") invoicePage.open(order);
     else if (action.key === "copy_link") void copyLink(order);
     else if (action.key === "priority") void changePriority(order);
+    else if (action.key === "take_back") void takeBack(order);
+    else if (action.key === "pass_confirmed") void passToProduction(order);
     else setDialog({ key: action.key, order });
   };
 
@@ -231,7 +204,6 @@ export default function PageDesigner() {
   };
 
   const windowOf = (key) => (dialog?.key === key ? dialog.order : null);
-  const handoff = openOrder ? returns.incomingByOrder[openOrder.id] || null : null;
   const review = openOrder ? reviews.pendingByOrder[openOrder.id] || null : null;
 
   const header = {
@@ -263,7 +235,7 @@ export default function PageDesigner() {
         header={{
           ...header,
           actions: [
-            ...(invoices.enabled ? [{ label: "Factura express", icon: "bolt", primary: true, onClick: () => setDialog({ key: "express" }) }] : []),
+            { label: "Factura express", icon: "bolt", primary: true, onClick: () => setDialog({ key: "express" }) },
             { label: "Nueva orden", icon: "plus", primary: true, onClick: () => createOrder() },
             { label: "Agregar cliente", icon: "user", onClick: () => setDialog({ key: "client" }) },
             { label: "Agregar material", icon: "box", onClick: () => setDialog({ key: "material" }) },
@@ -301,7 +273,7 @@ export default function PageDesigner() {
               share
               actorId={userId}
               onBack={invoicePage.close}
-              onSaved={() => Promise.all([invoices.refresh(), refreshOrder(invoicePage.order.id), returns.refresh()])}
+              onSaved={() => Promise.all([invoices.refresh(), refreshOrder(invoicePage.order.id)])}
               onMessage={showToast}
             />
           ) : <OrderPageLoading />}
@@ -320,10 +292,8 @@ export default function PageDesigner() {
               onMessage={showToast}
               busy={saving}
               invoice={invoices.byOrder[openId] || null}
-              invoicesOn={invoices.enabled}
               fileUpload={express.uploads[openId]}
               isDesigner
-              handoff={handoff}
               returns={returns.historyByOrder[openId]}
               review={review}
               onAcknowledgeReview={() => reviews.acknowledgeOrder(openId)}
@@ -382,28 +352,6 @@ export default function PageDesigner() {
         />
       )}
       {dialog?.key === "material" && <MaterialWindow onClose={closeDialog} onDone={handleMaterialSaved} />}
-      <AssignModal
-        open={Boolean(windowOf("send_to_quote"))}
-        order={windowOf("send_to_quote")}
-        role="quote"
-        defaultUserId={dialog?.order?.quote_id || ""}
-        loading={saving}
-        onClose={closeDialog}
-        onConfirm={sendToQuote}
-      />
-      <ProductionAssignmentModal
-        open={Boolean(windowOf("route_production"))}
-        order={windowOf("route_production")}
-        loading={saving}
-        onClose={closeDialog}
-        onConfirm={sendToProduction}
-      />
-      {windowOf("return_to_cashier") && handoff && (
-        <ReturnToCashierWindow order={dialog.order} handoff={handoff} busy={saving} onClose={closeDialog} onConfirm={returnToCashier} />
-      )}
-      {windowOf("return_to_sales") && (
-        <ReturnOrderWindow order={dialog.order} to="sales" personName={sellerName} busy={saving} onClose={closeDialog} onConfirm={returnToSales} />
-      )}
       {windowOf("cancel") && <CancelOrderWindow order={dialog.order} cancelling={saving} onClose={closeDialog} onCancel={cancel} />}
       {windowOf("pass") && <PassOrderWindow order={dialog.order} userId={userId} busy={saving} onClose={closeDialog} onConfirm={pass} />}
       {windowOf("deliver") && (

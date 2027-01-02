@@ -1,8 +1,8 @@
-// "Nueva orden" of the Semi-Administrador and Administración: first the client (or a new one, without leaving the window), then priority and delivery. Mount
-// it to open it; `onCreated` gets the order. `isAdmin`: Administración also says which designer has it.
+// "Nueva orden" of the Semi-Administrador and Administración: first the client (or a new one, without leaving the window), then who
+// has it in Diseño, priority and delivery. Mount it to open it; `onCreated` gets the order.
 import { useEffect, useRef, useState } from "react";
 import { useRequestDraft } from "../../hooks/useRequestDraft";
-import { createSellerOrder } from "../../services/sellerOrdersService";
+import { createOrder } from "../../services/newOrderService";
 import { isDeliveryDateInPast } from "../../utils/deliveryDate";
 import { toUserMessage } from "../../utils/userFacingError";
 import StartPicker from "../hats/StartPicker";
@@ -18,8 +18,7 @@ export default function NewOrderWindow({
   onClose,
   onCreated,
   userId,
-  isSemiAdmin,
-  isAdmin = false,
+  isSemiAdmin = false,
   initialClient = null,
   clients,
   clientsLoading = false,
@@ -86,7 +85,7 @@ export default function NewOrderWindow({
     setError("");
     orderIdRef.current ||= crypto.randomUUID();
     try {
-      const { data, error: createError } = await createSellerOrder({ orderId: orderIdRef.current, client, urgent, deliveryDate, userId, isSemiAdmin, designerId: isAdmin ? designerId : null });
+      const { data, error: createError } = await createOrder({ orderId: orderIdRef.current, client, urgent, deliveryDate, userId, isSemiAdmin, designerId });
       if (createError || !data) throw createError || new Error("La orden creada no llegó.");
       await finish(data);
     } catch (createError) {
@@ -107,13 +106,13 @@ export default function NewOrderWindow({
       </div>
     );
   } else if (client) {
-    footer = <button type="button" className="bw-button" disabled={saving || (isAdmin && !designerId)} onClick={create}>{saving ? "Creando…" : "Crear orden"}</button>;
+    footer = <button type="button" className="bw-button" disabled={saving || !designerId} onClick={create}>{saving ? "Creando…" : "Crear orden"}</button>;
   }
 
   return (
-    <BoardWindow title="Nueva orden" stage={isAdmin ? "design" : "sales"} onClose={requestClose} busy={saving} initialFocusRef={startRef} footer={footer}>
+    <BoardWindow title="Nueva orden" stage="design" onClose={requestClose} busy={saving} initialFocusRef={startRef} footer={footer}>
       {error && <BoardNote>{error}</BoardNote>}
-      {created && <BoardNote tone="sales">La orden ya está creada. Falta guardar lo que pidió el cliente.</BoardNote>}
+      {created && <BoardNote tone="design">La orden ya está creada. Falta guardar lo que pidió el cliente.</BoardNote>}
       <ClientPicker
         client={client}
         onChange={changeClient}
@@ -131,7 +130,7 @@ export default function NewOrderWindow({
       />
       {client && (
         <>
-          {isAdmin && <StartPicker personId={designerId} userId={userId} onChange={changeDesigner} disabled={isFixed} />}
+          <StartPicker personId={designerId} userId={userId} onChange={changeDesigner} disabled={isFixed} />
           <PriorityPicker urgent={urgent} onChange={changeUrgent} disabled={isFixed} startRef={startRef} />
           <DeliveryPicker value={deliveryDate} onChange={changeDate} disabled={isFixed} />
           <RequestFields draft={request} label="Lo que pidió el cliente" optional disabled={saving} />

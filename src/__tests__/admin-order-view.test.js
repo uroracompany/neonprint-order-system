@@ -4,7 +4,7 @@ vi.mock("../../supabaseClient", () => ({ supabase: {} }));
 
 import { AUTHORIZED, makeQuoteOrder } from "../test-utils/quote-orders";
 import { getCareCards, getStageRows } from "../utils/adminHomeView";
-import { getAdminActions, getDestinations, getMoveReasons, getPaymentOptions, toReason } from "../utils/adminOrderActions";
+import { getAdminActions, getDestinations, getMoveReasons, toReason } from "../utils/adminOrderActions";
 import { filterAdminOrders, summarizeAdminOrders } from "../utils/adminOrderFilters";
 import { getAdminHolders, getAdminSummary, getTellAction, presentAdminOrder } from "../utils/adminOrderView";
 
@@ -16,8 +16,8 @@ const invoice = (extra) => ({ id: "f1", status: "partial", total: 5000, balance:
 describe("in what an order is", () => {
   it("answers in words that can be said to the client", () => {
     expect(see({ status: "Pending" }).answer).toBe("Ya la recibimos. Falta pasarla a Diseño.");
-    expect(see().answer).toBe("El diseño está listo. Falta el pago.");
-    expect(see(AUTHORIZED).answer).toBe("Ya está aprobada. Falta imprimirla.");
+    expect(see().answer).toBe("El diseño está listo. Falta confirmar el pago.");
+    expect(see(AUTHORIZED).answer).toBe("Ya está pagada. Falta un detalle para imprimirla.");
     expect(see({ status: "in_Completed" }).answer).toBe("Está lista. Falta completar el pago.");
     expect(see({ status: "in_Completed", payment_status: "credito" }).answer).toBe("Está lista. Ya puede buscarla.");
     expect(see({ status: "cancelled" }).answer).toBe("Se canceló.");
@@ -25,17 +25,12 @@ describe("in what an order is", () => {
   });
 
   it("knows who has it and since when", () => {
-    expect(see().holder).toMatchObject({ name: "Julia Mota", isPerson: true, text: "En Caja hace 2 días" });
-    expect(see({ quote_id: null }).holder).toMatchObject({ name: "Por asignar", isPerson: false });
+    expect(see().holder).toMatchObject({ name: "Julia Mota", isPerson: true, text: "En Control de caja hace 2 días" });
+    expect(see({ quote_id: null }).holder).toMatchObject({ name: "Todo el equipo", isPerson: false });
+    expect(see({ status: "in_Design", designer_id: null }).holder).toMatchObject({ name: "Por asignar", isPerson: false });
+    expect(see({ status: "Pending", seller_id: "carla" }).holder.text).toBe("Falta pasarla a Diseño hace 2 días");
     const makers = [{ assigned_to: "diego" }, { assigned_to: "monica" }];
     expect(see({ status: "in_Production", order_production_assignments: makers }).holder.name).toBe("Diego Paz y 1 más");
-  });
-
-  it("stops pointing at Caja once Caja said yes", () => {
-    const view = see(AUTHORIZED);
-    expect(view.holder).toMatchObject({ name: "Mónica Pérez", text: "Sin enviar hace 2 días" });
-    expect(getAdminSummary(view).detail).toBe("Caja ya autorizó. Falta que Mónica Pérez la envíe a Producción.");
-    expect(getAdminHolders(view, NAMES, new Set()).find((holder) => holder.isNow).area).toBe("Diseño");
   });
 
   it("says which file waits for Diseño", () => {
@@ -44,22 +39,24 @@ describe("in what an order is", () => {
     expect(getAdminSummary(view).detail).toBe("Banner: No abre");
   });
 
-  it("says what is owed by the invoice, and without one only after Caja", () => {
+  it("says what is owed by the invoice, and without one only after Control de caja", () => {
     expect(see({}, { invoice: invoice() })).toMatchObject({ owes: true, debt: 2000 });
     expect(see({ status: "in_Delivered", payment_status: "credito" })).toMatchObject({ owes: true, debt: null });
     expect(see()).toMatchObject({ owes: false, paymentTag: null });
   });
 
   it("writes the message for the client, with its date only while it is coming", () => {
-    expect(decodeURIComponent(getTellAction(see()).href)).toContain("El diseño está listo. Falta el pago. Sale");
+    expect(decodeURIComponent(getTellAction(see()).href)).toContain("El diseño está listo. Falta confirmar el pago. Sale");
     expect(decodeURIComponent(getTellAction(see({ delivery_date: "2026-12-20" })).href)).not.toContain("Debía salir");
     expect(getTellAction(see({ client_contact: "" }))).toBeNull();
   });
 
   it("offers to change only who the database lets change", () => {
-    const holders = getAdminHolders(see(), NAMES, new Set(["set_quote_assignee"]));
-    expect(holders.find((holder) => holder.isNow)).toMatchObject({ area: "Caja", name: "Julia Mota", action: { key: "set_quote_assignee" } });
+    const holders = getAdminHolders(see({ status: "in_Design" }), NAMES, new Set(["set_designer_assignee"]));
+    expect(holders.find((holder) => holder.isNow)).toMatchObject({ area: "Diseño", name: "Mónica Pérez", action: { key: "set_designer_assignee" } });
     expect(holders.filter((holder) => holder.action)).toHaveLength(1);
+    // Control de caja is of all its people.
+    expect(getAdminHolders(see({ quote_id: null }), NAMES, new Set()).find((holder) => holder.isNow)).toMatchObject({ name: "Todo el equipo", action: null });
   });
 
   it("explains a blocked order with its reason", () => {
@@ -114,37 +111,29 @@ describe("the list", () => {
 describe("what can be done", () => {
   const item = (key, extra = {}) => ({ key, available: true, ...extra });
   const catalog = {
-    actions: [item("return_to_design"), item("route_production"), item("block_order"), item("register_payment", { requirements: { payment_statuses: ["pagado", "parcial"] } })],
+    actions: [item("return_to_termination"), item("mark_delivered"), item("block_order"), item("register_payment", { requirements: { payment_statuses: ["pagado"] } })],
     unavailable_actions: [item("cancel_order", { available: false, disabled_reason: "Ya se imprimió" })],
     internal_actions: [{ key: "edit_order" }],
   };
-  const keysOf = (view, options) => getAdminActions(view, options).map((action) => action.key);
 
   it("orders the actions and says why one is not possible", () => {
-    const actions = getAdminActions(see(), { catalog, invoice: null });
+    const actions = getAdminActions(see(), catalog);
     expect(actions.map((action) => action.key)).toEqual(["move", "block_order", "cancel_order"]);
     expect(actions.at(-1)).toMatchObject({ disabled: true, hint: "Ya se imprimió" });
-    expect(getAdminActions(see(), { catalog: null })).toEqual([]);
-  });
-
-  it("leaves the payment to the invoice when there is one", () => {
-    const paid = see({ payment_status: "parcial" });
-    expect(keysOf(paid, { catalog, invoice: null })).toContain("pay");
-    expect(keysOf(paid, { catalog, invoice: invoice() })).not.toContain("pay");
+    expect(getAdminActions(see(), null)).toEqual([]);
   });
 
   it("asks to free a blocked order first", () => {
-    const actions = getAdminActions(see({ operational_status: "blocked" }), { catalog: { actions: [item("resume_order")] }, invoice: null });
+    const actions = getAdminActions(see({ operational_status: "blocked" }), { actions: [item("resume_order")] });
     expect(actions[0].key).toBe("resume_order");
     expect(actions.filter((action) => action.disabled).map((action) => action.key)).toEqual(["move", "cancel_order"]);
   });
 
   it("offers to go on before going back, each with its reasons", () => {
     const [onward, back] = getDestinations(catalog.actions);
-    expect([onward.label, back.label]).toEqual(["Producción", "Diseño"]);
+    expect([onward.label, back.label]).toEqual(["Entregada", "Terminación"]);
     expect(getMoveReasons(back)).toContain("Se envió por error");
     expect(toReason("Falta material").category).toBe("operational_priority");
     expect(toReason("Otra cosa que pasó").category).toBe("other");
-    expect(getPaymentOptions(catalog).map((option) => option.label)).toEqual(["Pagada", "Una parte"]);
   });
 });

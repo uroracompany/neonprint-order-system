@@ -1,13 +1,16 @@
 import { getPrintType, getPrintTypes } from "./constants";
 import { describeWorkPlace } from "./productionWork";
 
-// Name, production area, type and person responsible of each design file. `team` is { areas, producers } and `assignments` who
-// already has each area of the order: one area has a single person responsible in the whole order.
+// Name, production area, type and person responsible of each design file. `team` is { areas, producers, designerId }, the last one of
+// the order, and `assignments` who already has each area of it: one area has a single person responsible in the whole order.
 const listFormat = new Intl.ListFormat("es", { type: "conjunction" });
 
-export const getAreaProducers = (areaCode, { areas, producers }) => {
+/** Whoever has it can make, in any area, what they designed (ADR 0023). */
+export const MAKER_ROLE = "semi_admin";
+
+export const getAreaProducers = (areaCode, { areas, producers, designerId = null }) => {
   const role = areas.find((area) => area.code === areaCode)?.role;
-  return role ? producers.filter((person) => person.role === role) : [];
+  return role ? producers.filter((person) => person.role === role || (person.role === MAKER_ROLE && person.id === designerId)) : [];
 };
 
 // Whoever has the area in this order, if they still work in it.
@@ -32,7 +35,7 @@ export function getSavedSettings(row, team, assignments) {
 export function changeSettings(settings, field, value, team, assignments) {
   const next = { ...settings, [field]: value };
   if (field !== "area") return next;
-  const people = getAreaProducers(value, team);
+  const people = getAreaProducers(value, { ...team, designerId: null });
   // With one person in the area there is nothing to choose.
   const responsible = getAreaReceiver(value, team, assignments) || (people.length === 1 ? people[0] : null);
   return { ...next, type: "", responsible: responsible?.id || "" };

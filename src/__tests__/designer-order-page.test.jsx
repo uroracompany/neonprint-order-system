@@ -30,6 +30,8 @@ const chooseVoucher = () => act(async () => { fireEvent.change(voucherZone().que
 const work = () => screen.getByRole("textbox", { name: "Descripción del trabajo" });
 const noField = () => screen.queryByRole("textbox", { name: "Descripción del trabajo" }) === null;
 const write = async (text) => { fireEvent.change(work(), { target: { value: text } }); };
+// The dark card has the button of the next step; the card of the invoice has its own.
+const mainButton = () => within(document.querySelector(".op-summary")).getByRole("button", { name: "Crear factura" });
 const press = (name) => act(async () => { fireEvent.click(button(name)); });
 
 async function setup(order = {}, props = {}) {
@@ -80,30 +82,31 @@ describe("page of an order of Diseño", () => {
     expect(moment()).toHaveAttribute("title", "Después de la fecha de entrega");
   });
 
-  it("sends a complete order from its only main button", async () => {
+  it("goes to the invoice of a complete order from its only main button", async () => {
     const { onAction, order } = await setup();
-    expect(screen.getByText("Todo está listo")).toBeInTheDocument();
-    fireEvent.click(button("Enviar a Caja"));
-    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key: "send_to_quote" }), order);
+    expect(screen.getByText("Lo demás está listo.")).toBeInTheDocument();
+    fireEvent.click(mainButton());
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ key: "invoice" }), order);
   });
 
   it("takes the person to what is missing", async () => {
     await setup({ description: null, preview_image: null });
     expect(screen.getByText("Faltan 2 cosas")).toBeInTheDocument();
-    fireEvent.click(button(/^Descripción ?Falta/));
+    fireEvent.click(button(/^Lo que pidió el cliente ?Falta/));
     expect(work()).toHaveFocus();
     fireEvent.click(button(/^Voucher ?Falta/));
     expect(button("Subir el voucher")).toHaveFocus();
     fireEvent.click(button(/^Archivos/));
     expect(button("archivo sin nombre")).toHaveFocus();
-    expect(button("Enviar a Caja")).toBeDisabled();
+    fireEvent.click(button(/^Factura ?Falta/));
+    expect(document.activeElement).toHaveTextContent("Crear factura");
   });
 
   it("waits for the files that are being saved", async () => {
     mocks.files.isBusy = true;
     await setup();
-    expect(button("Enviar a Caja")).toBeDisabled();
-    expect(button("Enviar a Caja")).toHaveAttribute("title", "Espera a que terminen de guardarse los archivos");
+    expect(mainButton()).toBeDisabled();
+    expect(mainButton()).toHaveAttribute("title", "Espera a que terminen de guardarse los archivos");
   });
 
   it("does not count a file whose person no longer works in the area", async () => {
@@ -119,17 +122,17 @@ describe("page of an order of Diseño", () => {
     expect(button(/^Archivos ?0 de 1/)).toBeInTheDocument();
     await write("Otro trabajo");
     await press("Guardar cambios");
-    expect(button(/^Descripción ?Falta/)).toBeInTheDocument();
-    expect(button("Enviar a Caja")).toBeDisabled();
+    expect(button(/^Lo que pidió el cliente ?Falta/)).toBeInTheDocument();
+    expect(screen.getByText("Faltan 2 cosas")).toBeInTheDocument();
   });
 
-  it("puts first why Caja returned it", async () => {
-    await setup({}, { handoff: { cashier_name: "Julia Mota", return_reason: "Cambia el archivo" } });
-    expect(screen.getByText("Julia, de Caja")).toBeInTheDocument();
+  it("puts first why Control de caja returned it", async () => {
+    await setup({ return_reason: "Cambia el archivo", returned_to_designer_at: "2026-12-24" });
     expect(screen.getByText("Cambia el archivo")).toBeInTheDocument();
     expect(screen.getByText("Devuelta")).toBeInTheDocument();
-    expect(button("Regresar a Caja")).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /^Descripción/ })).not.toBeInTheDocument();
+    expect(mainButton()).toBeEnabled();
+    // Nothing is missing, so the reason is all it says.
+    expect(screen.queryByRole("button", { name: /^Lo que pidió/ })).not.toBeInTheDocument();
   });
 
   it("says which file Producción returned and takes the person to it", async () => {
@@ -146,9 +149,9 @@ describe("page of an order of Diseño", () => {
     expect(screen.getByRole("dialog", { name: "Referencias del cliente" })).toHaveTextContent("logo.pngfachada.png");
   });
 
-  it("only shows the work and the voucher after Caja has the order, but not the files", async () => {
+  it("only shows the work and the voucher after Control de caja has the order, but not the files", async () => {
     await setup({ status: "in_Quote" });
-    expect(screen.getByText("Está en Caja")).toBeInTheDocument();
+    expect(screen.getByText("Está en Control de caja")).toBeInTheDocument();
     // The work looks the same, but it is only text, and says so.
     expect(noField()).toBe(true);
     expect(screen.getByText("La descripción no se puede editar ahora")).toBeInTheDocument();
@@ -183,7 +186,7 @@ describe("work of the order", () => {
     expect(noField()).toBe(false);
     expect(screen.queryByText("La descripción no se puede editar ahora")).not.toBeInTheDocument();
     await write(" Letrero de 60 x 90 ");
-    expect(button(/^Descripción ?Listo/)).toBeInTheDocument();
+    expect(button(/^Lo que pidió el cliente ?Listo/)).toBeInTheDocument();
     fireEvent.blur(work());
     expect(mocks.updateDesignerOrder).not.toHaveBeenCalled();
     await press("Guardar cambios");
@@ -198,7 +201,7 @@ describe("work of the order", () => {
     expect(button("Guardar cambios")).toBeDisabled();
     await write("  ");
     expect(button("Guardar cambios")).toBeDisabled();
-    expect(button("Enviar a Caja")).toBeDisabled();
+    expect(button(/^Lo que pidió el cliente ?Falta/)).toBeInTheDocument();
   });
 
   it("is saved before an action of the order, which gets the order as it is now", async () => {
@@ -206,16 +209,16 @@ describe("work of the order", () => {
     const current = { ...order, description: "Otro texto" };
     onRefresh.mockResolvedValue(current);
     await write("Otro texto");
-    await press("Enviar a Caja");
+    await act(async () => { fireEvent.click(mainButton()); });
     expect(mocks.updateDesignerOrder).toHaveBeenCalledOnce();
-    expect(onAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: "send_to_quote" }), current);
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: "invoice" }), current);
   });
 
   it("stops the action if it could not be saved", async () => {
     mocks.updateDesignerOrder.mockResolvedValueOnce({ data: null, error: new Error("Failed to fetch") });
     const { onAction } = await setup();
     await write("Otro texto");
-    await press("Enviar a Caja");
+    await act(async () => { fireEvent.click(mainButton()); });
     expect(onAction).not.toHaveBeenCalled();
     expect(work()).toHaveFocus();
     expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);

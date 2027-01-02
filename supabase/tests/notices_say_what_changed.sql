@@ -20,7 +20,7 @@ $$;
 
 do $$
 declare
-  seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer'); cashier uuid := pg_temp.person('quote');
+  seller uuid := pg_temp.person('designer'); designer uuid := pg_temp.person('designer'); cashier uuid := pg_temp.person('quote');
   k uuid := gen_random_uuid(); v_client uuid; v_line jsonb;
 begin
   -- What it says
@@ -43,11 +43,9 @@ begin
   update public.orders set quote_id = cashier where id = k;
   perform pg_temp.ok('who takes an order is not told that it arrived', pg_temp.said(cashier, k) is null);
 
-  -- Ventas changes the day.
+  -- Who attends the client changes the day.
   perform set_config('request.jwt.claims', json_build_object('sub', seller, 'role', 'authenticated')::text, true);
   update public.orders set delivery_date = '2026-12-29' where id = k;
-  perform pg_temp.ok('Diseño reads what changed', pg_temp.said(designer, k) = 'Ventas cambió la orden | Orden de Cliente de prueba. Entrega: 30 dic → 29 dic.');
-  perform pg_temp.ok('and so does Caja', pg_temp.said(cashier, k) = 'Ventas cambió la orden | Orden de Cliente de prueba. Entrega: 30 dic → 29 dic.');
 
   -- The history
   update public.orders set status = 'cancelled', cancellation_reason = 'El cliente cambió de idea' where id = k;

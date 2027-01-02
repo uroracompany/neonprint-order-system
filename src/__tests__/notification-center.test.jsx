@@ -15,7 +15,7 @@ const baseProps = {
 };
 
 const toasts = [
-  { id: "success", type: "order_completed", title: "Exito", message: "Orden enviada a Caja." },
+  { id: "success", type: "order_completed", title: "Exito", message: "Orden enviada a Control de caja." },
   { id: "error", type: "order_cancelled", title: "Error", message: "No se pudo asignar." },
   { id: "warning", type: "order_updated", title: "Advertencia", message: "Revisa la orden." },
   { id: "info", type: "info", title: "Info", message: "Notificacion informativa." },
@@ -357,23 +357,24 @@ describe("NotificationCenter", () => {
     expect(screen.getByText("La orden de JP MORGAN fue marcada como pagada.")).toBeInTheDocument();
   });
 
-  it("shows production authorization as Orden Autorizada with a green check in Caja", () => {
+  it("shows in green that an order went to Producción, and not the one that waits for something", () => {
     const authorized = {
       id: "production-authorized",
       type: "order_assigned",
-      title: "Orden autorizada para Producción",
-      message: "La orden #09160E68 fue autorizada y está lista para Producción.",
+      title: "Pago confirmado: ya está en Producción",
+      message: "Orden de Café Aurora.",
       metadata: { event_kind: "production_authorized" },
       created_at: new Date("2026-09-27T12:00:00Z").toISOString(),
       is_archived: false,
       deleted_at: null,
       is_read: false,
     };
+    const waiting = { ...authorized, id: "waiting", title: "Pago confirmado: falta algo", message: "Falta el voucher.", metadata: { event_kind: "production_authorized", missing: ["voucher"] } };
     const ordinaryAssignment = {
       id: "ordinary-assignment",
       type: "order_assigned",
       title: "Orden asignada",
-      message: "La orden fue asignada a Caja.",
+      message: "La orden fue asignada a Control de caja.",
       metadata: {},
     };
 
@@ -382,7 +383,7 @@ describe("NotificationCenter", () => {
         {...baseProps}
         notifications={[authorized]}
         unreadCount={1}
-        toasts={[authorized, ordinaryAssignment]}
+        toasts={[authorized, waiting, ordinaryAssignment]}
         onDismissToast={vi.fn()}
       />
     );
@@ -391,18 +392,19 @@ describe("NotificationCenter", () => {
     const authorizationToast = authorizationMessage.closest(".nc-toast");
     expect(authorizationToast).toHaveClass("completed");
     expect(authorizationToast.querySelector(".nc-toast-icon polyline")).toBeInTheDocument();
-    expect(authorizationToast).toHaveTextContent("Orden Autorizada");
+    expect(authorizationToast).toHaveTextContent(authorized.title);
+    expect(screen.getByText(waiting.message).closest(".nc-toast")).toHaveClass("returned");
 
     const ordinaryToast = screen.getByText(ordinaryAssignment.message).closest(".nc-toast");
     expect(ordinaryToast).toHaveClass("assigned");
     expect(ordinaryToast.querySelector(".nc-toast-icon polyline")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Notificaciones, 1 sin leer" }));
-    expect(document.querySelector(".nc-panel")).toHaveTextContent("Orden Autorizada");
+    expect(document.querySelector(".nc-panel")).toHaveTextContent(authorized.title);
     expect(document.querySelector(".nc-panel")).toHaveTextContent(authorized.message);
   });
 
-  it("renders the Caja to Producción confirmation once in green", () => {
+  it("renders the Control de caja to Producción confirmation once in green", () => {
     const rawProductionRoute = {
       id: "raw-production-route",
       type: "order_assigned",
@@ -428,7 +430,7 @@ describe("NotificationCenter", () => {
       id: "ordinary-assignment",
       type: "order_assigned",
       title: "Orden asignada",
-      message: "La orden fue asignada a Caja.",
+      message: "La orden fue asignada a Control de caja.",
       metadata: {},
     };
 
@@ -461,7 +463,7 @@ describe("NotificationCenter", () => {
       ...notifications[0],
       id: "order-notification",
       title: "Nueva orden",
-      message: "Orden de Cliente Demo lista para Caja.",
+      message: "Orden de Cliente Demo lista para Control de caja.",
       order_id: orderId,
     };
     const openBell = () => fireEvent.click(screen.getByRole("button", { name: "Notificaciones, 1 sin leer" }));
@@ -486,7 +488,7 @@ describe("NotificationCenter", () => {
 
       expect(onOpenOrder).toHaveBeenCalledWith(order);
       await waitFor(() => expect(onMarkAsRead).toHaveBeenCalledWith("order-notification"));
-      expect(screen.queryByText("Orden de Cliente Demo lista para Caja.")).not.toBeInTheDocument();
+      expect(screen.queryByText("Orden de Cliente Demo lista para Control de caja.")).not.toBeInTheDocument();
     });
 
     it("gives the id to a page that reads the order itself, also when it is not in its list", () => {
@@ -521,7 +523,7 @@ describe("NotificationCenter", () => {
 
       expect(onOpenOrder).not.toHaveBeenCalled();
       expect(screen.getByRole("alert")).toHaveTextContent("Esta orden ya no está en tu lista");
-      expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
+      expect(screen.getByText("Orden de Cliente Demo lista para Control de caja.")).toBeInTheDocument();
     });
 
     it("opens the client's credit from a credit notice, only where the page provides it", async () => {
@@ -546,13 +548,13 @@ describe("NotificationCenter", () => {
       openBell();
 
       expect(screen.queryByRole("button", { name: /Ver orden/ })).not.toBeInTheDocument();
-      expect(screen.getByText("Orden de Cliente Demo lista para Caja.")).toBeInTheDocument();
+      expect(screen.getByText("Orden de Cliente Demo lista para Control de caja.")).toBeInTheDocument();
     });
   });
 
   it("gives the bell of every section to its orders and to browser push", () => {
     expect(readFileSync("src/components/workbench/orderboard/BoardBell.jsx", "utf8")).toMatch(/onEnablePush=\{notif\.enablePush\}/);
-    for (const page of ["page-delivery", "page-semi-admin", "page-billing", "page-quote"]) {
+    for (const page of ["page-delivery", "page-semi-admin", "page-quote"]) {
       const source = readFileSync(`src/pages/${page}.jsx`, "utf8");
       expect(source.slice(source.indexOf("<BoardBell"))).toMatch(/onOpenOrder(Id)?=\{/);
     }

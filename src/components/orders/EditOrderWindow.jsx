@@ -1,9 +1,8 @@
-// "Editar orden" of Sales: the client, the delivery day and, when it is theirs to write, the invoice number. The work and
-// the files belong to Diseño. Only what changed is sent. Mount it to open it; `onSave` runs the change and closes it.
+// "Editar orden" of who created one that Diseño does not have yet: the client and the delivery day. The work and the files belong to
+// Diseño. Only what changed is sent. Mount it to open it; `onSave` runs the change and closes it.
 import { useEffect, useRef, useState } from "react";
 import { getDeliveryDateKey, isPastDeliveryDateChange } from "../../utils/deliveryDate";
 import { getOrderCode, getOrderStage } from "../../utils/orderStage";
-import { canSellerEditInvoice, isOwnOrder } from "../../utils/sellerOrderRules";
 import { getOrderActionError } from "../../utils/orderStale";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
@@ -13,9 +12,7 @@ import LeaveQuestion from "../workbench/orderforms/LeaveQuestion";
 
 export default function EditOrderWindow({
   order: openedOrder,
-  actor,
-  // The number of the order is the one of its invoice, so it is not written here.
-  hasInvoice = false,
+  userId,
   onClose,
   // Gets the order as it was opened and the changes; rejects when they could not be saved.
   onSave,
@@ -32,12 +29,9 @@ export default function EditOrderWindow({
     order.client_id ? { id: order.client_id, name: order.client_name, phone: order.client_contact } : null
   ));
   const currentDate = getDeliveryDateKey(order.delivery_date);
-  const currentInvoice = String(order.invoice_number || "").trim();
-  const canChangeClient = !actor.isSemiAdmin || isOwnOrder(order, actor.actorId);
 
   const [client, setClient] = useState(currentClient);
   const [deliveryDate, setDeliveryDate] = useState(currentDate);
-  const [invoice, setInvoice] = useState(currentInvoice);
   const [hasDraft, setHasDraft] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,7 +49,6 @@ export default function EditOrderWindow({
       ? { client_id: client.id, client_name: String(client.name || "").trim(), client_contact: String(client.phone || "").trim() || null }
       : {}),
     ...(deliveryDate !== currentDate ? { delivery_date: deliveryDate || null } : {}),
-    ...(invoice.trim() !== currentInvoice ? { invoice_number: invoice.trim() } : {}),
   };
   const hasChanges = Object.keys(changes).length > 0;
 
@@ -112,9 +105,8 @@ export default function EditOrderWindow({
         onDraftChange={setHasDraft}
         onBusy={setSaving}
         disabled={saving}
-        lockedReason={canChangeClient ? "" : "Solo quien creó la orden puede cambiar el cliente."}
-        userId={actor.actorId}
-        isSemiAdmin={actor.isSemiAdmin}
+        userId={userId}
+        isSemiAdmin
         clients={!currentClient || clients.some(({ id }) => id === currentClient.id) ? clients : [currentClient, ...clients]}
         loading={clientsLoading}
         recentClientIds={[currentClient?.id, ...recentClientIds]}
@@ -122,12 +114,6 @@ export default function EditOrderWindow({
         onClientSaved={onClientSaved}
       />
       {client && <DeliveryPicker value={deliveryDate} onChange={update(setDeliveryDate)} disabled={saving} allowsUndecided={!currentDate} startRef={dateRef} />}
-      {client && !hasInvoice && canSellerEditInvoice(order, actor) && (
-        <label className="bw-field">
-          <span className="bw-label">Factura</span>
-          <input className="bw-input" autoComplete="off" placeholder="Número de factura" value={invoice} disabled={saving} onChange={(event) => update(setInvoice)(event.target.value)} />
-        </label>
-      )}
     </BoardWindow>
   );
 }

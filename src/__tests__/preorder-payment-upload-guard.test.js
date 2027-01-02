@@ -82,7 +82,7 @@ describe("pre-order payment upload guard", () => {
     }, baseEnv);
 
     expect(result.status).toBe(403);
-    expect(result.body.error).toMatch(/orden existente y un responsable de Caja asignado/i);
+    expect(result.body.error).toMatch(/requieren una orden existente/i);
     expect(mocks.fromTables).not.toContain("order_asset_preupload_reservations");
     expect(mocks.storageFrom).not.toHaveBeenCalled();
     expect(mocks.createSignedUploadUrl).not.toHaveBeenCalled();

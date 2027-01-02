@@ -1,5 +1,5 @@
-// Words and tones of an order that every section shows the same way. The presenter of each section (sellerOrderView.js,
-// designerOrderView.js) adds its own notice, buttons and menu.
+// Words and tones of an order that every section shows the same way. The presenter of each section (designerOrderView.js,
+// semiAdminOrderView.js) adds its own notice, buttons and menu.
 import { ORDER_STATUS, isPaymentCredit, isPaymentPaid, isPaymentPartial, isUrgentOrder, normalizeOrderStatus } from "./constants.js";
 import { buildClientWhatsAppUrl } from "./clientWhatsApp.js";
 import { getOrderCode, getOrderCreatedLabel, getOrderDelivery, getOrderStage, getOrderStepLabel } from "./orderStage.js";
@@ -20,7 +20,7 @@ export const STAGE_NOTICES = {
 export const STAGE_PLACES = {
   [ORDER_STATUS.PENDING]: "Está pendiente",
   [ORDER_STATUS.IN_DESIGN]: "Está en Diseño",
-  [ORDER_STATUS.IN_QUOTE]: "Está en Caja",
+  [ORDER_STATUS.IN_QUOTE]: "Está en Control de caja",
   [ORDER_STATUS.IN_PRODUCTION]: "Está en Producción",
   [ORDER_STATUS.IN_TERMINATION]: "Está en Terminación",
   [ORDER_STATUS.IN_COMPLETED]: "Lista para entregar",
@@ -28,7 +28,7 @@ export const STAGE_PLACES = {
 };
 
 export const getQuoteNotice = (order) => (
-  order.production_authorized_at ? "Caja ya autorizó Producción" : "Caja registra el pago"
+  order.production_authorized_at ? "Pago confirmado" : "Espera en Control de caja"
 );
 
 export const getFirstName = (name) => String(name || "").trim().split(/\s+/)[0];
@@ -97,7 +97,7 @@ export function presentOrder(order, { returned = false, now = getNow() } = {}) {
     tone: returned ? "returned" : stage,
     delivery: getOrderDelivery(order, now),
     payment,
-    // Before Caja there is nothing to collect yet, so the card only mentions a payment that already exists.
+    // Before Control de caja there is nothing to collect yet, so the card only mentions a payment that already exists.
     showPaymentOnCard: !["sales", "design", "cancelled"].includes(stage) || payment.tone !== "pending",
   };
 }

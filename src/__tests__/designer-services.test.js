@@ -9,11 +9,9 @@ vi.mock("../../supabaseClient", () => {
 vi.mock("../utils/uploadOrderAsset", async (original) => ({ ...await original(), uploadOrderAsset }));
 
 import {
+  cancelDesignerOrder,
   createDesignerOrder,
-  returnOrderToCashier,
-  returnOrderToSales,
-  sendOrderToProduction,
-  sendOrderToQuote,
+  passOrder,
   updateDesignerOrder,
   uploadNewOrderVoucher,
   uploadVoucher,
@@ -42,14 +40,10 @@ beforeEach(() => {
 
 describe("steps of an order in Diseño", () => {
   it("asks the database for each step, with the version that was read when it matters", async () => {
-    await sendOrderToQuote(order, "caja");
-    expect(rpc).toHaveBeenLastCalledWith("designer_send_order_to_quote_with_files", { p_order_id: ORDER_ID, p_quote_id: "caja" });
-    await sendOrderToProduction(order, [{ area: "digital" }]);
-    expect(rpc).toHaveBeenLastCalledWith("send_order_to_production", { p_order_id: ORDER_ID, p_area_assignments: [{ area: "digital" }] });
-    await returnOrderToSales(order, "Falta el logo");
-    expect(rpc).toHaveBeenLastCalledWith("designer_return_order_to_sales", { p_order_id: ORDER_ID, p_reason: "Falta el logo", p_expected_updated_at: order.updated_at });
-    await returnOrderToCashier({ id: "h1" }, "Cambié el archivo");
-    expect(rpc).toHaveBeenLastCalledWith("return_order_to_cashier", { p_handoff_id: "h1", p_correction_note: "Cambié el archivo" });
+    await passOrder(order, "luis", "");
+    expect(rpc).toHaveBeenLastCalledWith("designer_pass_order", { p_order_id: ORDER_ID, p_designer_id: "luis", p_note: null, p_expected_updated_at: order.updated_at });
+    await cancelDesignerOrder(order, "El cliente no la quiere");
+    expect(rpc).toHaveBeenLastCalledWith("designer_cancel_order", { p_order_id: ORDER_ID, p_reason: "El cliente no la quiere", p_expected_updated_at: order.updated_at });
   });
 
   it("saves only what changed", async () => {
@@ -70,7 +64,7 @@ describe("steps of an order in Diseño", () => {
     expect(rpc.mock.calls.map(([, args]) => args.p_expected_updated_at)).toEqual([order.updated_at, "nueva"]);
   });
 
-  it("saves the Voucher in the order that went to Caja before the screen knew it", async () => {
+  it("saves the Voucher in the order that went to Control de caja before the screen knew it", async () => {
     rpc.mockResolvedValueOnce(STALE);
     const answer = await updateDesignerOrder(order, { preview_image: "r2://order-previews/nuevo.png" }, async () => ({ ...order, updated_at: "nueva", status: "in_Quote" }));
     expect(answer.error).toBeNull();

@@ -7,7 +7,6 @@ import SemiAdminCard from "../components/semi-admin/SemiAdminCard";
 import { getAdminSummary, presentAdminOrder } from "../utils/adminOrderView";
 import { getDesignerPage, presentDesignerOrder } from "../utils/designerOrderView";
 import { getStoppedWork } from "../utils/orderStage";
-import { getSellerPage, presentSellerOrder } from "../utils/sellerOrderView";
 import { getSemiAdminPage, presentSemiAdminOrder } from "../utils/semiAdminOrderView";
 import { NOW, makeWorkFile, makeWorkOrder } from "../test-utils/production-work";
 
@@ -30,9 +29,6 @@ describe("a stopped work in the other sections", () => {
     const notice = "Un trabajo parado: Máquina dañada";
     const words = { title: "Un trabajo está parado", detail: "Máquina dañada" };
 
-    const seller = presentSellerOrder(order, { now: NOW });
-    expect(seller.notice).toBe(notice);
-    expect(getSellerPage(seller).summary).toMatchObject(words);
     const designer = presentDesignerOrder(order, { actorId: "monica", now: NOW });
     expect(designer.notice).toBe(notice);
     expect(getDesignerPage(designer, { actorId: "monica" }).summary).toMatchObject(words);
@@ -54,8 +50,8 @@ describe("marks beside the order", () => {
   const order = makeWorkOrder({ order_type: "orden 911", express: [{ name: "Logo" }] });
 
   it.each([
-    ["a card", <OrderCard view={presentSellerOrder(order, { now: NOW })} onAction={() => {}} />],
-    ["a table", <OrderTable views={[presentSellerOrder(order, { now: NOW })]} columns={["client"]} onAction={() => {}} />],
+    ["a card", <OrderCard view={presentDesignerOrder(order, { now: NOW })} onAction={() => {}} />],
+    ["a table", <OrderTable views={[presentDesignerOrder(order, { now: NOW })]} columns={["client"]} onAction={() => {}} />],
     ["a card of everybody", <SemiAdminCard view={presentSemiAdminOrder(order, context)} myName="Ana" onAction={() => {}} />],
   ])("says 911 and Express in %s", (_name, list) => {
     render(list);
@@ -65,7 +61,7 @@ describe("marks beside the order", () => {
   });
 
   it("says neither in an order without them", () => {
-    render(<OrderCard view={presentSellerOrder(makeWorkOrder(), { now: NOW })} onAction={() => {}} />);
+    render(<OrderCard view={presentDesignerOrder(makeWorkOrder(), { now: NOW })} onAction={() => {}} />);
     expect(screen.queryByText(/911|Express/)).not.toBeInTheDocument();
   });
 });

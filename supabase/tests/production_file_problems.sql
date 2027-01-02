@@ -44,7 +44,7 @@ end $$;
 
 do $$
 declare
-  seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer'); other uuid := pg_temp.person('designer');
+  seller uuid := pg_temp.person('designer'); designer uuid := pg_temp.person('designer'); other uuid := pg_temp.person('designer');
   dtf uuid := pg_temp.person('dtf_producer'); digital uuid := pg_temp.person('digital_producer'); stranger uuid := pg_temp.person('dtf_producer');
   o uuid; shirt uuid; card uuid; n bigint; photo uuid; foreign_photo uuid; f public.order_production_files; v_url text;
 begin

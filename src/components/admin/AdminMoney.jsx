@@ -1,4 +1,4 @@
-// Cobros: who owes, with the message to remind them, and every invoice. Collecting belongs to Caja.
+// Cobros: who owes, with the message to remind them, and every invoice. Confirming a payment belongs to Control de caja.
 // - tab: "credits" or "invoices". onTab(tab, options).
 import AdminInvoicesModule from "../admin-invoices/AdminInvoicesModule";
 import Segments from "../workbench/Segments";

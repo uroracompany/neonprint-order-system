@@ -1,4 +1,4 @@
-// One order as a card. `view` is what the module's presenter returns (Sales: utils/sellerOrderView.js); `badge` is an
+// One order as a card. `view` is what the module's presenter returns (Diseño: utils/designerOrderView.js); `badge` is an
 // optional label beside the order number.
 import { useState } from "react";
 import { OrderMenu, PrimaryAction, QuickActions } from "./OrderActions";

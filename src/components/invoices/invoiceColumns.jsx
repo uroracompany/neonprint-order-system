@@ -1,6 +1,7 @@
 // The columns of the table of invoices (OrderTable). Each row is a presentInvoice.
 import { getAvatarInitials } from "../../utils/avatar-initials";
 import { OrderMenu } from "../workbench/orderboard/OrderActions";
+import OrderMarks from "../workbench/orderboard/OrderMarks";
 import { OrderNotice } from "../workbench/orderboard/OrderStatusParts";
 import { InvoiceAction } from "./InvoiceCard";
 
@@ -15,7 +16,7 @@ export const INVOICE_COLUMNS = [
         <span className="ob-avatar" data-tone={view.tone} aria-hidden="true">{getAvatarInitials(view.client)}</span>
         <span className="ob-row__client">
           <strong>{view.client}</strong>
-          <span className="ob-row__meta"><span><span className="ob-code">{view.code}</span> · {view.createdLabel}</span>{badge}</span>
+          <span className="ob-row__meta"><span><span className="ob-code">{view.code}</span> · {view.createdLabel}</span><OrderMarks view={view.marks} />{badge}</span>
         </span>
       </button>
     ),
@@ -29,8 +30,8 @@ export const INVOICE_COLUMNS = [
   {
     key: "status",
     label: "Estado",
-    widths: ["130px", "130px", "124px"],
-    render: ({ view }) => <span className={`op-tag is-${view.status.tone}`}>{view.status.label}</span>,
+    widths: ["148px", "148px", "148px"],
+    render: ({ view }) => <span className={`op-tag is-${view.status.tone}`}>{view.status.short}</span>,
   },
   {
     key: "notice",

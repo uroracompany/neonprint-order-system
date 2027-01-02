@@ -15,7 +15,7 @@ const enrichHandoffs = async (handoffs) => {
 
   return handoffs.map((handoff) => ({
     ...handoff,
-    cashier_name: names[handoff.cashier_id] || "Caja",
+    cashier_name: names[handoff.cashier_id] || "Control de caja",
     recipient_name: names[handoff.recipient_id] || "Usuario",
     responded_by_name: names[handoff.responded_by] || "Usuario",
   }));

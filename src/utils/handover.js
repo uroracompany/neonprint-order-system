@@ -45,7 +45,7 @@ export function getDeliverSummary(order, { detail = "", debt = null } = {}) {
   if (!reason) return { eyebrow: "Siguiente paso", title: "Entregarla al cliente", detail };
   const eyebrow = "Todavía no se entrega";
   if (isPaymentDeliveryEligible(order.payment_status)) return { eyebrow, title: reason, detail: "" };
-  const wait = "Cuando Caja lo registre, aquí se activa el botón.";
+  const wait = "Cuando Control de caja lo registre, aquí se activa el botón.";
   return debt?.balance > 0
     ? { eyebrow, title: `Falta pagar ${formatMoney(debt.balance)}`, detail: `De la factura ${debt.code}. ${wait}` }
     : { eyebrow, title: reason, detail: wait };

@@ -39,7 +39,7 @@ $$;
 
 do $$
 declare
-  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('seller'); stranger uuid := pg_temp.person('seller');
+  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('designer'); stranger uuid := pg_temp.person('designer');
   designer uuid := pg_temp.person('designer'); producer uuid := pg_temp.person('dtf_producer'); cashier uuid := pg_temp.person('quote');
   o uuid := gen_random_uuid(); foreign_order uuid := gen_random_uuid(); photo uuid; wrong uuid; first uuid; second uuid; k uuid; n bigint; list jsonb;
 begin
@@ -64,7 +64,7 @@ begin
 
   list := public.list_order_requests(o);
   perform pg_temp.ok('the last one first, with its author', jsonb_array_length(list) = 2 and list -> 0 ->> 'body' = 'Ahora de 4 x 6 pies'
-    and list -> 1 ->> 'body' = 'Banner de 3 x 5 pies' and list -> 1 ->> 'author_name' = 'seller de prueba');
+    and list -> 1 ->> 'body' = 'Banner de 3 x 5 pies' and list -> 1 ->> 'author_name' = 'designer de prueba');
   perform pg_temp.ok('and its photo', list -> 1 -> 'files' -> 0 ->> 'name' = 'whatsapp.jpg' and list -> 1 -> 'files' -> 0 ->> 'reference' like 'supabase://payment-invoice/orders/%');
   perform pg_temp.ok('its author can take it away', (list -> 0 ->> 'can_remove')::boolean);
   foreach k in array array[designer, admin] loop

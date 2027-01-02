@@ -1,0 +1,3 @@
+/* The payment of an order without an invoice (PaymentCard.jsx). */
+.pf-value { align-self: flex-start; padding: 5px 14px; border: 1px solid var(--ob-blue); border-radius: var(--ob-radius-pill); background: var(--ob-blue-tint); color: var(--ob-blue); font-size: var(--ob-size-md); font-weight: 700; overflow-wrap: anywhere; }
+.pf-form { display: grid; flex: 1; gap: 16px; align-content: start; }

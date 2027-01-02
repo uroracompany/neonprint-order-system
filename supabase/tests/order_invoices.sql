@@ -30,7 +30,7 @@ declare v_id uuid;
 begin
   insert into public.orders(client_id, client_name, material, status, payment_status, order_type, order_design_type,
     invoice_assignment_mode, created_by, seller_id, designer_id, description, preview_image)
-  select c.id, c.name, '', case when p_kind = 'EXTERNAL_DESING' then 'Pending' else 'in_Design' end, 'Pending_Payment', 'orden normal',
+  select c.id, c.name, '', 'in_Design', 'Pending_Payment', 'orden normal',
     p_kind, 'cashier', p_creator, p_seller, p_designer, null, null
   from public.clients c where c.deleted_at is null limit 1 returning id into v_id;
   return v_id;
@@ -47,26 +47,33 @@ create function pg_temp.lines(p_price numeric, p_extra jsonb default '{}') retur
     jsonb_build_object('description', 'Banner de prueba', 'quantity', 2, 'unit_price', p_price),
     jsonb_build_object('description', 'Instalación', 'quantity', 1, 'unit_price', 100.10))) || p_extra $$;
 
+-- What an order needs to leave Diseño: its work order, and a final file with who makes it.
+create function pg_temp.make_ready(p_order uuid, p_person uuid) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.orders set preview_image = 'https://example.invalid/v.png', description = coalesce(nullif(btrim(description), ''), 'Prueba') where id = p_order;
+  insert into public.order_production_files(order_id, url, filename, public_label, production_area_code, print_type, design_asset_role, status)
+  select p_order, 'r2://x/' || gen_random_uuid() || '.pdf', 'a.pdf', 'Prueba', a.code, case a.code when 'dtf' then 'uv' when 'ploteo' then 'roland' end,
+    case o.order_design_type when 'EXTERNAL_DESING' then 'client_source' else 'internal_deliverable' end, 'pending'
+  from public.production_areas a join public.profiles p on p.id = p_person and p.role = a.producer_role join public.orders o on o.id = p_order;
+  insert into public.order_production_assignments(order_id, production_area_code, assigned_to, assigned_by)
+  select p_order, a.code, p_person, p_person from public.production_areas a join public.profiles p on p.id = p_person and p.role = a.producer_role;
+  set local session_replication_role = origin;
+end $$;
+
 do $$
 declare
-  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer');
+  admin uuid := pg_temp.person('admin'); designer uuid := pg_temp.person('designer');
   caja uuid := pg_temp.person('quote'); producer uuid := pg_temp.person('digital_producer');
   o uuid; i public.order_invoices; ord public.orders; first_number integer; n bigint; files uuid;
 begin
-  o := pg_temp.new_order('INTERNAL_DESING', seller, seller, designer);
+  o := pg_temp.new_order('INTERNAL_DESING', designer, null, designer);
 
-  -- The switch
-  perform pg_temp.ok('starts off', not public.invoice_flow_enabled() or exists (select 1 from public.invoice_flow_changes));
-  perform pg_temp.be(caja);
-  perform pg_temp.refuses('only admin turns it on', 'select public.set_invoice_flow(true)', 'Solo Administración');
-  perform pg_temp.be(admin); perform public.set_invoice_flow(false);
-  perform pg_temp.be(designer);
-  perform pg_temp.refuses('off: no invoice', format('select public.save_order_invoice(%L, %L)', o, pg_temp.lines(10)), 'apagado');
-  perform pg_temp.be(admin); perform public.set_invoice_flow(true);
+  perform pg_temp.make_ready(o, producer);
 
   -- Draft
-  perform pg_temp.be(seller);
-  perform pg_temp.refuses('not whoever does not carry it', format('select public.save_order_invoice(%L, %L)', o, pg_temp.lines(10)), 'no está disponible');
+  perform pg_temp.be(producer);
+  perform pg_temp.refuses('not whoever does not carry it', format('select public.save_order_invoice(%L, %L)', o, pg_temp.lines(10)), 'Solo Diseño');
   perform pg_temp.be(designer);
   i := public.save_order_invoice(o, pg_temp.lines(500, '{"discount":"100.10"}'));
   perform pg_temp.ok('the database adds it up', i.total = 1000 and i.balance = 1000 and i.status = 'draft' and i.code is null);
@@ -80,18 +87,18 @@ begin
   i := public.save_order_invoice(o, pg_temp.lines(500, '{"discount":"100.10","payment_plan":"partial","planned_amount":"400"}'), i.version, true);
   first_number := i.number;
   select * into ord from public.orders where id = o;
-  perform pg_temp.ok('sent moves the order to Caja', i.status = 'sent' and i.code = 'F-' || i.number and ord.status = 'in_Quote'
+  perform pg_temp.ok('sent moves the order to Control de caja', i.status = 'sent' and i.code = 'F-' || i.number and ord.status = 'in_Quote'
     and ord.quote_id is null and ord.invoice_number = i.code and i.planned_amount = 400);
   perform set_config('app.neonprint_order_command', 'on', true);
   perform pg_temp.refuses('its number is the one of the invoice', format('update public.orders set invoice_number = %L where id = %L', 'A-1', o), 'es el de su factura');
-  perform pg_temp.ok('Caja is told once', (select count(*) from public.notifications where order_id = o and user_id = caja and title = 'Nueva factura por cobrar') = 1);
-  perform pg_temp.ok('it is new for every cashier, once', (select count(*) = count(distinct r.user_id) and count(*) = (select count(*) from public.profiles p
+  perform pg_temp.ok('Control de caja is told once', (select count(*) from public.notifications where order_id = o and user_id = caja and title = 'Nueva orden por confirmar') = 1);
+  perform pg_temp.ok('it is new for everybody there, once', (select count(*) = count(distinct r.user_id) and count(*) = (select count(*) from public.profiles p
       where p.role = 'quote' and coalesce(p.employment_status, true) and p.deleted_at is null)
     from public.order_assignment_receipts r where r.order_id = o and r.assignment_module = 'quote' and r.seen_at is null));
   perform pg_temp.be(caja);
   perform pg_temp.ok('until each one opens it', public.mark_order_assignment_receipts_seen(o, 'quote') = 1);
-  perform pg_temp.be(seller);
-  perform pg_temp.refuses('Ventas does not collect', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'Solo Caja');
+  perform pg_temp.be(designer);
+  perform pg_temp.refuses('Diseño does not collect', format('select public.collect_order_invoice(%L, %s, %L)', i.id, i.version, 'full'), 'Solo Control de caja');
   perform pg_temp.be(caja);
   perform pg_temp.refuses('a reason is needed', format('select public.return_order_invoice(%L, %s, %L)', i.id, i.version, ' '), 'motivo');
   i := public.return_order_invoice(i.id, i.version, 'Falta un producto');
@@ -103,7 +110,7 @@ begin
   perform pg_temp.ok('sent again is new again', exists (select 1 from public.order_assignment_receipts
     where order_id = o and user_id = caja and assignment_module = 'quote' and seen_at is null));
 
-  -- Collect a part: authorizes, and the order can be completed meanwhile
+  -- A part confirms it, and it goes by itself
   perform pg_temp.be(caja);
   perform pg_temp.refuses('more than the total', format('select public.collect_order_invoice(%L, %s, %L, 1000, %L, null, %L)', i.id, i.version, 'partial', 'cash', 'B-100'), 'menor');
   perform pg_temp.refuses('needs a method', format('select public.collect_order_invoice(%L, %s, %L, null, null, null, %L)', i.id, i.version, 'full', 'B-100'), 'forma de pago');
@@ -112,32 +119,13 @@ begin
   i := public.collect_order_invoice(i.id, i.version, 'partial', 400, 'cash', null, ' B-100 ');
   select * into ord from public.orders where id = o;
   perform pg_temp.ok('partial authorizes', i.status = 'partial' and i.paid = 400 and i.balance = 600 and ord.payment_status = 'parcial'
-    and ord.production_authorized_at is not null and ord.quote_id = caja and ord.status = 'in_Quote');
+    and ord.production_authorized_at is not null and ord.quote_id = caja and ord.status = 'in_Production');
   perform pg_temp.ok('the order shows the billing code', i.billing_code = 'B-100' and ord.invoice_number = 'B-100');
   perform pg_temp.refuses('not collected twice', format('select public.collect_order_invoice(%L, %s, %L, 400, %L)', i.id, n, 'partial', 'cash'), 'INVOICE_STALE');
   perform pg_temp.refuses('no return after a payment', format('select public.return_order_invoice(%L, %s, %L)', i.id, i.version, 'x'), 'no se ha cobrado');
-  perform pg_temp.ok('Diseño is told', (select count(*) from public.notifications where order_id = o and user_id = designer and title = 'Factura autorizada') = 1);
+  perform pg_temp.ok('Diseño is told', (select count(*) from public.notifications where order_id = o and user_id = designer and title = 'Pago confirmado: ya está en Producción') = 1);
   perform pg_temp.be(designer);
   perform pg_temp.refuses('no void after a payment', format('select public.void_order_invoice(%L, %s, %L)', i.id, i.version, 'x'), 'solo Administración');
-  perform pg_temp.refuses('not to Producción without its files', format('select public.send_order_to_production(%L, %L)', o, '{}'), 'autorización');
-  insert into public.order_files(order_id, provider, bucket, object_key, category, status, uploaded_by)
-    values (o, 'r2', 'order-previews', 'orders/' || o || '/preview/v.png', 'preview', 'uploaded', designer);
-  select updated_at into ord.updated_at from public.orders where id = o;
-  perform pg_temp.refuses('a voucher of another order', format('select public.update_invoiced_order_work(%L, %L, %L)', o, ord.updated_at, '{"preview_image":"r2://order-previews/orders/x/preview/v.png"}'), 'voucher');
-  insert into public.order_production_files(order_id, url, filename, public_label, production_area_code, design_asset_role)
-    values (o, 'r2://order-docs/orders/' || o || '/files/a.pdf', 'a.pdf', 'Arte', 'digital', 'internal_deliverable');
-  insert into public.order_files(order_id, provider, bucket, object_key, category, status, uploaded_by)
-    values (o, 'r2', 'order-docs', 'orders/' || o || '/files/a.pdf', 'design', 'uploaded', designer);
-  -- Caja was the last one to touch the order: the designer still chooses the area and the person of a file.
-  ord := public.designer_configure_order_file(o, (select id from public.order_production_files where order_id = o),
-    'r2://order-docs/orders/' || o || '/files/a.pdf', 'Arte final', 'digital', producer);
-  perform pg_temp.be(designer);
-  ord := public.update_invoiced_order_work(o, ord.updated_at, jsonb_build_object('preview_image', 'r2://order-previews/orders/' || o || '/preview/v.png'));
-  perform pg_temp.refuses('not to Producción without Trabajo', format('select public.send_order_to_production(%L, %L)', o, json_build_object('digital', producer)), 'descripción del trabajo');
-  select updated_at into ord.updated_at from public.orders where id = o;
-  ord := public.update_invoiced_order_work(o, ord.updated_at, '{"description":"Banner 3x2"}');
-  ord := public.send_order_to_production(o, jsonb_build_object('digital', producer));
-  perform pg_temp.ok('to Producción with the order complete', ord.status = 'in_Production');
 
   -- The rest as a credit, a payment of it, and closed
   perform pg_temp.be(caja);
@@ -163,21 +151,23 @@ begin
 
   -- Paid in full, voided by Administración, and a second invoice with the next number
   o := pg_temp.new_order('INTERNAL_DESING', designer, null, designer);
+  perform pg_temp.make_ready(o, producer);
   perform pg_temp.be(designer);
   i := public.save_order_invoice(o, pg_temp.lines(50), null, true);
   perform pg_temp.ok('numbers follow', i.number > first_number);
   first_number := i.number;
   perform pg_temp.be(caja);
-  perform pg_temp.refuses('the current flow cannot charge it', format('select public.quote_save_cashier_payment(%L, %L, %L, (select updated_at from public.orders where id = %L))', o, i.code, 'pagado', o), 'responsable');
   i := public.collect_order_invoice(i.id, i.version, 'full', null, 'transfer', null, 'B-102');
   perform pg_temp.be(designer);
-  perform pg_temp.refuses('Diseño does not touch the code', format('select public.change_invoice_billing_code(%L, %s, %L)', i.id, i.version, 'B-103'), 'Solo Control de facturación, Caja');
+  perform pg_temp.refuses('Diseño does not touch the code', format('select public.change_invoice_billing_code(%L, %s, %L)', i.id, i.version, 'B-103'), 'Solo Control de caja');
   perform pg_temp.be(caja);
   i := public.change_invoice_billing_code(i.id, i.version, 'B-103');
   perform pg_temp.ok('the code of a paid order is corrected', (select invoice_number || payment_status from public.orders where id = o) = 'B-103pagado');
   select * into ord from public.orders where id = o;
   perform pg_temp.ok('paid in full', i.status = 'paid' and ord.payment_status = 'pagado' and ord.production_authorized_at is not null);
   perform pg_temp.be(admin);
+  perform pg_temp.refuses('not voided in Producción', format('select public.void_order_invoice(%L, %s, %L)', i.id, i.version, 'x'), 'ya pasó a Producción');
+  i := public.undo_invoice_confirmation(i.id, i.version, 'Precio equivocado');
   perform public.void_order_invoice(i.id, i.version, 'Precio equivocado');
   select * into ord from public.orders where id = o;
   perform pg_temp.ok('void gives the order back', ord.status = 'in_Design' and ord.payment_status = 'Pending_Payment'
@@ -188,9 +178,10 @@ begin
   perform public.void_order_invoice(i.id, i.version, 'Me equivoqué');
   perform pg_temp.ok('Diseño takes it back before the payment', (select status from public.orders where id = o) = 'in_Design');
 
-  -- A client who pays by WhatsApp with Ventas (external design), on credit, settled in Créditos
-  o := pg_temp.new_order('EXTERNAL_DESING', seller, seller, null);
-  perform pg_temp.be(seller);
+  -- A client who brings the design and pays by WhatsApp, on credit, settled in Créditos
+  o := pg_temp.new_order('EXTERNAL_DESING', designer, null, designer);
+  perform pg_temp.make_ready(o, producer);
+  perform pg_temp.be(designer);
   i := public.save_order_invoice(o, pg_temp.lines(200, '{"client_location":"whatsapp","payment_plan":"credit"}'), null, true);
   perform pg_temp.be(caja);
   i := public.collect_order_invoice(i.id, i.version, 'credit', null, null, null, 'B-104');
@@ -207,31 +198,17 @@ begin
 
   -- Paid by WhatsApp: not without its photo
   o := pg_temp.new_order('INTERNAL_DESING', designer, null, designer);
+  perform pg_temp.make_ready(o, producer);
   perform pg_temp.be(designer);
-  perform pg_temp.refuses('no photo, not to Caja', format('select public.save_order_invoice(%L, %L, null, true)', o, pg_temp.lines(20, '{"client_location":"whatsapp"}')), 'foto del comprobante');
+  perform pg_temp.refuses('no photo, it stays', format('select public.save_order_invoice(%L, %L, null, true)', o, pg_temp.lines(20, '{"client_location":"whatsapp"}')), 'foto del comprobante');
   insert into public.order_files(order_id, provider, bucket, object_key, category, status, uploaded_by, payment_image_verified_at)
     values (o, 'r2', 'payment-invoice', 'orders/' || o || '/payment-a.png', 'payment', 'uploaded', designer, now()) returning id into files;
   i := public.save_order_invoice(o, pg_temp.lines(20, jsonb_build_object('client_location', 'whatsapp', 'receipt_file_id', files)), null, true);
   perform pg_temp.ok('with its photo it goes', i.status = 'sent' and i.receipt_file_id = files);
 
-  -- Returned with the switch off: the order follows the current flow
-  o := pg_temp.new_order('EXTERNAL_DESING', seller, seller, null);
-  perform pg_temp.be(seller);
-  i := public.save_order_invoice(o, pg_temp.lines(200), null, true);
-  perform pg_temp.be(admin); perform public.set_invoice_flow(false);
-  perform pg_temp.be(caja);
-  i := public.return_order_invoice(i.id, i.version, 'Volvemos al flujo anterior');
-  perform pg_temp.be(seller);
-  ord := public.seller_send_order_to_quote(o, caja, (select updated_at from public.orders where id = o));
-  perform pg_temp.ok('the returned invoice no longer counts', (select status from public.order_invoices where id = i.id) = 'void'
-    and (select invoice_number from public.orders where id = o) is distinct from i.code);
-  perform pg_temp.be(caja);
-  ord := public.quote_save_cashier_payment(o, 'A-77', 'pagado', ord.updated_at);
-  perform pg_temp.ok('the current flow collects it', ord.payment_status = 'pagado' and ord.status = 'in_Quote');
-
   -- Cancelled
   o := pg_temp.new_order('INTERNAL_DESING', designer, null, designer);
-  perform pg_temp.be(admin); perform public.set_invoice_flow(true);
+  perform pg_temp.make_ready(o, producer);
   perform pg_temp.be(designer);
   i := public.save_order_invoice(o, pg_temp.lines(10), null, true);
   perform pg_temp.be(admin);
@@ -248,7 +225,7 @@ grant all on seen to authenticated;
 do $$
 declare r text; v_a bigint; v_b bigint;
 begin
-  foreach r in array array['admin', 'quote', 'designer', 'seller', 'digital_producer', 'delivery'] loop
+  foreach r in array array['admin', 'quote', 'designer', 'digital_producer', 'delivery'] loop
     perform pg_temp.be(pg_temp.person(r));
     set local role authenticated;
     select count(*) into v_a from public.order_invoices where order_id = current_setting('test.order')::uuid;
@@ -256,18 +233,17 @@ begin
       where i.order_id = current_setting('test.order')::uuid;
     insert into seen values (r, v_a, v_b);
     perform pg_temp.ok('the history of its steps: ' || r,
-      (jsonb_array_length(public.get_order_invoice_timeline(current_setting('test.order')::uuid)) > 0) = (r in ('admin', 'designer', 'seller')));
+      (jsonb_array_length(public.get_order_invoice_timeline(current_setting('test.order')::uuid)) > 0) = (r in ('admin', 'designer')));
     if r = 'digital_producer' then
-      perform pg_temp.refuses('Producción does not list invoices', 'select public.list_order_invoices()', 'Solo Caja');
+      perform pg_temp.refuses('Producción does not list invoices', 'select public.list_order_invoices()', 'Solo Control de caja');
     end if;
     perform pg_temp.refuses('nobody writes the tables: ' || r, 'update public.order_invoices set total = 1', 'permission denied');
-    perform pg_temp.refuses('nobody turns the switch by hand: ' || r, 'insert into public.invoice_flow_changes(enabled) values (true)', 'permission denied');
     reset role;
   end loop;
   perform pg_temp.ok('who reads the invoices', (select bool_and((invoices = 1 and payments >= 1) = (who not in ('digital_producer', 'delivery')))
     from seen));
   set local role anon;
-  perform pg_temp.refuses('nobody without a session', 'select public.invoice_flow_enabled()', 'permission denied');
+  perform pg_temp.refuses('nobody without a session', 'select public.list_order_invoices()', 'permission denied');
   reset role;
   perform pg_temp.be(pg_temp.person('quote'));
   set local role authenticated;

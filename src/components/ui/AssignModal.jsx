@@ -1,4 +1,4 @@
-// Chooses who has an order: in Diseño, Caja or Entrega. A Semi-Administrador may also keep it
+// Chooses who has an order: in Diseño or Entrega. A Semi-Administrador may also keep it
 // (`allowSelfAssignment`), and Administración (`withMe`). The main button says the same as the title unless it gets a
 // `confirmLabel`.
 import { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import PersonPicker from "../workbench/PersonPicker";
 
 const ROLES = {
   designer: { area: "Diseño", question: "¿Quién la va a diseñar?", nobody: "No hay diseñadores activos." },
-  quote: { area: "Caja", question: "¿Quién la va a cobrar?", nobody: "No hay nadie activo en Caja." },
   delivery: { area: "Entrega", question: "¿Quién la va a entregar?", nobody: "No hay nadie activo en Entrega." },
 };
 
@@ -27,7 +26,6 @@ async function loadCandidates({ role, filterActive, onlyId, allowSelfAssignment,
   }
   if (onlyId) query = query.eq("id", onlyId);
 
-  // Owner decision D1: a semi_admin may also hold Caja, so self-assignment lists semi_admins for every role.
   const semiAdminQuery = allowSelfAssignment
     ? listActiveSemiAdmins()
     : Promise.resolve({ data: [], error: null });

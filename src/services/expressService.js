@@ -1,5 +1,4 @@
-// The express invoice (ADR 0013). The database makes the order and its invoice in one call, and sends the order to Producción when
-// nothing is missing.
+// The express invoice (ADR 0013). The database makes the order and the draft of its invoice in one call; with its files, the order is sent.
 import { supabase } from "../../supabaseClient";
 import { toInvoiceInput } from "../utils/invoiceRules";
 import { toExpressProducts } from "../utils/expressRules";
@@ -16,15 +15,15 @@ export const createExpressOrder = (orderId, draft) => supabase.rpc("create_expre
   p_client_location: draft.location,
 });
 
-/** By WhatsApp the invoice waits for the photo of the payment. `receiptId`: the photo, already uploaded. */
-export const sendExpressInvoice = (invoice, draft, receiptId) => saveInvoice({
+/** `receiptId`: the photo of a payment by WhatsApp, already uploaded. Without `send` the invoice waits in Diseño. */
+export const saveExpressInvoice = (invoice, draft, { receiptId, send }) => saveInvoice({
   order: { id: invoice.order_id },
   invoice,
   input: toInvoiceInput({ lines: draft.products, discount: "", plan: "full", amount: "", note: "", location: draft.location, receiptId }),
-  send: true,
+  send,
 });
 
-/** Uploads the file of a product. Answers whether the order went to Producción; throws the original error. */
+/** Uploads the file of a product. Answers whether an order that was already paid went to Producción; throws the original error. */
 export async function uploadExpressFile(orderId, position, file) {
   const [{ fileId }, thumbnail] = await Promise.all([uploadDesignFile(orderId, file), createFileThumbnail(file).catch(() => null)]);
   const { data, error } = await supabase.rpc("attach_express_file", { p_order_id: orderId, p_position: position, p_order_file_id: fileId });

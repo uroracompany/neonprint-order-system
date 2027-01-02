@@ -1,96 +1,50 @@
-// Sends an order to Producción with one responsible per area; an area with a leader is received by them unless another person is chosen (ADR 0010). `filesPending`: the order is open but its files are still
-// on their way. `unclassifiedHelp` tells who can complete a file without area, for those who cannot do it themselves.
-import { useEffect, useMemo, useState } from "react";
-import { loadActiveProducers, loadProductionAreaOptions } from "../../utils/productionAssignmentOptions";
+// "Cambiar quién la hace": who makes each part of an order that is in Producción, one person for each area (ADR 0010). Mount it to
+// open it; onConfirm({ [areaCode]: personId }).
+import { useMemo, useState } from "react";
+import { useProductionTeam } from "../../hooks/useProductionTeam";
+import { getAreaProducers } from "../../utils/designerFileSettings";
 import { getOrderStage } from "../../utils/orderStage";
-import { getParticipatingProductionAreaCodes, getProductionFiles, hasUnclassifiedProductionFiles } from "../../utils/production";
+import { getProductionFiles } from "../../utils/production";
 import { getPreselectedAssignments, getReceiverLabel } from "../../utils/productionAssignmentPreselection";
 import BoardNote from "../workbench/BoardNote";
 import BoardWindow from "../workbench/BoardWindow";
 import BoardIcon from "../workbench/orderboard/BoardIcon";
 import OrderSummaryRow from "./OrderSummaryRow";
 
-export default function ProductionAssignmentModal({
-  open,
-  onClose,
-  onConfirm,
-  order,
-  loading,
-  title = "Enviar a Producción",
-  filesPending = false,
-  unclassifiedHelp = "Clasifica todos los archivos antes de continuar.",
-}) {
-  const [areas, setAreas] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [assignments, setAssignments] = useState({});
-  const [loadingOptions, setLoadingOptions] = useState(false);
-  const [error, setError] = useState("");
-  const productionFiles = useMemo(() => getProductionFiles(order), [order]);
-  // Responsible already chosen per area while configuring the files (designer step).
-  const knownOwnersKey = useMemo(() => JSON.stringify(
-    (Array.isArray(order?.order_production_assignments) ? order.order_production_assignments : [])
-      .filter((item) => item?.production_area_code && item?.assigned_to)
-      .map((item) => [item.production_area_code, item.assigned_to])
-      .sort(),
-  ), [order?.order_production_assignments]);
-  const participating = useMemo(() => getParticipatingProductionAreaCodes(productionFiles), [productionFiles]);
-  const unclassified = useMemo(() => hasUnclassifiedProductionFiles(productionFiles), [productionFiles]);
+const TITLE = "Cambiar quién la hace";
 
-  useEffect(() => {
-    if (!open || filesPending) return;
-    let active = true;
-    setAssignments({}); setError(""); setLoadingOptions(true);
-    (async () => {
-      try {
-        const source = await loadProductionAreaOptions();
-        const nextAreas = source.filter((item) => participating.includes(item.code));
-        const roles = [...new Set(nextAreas.map((item) => item.role).filter(Boolean))];
-        const nextUsers = await loadActiveProducers(roles);
-        if (!active) return;
-        setAreas(nextAreas); setUsers(nextUsers);
-        setAssignments(getPreselectedAssignments(nextAreas, nextUsers, Object.fromEntries(JSON.parse(knownOwnersKey))));
-        if (unclassified) setError(unclassifiedHelp);
-        else if (!nextAreas.length) setError("La orden no tiene archivos clasificados para producción.");
-      } catch {
-        if (active) {
-          setAreas([]); setUsers([]);
-          setError("No se pudieron cargar las áreas y sus responsables. Cierra y vuelve a intentarlo.");
-        }
-      } finally {
-        if (active) setLoadingOptions(false);
-      }
-    })();
-    return () => { active = false; };
-  }, [open, filesPending, participating, unclassified, unclassifiedHelp, knownOwnersKey]);
-
-  if (!open || !order) return null;
-  const waiting = filesPending || loadingOptions;
-  const ready = areas.length > 0 && !unclassified && areas.every((area) => assignments[area.code]);
+export default function ProductionAssignmentModal({ order, busy = false, onClose, onConfirm }) {
+  const { team, reload } = useProductionTeam(order.designer_id);
+  const [chosen, setChosen] = useState({});
+  const files = useMemo(() => getProductionFiles(order), [order]);
+  const areas = team.areas.filter((area) => files.some((file) => file.production_area_code === area.code));
+  const owners = Object.fromEntries((order.order_production_assignments || []).map((item) => [item.production_area_code, item.assigned_to]));
+  const assignments = { ...getPreselectedAssignments(areas, team, owners), ...chosen };
+  const isReady = areas.length > 0 && areas.every((area) => assignments[area.code]);
 
   return (
     <BoardWindow
-      title={title}
-      description={areas.length > 0 && !unclassified ? "Elige quién produce cada parte." : undefined}
+      title={TITLE}
+      description="Elige quién produce cada parte."
       stage={getOrderStage(order.status).stage}
       onTop
-      busy={loading}
+      busy={busy}
       onClose={onClose}
       footer={(
         <div className="bw-buttons bw-buttons--end">
-          <button type="button" className="bw-button bw-button--soft" disabled={loading} onClick={onClose}>Volver</button>
-          <button type="button" className="bw-button" disabled={!ready || loading || waiting} onClick={() => onConfirm(assignments)}>
-            {loading ? "Enviando…" : title}
-          </button>
+          <button type="button" className="bw-button bw-button--soft" disabled={busy} onClick={onClose}>Volver</button>
+          <button type="button" className="bw-button" disabled={!isReady || busy} onClick={() => onConfirm(assignments)}>{busy ? "Guardando…" : "Guardar cambio"}</button>
         </div>
       )}
     >
       <OrderSummaryRow order={order} />
-      {waiting && <p className="bw-muted" role="status">Cargando responsables…</p>}
-      {!waiting && areas.length > 0 && (
+      {team.status === "loading" && <p className="bw-muted" role="status">Cargando personas…</p>}
+      {team.status === "failed" && <BoardNote action={{ label: "Reintentar", onClick: reload }}>No se pudieron cargar las áreas y su gente.</BoardNote>}
+      {areas.length > 0 && (
         <div className="bw-rows">
           {areas.map((area) => {
-            const options = users.filter((user) => user.role === area.role);
-            const count = productionFiles.filter((file) => file.production_area_code === area.code).length;
+            const people = getAreaProducers(area.code, team);
+            const count = files.filter((file) => file.production_area_code === area.code).length;
             return (
               <label className="bw-row" key={area.code}>
                 <span>
@@ -98,24 +52,18 @@ export default function ProductionAssignmentModal({
                   <small>{count} archivo{count === 1 ? "" : "s"}</small>
                 </span>
                 <span className="bw-select">
-                  <select
-                    className="bw-input"
-                    value={assignments[area.code] || ""}
-                    onChange={(event) => setAssignments((current) => ({ ...current, [area.code]: event.target.value }))}
-                    disabled={loading || !options.length}
-                  >
+                  <select className="bw-input" value={assignments[area.code] || ""} onChange={(event) => setChosen((current) => ({ ...current, [area.code]: event.target.value }))} disabled={busy || !people.length}>
                     <option value="">Elegir persona</option>
-                    {options.map((item) => <option key={item.id} value={item.id}>{getReceiverLabel(item, area.leaderId)}</option>)}
+                    {people.map((person) => <option key={person.id} value={person.id}>{getReceiverLabel(person, area.leaderId)}</option>)}
                   </select>
                   <BoardIcon name="chevron" />
                 </span>
-                {!options.length && <small className="is-error">No hay usuarios activos para esta área.</small>}
+                {!people.length && <small className="is-error">No hay nadie activo en esta área.</small>}
               </label>
             );
           })}
         </div>
       )}
-      {!waiting && error && <BoardNote>{error}</BoardNote>}
     </BoardWindow>
   );
 }

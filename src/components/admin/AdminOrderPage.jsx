@@ -12,7 +12,7 @@ import { getRulingInvoice } from "../../utils/invoiceRules";
 import { getLinkReason } from "../../utils/orderPresentation";
 import HandoverGallery from "../delivery/HandoverFiles";
 import OrderInvoiceCard from "../invoices/OrderInvoiceCard";
-import SellerOrderFiles from "../seller/SellerOrderFiles";
+import OrderFilesCard from "../orders/OrderFilesCard";
 import HoldersCard from "../semi-admin/HoldersCard";
 import OrderClientCard from "../workbench/orderpage/OrderClientCard";
 import OrderHistoryCard from "../workbench/orderpage/OrderHistoryCard";
@@ -42,7 +42,7 @@ export default function AdminOrderPage({ view, names, invoice, can, catalog, cat
       side={(
         <>
           <OrderPageCard title="Administrar">
-            <ManageList actions={getAdminActions(view, { catalog, invoice })} failed={catalogFailed} busy={busy} onRetry={onRetry} onAction={run} />
+            <ManageList actions={getAdminActions(view, catalog)} failed={catalogFailed} busy={busy} onRetry={onRetry} onAction={run} />
           </OrderPageCard>
           {step && <HoldersCard holders={getAdminHolders(view, names, can)} busy={busy} onAction={run} />}
           <OrderClientCard order={order} />
@@ -63,7 +63,7 @@ export default function AdminOrderPage({ view, names, invoice, can, catalog, cat
         )}
       {!isHandedOver && <OrderPageCard title="Voucher" className="op-vou"><OrderVoucher order={order} empty={{ title: "Sin voucher" }} /></OrderPageCard>}
       <OrderWorkCard order={order} readOnly wide={!isHandedOver} value={order.description || ""} empty={{ title: "Sin descripción" }} />
-      {!isHandedOver && <SellerOrderFiles order={order} withAllFiles empty={{ title: "Sin archivos" }} onRetry={onRetry} />}
+      {!isHandedOver && <OrderFilesCard order={order} withAllFiles empty={{ title: "Sin archivos" }} onRetry={onRetry} />}
     </OrderPage>
   );
 }

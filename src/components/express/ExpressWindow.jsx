@@ -1,6 +1,6 @@
 // "Factura express" of Diseño (ADR 0013): the order and its invoice in one window, for a client that wants something simple. First
-// the client, as in a new order; then one product, or two of any department, and where it is paid. It goes to Caja and, once it
-// is paid and has its files, to Producción by itself.
+// the client, as in a new order; then one product, or two of any department, with their files, and where it is paid. It goes to Control
+// de caja and, when its payment is confirmed, to Producción by itself.
 // - onCreate(orderId, draft) answers { problem }, and the page closes the window. onFull(draft): it goes on as a normal order.
 import { useEffect, useRef, useState } from "react";
 import { useProductionTeam } from "../../hooks/useProductionTeam";
@@ -68,8 +68,8 @@ export default function ExpressWindow({ userId, clients, clientsLoading = false,
   const footer = hasClient && (
     <div className="ex-foot">
       <p><small>Total</small><strong>{formatMoney(check.total)}</strong></p>
-      <span role="status">{problem || (products.every(({ file }) => file) ? "Al pagarla, pasa sola a Producción" : "Puedes subir el archivo después")}</span>
-      <button type="button" className="bw-button" disabled={Boolean(problem) || saving} onClick={send}>{saving ? "Enviando…" : "Enviar a Caja"}</button>
+      <span role="status">{problem || "Al confirmar el pago, pasa sola a Producción"}</span>
+      <button type="button" className="bw-button" disabled={Boolean(problem) || saving} onClick={send}>{saving ? "Enviando…" : "Enviar a Control de caja"}</button>
     </div>
   );
   return (

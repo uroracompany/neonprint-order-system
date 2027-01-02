@@ -1,5 +1,5 @@
-// Who has a new order of Administración, which starts in Diseño: oneself or a designer. With another person it is not ready until one
-// is chosen, so `personId` is null meanwhile. `onChange(personId)`. userId: who creates it.
+// Who has a new order, which starts in Diseño: oneself or a designer. With another person it is not ready until one is chosen, so
+// `personId` is null meanwhile. `onChange(personId)`. userId: who creates it.
 import { useRolePeople } from "../../hooks/useRolePeople";
 import ChoiceField from "../workbench/ChoiceField";
 import PersonPicker from "../workbench/PersonPicker";

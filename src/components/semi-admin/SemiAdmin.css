@@ -1,5 +1,5 @@
 /* What the Semi-Administrador adds to the shared pieces: the counters by stage, who has each order and the people of an order */
-.sa-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding-top: 7px; }
+.sa-stages { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 12px; padding-top: 7px; }
 .ob-root .sa-stage { position: relative; display: grid; gap: 1px; min-width: 0; padding: 17px 16px 13px; border: 2px solid transparent; border-radius: var(--ob-radius-lg); background: var(--ob-white); text-align: left; }
 .sa-stage::before { content: ""; position: absolute; top: -7px; left: 18px; width: 44px; height: 14px; border-radius: var(--ob-radius-pill); background: var(--ob-stage); }
 .ob-root .sa-stage:hover { border-color: var(--ob-blue-strong); }
@@ -42,7 +42,7 @@
   .sa .ob-cards { --ob-card-min: 286px; }
 }
 @media (max-width: 860px) {
-  .sa-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 8px; }
+  .sa-stages { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 8px; }
   .ob-root .sa-stage { padding: 14px 12px 10px; }
   .sa-stage small { display: none; }
   .sa .ob-toolbar { margin-top: 14px; }

@@ -21,7 +21,7 @@ export default function BusinessHero({ hero, hasMoney, onGoal, onStart }) {
             <span className="ah-hero__bar" aria-hidden="true"><i style={{ width: `${Math.min(100, share * 100)}%` }} /></span>
           </>
         )}
-        <p className="ah-hero__text">{hasMoney ? text : "El dinero empieza a contar con la primera factura que llegue a Caja."}</p>
+        <p className="ah-hero__text">{hasMoney ? text : "El dinero empieza a contar con la primera factura que llegue a Control de caja."}</p>
       </div>
       {!hasMoney && <button type="button" onClick={onStart}><BoardIcon name="receipt" size={17} />Ir a Facturas</button>}
       {hasMoney && canChangeGoal && <button type="button" onClick={onGoal}><BoardIcon name="goal" size={17} />{goal > 0 ? "Cambiar la meta" : "Poner la meta del mes"}</button>}

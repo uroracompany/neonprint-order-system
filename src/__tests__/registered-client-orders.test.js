@@ -95,7 +95,7 @@ describe("registered client order enforcement", () => {
   });
 
   it("sales and admin forms require a selected registered client and keep visible fields read-only", () => {
-    expect(readProjectFile("src/services/sellerOrdersService.js")).toContain("client_id: client.id,");
+    expect(readProjectFile("src/services/newOrderService.js")).toContain("client_id: client.id,");
   });
 
   it("shared create order flow keeps sales upload, production, and audit defaults for admin", () => {

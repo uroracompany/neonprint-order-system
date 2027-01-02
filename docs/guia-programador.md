@@ -82,10 +82,10 @@ Las pruebas en SQL se deshacen solas al terminar y necesitan una base con client
 
 | Se dice | En el código |
 |---|---|
-| Caja | `quote`, `in_Quote` |
+| Control de caja | `quote`, `in_Quote` |
 | Diseño externo (el cliente trae el arte) | `EXTERNAL_DESING` (escrito así en la base) |
 | 911 | Una orden urgente |
-| Express | Una orden que nace de su factura y pasa sola a Producción al cobrarse |
+| Express | Algo simple que el cliente espera: la orden, su factura y su archivo en una sola ventana |
 | Terminación | El acabado, después de imprimir |
 | Parado | Un trabajo de Producción detenido, con su motivo |
 | Sombrero (`hats/`) | Administración trabajando una orden con el rol de su etapa |

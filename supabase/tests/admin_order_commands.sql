@@ -27,7 +27,7 @@ end $$;
 do $$
 declare
   v_admin uuid := pg_temp.person('admin', 'Rosa Prueba');
-  v_seller uuid := pg_temp.person('seller', 'Carla Prueba');
+  v_seller uuid := pg_temp.person('designer', 'Carla Prueba');
   v_designer uuid := pg_temp.person('designer', 'Mónica Prueba');
   v_client uuid;
   v_order uuid;
@@ -41,9 +41,9 @@ begin
   perform pg_temp.run(v_order, 'resume_order', '{}', 'operational_status', 'active');
   perform pg_temp.run(v_order, 'set_priority', '{"order_type":"orden 911"}', 'order_type', 'orden 911');
   perform pg_temp.run(v_order, 'route_design', jsonb_build_object('target_user_id', v_designer), 'status', 'in_Design');
-  perform pg_temp.run(v_order, 'route_sales', '{}', 'status', 'Pending');
+  perform pg_temp.run(v_order, 'set_designer_assignee', jsonb_build_object('target_user_id', v_admin), 'designer_id', v_admin::text);
   perform pg_temp.run(v_order, 'cancel_order', '{}', 'status', 'cancelled');
-  perform pg_temp.run(v_order, 'reopen_cancelled', '{}', 'status', 'Pending');
+  perform pg_temp.run(v_order, 'reopen_cancelled', '{}', 'status', 'in_Design');
 
   perform pg_temp.forget_command();
   begin

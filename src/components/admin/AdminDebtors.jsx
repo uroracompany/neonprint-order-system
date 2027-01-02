@@ -76,7 +76,7 @@ export default function AdminDebtors({ userId, choice, onOpenInvoice, onOpenOrde
         loading={loading}
         failed={Boolean((invoices.failed && !invoices.loaded) || credits.failed)}
         onRetry={() => { void invoices.refresh(); void credits.refresh(); }}
-        empty={{ title: "Nadie te debe", text: "Aquí salen las facturas que Caja no ha cobrado completas." }}
+        empty={{ title: "Nadie te debe", text: "Aquí salen las facturas que no se han cobrado completas." }}
         onAction={(_action, debtor) => setOpen(debtor)}
       />
       {open && <DebtorWindow debtor={open} onOpen={(invoice) => (invoice.orderId ? onOpenOrder(invoice.orderId) : onOpenInvoice(invoice.id))} onClose={() => setOpen(null)} />}
