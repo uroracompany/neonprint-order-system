@@ -25,25 +25,39 @@ begin
   perform set_config('app.neonprint_invoice_command', '', true);
 end $$;
 
+-- What an order needs to leave Diseño: its work order, and a final file with who makes it.
+create function pg_temp.make_ready(p_order uuid, p_person uuid) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.orders set preview_image = 'https://example.invalid/v.png', description = coalesce(nullif(btrim(description), ''), 'Prueba') where id = p_order;
+  insert into public.order_production_files(order_id, url, filename, public_label, production_area_code, print_type, design_asset_role, status)
+  select p_order, 'r2://x/' || gen_random_uuid() || '.pdf', 'a.pdf', 'Prueba', a.code, case a.code when 'dtf' then 'uv' when 'ploteo' then 'roland' end,
+    case o.order_design_type when 'EXTERNAL_DESING' then 'client_source' else 'internal_deliverable' end, 'pending'
+  from public.production_areas a join public.profiles p on p.id = p_person and p.role = a.producer_role join public.orders o on o.id = p_order;
+  insert into public.order_production_assignments(order_id, production_area_code, assigned_to, assigned_by)
+  select p_order, a.code, p_person, p_person from public.production_areas a join public.profiles p on p.id = p_person and p.role = a.producer_role;
+  set local session_replication_role = origin;
+end $$;
+
 do $$
 declare
-  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer');
+  admin uuid := pg_temp.person('admin'); seller uuid := pg_temp.person('designer'); designer uuid := pg_temp.person('designer');
   cashier uuid := pg_temp.person('quote'); delivery uuid := pg_temp.person('delivery'); other uuid := pg_temp.person('delivery');
   k uuid := gen_random_uuid(); v_client uuid; i public.order_invoices; v_debt record;
   lines jsonb := '{"items":[{"description":"Banner","quantity":1,"unit_price":1000}],"payment_plan":"full"}';
 begin
   perform pg_temp.be(admin);
-  perform public.set_invoice_flow(true);
   set local session_replication_role = replica;
   insert into public.clients(id, name, phone) values (gen_random_uuid(), 'Cliente de prueba', '8095550100') returning id into v_client;
   insert into public.orders(id, client_id, client_name, client_contact, material, order_type, order_design_type, status, payment_status, invoice_assignment_mode, created_by, seller_id, designer_id, tracking_token)
   values (k, v_client, 'Cliente de prueba', '8095550100', '', 'orden normal', 'INTERNAL_DESING', 'in_Design', 'Pending_Payment', 'cashier', seller, seller, designer, gen_random_uuid());
   set local session_replication_role = origin;
+  perform pg_temp.make_ready(k, pg_temp.person('digital_producer'));
 
-  -- Sent, returned and sent again: Caja hears each time, also when it is the same day and the same words.
+  -- Sent, returned and sent again: Control de caja hears each time, also when it is the same day and the same words.
   perform pg_temp.be(designer);
   i := public.save_order_invoice(k, lines, null, true);
-  perform pg_temp.ok('Caja hears of a new one', pg_temp.said(cashier, k) = 'Nueva factura por cobrar | Factura ' || i.code || ' de Cliente de prueba.');
+  perform pg_temp.ok('Control de caja hears of a new one', pg_temp.said(cashier, k) = 'Nueva orden por confirmar | Factura ' || i.code || ' de Cliente de prueba.');
   for n in 1..2 loop
     perform pg_temp.be(cashier);
     i := public.return_order_invoice(i.id, i.version, 'El precio está mal');
@@ -51,7 +65,7 @@ begin
     i := public.save_order_invoice(k, lines, i.version, true);
   end loop;
   perform pg_temp.ok('and each time it is corrected', (select count(*) = 2 from public.notifications where user_id = cashier and order_id = k
-    and title = 'Factura corregida' and message = 'Factura ' || i.code || ' de Cliente de prueba: ya corrigieron lo que devolviste.'));
+    and title = 'Orden corregida' and message = 'Factura ' || i.code || ' de Cliente de prueba: ya corrigieron lo que devolviste.'));
 
   -- What Administración changes, from what to what.
   perform pg_temp.be(admin);

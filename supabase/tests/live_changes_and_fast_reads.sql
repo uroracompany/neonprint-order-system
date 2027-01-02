@@ -35,7 +35,7 @@ end $$;
 
 do $$
 declare
-  semi uuid := pg_temp.person('semi_admin'); seller uuid := pg_temp.person('seller'); other uuid := pg_temp.person('seller');
+  semi uuid := pg_temp.person('semi_admin'); seller uuid := pg_temp.person('designer'); other uuid := pg_temp.person('designer');
   dtf uuid := pg_temp.person('dtf_producer'); dtf2 uuid := pg_temp.person('dtf_producer');
   k uuid := gen_random_uuid(); v_file uuid; v_made uuid;
 begin

@@ -44,7 +44,7 @@ end $$;
 
 do $$
 declare
-  seller uuid := pg_temp.person('seller'); designer uuid := pg_temp.person('designer'); dtf uuid := pg_temp.person('dtf_producer'); stranger uuid := pg_temp.person('dtf_producer');
+  seller uuid := pg_temp.person('designer'); designer uuid := pg_temp.person('designer'); dtf uuid := pg_temp.person('dtf_producer'); stranger uuid := pg_temp.person('dtf_producer');
   o uuid; shirt uuid; cup uuid; hat uuid; n integer;
 begin
   insert into public.orders(client_id, client_name, material, status, payment_status, order_type, order_design_type, invoice_assignment_mode,

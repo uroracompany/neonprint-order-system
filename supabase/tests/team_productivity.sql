@@ -29,7 +29,7 @@ create function pg_temp.did(r jsonb, p_person uuid, p_department text, p_key tex
 do $$
 declare
   v_admin uuid := pg_temp.person('admin', 'Prueba Dueño');
-  v_seller uuid := pg_temp.person('seller', 'Prueba Ventas');
+  v_seller uuid := pg_temp.person('designer', 'Prueba Ventas');
   v_designer uuid := pg_temp.person('designer', 'Prueba Diseño');
   v_cashier uuid := pg_temp.person('quote', 'Prueba Caja');
   v_producer uuid := pg_temp.person('ploteo_producer', 'Prueba Taller');
@@ -157,7 +157,7 @@ begin
   update public.orders set order_design_type = 'EXTERNAL_DESING', designer_id = null, seller_id = v_seller where status = 'in_Quote';
   r := public.admin_team_productivity(v_this, (v_this + interval '1 month')::date, (v_this - interval '1 month')::date);
   perform pg_temp.ok('or Ventas, when the client brought the design', r->'waiting' = '{"sales": 1}');
-  perform pg_temp.ok('everybody who works is there', pg_temp.did(r, v_seller, 'sales') = '{}');
+  perform pg_temp.ok('everybody who works is there', pg_temp.did(r, v_seller, 'design') = '{}');
   raise notice 'team productivity: all checks passed';
 end $$;
 rollback;

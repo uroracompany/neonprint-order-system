@@ -56,7 +56,7 @@ create function pg_temp.of_list(p_list jsonb, p_key text, p_field text default '
 do $$
 declare
   v_admin uuid := pg_temp.person('admin', 'Prueba Dueño');
-  v_seller uuid := pg_temp.person('seller', 'Prueba Ventas');
+  v_seller uuid := pg_temp.person('designer', 'Prueba Ventas');
   v_semi uuid := pg_temp.person('semi_admin', 'Prueba Semi');
   v_designer uuid := pg_temp.person('designer', 'Prueba Diseño');
   v_old uuid := pg_temp.client('Cliente viejo de prueba', now() - interval '200 days');

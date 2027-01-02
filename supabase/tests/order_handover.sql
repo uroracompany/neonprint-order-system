@@ -1,4 +1,4 @@
--- Behaviour of who hands an order over, the notice to Entrega and the Caja of a Semi-Administrador (ADR 0011) against a real
+-- Behaviour of who hands an order over, the notice to Entrega and the work of a Semi-Administrador (ADR 0011) against a real
 -- database. It creates its own people and orders and ends with a rollback: nothing is saved. Run it in staging or in a local
 -- copy, NEVER in production. Ends with "order handover: all checks passed"; the first check that fails stops it with its name.
 begin;
@@ -58,15 +58,14 @@ end $$;
 
 do $$
 declare
-  admin uuid := pg_temp.person('admin', 'Admin'); seller uuid := pg_temp.person('seller', 'Venta'); designer uuid := pg_temp.person('designer', 'Mónica Prueba'); other_designer uuid := pg_temp.person('designer', 'Otra');
+  admin uuid := pg_temp.person('admin', 'Admin'); seller uuid := pg_temp.person('designer', 'Venta'); designer uuid := pg_temp.person('designer', 'Mónica Prueba'); other_designer uuid := pg_temp.person('designer', 'Otra');
   semi uuid := pg_temp.person('semi_admin', 'Semi'); semi2 uuid := pg_temp.person('semi_admin', 'Semi dos'); quote uuid := pg_temp.person('quote', 'Caja');
   delivery uuid := pg_temp.person('delivery', 'Entrega Prueba'); delivery2 uuid := pg_temp.person('delivery', 'Entrega dos');
-  o uuid; c public.delivery_confirmations; v_version timestamptz; i public.order_invoices; v_text text;
+  o uuid; c public.delivery_confirmations; v_version timestamptz; v_text text;
 begin
   -- The designer hands over their own order
   o := pg_temp.new_order(seller, designer, delivery);
-  perform pg_temp.ok('Ventas does not deliver', pg_temp.deliver(seller, o) like '%No puedes entregar%');
-  perform pg_temp.ok('Caja does not deliver', pg_temp.deliver(quote, o) like '%No puedes entregar%');
+  perform pg_temp.ok('Control de caja does not deliver', pg_temp.deliver(quote, o) like '%No puedes entregar%');
   perform pg_temp.ok('nor another designer', pg_temp.deliver(other_designer, o) like '%no es tuya%');
   perform pg_temp.ok('nor another Entrega', pg_temp.deliver(delivery2, o) like '%no es tuya%');
   perform pg_temp.ok('nor a Semi-Administrador that has nothing to do with it', pg_temp.deliver(semi, o) like '%no es tuya%');
@@ -80,7 +79,6 @@ begin
     and c.assigned_delivery_id = delivery and c.receiver_type = 'other_person' and c.receiver_name = 'Su hermano Luis' and c.delivery_comment = 'Todo bien');
   perform pg_temp.ok('the order is delivered', (select status = 'in_Delivered' and delivered_at is not null from public.orders where id = o));
   perform pg_temp.ok('Entrega gets the notice', pg_temp.notices(delivery, o, 'order_delivered_by_other') = 1);
-  perform pg_temp.ok('and the seller theirs', pg_temp.notices(seller, o, 'order_delivered_to_seller') = 1);
   perform pg_temp.ok('nobody delivers it twice', pg_temp.deliver(delivery, o) like '%ya fue entregada%');
   perform pg_temp.ok('the people of the order read it', pg_temp.reads(seller, o) = 1 and pg_temp.reads(designer, o) = 1 and pg_temp.reads(delivery, o) = 1 and pg_temp.reads(semi, o) = 1);
   perform pg_temp.ok('nobody else does', pg_temp.reads(other_designer, o) = 0 and pg_temp.reads(delivery2, o) = 0 and pg_temp.reads(quote, o) = 0);
@@ -96,6 +94,7 @@ begin
   perform pg_temp.ok('with the name they wrote', c.executor_type = 'other_person' and c.executor_name = 'Chofer Juan' and c.receiver_type = 'client' and c.receiver_name is null
     and c.delivery_comment is null and c.acknowledged_at is null);
   perform pg_temp.ok('without a notice to themselves', pg_temp.notices(delivery, o, 'order_delivered_by_other') = 1);
+  perform pg_temp.ok('and the designer, who attends the client', pg_temp.notices(designer, o, 'order_delivered_to_seller') = 1);
 
   -- When it can be handed over
   o := pg_temp.new_order(semi, designer, delivery, 'parcial');
@@ -110,39 +109,7 @@ begin
   perform public.semi_admin_assign_stage_responsibility(o, 'delivery', semi2, v_version, null, 'Entrega está fuera hoy');
   perform pg_temp.ok('or the one whose Entrega they took', pg_temp.deliver(semi2, o) = 'ok');
 
-  -- The Caja of a Semi-Administrador
-  o := pg_temp.new_order(semi, semi, delivery, 'Pending_Payment', 'in_Design');
-  if not public.invoice_flow_enabled() then
-    perform pg_temp.be(admin);
-    perform public.set_invoice_flow(true);
-  end if;
-  perform pg_temp.be(semi);
-  i := public.save_order_invoice(o, jsonb_build_object('items', jsonb_build_array(jsonb_build_object('description', 'Prueba', 'quantity', 1, 'unit_price', 100))), null, true);
-  perform pg_temp.ok('the Semi-Administrador that has Diseño sends its invoice', i.status = 'sent');
-  begin
-    perform public.collect_order_invoice(i.id, i.version, 'full', null, 'cash', null, 'PRUEBA-CODIGO', null);
-    v_text := 'ok';
-  exception when others then v_text := sqlerrm; end;
-  perform pg_temp.ok('but does not collect it without taking Caja', v_text like '%Solo Caja%');
-  select updated_at into v_version from public.orders where id = o;
-  perform public.semi_admin_assign_stage_responsibility(o, 'quote', semi, v_version, null, null);
-  begin
-    perform public.collect_order_invoice(i.id, i.version, 'credit', null, null, null, 'PRUEBA-CODIGO', null);
-    v_text := 'ok';
-  exception when others then v_text := sqlerrm; end;
-  perform pg_temp.ok('they do not give credit', v_text like '%crédito lo autoriza Caja%');
-  i := public.collect_order_invoice(i.id, i.version, 'partial', 40, 'cash', null, 'PRUEBA-CODIGO', null);
-  perform pg_temp.ok('after taking it, yes', i.status = 'partial' and (select payment_status = 'parcial' and quote_id = semi and production_authorized_at is not null from public.orders where id = o));
-  i := public.change_invoice_billing_code(i.id, i.version, 'PRUEBA-CODIGO-2');
-  i := public.collect_order_invoice(i.id, i.version, 'full', null, 'cash', null, null, null);
-  perform pg_temp.ok('and the rest', i.status = 'paid');
-  perform pg_temp.be(semi2);
-  begin
-    perform public.change_invoice_billing_code(i.id, i.version, 'X');
-    v_text := 'ok';
-  exception when others then v_text := sqlerrm; end;
-  perform pg_temp.ok('another Semi-Administrador does not touch it', v_text like '%Solo Control de facturación, Caja%');
-  -- The Diseño and the Caja of a Semi-Administrador, with the commands of each section
+  -- The Diseño of a Semi-Administrador
   o := pg_temp.new_order(semi, semi, delivery, 'Pending_Payment', 'in_Design');
   perform set_config('app.neonprint_order_command', 'on', true);
   update public.orders set preview_image = null where id = o;
@@ -155,27 +122,23 @@ begin
     v_text := 'ok';
   exception when others then v_text := sqlerrm; end;
   perform pg_temp.ok('and nobody else', v_text like '%no está disponible%');
+  -- And nothing of Control de caja, whoever asks for it
   perform pg_temp.be(admin); perform set_config('app.neonprint_order_command', 'on', true);
-  update public.orders set status = 'in_Quote', quote_id = semi where id = o;
-  perform pg_temp.be(semi);
-  perform public.return_quote_order_for_correction(o, 'Falta el voucher');
-  perform pg_temp.ok('sends back the one whose Caja they have', (select status = 'in_Design' and return_reason = 'Falta el voucher' from public.orders where id = o));
-  perform pg_temp.be(admin); perform set_config('app.neonprint_order_command', 'on', true);
-  insert into public.order_production_files(order_id, url, filename, public_label, production_area_code, design_asset_role, material_names)
-    select o, 'r2://order-docs/orders/' || o || '/prueba.pdf', 'prueba.pdf', 'Prueba', a.code, 'internal_deliverable', array['Vinil'] from public.production_areas a where a.is_active limit 1;
-  update public.order_return_handoffs set acknowledged_at = now(), acknowledged_by = semi where order_id = o;
-  update public.orders set status = 'in_Quote', quote_id = semi2 where id = o;
-  perform pg_temp.be(semi2); select updated_at into v_version from public.orders where id = o;
-  perform public.quote_save_cashier_payment(o, 'PRUEBA-9', 'pagado', v_version);
-  select updated_at into v_version from public.orders where id = o;
-  perform public.authorize_order_for_production(o, v_version);
-  perform pg_temp.ok('collects and authorizes the one whose Caja they have', (select production_authorized_by = semi2 from public.orders where id = o));
-  perform pg_temp.be(admin); perform set_config('app.neonprint_order_command', 'on', true);
-  update public.orders set quote_id = null where id = o;
-  perform pg_temp.be(semi);
-  perform pg_temp.ok('sends to Producción the one they design', public.can_send_order_to_production(o, semi));
-  perform pg_temp.be(semi2);
-  perform pg_temp.ok('and nobody else either', not public.can_send_order_to_production(o, semi2));
+  update public.orders set status = 'in_Quote' where id = o;
+  perform pg_temp.be(semi); select updated_at into v_version from public.orders where id = o;
+  foreach v_text in array array['route_production', 'register_payment', 'mark_credit', 'send_to_quote', 'return_to_quote', 'approve', null] loop
+    begin
+      perform public.semi_admin_execute_order_command(o, v_text, '{}', v_version);
+      raise exception 'FAILED: a Semi-Administrador did %', v_text;
+    exception when others then
+      if sqlerrm not like 'Un Semi-Administrador no puede hacer esto.' then raise; end if;
+    end;
+  end loop;
+  begin
+    perform public.semi_admin_execute_order_command(o, 'stage_responsibility', jsonb_build_object('stage', 'quote', 'target_user_id', semi), v_version);
+    v_text := 'ok';
+  exception when others then v_text := sqlerrm; end;
+  perform pg_temp.ok('they do not take it', v_text = 'Un Semi-Administrador no puede hacer esto.');
   o := pg_temp.new_order(semi, null, null, 'Pending_Payment', 'Pending');
   perform set_config('app.neonprint_order_command', 'on', true);
   update public.orders set return_reason = 'Falta la medida' where id = o;
